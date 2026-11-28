@@ -45,6 +45,7 @@
   "nativeArgs": ["--no-fallback"],
   "layout": "maven",
   "package": "bundle",
+  "jpm": "0.20.0",
   "extensions": {
     "github:java-package-manager/jpm-publish": "^0.4"
   }

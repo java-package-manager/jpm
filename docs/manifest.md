@@ -85,6 +85,12 @@ The JDK the project builds and runs with, installed when it is missing: a major 
 
 Workspace modules inherit it from the root.
 
+### `jpm`
+
+The jpm version this project runs with: one released version, never a range. Any jpm installs that release into ~/.jpm/versions/<version> once and runs it for the project's commands; `jpm upgrade`, `jpm jvm`, -g commands and JPM_NO_PIN=1 use the installed jpm. setup-jpm installs it in CI. Only in the workspace root.
+
+Type: a string.
+
 ### `target`
 
 The bytecode level (javac --release). Defaults to the major version of "java".

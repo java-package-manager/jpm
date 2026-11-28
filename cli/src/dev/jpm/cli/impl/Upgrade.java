@@ -62,7 +62,7 @@ public final class Upgrade {
         return null;
     }
 
-    private static String fetch(String url) {
+    static String fetch(String url) {
         if (url.startsWith("file:")) {
             Path p = Path.of(URI.create(url));
             if (!Files.isRegularFile(p)) throw new JpmException("Not found: " + url);
@@ -71,7 +71,7 @@ public final class Upgrade {
         return Http.getString(url);
     }
 
-    private static String download(String url, Path target) {
+    static String download(String url, Path target) {
         if (url.startsWith("file:")) {
             try {
                 Files.copy(Path.of(URI.create(url)), target, StandardCopyOption.REPLACE_EXISTING);

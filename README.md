@@ -25,7 +25,8 @@ irm https://github.com/java-package-manager/jpm/releases/latest/download/install
 
 This puts `jpm` and `jvm` into `~/.jpm/bin`, first on your PATH, with `java`, `javac` and the other JDK tools as
 shims that run the JDK of the project you are in. Open a new terminal afterwards; `jpm upgrade` keeps jpm up to
-date. [Installing jpm](docs/install.md) has the details and the options.
+date, and `"jpm": "0.20.0"` in `project.jsonc` makes a project run with one jpm version everywhere.
+[Installing jpm](docs/install.md) has the details and the options.
 
 ## Five minutes
 

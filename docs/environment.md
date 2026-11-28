@@ -26,4 +26,6 @@
 | `JPM_GIT_BASE_GITHUB` (`_GITLAB`, `_CODEBERG`) | Redirect a Git host, e.g. to a mirror or `file:///…` for tests |
 | `JPM_VERSION`, `JPM_NO_MODIFY_PATH`, `JPM_NO_SHIMS` | Install scripts: version, skip the PATH change (and with it the shell completions), skip the shims |
 | `JPM_NO_COMPLETIONS` | Install scripts and `jvm setup`: leave out the tab completion for bash, zsh and fish |
-| `JPM_REPO`, `JPM_INSTALL_BASE` | Install scripts and `jpm upgrade`: another GitHub repository, or another download location |
+| `JPM_REPO`, `JPM_INSTALL_BASE` | Install scripts, `jpm upgrade` and the pinned jpm (`"jpm"`): another GitHub repository, or another download location |
+| `JPM_NO_PIN` | `1` runs commands with the installed jpm even where `project.jsonc` pins another (`"jpm"`) |
+| `JPM_PINNED` | Set by jpm for the pinned jpm it runs, so that one does not look for a pin again |
