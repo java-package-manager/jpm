@@ -122,8 +122,6 @@ class ClientTest {
     }
 
     @Test
-    @org.junit.jupiter.api.condition.DisabledOnOs(value = org.junit.jupiter.api.condition.OS.WINDOWS,
-            disabledReason = "Git fixtures are served from file:// bases, which CI does not run on Windows yet")
     void resolvesAndBuildsGitDependencies(@TempDir Path tmp) {
         Session s = workspace(tmp);
         Path lib = tmp.resolve("git/me/fmt");

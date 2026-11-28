@@ -177,7 +177,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void gitDependencies(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path lib = tmp.resolve("git/me/lib");
@@ -210,7 +209,6 @@ class EndToEndTest {
      * JDKs from {@code JPM_TEST_JDKS}.
      */
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void extensionsBuildWithTheirOwnJava(@TempDir Path tmp) {
         List<Path> jdks = new ArrayList<>(JavaVersionsTest.jdks());
         jdks.add(Path.of(System.getProperty("java.home")));
@@ -280,7 +278,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void updatesProjectExtensions(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");
@@ -319,7 +316,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void checksGlobalExtensionsForUpdates(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");
@@ -347,7 +343,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void projectExtensions(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");
@@ -385,7 +380,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void addsAnExtensionInAWorkspaceRoot(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
@@ -481,7 +475,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void minimumReleaseAgeOfGitTags(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path lib = tmp.resolve("git/me/lib");
@@ -874,7 +867,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void checkReportsEveryProblem(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
@@ -987,7 +979,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void gitMirrorsFollowTheirUrl(@TempDir Path tmp) {
         Session s = new Session(tmp);
         for (String base : List.of("old", "new")) {
@@ -1012,7 +1003,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void gitDependencyWithItsOwnRepository(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path other = tmp.resolve("other-repo");
@@ -1039,7 +1029,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void gitDependencyWithAMavenBuild(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path lib = tmp.resolve("git/me/maven-lib");
