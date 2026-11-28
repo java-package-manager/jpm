@@ -6,6 +6,12 @@ $ jpm install
   + github:me/jpm-hello 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
 
+$ jpm update --check
+    Fetching <tmp>/git/me/jpm-hello
+    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
+Run `jpm update` to install the update.
+
 $ jpm update hello
    Resolving dependencies
     Fetching <tmp>/git/me/jpm-hello
@@ -17,6 +23,11 @@ $ jpm update hello
 $ jpm hello
     Building github:me/jpm-hello 1.1.0 (<commit>)
 hello 1.1.0
+
+$ jpm update --check hello
+    Fetching <tmp>/git/me/jpm-hello
+  Up to date github:me/jpm-hello 1.1.0 (<commit>) (extension)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
 
 $ jpm update --latest jpm-hello
     Fetching <tmp>/git/me/jpm-hello
@@ -40,4 +51,8 @@ $ jpm update --latest jpm-hello
 $ jpm hello
     Building github:me/jpm-hello 2.0.0 (<commit>)
 hello 2.0.0
+
+$ jpm update --check
+    Fetching <tmp>/git/me/jpm-hello
+All dependencies and extensions are up to date.
 

@@ -65,7 +65,7 @@ class EndToEndTest {
         s.show("project.lock");
         s.jpm("install", "--frozen");
         s.jpm("why", "org.example:money");
-        s.jpm("outdated");
+        s.jpm("update", "--check");
         s.jpm("build");
         s.tree("core/dist").tree("app/dist");
         s.jpmIn("app", "start");
@@ -262,11 +262,14 @@ class EndToEndTest {
                 s.jpm("install");
             }
         }
+        s.jpm("update", "--check");
         s.jpm("update", "hello");
         s.jpm("hello");
+        s.jpm("update", "--check", "hello");
         s.jpm("update", "--latest", "jpm-hello");
         s.show("project.jsonc");
         s.jpm("hello");
+        s.jpm("update", "--check");
         s.verify("project-extension-updates");
     }
 
@@ -931,7 +934,7 @@ class EndToEndTest {
         s.jpm("build", "--quiet");
         s.jpm("-q", "why", "org.example:money");
         s.jpm("--color=sometimes", "build");
-        s.jpm("--color", "never", "outdated");
+        s.jpm("--color", "never", "update", "--check");
         s.jpm("install", "-v");
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"versoin\": \"1.0.0\" }");
         s.jpm("build");

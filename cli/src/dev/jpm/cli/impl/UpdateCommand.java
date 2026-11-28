@@ -7,6 +7,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.ReleaseAge;
@@ -14,8 +15,11 @@ import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 final class UpdateCommand extends Command {
@@ -32,8 +36,8 @@ final class UpdateCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.PROJECT, "update [dep...]", "Re-resolve within ranges (--latest goes past them; -g updates the global extensions, -g --check only reports)",
-                        "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A dependency is named by its key, an extension also by its name (`jpm update publish`). `update -g [name…]` updates global extensions, `update -g --check` only reports what it would update"));
+                new Usage(Group.PROJECT, "update [dep...]", "Re-resolve within ranges (--latest goes past them; --check only reports; -g for the global extensions)",
+                        "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A dependency is named by its key, an extension also by its name (`jpm update publish`). `--check` only reports: each dependency and extension with a newer version within its range, and a newer one outside it with the `--latest` command that moves to it. `update -g [name…]` updates global extensions, `update -g --check` only reports what it would update"));
     }
 
     @Override
@@ -47,16 +51,15 @@ final class UpdateCommand extends Command {
         boolean global = flag(args, "-g", "--global");
         boolean check = flag(args, "--check");
         noMoreFlags(args);
-        if (check && !global)
-            throw new JpmException("`--check` works with global extensions only: `jpm update -g --check`. For a project, run `jpm outdated`.");
         if (check && latest)
             throw new JpmException("`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the ranges too.");
         if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(args, latest);
         Project p = Project.find(cwd);
-        MavenRepo repo = new MavenRepo(p.root.repositories);
-        repo.setRefreshMetadata(true);
         Set<String> only = new LinkedHashSet<>();
         for (String a : args) only.add(keyOf(p, a));
+        if (check) return check(only);
+        MavenRepo repo = new MavenRepo(p.root.repositories);
+        repo.setRefreshMetadata(true);
         if (latest) {
             for (Project.Module m : p.modules) {
                 String src = Fs.read(m.manifest.file);
@@ -86,6 +89,48 @@ final class UpdateCommand extends Command {
         }
         Install.run(p, repo, new Install.Options(false, only.isEmpty(), only, false));
         return 0;
+    }
+
+    private int check(Set<String> only) {
+        Ctx c = open(false);
+        c.repo().setRefreshMetadata(true);
+        Map<String, Checked> found = new LinkedHashMap<>();
+        for (Project.Module m : c.project().modules) {
+            for (Manifest.Dependency d : m.manifest.dependencies) {
+                String key = d.key().toString();
+                if (d.key().isWorkspace() || (!only.isEmpty() && !only.contains(key))) continue;
+                Checked k = found.computeIfAbsent(key, x -> new Checked(d.key(), d.spec(), c.graph().get(key), key, new ArrayList<>()));
+                k.usedBy().add(m.name() + " " + d.scope().key);
+            }
+        }
+        for (Manifest.ExtensionDecl d : c.project().root.declaredExtensions) {
+            String key = d.key().toString();
+            if (!only.isEmpty() && !only.contains(key)) continue;
+            Graph ext = c.graph().extensions.get(d.name());
+            found.put("extension " + key, new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
+        }
+        int outdated = 0, newer = 0;
+        for (Checked k : found.values()) {
+            GlobalExtensions.Available a = GlobalExtensions.available(c.repo(), k.key(), k.spec(), k.locked());
+            if (a.update() == null && a.outside() == null) continue;
+            newer++;
+            String current = GlobalExtensions.describe(k.locked());
+            if (a.update() != null) {
+                outdated++;
+                Log.step("Outdated", k.key() + " " + current + " -> " + a.update() + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
+            } else {
+                Log.step("Up to date", k.key() + " " + current + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
+            }
+            if (a.outside() != null) {
+                Log.info("  newer outside " + k.spec() + ": " + a.outside() + ". Run `jpm update --latest " + k.name() + "` to move to it.");
+            }
+        }
+        if (newer == 0) Log.info("All dependencies and extensions are up to date.");
+        if (outdated > 0) Log.info("Run `jpm update` to install " + (outdated == 1 ? "the update." : "the updates."));
+        return 0;
+    }
+
+    private record Checked(DepKey key, String spec, Graph.Pkg locked, String name, List<String> usedBy) {
     }
 
     private static boolean pinned(DepKey key, String spec) {

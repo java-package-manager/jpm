@@ -8,8 +8,6 @@ their own (*Other projects*).
 
 - [ ] `jpm update extensions (--latest|--check)` updates only the project's extensions, not its
       dependencies.
-- [ ] Remove `jpm outdated` in favor of `--check`: `jpm update --check` reports what a project would update,
-      as `jpm update -g --check` already does for global extensions.
 
 ## jpm version per project
 

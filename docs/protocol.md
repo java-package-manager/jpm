@@ -59,7 +59,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `schema/manifest` | none | `{schema, version}` | `jpm schema`, `jpm schema --path` |
 | `extensions/list` | `dir?` | `{extensions: [ExtensionDescriptor]}` | the plugin's built-in command list |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` | |
-| `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` | `jpm outdated` for editors |
+| `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` | `jpm update --check` for editors |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` | |
 | `dependencies/search` (1.2) | `query`, `limit?` | `{results: [{key, latest?}]}` | |
 | `$/cancelRequest` (notification) | `id` | | |
