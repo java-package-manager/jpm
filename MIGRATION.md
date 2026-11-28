@@ -125,7 +125,7 @@ resolved into the exact versions they stood for, so the build is reproducible wi
 | `<repositories>` | `"repositories"` (Maven Central is always included) |
 | main class (jar, exec, shade, assembly, Spring Boot plugins) | `"main"` |
 | profiles | only modules of profiles active by default are imported |
-| `spotless-maven-plugin` | jpm-format's settings in `"extensions": { "format": … }`; see [Importing](docs/importing.md) |
+| `spotless-maven-plugin` | jpm-format's settings in `jpm-format.jsonc`; see [Importing](docs/importing.md) |
 | resource filtering (`${…}` in resources) | `"filter": ["app.properties"]`; see [`filter`](docs/manifest.md#filter) |
 
 ### Commands
@@ -136,7 +136,7 @@ resolved into the exact versions they stood for, so the build is reproducible wi
 | `mvn test` | `jpm test` (`jpm test 'com.example.*Test'` to filter) |
 | `mvn exec:java`, `spring-boot:run` | `jpm start`, or `jpm dev` to restart on changes |
 | `mvn dependency:tree` | `jpm why <dependency>`, `jpm info` |
-| `mvn versions:display-dependency-updates` | `jpm outdated` |
+| `mvn versions:display-dependency-updates` | `jpm update --check` |
 | `mvn versions:use-latest-versions` | `jpm update --latest` |
 | `mvn install` | `jpm publish --local` (with [jpm-publish](#publishing)) |
 | `mvn deploy` | `jpm publish <repository>` |
@@ -164,7 +164,7 @@ resolved into the exact versions they stood for, so the build is reproducible wi
 | `java { toolchain { languageVersion = … } }` | `"java"` (installed automatically) and `"target"` |
 | `application { mainClass = … }` | `"main"` |
 | `repositories { maven { url = … } }` | `"repositories"` |
-| `spotless { java { … } }` and the other formats | jpm-format's settings in `"extensions": { "format": … }`; see [Importing](docs/importing.md) |
+| `spotless { java { … } }` and the other formats | jpm-format's settings in `jpm-format.jsonc`; see [Importing](docs/importing.md) |
 | tasks, `buildSrc`, convention plugins | not carried over; see [Custom build logic](#custom-build-logic) |
 | `kotlin("jvm")`, `kotlin { compilerOptions { … } }` | `"kotlin": "<version>"`, or `{ "version", "plugins", "args" }`; see [Kotlin](docs/building.md#kotlin) |
 | `java-gradle-plugin`, `kotlin-dsl`, `gradleApi()`, `gradleTestKit()` | `"gradle:api": "<Gradle version>"` in `"dev"` and `"test"`; see [Gradle plugins](docs/building.md#gradle-plugins) |
@@ -270,22 +270,20 @@ Publishing to Maven repositories and Maven Central lives in the
 [jpm-publish](https://github.com/java-package-manager/jpm-publish) extension:
 
 ```sh
-jpm add -g github:java-package-manager/jpm-publish
+jpm add publish
 ```
 
+The POM's metadata comes from `project.jsonc` (`"description": "…", "license": "MIT", "url": "https://github.com/me/lib"`).
 Move what `distributionManagement`, `maven-deploy-plugin`, `maven-gpg-plugin` or the Gradle
-`maven-publish` and `signing` plugins did into `project.jsonc`:
+`maven-publish` and `signing` plugins did into `jpm-publish.jsonc`, next to it:
 
 ```jsonc
-"description": "…", "license": "MIT", "url": "https://github.com/me/lib",
-"extensions": {
-  "publish": {
-    "repositories": {
-      "releases": { "url": "https://repo.example.com/releases", "snapshots": "https://repo.example.com/snapshots" },
-      "central": { "type": "central" }
-    },
-    "developers": [ { "name": "Your Name" } ]
-  }
+{
+  "repositories": {
+    "releases": { "url": "https://repo.example.com/releases", "snapshots": "https://repo.example.com/snapshots" },
+    "central": { "type": "central" }
+  },
+  "developers": [ { "name": "Your Name" } ]
 }
 ```
 

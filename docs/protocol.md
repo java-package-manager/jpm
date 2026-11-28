@@ -3,8 +3,9 @@
 Status: **accepted**; `jpm api` serves the methods in `ApiServer.METHODS`. Section 8 records the decisions.
 
 The protocol is how other programs (jpm-intellij, jpm-publish, extensions, editors) ask jpm about a project.
-It replaces `jpm info --json`, `--ide`, `--classpath` and `jpm schema`, which jpm 0.12.0 removed. There is exactly one jpm on a machine, the global one; the client `dev.jpm:jpm-api` starts it
-and talks to it. No program bundles its own jpm.
+The client `dev.jpm:jpm-api` starts the jpm on `PATH`
+and talks to it; in a project that pins another version (`"jpm"`), that jpm hands `jpm api` to the pinned one.
+No program bundles its own jpm.
 
 ## 1. Transport
 
@@ -49,20 +50,20 @@ client                                  jpm api
 
 The methods below; those marked with a version came with that minor. Each result type is defined in section 5.
 
-| Method | Params | Result | Replaces |
-|---|---|---|---|
-| `initialize` | `protocolVersion` (string), `client`, `logLevel?` | `protocolVersion` (string), `jpmVersion`, `methods` | |
-| `shutdown` | none | `null` | |
-| `exit` (notification) | none | | |
-| `project/load` | `dir`, `frozen?`, `sources?` | `Project` | `jpm info --json --ide` |
-| `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` | `jpm info --json --classpath` |
-| `schema/manifest` | none | `{schema, version}` | `jpm schema`, `jpm schema --path` |
-| `extensions/list` | `dir?` | `{extensions: [ExtensionDescriptor]}` | the plugin's built-in command list |
-| `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` | |
-| `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` | `jpm update --check` for editors |
-| `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` | |
-| `dependencies/search` (1.2) | `query`, `limit?` | `{results: [{key, latest?}]}` | |
-| `$/cancelRequest` (notification) | `id` | | |
+| Method | Params | Result |
+|---|---|---|
+| `initialize` | `protocolVersion` (string), `client`, `logLevel?` | `protocolVersion` (string), `jpmVersion`, `methods` |
+| `shutdown` | none | `null` |
+| `exit` (notification) | none | |
+| `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
+| `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
+| `schema/manifest` | none | `{schema, version}` |
+| `extensions/list` | `dir?` | `{extensions: [ExtensionDescriptor]}` |
+| `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
+| `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
+| `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
+| `dependencies/search` (1.2) | `query`, `limit?` | `{results: [{key, latest?}]}` |
+| `$/cancelRequest` (notification) | `id` | |
 
 ### `project/load`
 

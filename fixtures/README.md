@@ -8,6 +8,8 @@ binary. They are not part of jpm's own sources.
   `application` plugin, a project dependency, a platform (BOM) and Lombok.
 - `bundle-demo`: a workspace with a public API, an internal implementation (with a dependency only it
   uses) and an app packaged as a jar-in-jar bundle, to check class loader isolation.
+- `java-plain` and `java-module`: plain Java 8 code and a named module, which `JavaVersionsTest` builds
+  for every supported target with every supported JDK.
 - `expected/`: what each end-to-end scenario prints, with paths, versions, hashes and timings replaced
   by placeholders such as `<project>` and `<jdk>`.
 
