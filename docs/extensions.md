@@ -17,7 +17,11 @@ key in `"extensions"` is an error, with its file and line.
 `jpm add github:java-package-manager/jpm-publish` writes the declaration: jpm sees that it is an extension from
 the `"extension"` field in its manifest. `jpm install` resolves each declared extension in a graph of its own,
 so its libraries never move the project's versions, and pins it in `project.lock` under `"extensions"`; CI
-needs no other step to run `jpm publish`. `jpm remove publish` takes it out again.
+needs no other step to run `jpm publish`. `jpm update` moves extensions within their versions like any
+dependency, and `jpm update --latest` past them, rewriting `"extensions"`; both take an extension by its name
+(`jpm update publish`) as well as by its key. `jpm update --extensions` updates only the project's extensions and
+their own packages, never its dependencies, and `jpm update --check` (with `--extensions` too) only reports what
+`jpm update` would do. `jpm remove publish` takes it out again.
 
 Inside the project, a declared extension wins over a global one of the same name. `jpm add -g <dep>` installs an
 extension for every project, as `~/.jpm/bin/jpm-<name>`; `jpm update -g` and `jpm remove -g` manage those.

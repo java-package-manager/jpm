@@ -39,9 +39,9 @@ org.example:money 1.2.0
   core (runtime) > org.example:money 1.2.0
   app (runtime) > workspace:core > org.example:money 1.2.0
 
-$ jpm outdated
-Package            Current  Wanted  Latest  Used by
-org.example:money  1.2.0    1.2.0   2.0.0   core (runtime)
+$ jpm update --check
+  Up to date org.example:money 1.2.0 (core runtime)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest org.example:money` to move to it.
 
 $ jpm build
     Compiled core 1.0.0 (<jdk>, release 21)

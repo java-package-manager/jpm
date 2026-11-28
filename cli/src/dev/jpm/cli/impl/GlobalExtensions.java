@@ -60,7 +60,7 @@ final class GlobalExtensions {
         return Manifest.nameOf(key);
     }
 
-    private static String describe(Graph.Pkg pkg) {
+    static String describe(Graph.Pkg pkg) {
         if (pkg == null) return "?";
         return pkg.version + (pkg.commit != null && !pkg.version.startsWith(pkg.commit.substring(0, 7)) ? " (" + pkg.commit.substring(0, 7) + ")" : "");
     }

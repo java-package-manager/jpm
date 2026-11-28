@@ -16,7 +16,7 @@ public final class Commands {
     static List<Command> all(Path cwd) {
         return List.of(
                 new InitCommand(cwd), new AddCommand(cwd), new RemoveCommand(cwd), new InstallCommand(cwd), new UpdateCommand(cwd),
-                new OutdatedCommand(cwd), new AuditCommand(cwd), new SbomCommand(cwd), new WhyCommand(cwd), new InfoCommand(cwd), new ImportCommand(cwd), new LicenseCommand(cwd),
+                new AuditCommand(cwd), new SbomCommand(cwd), new WhyCommand(cwd), new InfoCommand(cwd), new ImportCommand(cwd), new LicenseCommand(cwd),
                 new BuildCommand(cwd), new StartCommand(cwd, false), new StartCommand(cwd, true), new TestCommand(cwd), new CheckCommand(cwd),
                 new RunCommand(cwd), new CleanCommand(cwd), new PatchCommand(cwd), new JavaCommand(cwd, false),
                 new JavaCommand(cwd, true), new CacheCommand(cwd), new DoctorCommand(cwd), new UpgradeCommand(cwd), new VersionCommand(cwd), new HelpCommand(cwd),

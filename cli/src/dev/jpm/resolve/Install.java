@@ -26,7 +26,15 @@ public final class Install {
     /**
      * How to install: frozen (fail when the lockfile is out of date), update everything, update some packages, quiet.
      */
-    public record Options(boolean frozen, boolean updateAll, Set<String> update, boolean quiet) {
+    public record Options(boolean frozen, boolean updateAll, Set<String> update, boolean quiet,
+                          boolean updateExtensions) {
+        /**
+         * Options that leave the extensions' own packages as locked unless {@code updateAll}.
+         */
+        public Options(boolean frozen, boolean updateAll, Set<String> update, boolean quiet) {
+            this(frozen, updateAll, update, quiet, false);
+        }
+
         /**
          * Use the lockfile when it is up to date, and say nothing when nothing changes.
          */
@@ -42,7 +50,7 @@ public final class Install {
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
-        boolean fresh = lock != null && inputs.equals(lock.inputs) && !o.updateAll() && o.update().isEmpty();
+        boolean fresh = lock != null && inputs.equals(lock.inputs) && !o.updateAll() && o.update().isEmpty() && !o.updateExtensions();
         if (lock != null) prefer(lock.graph, repo);
         Graph graph;
         if (fresh) {
@@ -83,7 +91,8 @@ public final class Install {
             }
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph before = prev == null ? null : prev.extensions.get(d.name());
-                graph.extensions.put(d.name(), new Resolver(Extensions.project(project, d), repo, before, o.update(), o.updateAll()).resolve());
+                graph.extensions.put(d.name(), new Resolver(Extensions.project(project, d), repo, before, o.update(),
+                        o.updateAll() || o.updateExtensions()).resolve());
             }
         }
         fetch(graph, repo);

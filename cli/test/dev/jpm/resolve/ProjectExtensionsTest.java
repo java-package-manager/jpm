@@ -135,6 +135,28 @@ class ProjectExtensionsTest {
     }
 
     @Test
+    void updatingTheExtensionsLeavesTheDependenciesAsLocked(@TempDir Path dir) {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        Path repo = dir.resolve("repo");
+        TestRepo r = new TestRepo(repo);
+        r.artifact("g:lib:1.0").publish();
+        r.artifact("g:jpm-tool:1.0").publish();
+        Path p = dir.resolve("p");
+        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
+                + " \"runtime\": { \"g:lib\": \"[1.0,2.0)\" }, \"extensions\": { \"g:jpm-tool\": \"[1.0,2.0)\" } }");
+        Project project = Project.load(p);
+        MavenRepo mr = new MavenRepo(project.root.repositories);
+        Install.run(project, mr, Install.Options.normal());
+        r.artifact("g:lib:1.1").publish();
+        r.artifact("g:jpm-tool:1.1").publish();
+        MavenRepo fresh = new MavenRepo(project.root.repositories);
+        fresh.setRefreshMetadata(true);
+        Graph g = Install.run(project, fresh, new Install.Options(false, false, Set.of(), true, true));
+        assertEquals("1.1", g.extensions.get("tool").get("g:jpm-tool").version);
+        assertEquals("1.0", g.get("g:lib").version, "the project's own packages stay as locked");
+    }
+
+    @Test
     void refusesSettingsInExtensions(@TempDir Path dir) {
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\",\n  \"extensions\": { \"g:jpm-tool\": \"1.0\",\n"
                 + "    \"tool\": { \"strict\": true } } }");

@@ -1,0 +1,61 @@
+package dev.jpm.cli.impl;
+
+import dev.jpm.Project;
+import dev.jpm.log.Log;
+import dev.jpm.testing.TestRepo;
+import dev.jpm.util.Fs;
+import dev.jpm.util.JpmException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class UpdateCommandTest {
+    @Test
+    void namesAnExtensionByItsCommandItsArtifactOrItsKey(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), """
+                { "name": "app", "version": "1.0.0", "extensions": { "github:me/jpm-hello": "^1.0.0" } }
+                """);
+        Project p = Project.load(dir);
+        assertEquals("github:me/jpm-hello", UpdateCommand.keyOf(p, "hello"));
+        assertEquals("github:me/jpm-hello", UpdateCommand.keyOf(p, "jpm-hello"));
+        assertEquals("github:me/jpm-hello", UpdateCommand.keyOf(p, "github:me/jpm-hello"));
+        assertEquals("github:java-package-manager/jpm-format", UpdateCommand.keyOf(p, "format"), "a known extension by its name");
+        assertEquals("org.slf4j:slf4j-api", UpdateCommand.keyOf(p, "org.slf4j:slf4j-api"));
+        assertThrows(JpmException.class, () -> UpdateCommand.keyOf(p, "nothing"));
+    }
+
+    @Test
+    void checkReportsUpdatesWithinAndPastTheRangesWithoutChangingAnything(@TempDir Path dir) {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        TestRepo repo = new TestRepo(dir.resolve("repo"));
+        repo.publish("g:lib:1.0.0");
+        Path p = dir.resolve("p");
+        String manifest = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + dir.resolve("repo").toUri() + "\"],"
+                + " \"runtime\": { \"g:lib\": \"^1.0.0\" } }";
+        Fs.write(p.resolve("project.jsonc"), manifest);
+        List<String> out = new ArrayList<>();
+        Log.sink((level, message) -> out.add(message));
+        try {
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("--check"))));
+            assertTrue(out.contains("All dependencies and extensions are up to date."), out.toString());
+            repo.publish("g:lib:1.1.0");
+            repo.publish("g:lib:2.0.0");
+            String lock = Fs.read(p.resolve("project.lock"));
+            out.clear();
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("--check"))));
+            assertTrue(out.stream().anyMatch(l -> l.contains("Outdated") && l.contains("g:lib 1.0.0 -> 1.1.0") && l.contains("app runtime")), out.toString());
+            assertTrue(out.stream().anyMatch(l -> l.contains("newer outside ^1.0.0: 2.0.0") && l.contains("jpm update --latest g:lib")), out.toString());
+            assertEquals(lock, Fs.read(p.resolve("project.lock")), "--check changes nothing");
+            assertEquals(manifest, Fs.read(p.resolve("project.jsonc")));
+        } finally {
+            Log.sink(null);
+        }
+    }
+}

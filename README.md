@@ -49,7 +49,7 @@ checksum; commit it. Moving an existing project? `jpm import` reads its Maven or
 |---|---|
 | `jpm add <dep>`, `jpm remove <dep>` | Add a dependency (`--dev`, `--test`), or remove one |
 | `jpm install` | Resolve and write `project.lock`; `--frozen` in CI fails when it is stale |
-| `jpm update`, `jpm outdated` | Move dependencies within their ranges (`--latest` past them); show newer versions |
+| `jpm update` | Move dependencies and extensions within their ranges (`--latest` past them); `--check` shows newer versions |
 | `jpm build` | Build into `dist/` (`--release`, `--bundle`, `--native`) |
 | `jpm start`, `jpm dev` | Run `main`; `dev` reloads code changes into the running app |
 | `jpm test` | Run the tests (`--watch`, a class or `Class#method`, `--tag`) |

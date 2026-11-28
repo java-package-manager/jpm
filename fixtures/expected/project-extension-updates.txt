@@ -1,0 +1,98 @@
+$ jpm install
+   Resolving dependencies
+     Cloning <tmp>/git/me/jpm-hello
+  + org.example:lib 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  extension hello:
+  + github:me/jpm-hello 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm update --check
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
+    Fetching <tmp>/git/me/jpm-hello
+    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
+Run `jpm update` to install the updates.
+
+$ jpm update --extensions --check
+    Fetching <tmp>/git/me/jpm-hello
+    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
+Run `jpm update --extensions` to install the update.
+
+$ jpm update --extensions
+   Resolving dependencies
+    Fetching <tmp>/git/me/jpm-hello
+      Locked 1 package
+  extension hello:
+  ~ github:me/jpm-hello 1.0.0 -> 1.1.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+
+$ jpm hello
+    Building github:me/jpm-hello 1.1.0 (<commit>)
+hello 1.1.0
+
+$ jpm update --check hello
+    Fetching <tmp>/git/me/jpm-hello
+  Up to date github:me/jpm-hello 1.1.0 (<commit>) (extension)
+  newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
+
+$ jpm update --latest jpm-hello
+    Fetching <tmp>/git/me/jpm-hello
+    Updating extension github:me/jpm-hello ^1.0.0 -> ^2.0.0
+   Resolving dependencies
+      Locked 1 package
+  extension hello:
+  ~ github:me/jpm-hello 1.1.0 -> 2.0.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+
+--- project.jsonc
+{
+  "name": "app",
+  "version": "1.0.0",
+  "java": "21",
+  "runtime": {
+    "org.example:lib": "^1.0.0"
+  },
+  "extensions": {
+    "github:me/jpm-hello": "^2.0.0"
+  }
+}
+
+$ jpm hello
+    Building github:me/jpm-hello 2.0.0 (<commit>)
+hello 2.0.0
+
+$ jpm update --check
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
+    Fetching <tmp>/git/me/jpm-hello
+Run `jpm update` to install the update.
+
+$ jpm update --extensions --check
+    Fetching <tmp>/git/me/jpm-hello
+All extensions are up to date.
+
+$ jpm update --extensions --latest
+    Fetching <tmp>/git/me/jpm-hello
+   Resolving dependencies
+      Locked 1 package
+  extension hello:
+      Locked 1 package
+
+--- project.jsonc
+{
+  "name": "app",
+  "version": "1.0.0",
+  "java": "21",
+  "runtime": {
+    "org.example:lib": "^1.0.0"
+  },
+  "extensions": {
+    "github:me/jpm-hello": "^2.0.0"
+  }
+}
+
+$ jpm update --extensions hello
+error: `--extensions` updates every extension of the project; to update some, name them instead: `jpm update hello`.
+[exit 1]
+
