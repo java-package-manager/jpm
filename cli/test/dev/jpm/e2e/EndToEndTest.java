@@ -597,7 +597,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the scripts use sh syntax ($PWD)")
     void workspaceFilters(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);
@@ -786,7 +785,6 @@ class EndToEndTest {
     }
 
     @Test
-    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the generators are sh commands")
     void codeGenerators(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Fs.write(s.project.resolve("project.jsonc"), """

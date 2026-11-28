@@ -1,0 +1,37 @@
+package dev.jpm.build;
+
+import dev.jpm.util.Fs;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
+
+class WindowsShTest {
+    @Test
+    void findsTheShOfGitForWindows(@TempDir Path dir) {
+        Path git = dir.resolve("Git");
+        Fs.write(git.resolve("bin/sh.exe"), "");
+        Fs.write(git.resolve("cmd/git.exe"), "");
+        Fs.write(git.resolve("mingw64/bin/git.exe"), "");
+        assertEquals(git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("cmd/git.exe")), "git on PATH from Git/cmd");
+        assertEquals(git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("mingw64/bin/git.exe")));
+    }
+
+    @Test
+    void takesUsrBinWhenThereIsNoBin(@TempDir Path dir) {
+        Path git = dir.resolve("PortableGit");
+        Fs.write(git.resolve("usr/bin/sh.exe"), "");
+        Fs.write(git.resolve("cmd/git.exe"), "");
+        assertEquals(git.resolve("usr/bin/sh.exe"), Scripts.shNextToGit(git.resolve("cmd/git.exe")));
+    }
+
+    @Test
+    void aGitWithoutShGivesNone(@TempDir Path dir) {
+        Fs.write(dir.resolve("a/b/c/d/git.exe"), "");
+        Fs.write(dir.resolve("bin/sh.exe"), "");
+        assertNull(Scripts.shNextToGit(dir.resolve("a/b/c/d/git.exe")), "only the three folders above git are Git's");
+    }
+}
