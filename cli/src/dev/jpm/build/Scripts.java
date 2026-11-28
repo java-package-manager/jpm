@@ -95,8 +95,8 @@ public final class Scripts {
         env.putAll(extra);
         List<String> cmd = new ArrayList<>();
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
-        Path file = m.dir.resolve(value);
-        boolean javaScript = value.endsWith(".java") && Files.exists(file);
+        Path file = scriptFile(m.dir, value);
+        boolean javaScript = file != null && value.endsWith(".java") && Files.exists(file);
         if (!javaScript && !m.manifest.scriptDependencies.getOrDefault(name, Map.of()).isEmpty()) {
             env.put("JPM_SCRIPT_CLASSPATH", Compiler.join(scriptClasspath(b, m, name)));
         }
@@ -112,7 +112,7 @@ public final class Scripts {
                 cmd.add(all);
             }
             cmd.add(file.toString());
-        } else if (value.endsWith(".sh") && Files.exists(file)) {
+        } else if (file != null && value.endsWith(".sh") && Files.exists(file)) {
             Path sh = win ? windowsSh() : null;
             cmd.add(sh == null ? "sh" : sh.toString());
             cmd.add(file.toString());
@@ -131,6 +131,18 @@ public final class Scripts {
         return Exec.inherit(m.dir, cmd, env);
     }
 
+    /**
+     * The file a script names, or null when its {@code "run"} is a command that no path can be (on Windows, one with
+     * {@code "} or {@code |}, for example).
+     */
+    static Path scriptFile(Path dir, String value) {
+        try {
+            return dir.resolve(value);
+        } catch (java.nio.file.InvalidPathException e) {
+            return null;
+        }
+    }
+
     private static Path windowsSh;
     private static boolean windowsShSearched;
 
@@ -138,7 +150,7 @@ public final class Scripts {
      * The sh that runs scripts on Windows: one on PATH, else the one that comes with Git for Windows; null when there
      * is none, and scripts run in cmd.
      */
-    static synchronized Path windowsSh() {
+    public static synchronized Path windowsSh() {
         if (!windowsShSearched) {
             windowsShSearched = true;
             windowsSh = findWindowsSh();

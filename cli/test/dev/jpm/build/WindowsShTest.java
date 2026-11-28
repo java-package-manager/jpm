@@ -34,4 +34,10 @@ class WindowsShTest {
         Fs.write(dir.resolve("bin/sh.exe"), "");
         assertNull(Scripts.shNextToGit(dir.resolve("a/b/c/d/git.exe")), "only the three folders above git are Git's");
     }
+
+    @Test
+    void aCommandThatIsNoPathIsNoScriptFile(@TempDir Path dir) {
+        assertEquals(dir.resolve("gen.sh"), Scripts.scriptFile(dir, "gen.sh"));
+        assertNull(Scripts.scriptFile(dir, "printf 'a\u0000b'"), "on Windows also a command with \" or |");
+    }
 }
