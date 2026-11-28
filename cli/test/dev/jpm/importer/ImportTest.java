@@ -258,8 +258,8 @@ class ImportTest {
                 }
                 """);
         Imported imp = GradleScripts.runStatic(dir);
-        Map<String, Object> format = format(imp.manifests.get(""));
-        assertEquals(Map.of("style", "palantir@2.50.0", "licenseHeader", Map.of("file", "config/HEADER")), format.get("formatter"));
+        Map<String, Object> format = imp.files.get("jpm-format.jsonc");
+        assertEquals(Map.of("style", "palantir@2.50.0", "licenseHeader", Map.of("file", "config/HEADER")), format.get("java"));
         assertEquals(Map.of("groups", List.of("java.*", "javax.*", "*", "static *")), format.get("imports"));
         assertEquals(List.of(
                 Map.of("include", List.of("**/*.gradle.kts"), "steps", List.of("ktlint@1.5.0")),
@@ -285,8 +285,9 @@ class ImportTest {
                 """);
         Imported imp = GradleScripts.runStatic(dir);
         assertNull(imp.manifests.get("").get("extensions"));
-        Map<String, Object> format = format(imp.manifests.get("core"));
-        assertEquals(Map.of("style", "google-java-format@1.25.2", "licenseHeader", "/* (C) $YEAR Acme */"), format.get("formatter"));
+        assertNull(imp.files.get("jpm-format.jsonc"));
+        Map<String, Object> format = imp.files.get("core/jpm-format.jsonc");
+        assertEquals(Map.of("style", "google-java-format@1.25.2", "licenseHeader", "/* (C) $YEAR Acme */"), format.get("java"));
         assertEquals(Map.of("removeUnused", false, "sort", false), format.get("imports"));
         assertNull(format.get("files"));
         assertTrue(imp.warnings.stream().anyMatch(w -> w.contains("AOSP")), imp.warnings.toString());
@@ -312,18 +313,14 @@ class ImportTest {
                 </plugin></plugins></build>
                 """);
         Imported imp = MavenImport.run(dir, new MavenRepo(List.of()));
-        Map<String, Object> format = format(imp.manifests.get(""));
+        Map<String, Object> format = imp.files.get("jpm-format.jsonc");
         assertEquals(Map.of("style", "eclipse@4.33", "eclipseConfig", "eclipse-formatter.xml", "licenseHeader", "/* Acme */"),
-                format.get("formatter"));
+                format.get("java"));
         assertEquals(Map.of("groups", List.of(List.of("java.*", "javax.*"), "com.acme.*", "*", "static *")), format.get("imports"));
         assertEquals(List.of(
                 Map.of("include", List.of("src/**/*.json"), "steps", List.of(Map.of("step", "jsonSimple", "indent", 2L))),
                 Map.of("include", List.of("**/*.md"), "steps", List.of("trimTrailingWhitespace", "endWithNewline"))), format.get("files"));
         Manifest.parse(Path.of("project.jsonc"), imp.render(""));
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<String, Object> format(Map<String, Object> manifest) {
-        return (Map<String, Object>) ((Map<String, Object>) manifest.get("extensions")).get("format");
+        assertNull(imp.manifests.get("").get("extensions"));
     }
 }

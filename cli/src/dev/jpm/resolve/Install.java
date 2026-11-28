@@ -39,7 +39,6 @@ public final class Install {
      * Brings {@code project.lock} up to date (resolving when it is not) and downloads every package; returns the graph.
      */
     public static Graph run(Project project, MavenRepo repo, Options o) {
-        warnUndeclared(project);
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
@@ -112,41 +111,6 @@ public final class Install {
             }
         }
         return graph;
-    }
-
-    private static final Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /**
-     * Warns, once per process, about settings for extensions that the root manifest does not declare. An extension's own
-     * repository may configure the extension it is, without declaring itself.
-     */
-    static void warnUndeclared(Project project) {
-        Set<String> declared = new java.util.HashSet<>();
-        for (Manifest.ExtensionDecl d : project.root.declaredExtensions) declared.add(d.name());
-        if (project.root.isExtension) declared.add(project.root.name.replaceFirst("^jpm-", ""));
-        for (Project.Module m : project.modules) {
-            for (String name : m.manifest.extensions.keySet()) {
-                if (name.contains(":") || declared.contains(name) || !WARNED.add(project.dir + " " + name)) continue;
-                String key = globalKey(name);
-                if (key == null && KnownExtensions.named(name).isPresent()) key = name;
-                Path rel = project.dir.relativize(m.manifest.file);
-                Log.warn(rel + " has settings for the extension \"" + name + "\", but "
-                        + (m.manifest.file.equals(project.root.file) ? "does not declare it" : project.dir.relativize(project.root.file) + " does not declare it")
-                        + "; declare it with `jpm add "
-                        + (key == null ? "<its dependency, such as github:<owner>/jpm-" + name + ">" : key) + "`");
-            }
-        }
-    }
-
-    private static String globalKey(String name) {
-        Path file = dev.jpm.util.Fs.home().resolve("global").resolve(name).resolve(Manifest.FILE);
-        if (!java.nio.file.Files.isRegularFile(file)) return null;
-        try {
-            Manifest m = Manifest.load(file.getParent());
-            return m.dependencies.size() == 1 ? m.dependencies.get(0).key().toString() : null;
-        } catch (JpmException e) {
-            return null;
-        }
     }
 
     /**

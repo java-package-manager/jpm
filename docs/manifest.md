@@ -273,7 +273,7 @@ Type: a list of strings. Workspace modules inherit it from the root.
 
 ### `filter`
 
-Resources (globs relative to the resource folder, e.g. "*.properties") copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${extensions.publish.repo}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values.
+Resources (globs relative to the resource folder, e.g. "*.properties") copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${workspace.0}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values.
 
 Type: a list of strings.
 
@@ -297,17 +297,9 @@ Type: one of `"jar"`, `"bundle"`.
 
 ### `extensions`
 
-The extensions this project uses and their settings. A dependency key (with a colon) declares an extension with its version, in the workspace root only; jpm pins it in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. A plain name holds that extension's settings, which jpm passes through untouched.
+The extensions this project uses, by dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. An extension reads its settings from its own files, never from project.jsonc.
 
 Type: an object.
-
-- `publish` (an object): Settings for `jpm publish` (the jpm-publish extension). A module's settings override the workspace root's key by key.
-  - `repositories` (an object): Repositories by name; `jpm publish <name>` publishes to one. Credentials come from JPM_PUBLISH_<NAME>_USERNAME and _PASSWORD.
-  - `developers` (a list of objects): Required by Maven Central.
-  - `scm` (a string): The source repository's URL. Defaults to "url" on GitHub, GitLab and Codeberg.
-  - `javadoc` (`true` or `false`): Publish a javadoc jar to repositories other than Maven Central too.
-  - `sign` (`true` or `false`): Sign with gpg. Defaults to true for Maven Central only.
-  - `skip` (`true` or `false`): Do not publish this module.
 
 ### `extension`
 

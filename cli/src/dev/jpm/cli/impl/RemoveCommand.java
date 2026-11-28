@@ -3,6 +3,7 @@ package dev.jpm.cli.impl;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
@@ -60,6 +61,10 @@ final class RemoveCommand extends Command {
             }
             rootSrc = JsoncEdit.remove(rootSrc, List.of("extensions"), ext.key().toString());
             Log.step("Removing", "extension " + ext.key());
+        }
+        Jsonc.Node left = Jsonc.parseNode(rootSrc).get("extensions");
+        if (left != null && left.isObject() && left.members.isEmpty() && rootSrc.substring(left.start + 1, left.end - 1).isBlank()) {
+            rootSrc = JsoncEdit.remove(rootSrc, List.of(), "extensions");
         }
         if (deps.isEmpty()) {
             Fs.write(p.root.file, rootSrc);

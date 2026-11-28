@@ -26,10 +26,9 @@ import java.util.Map;
  * @param packages     the packages on its classpaths, with the narrowest scope each is needed in
  * @param defines      its resolved defines
  * @param scripts      its scripts
- * @param extensions   its settings for extensions, as written
  * @param modulePath   for a named module, its module path and class path; otherwise null
  */
 public record Module(String name, String group, String version, String description, String license, String url, Path dir,
                      String relativeDir, String visibility, String packaging, String layout, Map<String, String> main, Folders folders,
                      Path jar, Jdk jdk, List<Dependency> dependencies, List<Package> packages, List<Define> defines, List<Script> scripts,
-                     Map<String, Object> extensions, ModuleSplit modulePath) {}
+                     ModuleSplit modulePath) {}

@@ -50,6 +50,9 @@ final class ImportCommand extends Command {
                 Path f = dir.resolve(rel).resolve(Manifest.FILE);
                 if (Files.exists(f)) throw new JpmException(dir.relativize(f) + " already exists; use --force to overwrite it");
             }
+            for (String rel : imp.files.keySet()) {
+                if (Files.exists(dir.resolve(rel))) throw new JpmException(rel + " already exists; use --force to overwrite it");
+            }
         }
         for (String rel : imp.manifests.keySet()) {
             String text = imp.render(rel);
@@ -60,6 +63,16 @@ final class ImportCommand extends Command {
             } else {
                 Fs.write(f, text);
                 Log.step("Imported", (rel.isEmpty() ? "" : rel + "/") + Manifest.FILE + " from " + imp.tool);
+            }
+        }
+        for (String rel : imp.files.keySet()) {
+            String text = imp.renderFile(rel);
+            if (dryRun) {
+                Log.out(Log.bold("// " + rel));
+                Log.out(text);
+            } else {
+                Fs.write(dir.resolve(rel), text);
+                Log.step("Imported", rel + " from " + imp.tool);
             }
         }
         for (String w : imp.warnings) Log.warn(w);

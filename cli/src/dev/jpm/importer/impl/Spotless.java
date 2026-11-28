@@ -15,6 +15,8 @@ import static dev.jpm.importer.impl.MavenImport.childOf;
 import static dev.jpm.importer.impl.MavenImport.elements;
 
 final class Spotless {
+    static final String FILE = "jpm-format.jsonc";
+
     private Spotless() {
     }
 
@@ -77,8 +79,7 @@ final class Spotless {
         Map<String, Object> root = byDir.get("");
         for (Map.Entry<String, Map<String, Object>> e : byDir.entrySet()) {
             Map<String, Object> cfg = e.getValue();
-            Map<String, Object> man = imp.manifests.get(e.getKey());
-            if (cfg == null || man == null) continue;
+            if (cfg == null || !imp.manifests.containsKey(e.getKey())) continue;
             if (!e.getKey().isEmpty()) {
                 if (cfg.equals(root)) continue;
                 if (cfg.remove("files") != null) {
@@ -86,12 +87,11 @@ final class Spotless {
                 }
                 if (cfg.isEmpty()) continue;
             }
-            @SuppressWarnings("unchecked") Map<String, Object> ext = (Map<String, Object>) man.computeIfAbsent("extensions", k -> new LinkedHashMap<>());
-            ext.put("format", cfg);
+            imp.files.put(e.getKey().isEmpty() ? FILE : e.getKey() + "/" + FILE, cfg);
             placed = true;
         }
         if (placed) {
-            imp.warn(null, "the Spotless settings are in \"extensions\": { \"format\": ... } for jpm-format; add it with `jpm add format`,"
+            imp.warn(null, "the Spotless settings are in " + FILE + " for jpm-format; add it with `jpm add format`,"
                     + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck");
         }
     }
@@ -222,7 +222,7 @@ final class Spotless {
         if (!styled) formatter.put("enabled", false);
         if (!removeUnused) imports.put("removeUnused", false);
         if (!sorted) imports.put("sort", false);
-        if (!formatter.isEmpty()) out.put("formatter", formatter);
+        if (!formatter.isEmpty()) out.put("java", formatter);
         if (!imports.isEmpty()) out.put("imports", imports);
     }
 

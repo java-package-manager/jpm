@@ -27,13 +27,13 @@ listed as a warning: plugins that generate code, custom source directories. Kotl
 with the version of the standard library the Kotlin plugin added.
 
 **Spotless** (`spotless-maven-plugin`, Gradle's `spotless { }`) becomes
-[jpm-format](https://github.com/java-package-manager/jpm-format)'s settings under `"extensions": { "format": … }`:
-the Java formatter (`palantirJavaFormat`, `googleJavaFormat` and `eclipse` with their versions and the Eclipse
+[jpm-format](https://github.com/java-package-manager/jpm-format)'s settings in `jpm-format.jsonc`, next to the
+`project.jsonc` of the build or module that has them: the Java formatter, as `"java"` (`palantirJavaFormat`, `googleJavaFormat` and `eclipse` with their versions and the Eclipse
 profile), `removeUnusedImports`, `importOrder` as import groups and the license header; the steps for other
 files (`kotlin`, `kotlinGradle`, `scala`, `json`, `yaml`, `sql`, `groovy` and `format` blocks, such as ktfmt,
 ktlint, scalafmt, trailing whitespace and indentation) become `"files"`. Without a Java formatter step, the
 formatter is turned off, as Spotless did not format; steps with no jpm-format equivalent are listed as
-warnings. `jpm add format` then installs jpm-format: `jpm format` is `spotlessApply`, `jpm format --check`
+warnings. `jpm import` does not overwrite an existing `jpm-format.jsonc` without `--force`. `jpm add format` then installs jpm-format: `jpm format` is `spotlessApply`, `jpm format --check`
 `spotlessCheck`.
 
 **Git dependencies without a `project.jsonc`** are imported the same way when they have a `pom.xml` or

@@ -36,7 +36,7 @@ public final class Results {
      */
     public static Project project(Map<String, Object> m) {
         return new Project(path(m, "dir"), str(m, "name"), str(m, "version"), bool(m, "workspace"), strings(m, "repositories"),
-                map(m, "extensions"), list(m, "scripts", Results::script), list(m, "modules", Results::module), bool(m, "lockfileChanged"));
+                list(m, "scripts", Results::script), list(m, "modules", Results::module), bool(m, "lockfileChanged"));
     }
 
     static Module module(Map<String, Object> m) {
@@ -49,7 +49,7 @@ public final class Results {
         return new Module(str(m, "name"), str(m, "group"), str(m, "version"), str(m, "description"), str(m, "license"), str(m, "url"),
                 path(m, "dir"), str(m, "relativeDir"), str(m, "visibility"), str(m, "package"), str(m, "layout"), main, folders,
                 path(m, "jar"), jdk, list(m, "dependencies", Results::dependency), list(m, "packages", Results::pkg),
-                list(m, "defines", Results::define), list(m, "scripts", Results::script), map(m, "extensions"), split(m.get("modulePath")));
+                list(m, "defines", Results::define), list(m, "scripts", Results::script), split(m.get("modulePath")));
     }
 
     static Dependency dependency(Map<String, Object> m) {

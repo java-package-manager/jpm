@@ -156,7 +156,7 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | `version` | string? | `version` |
 | `workspace` | boolean | `workspace` |
 | `repositories` | [string] | `repositories` |
-| `extensions` | object | `extensions` (the root's settings, by extension name, untouched) |
+| `extensions` | object | always `{}`: extensions read their settings from their own files; removed in protocol 2 |
 | `scripts` | [Script] | `scripts` (the root's) |
 | `modules` | [Module] | `modules` |
 | `lockfileChanged` | boolean | new |
@@ -179,7 +179,7 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | `packages` | [Package] | `ideDependencies` (resolved, with the narrowest scope each is needed in) |
 | `defines` | [Define] | `defines` |
 | `scripts` | [Script] | `scripts` |
-| `extensions` | object | `extensions` (the module's settings, merged over the root's by jpm-publish, not by jpm) |
+| `extensions` | object | always `{}`, as on Project; removed in protocol 2 |
 | `modulePath?` | ModuleSplit | `compileModule` (a named module's split of the compile classpath and its javac options) |
 
 ### Folders

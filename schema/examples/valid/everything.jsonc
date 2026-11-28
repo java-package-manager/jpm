@@ -46,16 +46,6 @@
   "layout": "maven",
   "package": "bundle",
   "extensions": {
-    "publish": {
-      "repositories": {
-        "releases": { "url": "https://repo.example.com/releases", "snapshots": "https://repo.example.com/snapshots" },
-        "central": { "type": "central", "publishingType": "user_managed" }
-      },
-      "developers": [{ "id": "me", "name": "My Name", "email": "me@example.com" }],
-      "scm": "https://github.com/me/my-app",
-      "javadoc": true,
-      "sign": false
-    },
-    "other-extension": { "anything": [1, 2, 3] }
+    "github:java-package-manager/jpm-publish": "^0.4"
   }
 }

@@ -264,10 +264,6 @@ public final class Manifest {
     public final String license;
     public final String url;
     /**
-     * Settings for extensions, by extension name (e.g. "publish"); jpm passes them through untouched.
-     */
-    public final Map<String, Object> extensions;
-    /**
      * The extensions this project uses, declared in {@code "extensions"} by dependency key; only in a root manifest.
      */
     public final List<ExtensionDecl> declaredExtensions;
@@ -500,16 +496,14 @@ public final class Manifest {
         this.license = inherit(reader.str("license", false), parent == null ? null : parent.license);
         this.url = inherit(reader.str("url", false), parent == null ? null : parent.url);
         Jsonc.Node ext = root.get("extensions");
-        if (ext != null && !ext.isObject()) throw err(ext, "extensions must be an object of extension name to its settings");
-        @SuppressWarnings("unchecked") Map<String, Object> extMap = ext == null ? Map.of() : (Map<String, Object>) ext.value;
-        this.extensions = extMap;
+        if (ext != null && !ext.isObject()) throw err(ext, "extensions must be an object of extension dependency keys to their versions");
         List<ExtensionDecl> decls = new ArrayList<>();
         if (ext != null) {
             for (Jsonc.Member e : ext.members.values()) {
                 if (!e.key.contains(":")) {
-                    if (!e.value.isObject()) throw err(e.value, "extensions." + e.key + " must be an object of settings; declare an extension by"
-                            + " its dependency key instead (\"github:me/jpm-" + e.key + "\": \"^1.0\")");
-                    continue;
+                    throw JpmException.at(file, line(e.keyStart), "\"" + e.key + "\" in extensions is not an extension:"
+                            + " \"extensions\" holds only extension dependency keys and their versions, such as"
+                            + " \"github:me/jpm-foo\": \"^1.0\"; an extension reads its settings from its own files");
                 }
                 if (parent != null) throw JpmException.at(file, line(e.keyStart), "declare extensions in the workspace root's " + FILE + ", not in a module's");
                 DepKey key;

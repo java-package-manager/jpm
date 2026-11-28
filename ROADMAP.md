@@ -19,15 +19,6 @@ their own (*Other projects*).
       jpm installs that version into a global version cache under `~/.jpm` and runs it for the project,
       as `"java"` does for the JDK, and `setup-jpm` in CI selects the pinned version.
 
-## Extension settings
-
-- [ ] Remove extension settings from `project.jsonc`: `"extensions"` holds only extension coordinates
-      (`"github:java-package-manager/jpm-publish": "^0.2"`), and every extension reads its settings from its
-      own files. jpm-format already does; jpm-publish still reads `"extensions": { "publish": { ... } }` and
-      moves to a file of its own. Any key in `"extensions"` that is not a coordinate is an error, with no
-      warning first and no backwards compatibility: the schema drops `publish` and the plain-name settings,
-      and `docs/extensions.md` loses them.
-
 ## Windows
 
 The end-to-end sessions run on Windows in CI, on the JVM and on the native binary (paths normalized to `/`).

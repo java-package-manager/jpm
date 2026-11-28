@@ -44,7 +44,7 @@ final class ProjectModel {
         if (version != null) out.put("version", version);
         out.put("workspace", project.root.isWorkspaceRoot());
         out.put("repositories", project.root.repositories);
-        out.put("extensions", project.root.extensions);
+        out.put("extensions", Map.of());
         out.put("scripts", scripts(project.root));
         List<Object> modules = new ArrayList<>();
         for (Project.Module m : project.buildOrder()) modules.add(module(m, sources));
@@ -100,7 +100,7 @@ final class ProjectModel {
         out.put("packages", packages(b, m, sources));
         out.put("defines", defines(b, m));
         out.put("scripts", scripts(mf));
-        out.put("extensions", mf.extensions);
+        out.put("extensions", Map.of());
         if (found != null && Modules.moduleInfo(m.srcDirs()) != null) {
             Map<String, Object> split = moduleSplit(m, found, b.classpath(m, Builder.Cp.COMPILE));
             if (split != null) out.put("modulePath", split);

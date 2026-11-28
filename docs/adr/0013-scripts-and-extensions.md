@@ -13,3 +13,8 @@ Status: accepted
 - Scripts, hooks and extensions get `JPM_EXE`, so they call back into the jpm that runs them, and
   `JPM_COLOR` and `JPM_VERBOSE`, so that jpm prints the same way.
 - `jpm start --trace` merges into an earlier native-image trace, or writes a fresh one the first time.
+- `"extensions"` declares extensions and nothing else: each key is a dependency key with its version. An
+  extension reads its settings from its own files (`jpm-<name>.jsonc`), so jpm's manifest and schema never
+  describe another program's settings. Any other key is an error, with no warning first, as jpm is
+  prerelease (`Manifest`). The protocol still sends an empty `extensions` object on Project and Module
+  until its next major, since the protocol is the one thing that stays compatible (docs/protocol.md).

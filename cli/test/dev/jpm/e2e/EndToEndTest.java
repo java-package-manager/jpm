@@ -132,7 +132,7 @@ class EndToEndTest {
                 + "<version>2.17.2</version></dependency></dependencies></dependencyManagement>").publish();
         s.repo.publish("org.junit.jupiter:junit-jupiter:5.11.4");
         s.jpm("import", "--static");
-        s.show("project.jsonc").show("core/project.jsonc").show("app/project.jsonc");
+        s.show("project.jsonc").show("jpm-format.jsonc").show("core/project.jsonc").show("app/project.jsonc");
         s.verify("import-gradle-static");
     }
 
@@ -276,7 +276,7 @@ class EndToEndTest {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");
         String main = "package hello; public class Main { public static void main(String[] a) {"
-                + " System.out.println(\"hello %s from VERSION, settings: \" + String.valueOf(System.getenv(\"JPM_CONFIG\")).contains(\"\\\"loud\\\"\")); } }";
+                + " System.out.println(\"hello %s from VERSION, manifest: \" + String.valueOf(System.getenv(\"JPM_CONFIG\")).contains(\"\\\"app\\\"\")); } }";
         Fs.write(ext.resolve("src/hello/Main.java"), main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.0.0"));
         Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"main\": \"hello.Main\", \"extension\": {} }");
         git(ext, "init", "-q", "-b", "main");
@@ -288,8 +288,7 @@ class EndToEndTest {
         git(ext, "commit", "-qam", "1.1.0");
         git(ext, "tag", "1.1.0");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
-        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
-                + "  \"extensions\": { \"hello\": { \"loud\": true } }\n}\n");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
         s.jpm("publish");
         s.jpm("install");
         s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
@@ -303,6 +302,9 @@ class EndToEndTest {
         s.jpm("hello", "again");
         s.jpm("remove", "hello");
         s.show("project.jsonc");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
+                + "  \"extensions\": { \"hello\": { \"loud\": true } }\n}\n");
+        s.jpm("install");
         s.verify("project-extensions");
     }
 
