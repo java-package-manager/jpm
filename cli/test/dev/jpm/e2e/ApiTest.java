@@ -49,8 +49,11 @@ class ApiTest {
     }
 
     @AfterEach
-    void stop() {
-        if (process != null) process.destroyForcibly();
+    void stop() throws InterruptedException {
+        if (process == null) return;
+        process.descendants().forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
+        process.waitFor(30, TimeUnit.SECONDS);
     }
 
     private Map<String, Object> call(String method, Map<String, Object> params) throws IOException {
