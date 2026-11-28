@@ -24,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code fixtures/expected/}. These tests are the safety net for the restructure: a change to an expected
  * transcript is a change in behavior.
  */
+@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT)
 class EndToEndTest {
     private static final String MONEY_V1 = """
             package org.example.money;
