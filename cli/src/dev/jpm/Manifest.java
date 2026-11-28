@@ -715,8 +715,7 @@ public final class Manifest {
         if (n == null) return null;
         if (parent != null) throw err(n, "pin jpm's version in the workspace root's " + FILE + ", not in a module's");
         if (!(n.value instanceof String v) || !v.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?")) {
-            throw err(n, "jpm must be one released version, such as \"" + (pinnable(dev.jpm.BuildConfig.VERSION) ? dev.jpm.BuildConfig.VERSION : FIRST_PINNABLE)
-                    + "\": a range would let two machines run different jpm versions");
+            throw err(n, "jpm must be one released version, such as \"" + FIRST_PINNABLE + "\": a range would let two machines run different jpm versions");
         }
         if (!pinnable(v)) {
             throw err(n, "jpm " + v + " cannot be pinned: only jpm " + FIRST_PINNABLE + " and later know the \"jpm\" field");

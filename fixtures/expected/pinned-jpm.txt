@@ -20,12 +20,12 @@ error: The jpm 9.9.10 download does not match its SHA256SUMS; nothing was instal
 [exit 1]
 
 $ jpm build
-error: This project pins jpm 0.18.0 ("jpm" in project.jsonc), but only jpm 0.20.0 and later can be pinned: earlier versions do not know the "jpm" field
-  hint: pin 0.20.0 or later, or set JPM_NO_PIN=1 to use jpm <jpm-version>
+error: This project pins jpm 0.18.0 ("jpm" in project.jsonc), but only jpm <first-pinnable> and later can be pinned: earlier versions do not know the "jpm" field
+  hint: pin <first-pinnable> or later, or set JPM_NO_PIN=1 to use jpm <jpm-version>
 [exit 1]
 
 $ jpm install
-error: jpm must be one released version, such as "0.20.0": a range would let two machines run different jpm versions
+error: jpm must be one released version, such as "<first-pinnable>": a range would let two machines run different jpm versions
   --> <project>/project.jsonc:1
 [exit 1]
 

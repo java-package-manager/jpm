@@ -275,6 +275,9 @@ final class Session {
         }
         if (java.io.File.separatorChar == '\\') s = windows(s).replaceAll("(?m)^stty: .*\n", "");
         s = JDK_ID.matcher(s).replaceAll("<jdk>");
+        s = s.replace("jpm " + dev.jpm.Manifest.FIRST_PINNABLE + " and later", "jpm <first-pinnable> and later")
+                .replace("pin " + dev.jpm.Manifest.FIRST_PINNABLE + " or later", "pin <first-pinnable> or later")
+                .replace("such as \"" + dev.jpm.Manifest.FIRST_PINNABLE + "\"", "such as \"<first-pinnable>\"");
         s = s.replace(dev.jpm.BuildConfig.VERSION, "<jpm-version>");
         s = COMMIT.matcher(s).replaceAll("<commit>");
         s = MILLIS.matcher(s).replaceAll("after <n> ms");
