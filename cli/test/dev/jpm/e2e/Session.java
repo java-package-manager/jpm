@@ -197,6 +197,28 @@ final class Session {
                 + " (JPM_UPDATE_EXPECTED=1 writes it, if the change is intended)");
     }
 
+    /**
+     * Stops a process and every process it started, and waits until each has exited: Windows does not delete a
+     * folder a running process is in, so a test's temp folder can only go once they all have.
+     */
+    static void stop(Process p) {
+        List<ProcessHandle> tree = new ArrayList<>(p.descendants().toList());
+        tree.add(p.toHandle());
+        for (ProcessHandle h : tree) h.destroy();
+        await(tree, 10);
+        for (ProcessHandle h : tree) if (h.isAlive()) h.destroyForcibly();
+        await(tree, 30);
+    }
+
+    private static void await(List<ProcessHandle> tree, int seconds) {
+        for (ProcessHandle h : tree) {
+            try {
+                h.onExit().get(seconds, java.util.concurrent.TimeUnit.SECONDS);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
     Map<String, String> env() {
         Map<String, String> env = new LinkedHashMap<>();
         env.put("JPM_HOME", home.toString());

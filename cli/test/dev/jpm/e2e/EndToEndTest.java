@@ -676,12 +676,7 @@ class EndToEndTest {
             Fs.write(test, cartTest("EUR 3.50"));
             waitFor(out, "tests passed; watching for changes", 2);
         } finally {
-            p.destroy();
-            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                p.descendants().forEach(ProcessHandle::destroyForcibly);
-                p.destroyForcibly();
-                p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            }
+            Session.stop(p);
             reader.join(10_000);
         }
     }
@@ -719,13 +714,7 @@ class EndToEndTest {
             waitFor(out, "tick v3", 1);
             org.junit.jupiter.api.Assertions.assertTrue(out.toString().contains("Restarting the change cannot be reloaded"), out.toString());
         } finally {
-            ProcessHandle.of(p.pid()).ifPresent(h -> h.descendants().forEach(ProcessHandle::destroy));
-            p.destroy();
-            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) {
-                p.descendants().forEach(ProcessHandle::destroyForcibly);
-                p.destroyForcibly();
-                p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS);
-            }
+            Session.stop(p);
             reader.join(10_000);
         }
     }
