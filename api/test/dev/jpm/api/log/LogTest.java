@@ -92,4 +92,20 @@ class LogTest {
         assertTrue(t.contains("Caused by: java.lang.IllegalStateException: inner\n"), t);
         assertTrue(t.contains("stackTracesWithoutPrintStackTrace"), "frames name the methods");
     }
+
+    @Test
+    void annotationFilesAreRelativeToTheWorkspaceThroughSymlinks(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path real = java.nio.file.Files.createDirectories(dir.resolve("real/ws"));
+        java.nio.file.Files.writeString(real.resolve("project.jsonc"), "{}");
+        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString()));
+        Path link;
+        try {
+            link = java.nio.file.Files.createSymbolicLink(dir.resolve("link"), real);
+        } catch (java.io.IOException | UnsupportedOperationException e) {
+            return;
+        }
+        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, link.toString()),
+                "as on macOS, where /var is /private/var");
+        assertEquals("::error file=a/b.java,title=jpm::m", Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()), "a file that does not exist");
+    }
 }

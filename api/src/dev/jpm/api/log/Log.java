@@ -385,21 +385,34 @@ public final class Log {
      * @return the command, such as {@code ::error file=project.jsonc,line=3,title=jpm::message}
      */
     public static String annotation(String kind, String msg, Path file, int line) {
+        return annotation(kind, msg, file, line, WORKSPACE);
+    }
+
+    static String annotation(String kind, String msg, Path file, int line, String workspace) {
         StringBuilder sb = new StringBuilder("::").append(kind).append(' ');
         if (file != null) {
-            sb.append("file=").append(property(relativeToWorkspace(file))).append(',');
+            sb.append("file=").append(property(relativeToWorkspace(file, workspace))).append(',');
             if (line > 0) sb.append("line=").append(line).append(',');
         }
         return sb.append("title=jpm::").append(data(msg)).toString();
     }
 
-    private static String relativeToWorkspace(Path file) {
-        if (WORKSPACE != null && !WORKSPACE.isEmpty() && file.isAbsolute()) {
-            Path ws = Path.of(WORKSPACE).toAbsolutePath().normalize();
-            Path f = file.normalize();
+    private static String relativeToWorkspace(Path file, String workspace) {
+        if (workspace != null && !workspace.isEmpty() && file.isAbsolute()) {
+            Path ws = real(Path.of(workspace).toAbsolutePath().normalize());
+            Path f = real(file.normalize());
             if (f.startsWith(ws)) return ws.relativize(f).toString().replace('\\', '/');
         }
         return file.toString().replace('\\', '/');
+    }
+
+    private static Path real(Path p) {
+        try {
+            return p.toRealPath();
+        } catch (java.io.IOException | RuntimeException e) {
+            Path parent = p.getParent();
+            return parent == null ? p : real(parent).resolve(p.getFileName());
+        }
     }
 
     private static String data(String s) {
