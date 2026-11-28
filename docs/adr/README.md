@@ -25,5 +25,6 @@ API types.
 | [0017](0017-checksums.md) | Checksums |
 | [0018](0018-minimum-release-age.md) | Minimum release age |
 | [0019](0019-signatures.md) | Signatures |
+| [0020](0020-pinned-jpm-version.md) | A pinned jpm version per project |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

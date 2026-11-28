@@ -36,6 +36,20 @@ prerelease moves to the release once it is out. `jpm upgrade <version>` installs
 `jpm version` says when a newer release is out, and on a prerelease also when a newer prerelease is (on
 stderr, after the version, so scripts reading the version are unaffected).
 
+## One jpm version per project
+
+`"jpm": "0.20.0"` in the workspace root's `project.jsonc` makes everyone run the project with that jpm, as
+`project.lock` makes everyone build with the same dependencies. Whichever jpm you run installs that release
+once into `~/.jpm/versions/0.20.0/` (from the same place as `jpm upgrade`, checksum-verified) and runs the
+command with it, in any folder of the workspace. It is one released version, never a range, and 0.20.0 or
+later: earlier versions do not know the field. Moving the project to another jpm is an edit of that line.
+
+Some commands stay with the jpm you installed, because they are about it and not about the project:
+`jpm upgrade`, `jpm jvm`, `jpm --version` and every command with `-g`. `JPM_NO_PIN=1` runs any command
+with the installed jpm instead. In GitHub Actions,
+[setup-jpm](https://github.com/java-package-manager/setup-jpm) installs the pinned version when it is given
+no `version`.
+
 ## From source
 
 jpm has no dependencies of its own. It builds itself with a JDK 21:

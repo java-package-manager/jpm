@@ -2,6 +2,7 @@ package dev.jpm.cli;
 
 import dev.jpm.cli.impl.Commands;
 import dev.jpm.cli.impl.JavaCommand;
+import dev.jpm.cli.impl.PinnedJpm;
 import dev.jpm.cli.impl.Shims;
 import dev.jpm.cli.impl.Upgrade;
 import dev.jpm.log.Log;
@@ -133,6 +134,7 @@ public final class Main {
     private static Log.Color colorFlag;
 
     static int run(List<String> args) {
+        List<String> argv = List.copyOf(args);
         String as = System.getenv("JPM_AS");
         if (as != null && as.startsWith("shim:")) return Shims.run(as.substring(5), args);
         boolean nativeImage = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
@@ -167,6 +169,9 @@ public final class Main {
             return 0;
         }
         String cmd = args.remove(0);
-        return Commands.run(Path.of("").toAbsolutePath(), cmd, args);
+        Path cwd = Path.of("").toAbsolutePath();
+        Integer pinned = PinnedJpm.delegate(cwd, cmd, args, argv);
+        if (pinned != null) return pinned;
+        return Commands.run(cwd, cmd, args);
     }
 }

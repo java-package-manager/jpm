@@ -4,12 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## jpm version per project
-
-- [ ] Pin jpm's version in `project.jsonc`, e.g. `"jpm": "0.6.0"` (`"version"` is the project's own version).
-      jpm installs that version into a global version cache under `~/.jpm` and runs it for the project,
-      as `"java"` does for the JDK, and `setup-jpm` in CI selects the pinned version.
-
 ## Windows
 
 The end-to-end sessions run on Windows in CI, on the JVM and on the native binary (paths normalized to `/`).

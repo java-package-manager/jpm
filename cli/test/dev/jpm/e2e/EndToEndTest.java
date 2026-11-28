@@ -243,6 +243,43 @@ class EndToEndTest {
     }
 
     @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the pinned jpm of this test is a shell script")
+    void runsThePinnedJpm(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path release = tmp.resolve("release");
+        String script = "#!/bin/sh\necho \"jpm 9.9.9 runs: $* (JPM_PINNED=$JPM_PINNED)\"\nexit 3\n";
+        StringBuilder sums = new StringBuilder();
+        for (String asset : List.of("jpm-linux-x64", "jpm-linux-arm64", "jpm-macos-x64", "jpm-macos-arm64")) {
+            Fs.write(release.resolve(asset), script);
+            sums.append(dev.jpm.util.Hash.sha256(release.resolve(asset))).append("  ").append(asset).append('\n');
+        }
+        Fs.write(release.resolve("SHA256SUMS"), sums.toString());
+        s.env("JPM_INSTALL_BASE", release.toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\"] }\n");
+        Fs.write(s.project.resolve("core/project.jsonc"), "{ \"name\": \"core\" }\n");
+        s.jpm("build", "--release");
+        s.jpmIn("core", "-v", "test");
+        s.jpm("--version");
+        s.env("JPM_NO_PIN", "1");
+        s.jpm("install");
+        s.env("JPM_NO_PIN", "");
+        for (String asset : List.of("jpm-linux-x64", "jpm-linux-arm64", "jpm-macos-x64", "jpm-macos-arm64")) {
+            Fs.write(release.resolve(asset), "#!/bin/sh\necho tampered\n");
+        }
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.10\", \"workspace\": [\"core\"] }\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.18.0\" }\n");
+        s.jpm("build");
+        s.env("JPM_NO_PIN", "1");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"^0.20\" }\n");
+        s.jpm("install");
+        Fs.write(s.project.resolve("core/project.jsonc"), "{ \"name\": \"core\", \"jpm\": \"9.9.9\" }\n");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }\n");
+        s.jpm("install");
+        s.verify("pinned-jpm");
+    }
+
+    @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void updatesProjectExtensions(@TempDir Path tmp) {
         Session s = new Session(tmp);

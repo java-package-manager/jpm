@@ -43,7 +43,7 @@ public final class Manifest {
      */
     public static final Set<String> FIELDS = Set.of("name", "version", "group", "java", "target", "main", "runtime", "dev", "test",
             "define", "scripts", "hooks", "patches", "workspace", "visibility", "isolated", "repositories", "defineClass",
-            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "package", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "$schema");
+            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "package", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
 
     /**
      * The dependency sections of a manifest; {@link #key} is the section's name in {@code project.jsonc}.
@@ -202,6 +202,10 @@ public final class Manifest {
     public final boolean isolated;
 
     public final List<String> repositories;
+    /**
+     * The jpm version the project runs with ({@code "jpm"}, only in the workspace root), or null when it pins none.
+     */
+    public final String jpmVersion;
     /**
      * How old a version must be before jpm picks it and {@code jpm check} accepts it locked (ADR 0018); null for no minimum.
      */
@@ -494,6 +498,7 @@ public final class Manifest {
         this.workspace = reader.stringList("workspace");
         this.repositories = reader.stringList("repositories");
         this.minimumReleaseAge = releaseAge(parent);
+        this.jpmVersion = jpmVersion(parent);
         this.releaseAgeExceptions = releaseAgeExceptions(parent);
         this.trustedKeys = trustedKeys(parent);
         this.javacArgs = parent == null ? reader.stringList("javacArgs") : concat(parent.javacArgs, reader.stringList("javacArgs"));
@@ -687,6 +692,36 @@ public final class Manifest {
      */
     public int line(int offset) {
         return reader.line(offset);
+    }
+
+    /**
+     * The first jpm version a project can pin: earlier ones reject the {@code "jpm"} field.
+     */
+    public static final String FIRST_PINNABLE = "0.20.0";
+
+    /**
+     * Whether {@code version} is a jpm version a project can pin ({@link #FIRST_PINNABLE} or later).
+     */
+    public static boolean pinnable(String version) {
+        try {
+            return dev.jpm.version.Version.of(version).compareTo(dev.jpm.version.Version.of(FIRST_PINNABLE)) >= 0;
+        } catch (RuntimeException e) {
+            return false;
+        }
+    }
+
+    private String jpmVersion(Manifest parent) {
+        Jsonc.Node n = root.get("jpm");
+        if (n == null) return null;
+        if (parent != null) throw err(n, "pin jpm's version in the workspace root's " + FILE + ", not in a module's");
+        if (!(n.value instanceof String v) || !v.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?")) {
+            throw err(n, "jpm must be one released version, such as \"" + (pinnable(dev.jpm.BuildConfig.VERSION) ? dev.jpm.BuildConfig.VERSION : FIRST_PINNABLE)
+                    + "\": a range would let two machines run different jpm versions");
+        }
+        if (!pinnable(v)) {
+            throw err(n, "jpm " + v + " cannot be pinned: only jpm " + FIRST_PINNABLE + " and later know the \"jpm\" field");
+        }
+        return v;
     }
 
     private Duration releaseAge(Manifest parent) {
