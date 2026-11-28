@@ -263,8 +263,9 @@ class EndToEndTest {
         s.env("JPM_NO_PIN", "1");
         s.jpm("install");
         s.env("JPM_NO_PIN", "");
-        Fs.write(release.resolve("jpm-linux-x64"), "#!/bin/sh\necho tampered\n");
-        Fs.write(release.resolve("jpm-macos-arm64"), "#!/bin/sh\necho tampered\n");
+        for (String asset : List.of("jpm-linux-x64", "jpm-linux-arm64", "jpm-macos-x64", "jpm-macos-arm64")) {
+            Fs.write(release.resolve(asset), "#!/bin/sh\necho tampered\n");
+        }
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.10\", \"workspace\": [\"core\"] }\n");
         s.jpm("build");
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.18.0\" }\n");
