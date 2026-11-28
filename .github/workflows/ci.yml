@@ -370,23 +370,33 @@ jobs:
 
   # Line coverage of the unit and end-to-end tests, to find dead code: the report is an artifact, the
   # summary is shown on the run's page. The end-to-end tests run jpm's classes (no JPM_E2E_BINARY), so the
-  # coverage agent sees them.
+  # coverage agent sees them. It builds jpm itself instead of waiting for the build matrix's native binary,
+  # so it runs alongside the builds rather than after the slowest of them.
   coverage:
     name: coverage
-    needs: [version, build]
+    needs: [version]
     runs-on: ubuntu-latest
     env:
       JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
-      - uses: actions/download-artifact@v8
+      - uses: graalvm/setup-graalvm@v1
         with:
-          name: jpm-linux-x64
-          path: .cache/native
-      - run: chmod +x .cache/native/jpm
+          java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: ""
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/../jpm-home/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
+      - name: Bootstrap
+        run: ./bootstrap.sh
       - name: Tests with coverage
-        run: JPM=.cache/native/jpm checks/coverage.sh
+        run: checks/coverage.sh
       - name: Summary
         if: always()
         run: cat .cache/coverage/summary.md >> "$GITHUB_STEP_SUMMARY" || true
