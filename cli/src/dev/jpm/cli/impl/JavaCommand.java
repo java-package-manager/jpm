@@ -137,10 +137,12 @@ public final class JavaCommand extends Command {
     }
 
     private int install(List<String> args) {
-        if (args.isEmpty()) throw new JpmException("Usage: " + self + " install <java>, e.g. 21, temurin-17 or graalvm-21");
+        if (args.isEmpty())
+            throw new JpmException("Usage: " + self + " install <java>, e.g. 21, temurin-17 or graalvm-21");
         for (String a : args) {
             JavaSpec spec = JavaSpec.parse(a);
-            if (spec.version() == null) throw new JpmException("Say which version to install, e.g. " + spec.installDistribution() + "-21");
+            if (spec.version() == null)
+                throw new JpmException("Say which version to install, e.g. " + spec.installDistribution() + "-21");
             Jdk have = Toolchain.find(spec);
             if (have != null && !spec.exact()) {
                 Log.step("Installed", spec + " is already available: " + have.id() + " (" + have.home() + ")");

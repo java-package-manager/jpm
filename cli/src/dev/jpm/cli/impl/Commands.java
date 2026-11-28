@@ -84,7 +84,8 @@ public final class Commands {
             rows.add("|---|---|");
             for (Command c : all(Path.of(""))) {
                 for (Command.Usage u : c.usages()) {
-                    if (u.group() == g) rows.add("| `" + (u.synopsis().startsWith("jvm ") ? "" : "jpm ") + u.synopsis() + "` | " + u.docs().replace("docs/protocol.md", "protocol.md") + " |");
+                    if (u.group() == g)
+                        rows.add("| `" + (u.synopsis().startsWith("jvm ") ? "" : "jpm ") + u.synopsis() + "` | " + u.docs().replace("docs/protocol.md", "protocol.md") + " |");
                 }
             }
             if (g == Command.Group.MAINTENANCE) {

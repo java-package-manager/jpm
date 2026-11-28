@@ -46,16 +46,19 @@ public final class MavenRange implements VersionSpec {
         int i = 0;
         while (i < s.length()) {
             char open = s.charAt(i);
-            if (open != '[' && open != '(' && open != ']') throw new IllegalArgumentException("Invalid range \"" + text + "\"");
+            if (open != '[' && open != '(' && open != ']')
+                throw new IllegalArgumentException("Invalid range \"" + text + "\"");
             int close = i + 1;
-            while (close < s.length() && s.charAt(close) != ']' && s.charAt(close) != ')' && s.charAt(close) != '[') close++;
+            while (close < s.length() && s.charAt(close) != ']' && s.charAt(close) != ')' && s.charAt(close) != '[')
+                close++;
             if (close >= s.length()) throw new IllegalArgumentException("Unclosed range \"" + text + "\"");
             String inner = s.substring(i + 1, close).trim();
             boolean li = open == '[';
             boolean ui = s.charAt(close) == ']';
             int comma = inner.indexOf(',');
             if (comma < 0) {
-                if (!li || !ui) throw new IllegalArgumentException("Single-version range must use [] in \"" + text + "\"");
+                if (!li || !ui)
+                    throw new IllegalArgumentException("Single-version range must use [] in \"" + text + "\"");
                 Version v = Version.of(inner);
                 bounds.add(new Bound(v, true, v, true));
             } else {

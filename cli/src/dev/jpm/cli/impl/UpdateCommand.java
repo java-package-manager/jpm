@@ -45,8 +45,10 @@ final class UpdateCommand extends Command {
         boolean global = flag(args, "-g", "--global");
         boolean check = flag(args, "--check");
         noMoreFlags(args);
-        if (check && !global) throw new JpmException("`--check` works with global extensions only: `jpm update -g --check`. For a project, run `jpm outdated`.");
-        if (check && latest) throw new JpmException("`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the ranges too.");
+        if (check && !global)
+            throw new JpmException("`--check` works with global extensions only: `jpm update -g --check`. For a project, run `jpm outdated`.");
+        if (check && latest)
+            throw new JpmException("`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the ranges too.");
         if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(args, latest);
         Project p = Project.find(cwd);
         MavenRepo repo = new MavenRepo(p.root.repositories);

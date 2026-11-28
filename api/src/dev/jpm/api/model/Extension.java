@@ -14,7 +14,8 @@ import java.util.List;
  * @param commands    its commands; one named after it when its manifest lists none
  * @param checks      the checks it adds to {@code jpm check}
  */
-public record Extension(String name, String key, String version, String source, String description, List<Command> commands,
+public record Extension(String name, String key, String version, String source, String description,
+                        List<Command> commands,
                         List<Check> checks) {
     /**
      * A command an extension adds.
@@ -23,7 +24,8 @@ public record Extension(String name, String key, String version, String source, 
      * @param description what it does, or null
      * @param options     its options
      */
-    public record Command(String name, String description, List<Option> options) {}
+    public record Command(String name, String description, List<Option> options) {
+    }
 
     /**
      * An option of a command.
@@ -32,7 +34,8 @@ public record Extension(String name, String key, String version, String source, 
      * @param argument    the name of its value, or null for a flag
      * @param description what it does, or null
      */
-    public record Option(String name, String argument, String description) {}
+    public record Option(String name, String argument, String description) {
+    }
 
     /**
      * A check the extension adds to {@code jpm check}.
@@ -40,5 +43,6 @@ public record Extension(String name, String key, String version, String source, 
      * @param id          its id, such as {@code pom}
      * @param description what it checks, or null
      */
-    public record Check(String id, String description) {}
+    public record Check(String id, String description) {
+    }
 }

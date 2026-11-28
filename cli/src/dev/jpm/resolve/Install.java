@@ -58,7 +58,8 @@ public final class Install {
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph ext = graph.extensions.get(d.name());
-                if (ext == null) throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name() + ". Run `jpm install`.");
+                if (ext == null)
+                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name() + ". Run `jpm install`.");
                 ResolveInputs.addLocal(ext, Extensions.project(project, d));
             }
         } else {
@@ -70,7 +71,8 @@ public final class Install {
                 throw new JpmException(lock == null ? Manifest.LOCK + " is missing and --frozen was given"
                         : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given. Run `jpm install` and commit the lockfile.");
             }
-            if (lock != null && lock.conflicted) Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
+            if (lock != null && lock.conflicted)
+                Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
             else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) Log.step("Resolving", "dependencies");
             if (o.updateAll()) repo.setRefreshMetadata(true);
             Graph prev = lock == null ? null : lock.graph;
@@ -88,11 +90,14 @@ public final class Install {
         for (Graph iso : graph.isolated.values()) fetch(iso, repo);
         for (Graph ext : graph.extensions.values()) fetch(ext, repo);
         origins(graph, lock == null ? null : lock.graph, repo);
-        for (Map.Entry<String, Graph> e : graph.isolated.entrySet()) origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
-        for (Map.Entry<String, Graph> e : graph.extensions.entrySet()) origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
+        for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
+            origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
+        for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
+            origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
         dev.jpm.signing.Signatures.check(project.root.trustedKeys, graph, repo);
         for (Graph iso : graph.isolated.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, iso, repo);
-        for (Graph ext : graph.extensions.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
+        for (Graph ext : graph.extensions.values())
+            dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
         Lockfile out = new Lockfile(inputs, graph);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);

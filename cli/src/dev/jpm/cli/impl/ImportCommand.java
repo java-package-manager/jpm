@@ -48,10 +48,12 @@ final class ImportCommand extends Command {
         if (!dryRun && !force) {
             for (String rel : imp.manifests.keySet()) {
                 Path f = dir.resolve(rel).resolve(Manifest.FILE);
-                if (Files.exists(f)) throw new JpmException(dir.relativize(f) + " already exists; use --force to overwrite it");
+                if (Files.exists(f))
+                    throw new JpmException(dir.relativize(f) + " already exists; use --force to overwrite it");
             }
             for (String rel : imp.files.keySet()) {
-                if (Files.exists(dir.resolve(rel))) throw new JpmException(rel + " already exists; use --force to overwrite it");
+                if (Files.exists(dir.resolve(rel)))
+                    throw new JpmException(rel + " already exists; use --force to overwrite it");
             }
         }
         for (String rel : imp.manifests.keySet()) {

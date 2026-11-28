@@ -28,7 +28,11 @@ import java.util.Map;
  * @param scripts      its scripts
  * @param modulePath   for a named module, its module path and class path; otherwise null
  */
-public record Module(String name, String group, String version, String description, String license, String url, Path dir,
-                     String relativeDir, String visibility, String packaging, String layout, Map<String, String> main, Folders folders,
-                     Path jar, Jdk jdk, List<Dependency> dependencies, List<Package> packages, List<Define> defines, List<Script> scripts,
-                     ModuleSplit modulePath) {}
+public record Module(String name, String group, String version, String description, String license, String url,
+                     Path dir,
+                     String relativeDir, String visibility, String packaging, String layout, Map<String, String> main,
+                     Folders folders,
+                     Path jar, Jdk jdk, List<Dependency> dependencies, List<Package> packages, List<Define> defines,
+                     List<Script> scripts,
+                     ModuleSplit modulePath) {
+}

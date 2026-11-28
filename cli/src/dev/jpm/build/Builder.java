@@ -128,7 +128,8 @@ public final class Builder {
      */
     public Path nativeImage(Project.Module m, String entry) {
         Map<String, String> mains = m.manifest.mains;
-        if (mains.isEmpty()) throw new JpmException(m.manifest.file + " has no \"main\", so there is nothing to build natively");
+        if (mains.isEmpty())
+            throw new JpmException(m.manifest.file + " has no \"main\", so there is nothing to build natively");
         String main = entry != null ? mains.getOrDefault(entry, entry)
                 : mains.getOrDefault("main", mains.values().iterator().next());
         Path jar = jar(m);
@@ -223,7 +224,8 @@ public final class Builder {
         List<Path> cached = artifacts.get(id);
         if (cached != null) return cached;
         Graph.Pkg p = graph.get(id);
-        if (p == null) throw new JpmException("Internal error: " + id + " is not in the dependency graph. Run `jpm install`.");
+        if (p == null)
+            throw new JpmException("Internal error: " + id + " is not in the dependency graph. Run `jpm install`.");
         List<Path> out = switch (p.kind) {
             case LOCAL -> {
                 Project.Module mod = project.module(id.substring("workspace:".length()));
@@ -235,7 +237,8 @@ public final class Builder {
             case MAVEN -> p.hasJar ? List.of(mavenJar(p, consumer)) : List.of();
             case GIT -> List.of(buildGit(p));
             case EXTENSION -> dev.jpm.resolve.ExtensionDeps.resolve(DepKey.parse(p.id), p.version).jars();
-            case GRADLE -> GradleDist.jars(p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home());
+            case GRADLE ->
+                    GradleDist.jars(p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home());
         };
         artifacts.put(id, out);
         return out;
@@ -321,7 +324,8 @@ public final class Builder {
             Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
             Resources.sync(resourceDirs, classesDir(m), m.cacheDir().resolve("resources.list"),
                     m.manifest.filter, filterValues(m));
-            if (ran) Log.step("Compiled", m.name() + " " + m.version() + Log.dim(" (" + jdk.id() + ", release " + release + ")"));
+            if (ran)
+                Log.step("Compiled", m.name() + " " + m.version() + Log.dim(" (" + jdk.id() + ", release " + release + ")"));
             compiledModules.put(m.name(), ran);
             return ran;
         } finally {
@@ -381,7 +385,8 @@ public final class Builder {
         out.put("version", m.version());
         if (workspace) out.putAll(Resources.properties(m.project.dir));
         out.putAll(Resources.properties(m.dir));
-        for (Defines.Value v : Defines.resolve(m.manifest, null, null, null, env)) out.put(v.name(), String.valueOf(v.value()));
+        for (Defines.Value v : Defines.resolve(m.manifest, null, null, null, env))
+            out.put(v.name(), String.valueOf(v.value()));
         return out;
     }
 
@@ -424,8 +429,10 @@ public final class Builder {
         List<Path> testDirs = m.testDirs();
         List<Path> excludes = List.of(m.testResourcesDir());
         boolean anyJava = false;
-        for (Path d : testDirs) anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> !f.startsWith(m.testResourcesDir()));
-        if (!anyJava && KotlinCompiler.sources(testDirs, excludes).isEmpty() && !hasOtherLanguage(testDirs)) return false;
+        for (Path d : testDirs)
+            anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> !f.startsWith(m.testResourcesDir()));
+        if (!anyJava && KotlinCompiler.sources(testDirs, excludes).isEmpty() && !hasOtherLanguage(testDirs))
+            return false;
         compileMain(m);
         List<Path> cp = new ArrayList<>();
         cp.add(classesDir(m));
@@ -480,9 +487,12 @@ public final class Builder {
         for (Manifest.Dependency d : m.manifest.deps(Manifest.Scope.TEST)) {
             if (!d.tests()) continue;
             Project.Module other = project.module(d.key().artifact());
-            if (other == null) throw new JpmException(m.manifest.file + ":" + d.line() + ": no workspace module " + d.key().artifact());
-            if (other == m) throw new JpmException(m.manifest.file + ":" + d.line() + ": a module cannot depend on its own tests");
-            if (!building.add(other.id() + " tests")) throw new JpmException("Cycle between the tests of workspace modules at " + other.name());
+            if (other == null)
+                throw new JpmException(m.manifest.file + ":" + d.line() + ": no workspace module " + d.key().artifact());
+            if (other == m)
+                throw new JpmException(m.manifest.file + ":" + d.line() + ": a module cannot depend on its own tests");
+            if (!building.add(other.id() + " tests"))
+                throw new JpmException("Cycle between the tests of workspace modules at " + other.name());
             try {
                 if (compileTests(other)) {
                     out.add(testClassesDir(other));
@@ -617,7 +627,8 @@ public final class Builder {
      */
     private List<Path> bundleJars(String id, Project.Module consumer) {
         Graph.Pkg p = graph.get(id);
-        if (p != null && p.kind == Graph.Kind.LOCAL) return List.of(jar(project.module(id.substring("workspace:".length()))));
+        if (p != null && p.kind == Graph.Kind.LOCAL)
+            return List.of(jar(project.module(id.substring("workspace:".length()))));
         return paths(id, consumer);
     }
 
@@ -631,15 +642,18 @@ public final class Builder {
         Path appJar = jar(m);
         List<Path> inputs = new ArrayList<>();
         inputs.add(appJar);
-        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME)) inputs.addAll(bundleJars(id, m));
+        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME))
+            inputs.addAll(bundleJars(id, m));
         inputs = Compiler.distinct(inputs);
         Map<String, String> attrs = new LinkedHashMap<>();
-        if (!m.manifest.mains.isEmpty()) attrs.put("Main-Class", m.manifest.mains.getOrDefault("main", m.manifest.mains.values().iterator().next()));
+        if (!m.manifest.mains.isEmpty())
+            attrs.put("Main-Class", m.manifest.mains.getOrDefault("main", m.manifest.mains.values().iterator().next()));
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
         Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
         Hash key = new Hash().add("flat-v1").add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString());
-        for (Path in : inputs) key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
+        for (Path in : inputs)
+            key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
         if (Files.exists(out) && Files.exists(stamp) && Fs.read(stamp).equals(key.hex())) {
             Log.step("Up to date", m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)"));
@@ -721,7 +735,8 @@ public final class Builder {
         props.setProperty("isolated", String.join(",", isoNames));
         props.setProperty("id", m.name() + "-" + m.version() + "-" + id.hex().substring(0, 16));
         StringBuilder text = new StringBuilder("# Generated by jpm: layout of this bundle\n");
-        for (String k : new java.util.TreeSet<>(props.stringPropertyNames())) text.append(k).append('=').append(props.getProperty(k)).append('\n');
+        for (String k : new java.util.TreeSet<>(props.stringPropertyNames()))
+            text.append(k).append('=').append(props.getProperty(k)).append('\n');
         Fs.write(stage.resolve("META-INF/jpm/bundle.properties"), text.toString());
 
         Jdk jdk = jdk(m.manifest);
@@ -776,14 +791,17 @@ public final class Builder {
         Manifest owner = patchOwner(p.id);
         if (owner == null) return jar;
         Path patch = owner.dir().resolve(owner.patches.get(p.id));
-        if (!Files.exists(patch)) throw new JpmException(owner.file + ": patch file " + owner.patches.get(p.id) + " for " + p.id + " does not exist");
+        if (!Files.exists(patch))
+            throw new JpmException(owner.file + ": patch file " + owner.patches.get(p.id) + " for " + p.id + " does not exist");
         Manifest.PatchOptions options = owner.patchOptions.get(p.id);
         List<Path> patchDeps = new ArrayList<>();
         if (options != null && !options.dependencies().isEmpty()) {
             List<Graph.Edge> roots = new ArrayList<>();
-            for (Manifest.Dependency d : options.dependencies()) roots.add(new Graph.Edge(ResolveInputs.idOf(d.key()), false, d.exclusions()));
+            for (Manifest.Dependency d : options.dependencies())
+                roots.add(new Graph.Edge(ResolveInputs.idOf(d.key()), false, d.exclusions()));
             for (String id : graph.closure(roots, Graph.Walk.ALL)) {
-                if (graph.get(id) == null) throw new JpmException("Patch dependency " + id + " of " + p.id + " is not resolved. Run `jpm install`.");
+                if (graph.get(id) == null)
+                    throw new JpmException("Patch dependency " + id + " of " + p.id + " is not resolved. Run `jpm install`.");
                 patchDeps.addAll(paths(id, consumer));
             }
         }
@@ -797,7 +815,8 @@ public final class Builder {
         if (Files.exists(out)) return out;
         Log.step("Patching", p.id + " " + p.version);
         Path sources = repo.fetch(p.group(), p.name(), p.version, "sources", "jar");
-        if (sources == null) throw new JpmException(p.id + " " + p.version + " has no sources jar, so the patch cannot be applied");
+        if (sources == null)
+            throw new JpmException(p.id + " " + p.version + " has no sources jar, so the patch cannot be applied");
         Path work = out.getParent().resolve("src");
         Fs.deleteTree(work);
         Jars.extract(sources, work);
@@ -825,7 +844,8 @@ public final class Builder {
         if (!javaFiles.isEmpty()) {
             List<Graph.Edge> self = List.of(new Graph.Edge(p.id, false, Set.of()));
             List<Path> deps = new ArrayList<>();
-            for (String id : graph.closure(self, Graph.Walk.ALL)) if (!id.equals(p.id)) deps.addAll(paths(id, consumer));
+            for (String id : graph.closure(self, Graph.Walk.ALL))
+                if (!id.equals(p.id)) deps.addAll(paths(id, consumer));
             deps.addAll(patchDeps);
             deps = Compiler.distinct(deps);
             Jdk jdk = consumer != null ? jdk(consumer.manifest) : Toolchain.require(JavaSpec.any());
@@ -879,11 +899,11 @@ public final class Builder {
             } catch (JpmException e) {
                 String hint = options == null || options.dependencies().isEmpty()
                         ? "\nIf the patched classes use other libraries, list them in the patch's \"dependencies\": "
-                                + "\"patches\": { \"" + p.id + "\": { \"file\": \"" + owner.patches.get(p.id) + "\", \"dependencies\": { ... } } }"
+                        + "\"patches\": { \"" + p.id + "\": { \"file\": \"" + owner.patches.get(p.id) + "\", \"dependencies\": { ... } } }"
                         : "";
                 String rel = (options == null || options.release() == null) && release < jdk.major()
                         ? "\nThe patched classes are compiled for Java " + release + " (" + p.id + "'s own level); for newer language"
-                                + " features set the patch's \"release\"."
+                        + " features set the patch's \"release\"."
                         : "";
                 throw new JpmException(e.getMessage() + hint + rel);
             }
@@ -1014,7 +1034,8 @@ public final class Builder {
             List<Path> dirs = new ArrayList<>();
             dirs.add(classes);
             Map<String, String> attrs = new LinkedHashMap<>();
-            if (!mod.manifest().mains.isEmpty()) attrs.put("Main-Class", mod.manifest().mains.values().iterator().next());
+            if (!mod.manifest().mains.isEmpty())
+                attrs.put("Main-Class", mod.manifest().mains.values().iterator().next());
             attrs.put("Implementation-Title", p.id);
             attrs.put("Implementation-Version", p.version);
             attrs.put("Git-Commit", p.commit);

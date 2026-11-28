@@ -21,6 +21,9 @@ import java.util.List;
  * @param module      the workspace module or Git module, or null
  * @param host        the Git host ({@code github}, {@code gitlab}, {@code codeberg}), or null
  */
-public record Dependency(String key, String kind, String scope, String spec, String resolved, String commit, List<String> exclude,
-                         boolean runtimeOnly, boolean api, boolean tests, String group, String artifact, String classifier, String module,
-                         String host) {}
+public record Dependency(String key, String kind, String scope, String spec, String resolved, String commit,
+                         List<String> exclude,
+                         boolean runtimeOnly, boolean api, boolean tests, String group, String artifact,
+                         String classifier, String module,
+                         String host) {
+}

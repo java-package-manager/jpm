@@ -22,7 +22,8 @@ import java.util.stream.Stream;
  * </ul>
  */
 public final class Comments {
-    record Found(int start, int end, int line) {}
+    record Found(int start, int end, int line) {
+    }
 
     public static void main(String[] args) throws IOException {
         if (args.length < 2 || !List.of("list", "strip", "check", "update").contains(args[0])) {
@@ -165,7 +166,7 @@ public final class Comments {
             }
             try (Stream<Path> s = Files.walk(root)) {
                 s.filter(p -> (p.toString().endsWith(".java") || p.toString().endsWith(".kt"))
-                        && Files.isRegularFile(p))
+                                && Files.isRegularFile(p))
                         .sorted()
                         .forEach(out::add);
             }

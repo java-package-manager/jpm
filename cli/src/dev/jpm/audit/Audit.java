@@ -43,8 +43,10 @@ public final class Audit {
      * @param fixed    the lowest version that fixes it for this version, or null when OSV names none
      * @param path     how the project gets the package: the module, then each package down to it
      */
-    public record Finding(String pkg, String version, String id, List<String> aliases, String severity, String summary, String fixed,
-                          List<String> path) {}
+    public record Finding(String pkg, String version, String id, List<String> aliases, String severity, String summary,
+                          String fixed,
+                          List<String> path) {
+    }
 
     /**
      * Every finding for the project's graph (its modules' packages, not tools), without the ignored ids.
@@ -103,7 +105,8 @@ public final class Audit {
         Version current = Version.of(p.version);
         String best = null;
         for (Object o : affected) {
-            if (!(o instanceof Map<?, ?> a) || !(a.get("package") instanceof Map<?, ?> pk) || !name.equals(pk.get("name"))) continue;
+            if (!(o instanceof Map<?, ?> a) || !(a.get("package") instanceof Map<?, ?> pk) || !name.equals(pk.get("name")))
+                continue;
             if (!(a.get("ranges") instanceof List<?> ranges)) continue;
             for (Object r : ranges) {
                 if (!(r instanceof Map<?, ?> rm) || !(rm.get("events") instanceof List<?> events)) continue;

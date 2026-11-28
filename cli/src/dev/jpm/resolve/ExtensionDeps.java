@@ -111,7 +111,8 @@ public final class ExtensionDeps {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
         }
-        if (code != 0) throw new JpmException("jpm-" + ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
+        if (code != 0)
+            throw new JpmException("jpm-" + ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
         return parse(key, out);
     }
 
@@ -129,7 +130,8 @@ public final class ExtensionDeps {
         List<Path> jars = new ArrayList<>();
         for (Object j : jarList) {
             Path p = Path.of(String.valueOf(j));
-            if (!Files.isRegularFile(p)) throw new JpmException("jpm-" + key.group() + " gave " + p + " for " + key + ", which does not exist");
+            if (!Files.isRegularFile(p))
+                throw new JpmException("jpm-" + key.group() + " gave " + p + " for " + key + ", which does not exist");
             jars.add(p);
         }
         Path sources = m.get("sources") instanceof String s && Files.isRegularFile(Path.of(s)) ? Path.of(s) : null;
@@ -137,7 +139,8 @@ public final class ExtensionDeps {
         if (m.get("dependencies") instanceof Map<?, ?> dm) {
             for (Map.Entry<?, ?> e : dm.entrySet()) {
                 DepKey dk = DepKey.parse(String.valueOf(e.getKey()));
-                if (!dk.isMaven()) throw new JpmException("jpm-" + key.group() + ": dependencies of " + key + " must be Maven packages, not " + dk);
+                if (!dk.isMaven())
+                    throw new JpmException("jpm-" + key.group() + ": dependencies of " + key + " must be Maven packages, not " + dk);
                 deps.put(dk.toString(), String.valueOf(e.getValue()));
             }
         }

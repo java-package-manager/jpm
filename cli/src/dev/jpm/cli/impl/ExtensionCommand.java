@@ -39,7 +39,8 @@ final class ExtensionCommand extends Command {
 
     @Override
     int run(List<String> args) {
-        if (!cmd.matches("[A-Za-z0-9][A-Za-z0-9_-]*")) throw new JpmException("Unknown command \"" + cmd + "\". Run `jpm help`.");
+        if (!cmd.matches("[A-Za-z0-9][A-Za-z0-9_-]*"))
+            throw new JpmException("Unknown command \"" + cmd + "\". Run `jpm help`.");
         Project project = null;
         try {
             project = Project.find(cwd);

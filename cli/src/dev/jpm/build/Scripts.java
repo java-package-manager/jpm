@@ -61,11 +61,13 @@ public final class Scripts {
                 Path p = m.dir.resolve(in);
                 h.add("input " + in);
                 List<Path> files = Files.isDirectory(p) ? dev.jpm.util.Fs.files(p, null) : Files.isRegularFile(p) ? List.of(p) : List.of();
-                for (Path f : files) h.add(dev.jpm.util.Fs.slash(m.dir.relativize(f)) + " " + dev.jpm.util.Hash.sha256(f));
+                for (Path f : files)
+                    h.add(dev.jpm.util.Fs.slash(m.dir.relativize(f)) + " " + dev.jpm.util.Hash.sha256(f));
             }
             String key = h.hex();
             out.add(dir);
-            if (Files.isDirectory(dir) && Files.isRegularFile(stamp) && dev.jpm.util.Fs.read(stamp).equals(key)) continue;
+            if (Files.isDirectory(dir) && Files.isRegularFile(stamp) && dev.jpm.util.Fs.read(stamp).equals(key))
+                continue;
             dev.jpm.util.Fs.deleteTree(dir);
             dev.jpm.util.Fs.mkdirs(dir);
             try {
@@ -74,7 +76,8 @@ public final class Scripts {
             }
             int code = exec(b, m, g.name(), m.manifest.scripts.get(g.name()), new ArrayList<>(), Env.Mode.DEVELOPMENT, new LinkedHashSet<>(),
                     Map.of("JPM_GENERATED", dir.toString()));
-            if (code != 0) throw new JpmException(m.name() + ": the generator \"" + g.name() + "\" failed (exit " + code + ")");
+            if (code != 0)
+                throw new JpmException(m.name() + ": the generator \"" + g.name() + "\" failed (exit " + code + ")");
             dev.jpm.util.Fs.write(stamp, key);
             Log.step("Generated", m.name() + " " + kind + " with " + g.name());
         }
@@ -186,7 +189,8 @@ public final class Scripts {
             if (target == null) continue;
             Log.step("Hook", h + " -> " + target);
             int code;
-            if (manifest.scripts.containsKey(target)) code = exec(b, m, target, manifest.scripts.get(target), List.of(), mode, new LinkedHashSet<>(), Map.of());
+            if (manifest.scripts.containsKey(target))
+                code = exec(b, m, target, manifest.scripts.get(target), List.of(), mode, new LinkedHashSet<>(), Map.of());
             else code = exec(b, m, h, target, List.of(), mode, new LinkedHashSet<>(), Map.of());
             if (code != 0) throw new JpmException("Hook " + h + " failed with exit code " + code, code);
         }

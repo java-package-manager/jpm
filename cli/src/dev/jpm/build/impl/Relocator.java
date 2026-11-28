@@ -46,7 +46,8 @@ public final class Relocator {
 
     public byte[] entry(String name, byte[] bytes) {
         if (internal.isEmpty()) return bytes;
-        if (name.endsWith(".class") && bytes.length > 10 && (bytes[0] & 0xff) == 0xCA && (bytes[1] & 0xff) == 0xFE) return classFile(bytes);
+        if (name.endsWith(".class") && bytes.length > 10 && (bytes[0] & 0xff) == 0xCA && (bytes[1] & 0xff) == 0xFE)
+            return classFile(bytes);
         if (name.startsWith("META-INF/services/") && name.indexOf('/', 18) < 0) {
             StringBuilder sb = new StringBuilder();
             for (String line : new String(bytes, StandardCharsets.UTF_8).split("\r?\n", -1)) {
@@ -93,7 +94,8 @@ public final class Relocator {
                     default -> throw new IOException("unknown constant pool tag " + tag);
                 }
             }
-            for (int i = 1; i < count; i++) if (tags[i] == 8 && values[i] instanceof Integer ref && ref < count) isString[ref] = true;
+            for (int i = 1; i < count; i++)
+                if (tags[i] == 8 && values[i] instanceof Integer ref && ref < count) isString[ref] = true;
             out.writeShort(count);
             for (int i = 1; i < count; i++) {
                 int tag = tags[i] & 0xff;

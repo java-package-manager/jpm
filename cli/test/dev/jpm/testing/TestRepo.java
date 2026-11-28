@@ -136,7 +136,8 @@ public final class TestRepo {
                 for (Map.Entry<?, ?> e : packages.entrySet()) {
                     if (!(e.getValue() instanceof Map<?, ?> pkg)) continue;
                     Map<String, String> deps = new java.util.TreeMap<>();
-                    if (pkg.get("dependencies") instanceof Map<?, ?> d) d.forEach((k, v) -> deps.put(k.toString(), v.toString()));
+                    if (pkg.get("dependencies") instanceof Map<?, ?> d)
+                        d.forEach((k, v) -> deps.put(k.toString(), v.toString()));
                     LOCKED.put(e.getKey().toString(), deps);
                     LOCKED_VERSIONS.put(e.getKey().toString(), String.valueOf(pkg.get("version")));
                 }

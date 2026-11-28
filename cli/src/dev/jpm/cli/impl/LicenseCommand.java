@@ -40,7 +40,8 @@ final class LicenseCommand extends Command {
         String author = option(args, "--author");
         boolean force = flag(args, "--force");
         noMoreFlags(args);
-        if (args.size() > 1) throw new JpmException("Usage: jpm license [<SPDX id or expression>] [--author <name>] [--force]", 2);
+        if (args.size() > 1)
+            throw new JpmException("Usage: jpm license [<SPDX id or expression>] [--author <name>] [--force]", 2);
         Project p = Project.find(cwd);
         if (args.isEmpty()) {
             show(p);
@@ -100,7 +101,8 @@ final class LicenseCommand extends Command {
         Path target = existing != null ? existing : dir.resolve("LICENSE");
         Fs.write(target, Licenses.text(value, Year.now().getValue(), holder));
         Log.step("Wrote", dir.relativize(target) + Log.dim(" (" + value + (holder == null ? "" : ", " + holder) + ")"));
-        if (holder == null) Log.warn("no author to name in " + dir.relativize(target) + "; pass --author, or set git's user.name");
+        if (holder == null)
+            Log.warn("no author to name in " + dir.relativize(target) + "; pass --author, or set git's user.name");
     }
 
     private static String gitUser(Path dir) {

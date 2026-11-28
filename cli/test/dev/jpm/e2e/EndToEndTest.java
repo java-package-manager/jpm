@@ -355,9 +355,9 @@ class EndToEndTest {
             String id = ex.getRequestURI().getPath().substring("/v1/vulns/".length());
             String body = id.equals("GHSA-0000-1111-2222")
                     ? "{\"id\": \"GHSA-0000-1111-2222\", \"aliases\": [\"CVE-2026-0001\"], \"summary\": \"Rounding leaks cents\","
-                            + " \"database_specific\": {\"severity\": \"HIGH\"}, \"affected\": [{\"package\": {\"ecosystem\": \"Maven\","
-                            + " \"name\": \"org.example:money\"}, \"ranges\": [{\"type\": \"ECOSYSTEM\", \"events\": [{\"introduced\": \"0\"},"
-                            + " {\"fixed\": \"0.9.0\"}, {\"introduced\": \"1.0.0\"}, {\"fixed\": \"1.2.0\"}]}]}]}"
+                    + " \"database_specific\": {\"severity\": \"HIGH\"}, \"affected\": [{\"package\": {\"ecosystem\": \"Maven\","
+                    + " \"name\": \"org.example:money\"}, \"ranges\": [{\"type\": \"ECOSYSTEM\", \"events\": [{\"introduced\": \"0\"},"
+                    + " {\"fixed\": \"0.9.0\"}, {\"introduced\": \"1.0.0\"}, {\"fixed\": \"1.2.0\"}]}]}]}"
                     : "{\"id\": \"GHSA-3333-4444-5555\", \"aliases\": [], \"summary\": \"Money is not a number\", \"affected\": []}";
             byte[] b = body.getBytes(java.nio.charset.StandardCharsets.UTF_8);
             ex.sendResponseHeaders(200, b.length);

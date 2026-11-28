@@ -64,7 +64,8 @@ final class ExtensionList {
 
     private static Map<String, Object> describe(String name, DepKey key, Graph.Pkg pkg, String source) {
         Manifest.ExtensionDescriptor d = null;
-        if (pkg != null && pkg.kind == Graph.Kind.GIT && pkg.commit != null) d = GitModule.locate(key, pkg.commit).manifest().extension;
+        if (pkg != null && pkg.kind == Graph.Kind.GIT && pkg.commit != null)
+            d = GitModule.locate(key, pkg.commit).manifest().extension;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("name", name);
         out.put("key", key.toString());

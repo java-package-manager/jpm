@@ -37,9 +37,11 @@ public final class ManifestReader {
         Jsonc.Node n = root.get("kotlin");
         if (n == null) return null;
         if (n.isString()) return new Manifest.Kotlin(checkKotlinVersion(n, (String) n.value), List.of(), List.of());
-        if (!n.isObject()) throw err(n, "kotlin must be a Kotlin version or {\"version\": ..., \"plugins\": [...], \"args\": [...]}");
+        if (!n.isObject())
+            throw err(n, "kotlin must be a Kotlin version or {\"version\": ..., \"plugins\": [...], \"args\": [...]}");
         for (String k : n.members.keySet()) {
-            if (!Set.of("version", "plugins", "args").contains(k)) throw err(n.get(k), "unknown kotlin option \"" + k + "\"");
+            if (!Set.of("version", "plugins", "args").contains(k))
+                throw err(n.get(k), "unknown kotlin option \"" + k + "\"");
         }
         Jsonc.Node v = n.get("version");
         if (v == null || !v.isString()) throw err(n, "kotlin needs a \"version\", such as \"2.2.20\"");
@@ -65,7 +67,8 @@ public final class ManifestReader {
     }
 
     String checkKotlinVersion(Jsonc.Node n, String v) {
-        if (!v.matches("\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?")) throw err(n, "kotlin version must be exact, such as \"2.2.20\"");
+        if (!v.matches("\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?"))
+            throw err(n, "kotlin version must be exact, such as \"2.2.20\"");
         return v;
     }
 
@@ -89,7 +92,8 @@ public final class ManifestReader {
             throw err(v, "dependency " + e.key + " must be a version string or {\"version\": ..., \"exclude\": [...], \"runtimeOnly\": true}");
         }
         for (String k : v.members.keySet()) {
-            if (!Set.of("version", "exclude", "runtimeOnly", "api", "tests").contains(k)) throw err(v.get(k), "unknown dependency option \"" + k + "\"");
+            if (!Set.of("version", "exclude", "runtimeOnly", "api", "tests").contains(k))
+                throw err(v.get(k), "unknown dependency option \"" + k + "\"");
         }
         Jsonc.Node ver = v.get("version");
         if (ver == null || !ver.isString()) throw err(v, "dependency " + e.key + " needs a \"version\" string");
@@ -100,7 +104,8 @@ public final class ManifestReader {
         Jsonc.Node ro = v.get("runtimeOnly");
         boolean runtimeOnly = ro != null && Boolean.TRUE.equals(ro.value);
         if (ro != null && !(ro.value instanceof Boolean)) throw err(ro, "runtimeOnly must be true or false");
-        if (runtimeOnly && s != Manifest.Scope.RUNTIME) throw err(ro, "runtimeOnly applies to \"runtime\" dependencies only");
+        if (runtimeOnly && s != Manifest.Scope.RUNTIME)
+            throw err(ro, "runtimeOnly applies to \"runtime\" dependencies only");
         Jsonc.Node apiNode = v.get("api");
         boolean api = apiNode != null && Boolean.TRUE.equals(apiNode.value);
         if (apiNode != null && !(apiNode.value instanceof Boolean)) throw err(apiNode, "api must be true or false");
@@ -110,7 +115,8 @@ public final class ManifestReader {
         }
         Jsonc.Node testsNode = v.get("tests");
         boolean tests = testsNode != null && Boolean.TRUE.equals(testsNode.value);
-        if (testsNode != null && !(testsNode.value instanceof Boolean)) throw err(testsNode, "tests must be true or false");
+        if (testsNode != null && !(testsNode.value instanceof Boolean))
+            throw err(testsNode, "tests must be true or false");
         if (tests && (s != Manifest.Scope.TEST || !key.isWorkspace())) {
             throw err(testsNode, "tests applies to \"test\" dependencies on workspace modules (\"workspace:<module>\") only");
         }
@@ -139,7 +145,8 @@ public final class ManifestReader {
             return new Manifest.Define(e.key, t, v.value, null, null, ln);
         }
         Jsonc.Node tn = v.get("type");
-        if (tn == null || !tn.isString()) throw err(v, "define " + e.key + " needs a \"type\" (string, int or boolean)");
+        if (tn == null || !tn.isString())
+            throw err(v, "define " + e.key + " needs a \"type\" (string, int or boolean)");
         Manifest.DefineType type = switch ((String) tn.value) {
             case "string" -> Manifest.DefineType.STRING;
             case "int" -> Manifest.DefineType.INT;
@@ -147,7 +154,8 @@ public final class ManifestReader {
             default -> throw err(tn, "define type must be string, int or boolean");
         };
         for (String k : v.members.keySet()) {
-            if (!Set.of("type", "value", "env", "default").contains(k)) throw err(v.get(k), "unknown define field \"" + k + "\"");
+            if (!Set.of("type", "value", "env", "default").contains(k))
+                throw err(v.get(k), "unknown define field \"" + k + "\"");
         }
         Jsonc.Node env = v.get("env");
         if (env != null && !env.isString()) throw err(env, "env must be a variable name");
@@ -167,7 +175,9 @@ public final class ManifestReader {
         return (String) n.value;
     }
 
-    public record Scripts(Map<String, String> commands, Map<String, Map<String, String>> dependencies, Map<String, Manifest.Generator> generators) {}
+    public record Scripts(Map<String, String> commands, Map<String, Map<String, String>> dependencies,
+                          Map<String, Manifest.Generator> generators) {
+    }
 
     public Scripts scripts() {
         Map<String, String> commands = new LinkedHashMap<>();
@@ -181,12 +191,15 @@ public final class ManifestReader {
                 commands.put(e.key, (String) e.value.value);
                 continue;
             }
-            if (!e.value.isObject()) throw err(e.value, "scripts." + e.key + " must be a command or {\"run\": ..., \"dependencies\": {...}}");
+            if (!e.value.isObject())
+                throw err(e.value, "scripts." + e.key + " must be a command or {\"run\": ..., \"dependencies\": {...}}");
             for (String k : e.value.members.keySet()) {
-                if (!Set.of("run", "dependencies", "generates", "inputs").contains(k)) throw err(e.value.get(k), "unknown script option \"" + k + "\"");
+                if (!Set.of("run", "dependencies", "generates", "inputs").contains(k))
+                    throw err(e.value.get(k), "unknown script option \"" + k + "\"");
             }
             Jsonc.Node run = e.value.get("run");
-            if (run == null || !run.isString()) throw err(e.value, "scripts." + e.key + " needs \"run\": the command or file to run");
+            if (run == null || !run.isString())
+                throw err(e.value, "scripts." + e.key + " needs \"run\": the command or file to run");
             commands.put(e.key, (String) run.value);
             Jsonc.Node gen = e.value.get("generates");
             if (gen != null) {
@@ -199,10 +212,12 @@ public final class ManifestReader {
             }
             Jsonc.Node dn = e.value.get("dependencies");
             if (dn == null) continue;
-            if (!dn.isObject()) throw err(dn, "scripts." + e.key + ".dependencies must be an object of dependency to version");
+            if (!dn.isObject())
+                throw err(dn, "scripts." + e.key + ".dependencies must be an object of dependency to version");
             Map<String, String> d = new LinkedHashMap<>();
             for (Jsonc.Member dm : dn.members.values()) {
-                if (!dm.value.isString()) throw err(dm.value, "scripts." + e.key + ".dependencies." + dm.key + " must be a version");
+                if (!dm.value.isString())
+                    throw err(dm.value, "scripts." + e.key + ".dependencies." + dm.key + " must be a version");
                 DepKey key;
                 try {
                     key = DepKey.parse(dm.key);
@@ -233,7 +248,8 @@ public final class ManifestReader {
         List<String> out = stringList(key);
         for (String f : out) {
             Path p = Path.of(f).normalize();
-            if (f.isBlank() || p.isAbsolute() || p.startsWith("..")) throw err(root.get(key), key + " are folders inside the module, such as \"src/main/java\"");
+            if (f.isBlank() || p.isAbsolute() || p.startsWith(".."))
+                throw err(root.get(key), key + " are folders inside the module, such as \"src/main/java\"");
         }
         return out;
     }

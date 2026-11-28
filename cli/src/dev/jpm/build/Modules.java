@@ -36,7 +36,8 @@ public final class Modules {
     /**
      * A module declaration: its name and the modules it requires.
      */
-    public record Declaration(String name, Set<String> requires) {}
+    public record Declaration(String name, Set<String> requires) {
+    }
 
     /**
      * The module-info.java directly in one of the source roots, or null.
@@ -66,7 +67,8 @@ public final class Modules {
                     .resolve("ModuleInfoReader.java");
             if (!Files.exists(reader)) Fs.write(reader, READER);
             Exec.Result r = Exec.capture(moduleInfo.getParent(), List.of(jdk.java(), reader.toString(), moduleInfo.toString()));
-            if (!r.ok()) throw JpmException.at(moduleInfo, 0, "javac could not read the module declaration:\n" + r.err().strip());
+            if (!r.ok())
+                throw JpmException.at(moduleInfo, 0, "javac could not read the module declaration:\n" + r.err().strip());
             Fs.write(cached, r.out());
         }
         String name = null;

@@ -55,7 +55,8 @@ class JavaVersionsTest {
         boolean module = fixture.equals("java-module");
         String build = s.jpm("build");
         if (module && target < 9) {
-            if (!build.contains("modules need target 9 or newer")) failures.add(what + ": expected the error for modules on 8, got\n" + build);
+            if (!build.contains("modules need target 9 or newer"))
+                failures.add(what + ": expected the error for modules on 8, got\n" + build);
             return;
         }
         Path jar = s.project.resolve("dist/" + (module ? "module-app" : "plain") + "-1.0.0.jar");
@@ -64,7 +65,8 @@ class JavaVersionsTest {
             return;
         }
         int classVersion = classVersion(jar, module ? "demo/mod/Main.class" : "plain/Main.class");
-        if (classVersion != 44 + target) failures.add(what + ": class file version " + classVersion + ", expected " + (44 + target));
+        if (classVersion != 44 + target)
+            failures.add(what + ": class file version " + classVersion + ", expected " + (44 + target));
         String run = s.jpm("start");
         if (!run.contains(output)) failures.add(what + ": jpm start printed\n" + run);
     }

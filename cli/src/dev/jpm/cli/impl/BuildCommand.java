@@ -64,7 +64,8 @@ final class BuildCommand extends Command {
             }
             if (nativeImage) {
                 if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
-                else if (mods.size() == 1) throw new JpmException(m.manifest.file + " has no \"main\" to build natively");
+                else if (mods.size() == 1)
+                    throw new JpmException(m.manifest.file + " has no \"main\" to build natively");
             }
             Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
         }

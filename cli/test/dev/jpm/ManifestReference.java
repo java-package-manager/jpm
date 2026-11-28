@@ -26,7 +26,8 @@ final class ManifestReference {
             if (desc != null) out.append(desc).append("\n\n");
             String type = type(node);
             if (type != null) out.append("Type: ").append(type).append(".");
-            if (Manifest.INHERITED.contains(e.getKey())) out.append(type != null ? " " : "").append("Workspace modules inherit it from the root.");
+            if (Manifest.INHERITED.contains(e.getKey()))
+                out.append(type != null ? " " : "").append("Workspace modules inherit it from the root.");
             if (type != null || Manifest.INHERITED.contains(e.getKey())) out.append("\n\n");
             List<String> lines = new ArrayList<>();
             members(node, "", lines, 0);
@@ -123,9 +124,11 @@ final class ManifestReference {
         }
         for (String k : List.of("oneOf", "anyOf")) {
             if (node.get(k) instanceof List<?> alts) {
-                for (Object a : alts) if (a instanceof Map<?, ?> m) members((Map<String, Object>) m, indent, lines, depth);
+                for (Object a : alts)
+                    if (a instanceof Map<?, ?> m) members((Map<String, Object>) m, indent, lines, depth);
             }
         }
-        if (node.get("items") instanceof Map<?, ?> items) members((Map<String, Object>) items, indent, lines, depth + 1);
+        if (node.get("items") instanceof Map<?, ?> items)
+            members((Map<String, Object>) items, indent, lines, depth + 1);
     }
 }

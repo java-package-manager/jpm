@@ -18,7 +18,8 @@ public final class Osv {
         this.base = base.replaceAll("/+$", "");
     }
 
-    public record Query(String ecosystem, String name, String version, String commit) {}
+    public record Query(String ecosystem, String name, String version, String commit) {
+    }
 
     @SuppressWarnings("unchecked")
     public List<List<String>> ids(List<Query> queries) {

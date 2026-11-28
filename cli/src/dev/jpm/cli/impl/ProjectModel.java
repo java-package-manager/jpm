@@ -212,7 +212,8 @@ final class ProjectModel {
         }
         if (p.kind == Graph.Kind.EXTENSION) return ExtensionDeps.resolve(DepKey.parse(p.id), p.version).sources();
         if (p.dir != null) {
-            for (String rel : List.of("src/main/java", "src")) if (Files.isDirectory(p.dir.resolve(rel))) return p.dir.resolve(rel);
+            for (String rel : List.of("src/main/java", "src"))
+                if (Files.isDirectory(p.dir.resolve(rel))) return p.dir.resolve(rel);
         }
         return null;
     }

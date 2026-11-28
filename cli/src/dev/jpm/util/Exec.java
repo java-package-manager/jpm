@@ -155,7 +155,8 @@ public final class Exec {
             if (skipNorm != null && Path.of(dir).toAbsolutePath().normalize().equals(skipNorm)) continue;
             for (String ext : win ? new String[]{".exe", ".cmd", ".bat", ""} : new String[]{""}) {
                 Path p = Path.of(dir, name + ext);
-                if (java.nio.file.Files.isExecutable(p) && !java.nio.file.Files.isDirectory(p) && !skipFile.test(p)) return p;
+                if (java.nio.file.Files.isExecutable(p) && !java.nio.file.Files.isDirectory(p) && !skipFile.test(p))
+                    return p;
             }
         }
         return null;

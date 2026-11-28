@@ -67,8 +67,8 @@ class ImportTest {
         assertEquals("maven", util.get("layout"));
         assertEquals("17", util.get("target"));
         assertEquals(Map.of("org.apache.commons:commons-lang3", "3.14.0",
-                "org.lwjgl:lwjgl:natives-linux", "3.3.4",
-                "org.slf4j:slf4j-simple", Map.of("version", "2.0.16", "exclude", List.of("org.slf4j:slf4j-api"), "runtimeOnly", true)),
+                        "org.lwjgl:lwjgl:natives-linux", "3.3.4",
+                        "org.slf4j:slf4j-simple", Map.of("version", "2.0.16", "exclude", List.of("org.slf4j:slf4j-api"), "runtimeOnly", true)),
                 util.get("runtime"));
         Manifest um = Manifest.parse(Path.of("util/project.jsonc"), imp.render("util"));
         assertTrue(um.dependencies.stream().anyMatch(d -> d.runtimeOnly() && d.exclusions().contains("org.slf4j:slf4j-api")));

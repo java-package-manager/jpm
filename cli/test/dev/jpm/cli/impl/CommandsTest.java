@@ -26,7 +26,8 @@ class CommandsTest {
         assertTrue(a >= 0 && b > a, "docs/commands.md has no command table markers");
         String want = text.substring(0, a + START.length()) + "\n" + Commands.referenceTable() + "\n" + text.substring(b);
         if ("1".equals(System.getenv("JPM_UPDATE_EXPECTED"))) Fs.write(doc, want);
-        else assertEquals(want, text, "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+        else
+            assertEquals(want, text, "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
     }
 
     @Test

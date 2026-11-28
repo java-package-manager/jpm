@@ -14,4 +14,5 @@ import java.util.List;
  * @param exclude          folders an IDE should not index ({@code .cache}, {@code dist})
  */
 public record Folders(List<Path> sources, List<Path> resources, List<Path> tests, List<Path> testResources,
-                      List<Path> generatedSources, List<Path> exclude) {}
+                      List<Path> generatedSources, List<Path> exclude) {
+}

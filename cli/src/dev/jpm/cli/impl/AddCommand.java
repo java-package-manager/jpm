@@ -53,7 +53,8 @@ final class AddCommand extends Command {
         boolean global = flag(args, "-g", "--global");
         List<String> repoUrls = options(args, "-r", "--repo", "--repository");
         noMoreFlags(args);
-        if (args.isEmpty()) throw new JpmException("Usage: jpm add [-r <repository url>] <dependency>[@version] [--dev | --test]");
+        if (args.isEmpty())
+            throw new JpmException("Usage: jpm add [-r <repository url>] <dependency>[@version] [--dev | --test]");
         if (dev && test) throw new JpmException("Choose one of --dev and --test");
         args = new ArrayList<>(args.stream().map(KnownExtensions::expand).toList());
         if (global) return GlobalExtensions.add(args);
@@ -91,7 +92,8 @@ final class AddCommand extends Command {
                     }
                 }
                 if (scope == Manifest.Scope.RUNTIME && isExtension(p, d.key(), spec, repo)) {
-                    if (rootSrc == null) src = JsoncEdit.set(src, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
+                    if (rootSrc == null)
+                        src = JsoncEdit.set(src, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                     else rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                     Log.step("Adding", "extension " + d.key() + " " + spec + Log.dim(" (run it with `jpm " + Manifest.nameOf(d.key()) + "`)"));
                     continue;
@@ -125,7 +127,8 @@ final class AddCommand extends Command {
         for (String a : args) {
             DepArgs.DepArg d = DepArgs.parse(a);
             if (!d.key().isGit()) return false;
-            if (!isExtension(p, d.key(), d.spec() != null ? d.spec() : DepArgs.latestSpec(repo, d.key()), repo)) return false;
+            if (!isExtension(p, d.key(), d.spec() != null ? d.spec() : DepArgs.latestSpec(repo, d.key()), repo))
+                return false;
         }
         return true;
     }

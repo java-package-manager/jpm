@@ -13,4 +13,6 @@ import java.nio.file.Path;
  * @param hint     what to do next, or null
  * @param check    the check that found it, or null
  */
-public record Problem(String severity, String message, Path file, Integer line, Integer column, String hint, String check) {}
+public record Problem(String severity, String message, Path file, Integer line, Integer column, String hint,
+                      String check) {
+}

@@ -153,7 +153,8 @@ public final class Results {
 
     private static <T> List<T> list(Map<String, Object> m, String k, java.util.function.Function<Map<String, Object>, T> f) {
         List<T> out = new ArrayList<>();
-        if (m.get(k) instanceof List<?> l) for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
+        if (m.get(k) instanceof List<?> l)
+            for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
         return List.copyOf(out);
     }
 }

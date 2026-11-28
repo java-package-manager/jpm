@@ -28,12 +28,14 @@ public final class Foojay {
      * A downloadable JDK package.
      */
     public record Package(String id, String distribution, String javaVersion, int major, String filename,
-                          String archiveType, String libc, String infoUri) {}
+                          String archiveType, String libc, String infoUri) {
+    }
 
     /**
      * Where the package lives and how to verify it.
      */
-    public record Download(String url, String sha256) {}
+    public record Download(String url, String sha256) {
+    }
 
     static String base() {
         String b = System.getenv("JPM_FOOJAY_URL");

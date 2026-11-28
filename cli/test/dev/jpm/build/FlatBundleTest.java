@@ -53,7 +53,8 @@ class FlatBundleTest {
             var en = zf.entries();
             while (en.hasMoreElements()) {
                 ZipEntry e = en.nextElement();
-                if (!e.isDirectory()) out.put(e.getName(), new String(zf.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8));
+                if (!e.isDirectory())
+                    out.put(e.getName(), new String(zf.getInputStream(e).readAllBytes(), StandardCharsets.UTF_8));
             }
         }
         return out;

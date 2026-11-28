@@ -33,10 +33,13 @@ public final class KotlinCompiler {
 
     public static final String MAIN = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler";
 
-    public record Request(String label, String moduleName, Manifest.Kotlin kotlin, Jdk jdk, int release, List<Path> sourceRoots,
-                          List<Path> excludes, List<Path> classpath, List<Path> friends, Path outDir, Path stateFile) {}
+    public record Request(String label, String moduleName, Manifest.Kotlin kotlin, Jdk jdk, int release,
+                          List<Path> sourceRoots,
+                          List<Path> excludes, List<Path> classpath, List<Path> friends, Path outDir, Path stateFile) {
+    }
 
-    record State(String key, Map<String, String> hashes, Map<String, List<String>> classes, Map<String, Set<String>> refs,
+    record State(String key, Map<String, String> hashes, Map<String, List<String>> classes,
+                 Map<String, Set<String>> refs,
                  Map<String, String> bytes) {
         static State empty(String key) {
             return new State(key, new TreeMap<>(), new TreeMap<>(), new TreeMap<>(), new TreeMap<>());
@@ -90,7 +93,7 @@ public final class KotlinCompiler {
                     + " when the platform provides it, as Gradle does for plugins)");
         }
         List<Path> compiler = b.resolveTool(List.of(new Resolver.Root("kotlinc " + r.kotlin.version(),
-                DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"), r.kotlin.version())), null,
+                        DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"), r.kotlin.version())), null,
                 dev.jpm.resolve.Graph.Walk.RUNTIME);
         List<Path> plugins = new ArrayList<>();
         for (String coords : r.kotlin.pluginCoordinates()) plugins.add(plugin(b, coords));
@@ -213,14 +216,16 @@ public final class KotlinCompiler {
         args.add(r.jdk.home().toString());
         args.add("-jvm-target");
         args.add(r.release <= 8 ? "1.8" : Integer.toString(r.release));
-        if (r.release < r.jdk.major()) args.add("-Xjdk-release=" + (r.release <= 8 ? "1.8" : Integer.toString(r.release)));
+        if (r.release < r.jdk.major())
+            args.add("-Xjdk-release=" + (r.release <= 8 ? "1.8" : Integer.toString(r.release)));
         args.add("-module-name");
         args.add(r.moduleName);
         args.add("-no-stdlib");
         args.add("-no-reflect");
         args.add("-java-parameters");
         for (Path p : plugins) args.add("-Xplugin=" + p);
-        if (!r.friends.isEmpty()) args.add("-Xfriend-paths=" + String.join(",", r.friends.stream().map(Path::toString).toList()));
+        if (!r.friends.isEmpty())
+            args.add("-Xfriend-paths=" + String.join(",", r.friends.stream().map(Path::toString).toList()));
         List<String> command = new ArrayList<>();
         command.add(r.jdk.java());
         for (String a : r.kotlin.args()) {
@@ -252,7 +257,8 @@ public final class KotlinCompiler {
 
     private static Map<String, List<String>> classesOf(Path dir, Set<String> files) {
         Map<String, List<String>> byName = new LinkedHashMap<>();
-        for (String f : files) byName.computeIfAbsent(Path.of(f).getFileName().toString(), k -> new ArrayList<>()).add(f);
+        for (String f : files)
+            byName.computeIfAbsent(Path.of(f).getFileName().toString(), k -> new ArrayList<>()).add(f);
         Map<String, List<String>> out = new TreeMap<>();
         try (Stream<Path> s = Files.walk(dir)) {
             for (Path c : s.filter(x -> x.toString().endsWith(".class")).sorted().toList()) {
@@ -332,7 +338,8 @@ public final class KotlinCompiler {
         root.put("hashes", st.hashes());
         root.put("classes", st.classes());
         Map<String, Object> refs = new TreeMap<>();
-        for (Map.Entry<String, Set<String>> e : st.refs().entrySet()) refs.put(e.getKey(), new ArrayList<>(e.getValue()));
+        for (Map.Entry<String, Set<String>> e : st.refs().entrySet())
+            refs.put(e.getKey(), new ArrayList<>(e.getValue()));
         root.put("refs", refs);
         root.put("bytes", st.bytes());
         Fs.write(file, Jsonc.write(root) + "\n");

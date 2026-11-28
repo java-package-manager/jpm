@@ -35,7 +35,8 @@ final class PatchCommand extends Command {
     int run(List<String> args) {
         boolean commit = flag(args, "--commit");
         noMoreFlags(args);
-        if (args.size() != 1) throw new JpmException("Usage: jpm patch <dependency>  |  jpm patch --commit <dependency>");
+        if (args.size() != 1)
+            throw new JpmException("Usage: jpm patch <dependency>  |  jpm patch --commit <dependency>");
         if (commit) {
             Patches.commit(Project.find(cwd), args.get(0));
             return 0;

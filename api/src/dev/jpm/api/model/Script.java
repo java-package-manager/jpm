@@ -10,4 +10,5 @@ import java.util.Map;
  * @param kind         {@code java}, {@code sh} or {@code command}
  * @param dependencies a {@code .java} script's own dependencies, key to version
  */
-public record Script(String name, String run, String kind, Map<String, String> dependencies) {}
+public record Script(String name, String run, String kind, Map<String, String> dependencies) {
+}

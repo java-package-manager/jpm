@@ -73,7 +73,8 @@ public final class GradleScripts {
                     projects.add(p);
                 }
             }
-            if (settings.contains("projectDir")) imp.warn(null, "custom projectDir settings are not supported; modules are assumed to sit at their path");
+            if (settings.contains("projectDir"))
+                imp.warn(null, "custom projectDir settings are not supported; modules are assumed to sit at their path");
         }
         String rootBuild = firstExisting(dir, "build.gradle.kts", "build.gradle");
         String defGroup = props.get("group"), defVersion = props.get("version");
@@ -281,7 +282,8 @@ public final class GradleScripts {
             char ch = text.charAt(i);
             if (ch == '"' || ch == '\'') {
                 int j = i + 1;
-                while (j < text.length() && text.charAt(j) != ch && text.charAt(j) != '\n') j += text.charAt(j) == '\\' ? 2 : 1;
+                while (j < text.length() && text.charAt(j) != ch && text.charAt(j) != '\n')
+                    j += text.charAt(j) == '\\' ? 2 : 1;
                 i = j;
                 continue;
             }
@@ -337,7 +339,8 @@ public final class GradleScripts {
             String body = block.substring(m.end(), Math.min(end, block.length()));
             StringBuilder rep = new StringBuilder();
             Matcher v = QUOTED.matcher(m.group(2));
-            while (v.find()) rep.append(body.replaceAll("\\b" + Pattern.quote(m.group(1)) + "\\b", Matcher.quoteReplacement("\"" + v.group(1) + "\""))).append('\n');
+            while (v.find())
+                rep.append(body.replaceAll("\\b" + Pattern.quote(m.group(1)) + "\\b", Matcher.quoteReplacement("\"" + v.group(1) + "\""))).append('\n');
             block = block.substring(0, m.start()) + rep + block.substring(Math.min(block.length(), end + 1));
         }
         return block;
@@ -544,7 +547,8 @@ public final class GradleScripts {
                             }
                             version = ref != null ? c.versions.get(ref) : field(value, "version");
                         }
-                        if (group != null && name != null) c.libraries.put(norm(key), new String[]{group, name, version});
+                        if (group != null && name != null)
+                            c.libraries.put(norm(key), new String[]{group, name, version});
                     }
                     case "bundles" -> {
                         List<String> members = new ArrayList<>();

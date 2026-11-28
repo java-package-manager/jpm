@@ -100,7 +100,8 @@ final class CacheCommand extends Command {
                 Log.step("Cleaned", (args.isEmpty() ? "jpm's caches" : String.join(", ", names)) + ": " + human(freed) + " freed");
                 return 0;
             }
-            default -> throw new JpmException("Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]", 2);
+            default ->
+                    throw new JpmException("Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]", 2);
         }
     }
 

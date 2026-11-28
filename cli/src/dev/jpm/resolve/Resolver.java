@@ -42,20 +42,24 @@ public final class Resolver {
     /**
      * One request for a package: its spec, whether it is a requirement (not a preference), whether the project asks for it directly, and who asks.
      */
-    public record Request(String spec, boolean hard, boolean direct, String from) {}
+    public record Request(String spec, boolean hard, boolean direct, String from) {
+    }
 
     /**
      * The version chosen for a package, with its commit and tag for Git packages.
      */
-    public record Selected(String version, String commit, String tag) {}
+    public record Selected(String version, String commit, String tag) {
+    }
 
-    private record EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions, boolean compileOnly) {
+    private record EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions,
+                           boolean compileOnly) {
         EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions) {
             this(target, kind, spec, runtimeOnly, exclusions, false);
         }
     }
 
-    private record Expanded(List<EdgeReq> edges, boolean hasJar, Boolean isPublic) {}
+    private record Expanded(List<EdgeReq> edges, boolean hasJar, Boolean isPublic) {
+    }
 
     /**
      * A top-level requirement: a dependency declared by {@code from}.
@@ -215,7 +219,7 @@ public final class Resolver {
         if (before != null && p.version.equals(before.version) && before.pomSha256 != null && !before.pomSha256.equals(p.pomSha256)) {
             throw new JpmException("Checksum mismatch for the POM of " + p.id + " " + p.version + ":\n  locked:   " + before.pomSha256
                     + "\n  download: " + p.pomSha256).withHint("the POM the lock was made from is not the one the repository serves now;"
-                            + " if the cached file is corrupt, delete " + pom + " and try again");
+                    + " if the cached file is corrupt, delete " + pom + " and try again");
         }
     }
 
@@ -404,7 +408,8 @@ public final class Resolver {
             if (!scope.equals("compile") && !scope.equals("runtime") && !providedApi) continue;
             if (d.optional()) continue;
             if (d.type() != null && !d.type().equals("jar") && !d.type().equals("bundle")) continue;
-            if (d.group() == null || d.artifact() == null || d.group().contains("${") || d.artifact().contains("${")) continue;
+            if (d.group() == null || d.artifact() == null || d.group().contains("${") || d.artifact().contains("${"))
+                continue;
             if (d.version() == null || d.version().contains("${")) {
                 Log.warn(id + ":" + version + " depends on " + d.key() + " without a usable version; skipping it");
                 continue;

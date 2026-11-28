@@ -56,7 +56,8 @@ final class DevLoop {
                     }
                 }
                 if (!reloaded) {
-                    if (rest != null) Log.step("Restarting", restChanged || !reload ? "files changed" : "the change cannot be reloaded");
+                    if (rest != null)
+                        Log.step("Restarting", restChanged || !reload ? "files changed" : "the change cannot be reloaded");
                     stop(proc);
                     proc = null;
                     rest = restNow;

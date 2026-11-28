@@ -164,7 +164,8 @@ public final class ReleaseAge {
         List<Version> left = new ArrayList<>(candidates);
         for (Optional<Version> v = first; v.isPresent(); v = best.apply(left)) {
             if (allowsMaven(id, v.get())) {
-                if (!v.equals(first)) Log.debug("minimumReleaseAge: " + id + " " + first.get() + " is too young, taking " + v.get());
+                if (!v.equals(first))
+                    Log.debug("minimumReleaseAge: " + id + " " + first.get() + " is too young, taking " + v.get());
                 return v;
             }
             left.remove(v.get());

@@ -29,7 +29,8 @@ class DocsTest {
         Map<String, Object> schema = (Map<String, Object>) Jsonc.parse(Fs.read(Path.of("src/assets/dev/jpm/project.schema.json")));
         String want = text.substring(0, a + START.length()) + "\n" + new ManifestReference(schema).render() + "\n" + text.substring(b);
         if ("1".equals(System.getenv("JPM_UPDATE_EXPECTED"))) Fs.write(doc, want);
-        else assertEquals(want, text, "the field reference in docs/manifest.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+        else
+            assertEquals(want, text, "the field reference in docs/manifest.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
     }
 
     static final String KNOWN_START = "<!-- known: generated from KnownExtensions, `JPM_UPDATE_EXPECTED=1 bin/jpm test dev.jpm.DocsTest` rewrites it -->\n";
@@ -49,6 +50,7 @@ class DocsTest {
         }
         String want = text.substring(0, a + KNOWN_START.length()) + table + "\n" + text.substring(b);
         if ("1".equals(System.getenv("JPM_UPDATE_EXPECTED"))) Fs.write(doc, want);
-        else assertEquals(want, text, "the known extensions in docs/extensions.md are out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+        else
+            assertEquals(want, text, "the known extensions in docs/extensions.md are out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
     }
 }

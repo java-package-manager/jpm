@@ -44,7 +44,8 @@ final class RunCommand extends Command {
         List<String> own = new ArrayList<>(dashes < 0 ? args : args.subList(0, dashes));
         List<String> rest = dashes < 0 ? List.of() : new ArrayList<>(args.subList(dashes, args.size()));
         int scriptAt = 0;
-        while (scriptAt < own.size() && own.get(scriptAt).startsWith("-")) scriptAt += own.get(scriptAt).equals("--filter") || own.get(scriptAt).equals("-F") ? 2 : 1;
+        while (scriptAt < own.size() && own.get(scriptAt).startsWith("-"))
+            scriptAt += own.get(scriptAt).equals("--filter") || own.get(scriptAt).equals("-F") ? 2 : 1;
         List<String> before = new ArrayList<>(own.subList(0, Math.min(scriptAt, own.size())));
         boolean recursive = flag(before, "-r", "--recursive");
         List<String> filters = WorkspaceFilter.options(before);
