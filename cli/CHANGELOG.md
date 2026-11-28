@@ -1,5 +1,16 @@
 # jpm
 
+## 0.19.0
+
+### Minor Changes
+
+- Breaking: `jpm outdated` is gone. `jpm update --check` reports what a project would update, extensions included: each dependency and extension with a newer version within its range, and a newer one outside it with the `jpm update --latest` that moves to it, as `jpm update -g --check` does for global extensions. It takes names and keys like `jpm update` and changes nothing
+- `jpm update --extensions` updates only the project's extensions, with their own packages, and leaves its dependencies as locked; with `--latest` it moves only the extensions past their versions, and with `--check` it reports only on them
+
+### Patch Changes
+
+- `jpm update --latest` moves the project's extensions past their versions too, rewriting "extensions", and `jpm update` takes an extension by its name (`jpm update format`) as well as by its key
+
 ## 0.18.0
 
 ### Minor Changes
