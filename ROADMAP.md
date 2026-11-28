@@ -4,11 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Updates
-
-- [ ] `jpm update extensions (--latest|--check)` updates only the project's extensions, not its
-      dependencies.
-
 ## jpm version per project
 
 - [ ] Pin jpm's version in `project.jsonc`, e.g. `"jpm": "0.6.0"` (`"version"` is the project's own version).

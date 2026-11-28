@@ -257,19 +257,27 @@ class EndToEndTest {
             git(ext, "tag", v);
             if (v.equals("1.0.0")) {
                 s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+                s.repo.publish("org.example:lib:1.0.0");
                 Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
+                        + "  \"runtime\": {\n    \"org.example:lib\": \"^1.0.0\"\n  },\n"
                         + "  \"extensions\": {\n    \"github:me/jpm-hello\": \"^1.0.0\"\n  }\n}\n");
                 s.jpm("install");
             }
         }
+        s.repo.publish("org.example:lib:1.1.0");
         s.jpm("update", "--check");
-        s.jpm("update", "hello");
+        s.jpm("update", "--extensions", "--check");
+        s.jpm("update", "--extensions");
         s.jpm("hello");
         s.jpm("update", "--check", "hello");
         s.jpm("update", "--latest", "jpm-hello");
         s.show("project.jsonc");
         s.jpm("hello");
         s.jpm("update", "--check");
+        s.jpm("update", "--extensions", "--check");
+        s.jpm("update", "--extensions", "--latest");
+        s.show("project.jsonc");
+        s.jpm("update", "--extensions", "hello");
         s.verify("project-extension-updates");
     }
 
