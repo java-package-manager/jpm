@@ -244,6 +244,34 @@ class EndToEndTest {
 
     @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
+    void updatesProjectExtensions(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path ext = tmp.resolve("git/me/jpm-hello");
+        String main = "package hello; public class Main { public static void main(String[] a) { System.out.println(\"hello VERSION\"); } }";
+        git(tmp, "init", "-q", "-b", "main", ext.toString());
+        for (String v : List.of("1.0.0", "1.1.0", "2.0.0")) {
+            Fs.write(ext.resolve("src/hello/Main.java"), main.replace("VERSION", v));
+            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + v + "\", \"main\": \"hello.Main\", \"extension\": {} }");
+            git(ext, "add", "-A");
+            git(ext, "commit", "-qm", v);
+            git(ext, "tag", v);
+            if (v.equals("1.0.0")) {
+                s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+                Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
+                        + "  \"extensions\": {\n    \"github:me/jpm-hello\": \"^1.0.0\"\n  }\n}\n");
+                s.jpm("install");
+            }
+        }
+        s.jpm("update", "hello");
+        s.jpm("hello");
+        s.jpm("update", "--latest", "jpm-hello");
+        s.show("project.jsonc");
+        s.jpm("hello");
+        s.verify("project-extension-updates");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "Git fixtures and extensions are served from file:// bases, which CI does not run on Windows yet")
     void checksGlobalExtensionsForUpdates(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");

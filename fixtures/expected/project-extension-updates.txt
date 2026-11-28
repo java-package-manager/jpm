@@ -1,0 +1,43 @@
+$ jpm install
+   Resolving dependencies
+     Cloning <tmp>/git/me/jpm-hello
+      Locked 0 packages
+  extension hello:
+  + github:me/jpm-hello 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm update hello
+   Resolving dependencies
+    Fetching <tmp>/git/me/jpm-hello
+      Locked 0 packages
+  extension hello:
+  ~ github:me/jpm-hello 1.0.0 -> 1.1.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+
+$ jpm hello
+    Building github:me/jpm-hello 1.1.0 (<commit>)
+hello 1.1.0
+
+$ jpm update --latest jpm-hello
+    Fetching <tmp>/git/me/jpm-hello
+    Updating extension github:me/jpm-hello ^1.0.0 -> ^2.0.0
+   Resolving dependencies
+      Locked 0 packages
+  extension hello:
+  ~ github:me/jpm-hello 1.1.0 -> 2.0.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+
+--- project.jsonc
+{
+  "name": "app",
+  "version": "1.0.0",
+  "java": "21",
+  "extensions": {
+    "github:me/jpm-hello": "^2.0.0"
+  }
+}
+
+$ jpm hello
+    Building github:me/jpm-hello 2.0.0 (<commit>)
+hello 2.0.0
+

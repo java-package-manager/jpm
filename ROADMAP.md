@@ -6,8 +6,6 @@ their own (*Other projects*).
 
 ## Updates
 
-- [ ] Fix: `jpm update [extension]` does not change the version. `jpm update --latest` leaves
-      `"github:java-package-manager/jpm-format": "0.6.0"` at 0.6.0 when 0.7.0 is out.
 - [ ] `jpm update extensions (--latest|--check)` updates only the project's extensions, not its
       dependencies.
 - [ ] Remove `jpm outdated` in favor of `--check`: `jpm update --check` reports what a project would update,
