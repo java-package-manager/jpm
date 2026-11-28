@@ -1,17 +1,18 @@
 ---
 name: delete-comment
-description: Find the // and /* */ comments in this repository (or a part of it), categorize each one, and act on it - delete tautologies and stale comments, turn excuses into issues, and move decision records into docs/adr. Use when comments have crept back in (the comments ratchet fails), or when asked to clean up comments.
+description: Find the // and /* */ comments in this repository (or a part of it), categorize each one, and act on it - delete tautologies and stale comments, turn excuses into issues, and move decision records into docs/adr. Use when comments have crept back in (`jpm check` reports jpm-format's style/NonJavadocComment), or when asked to clean up comments.
 ---
 
 # Delete comments
 
-jpm's Java sources have no `//` or `/* */` comments ([ADR 0001](../../../docs/adr/0001-decisions-live-in-adrs.md)).
+jpm's Java sources have no `//` or `/* */` comments ([ADR 0001](../../../docs/adr/0001-decisions-live-in-adrs.md)):
+jpm-format's `NonJavadocComment` rule (an error in `jpm-format.jsonc`) reports every one in `jpm check`.
 Javadoc (`/** */`) is not a comment and is out of scope. `project.jsonc` comments are documentation and stay.
 
 ## 1. List them
 
 ```sh
-java checks/Comments.java list src test        # or a narrower path
+java checks/Comments.java list api cli        # or a narrower path
 ```
 
 Each comment is printed with the code it belongs to (`on:` for a trailing comment, `next:` for the line below).
@@ -41,15 +42,13 @@ instead, for example `@param`.
   its own with its line, and a trailing one with the space before it; strings, text blocks and Javadoc are
   left alone. Review `git diff`: the only added lines should be lines that lost a trailing comment.
 
-## 4. Check and ratchet
+## 4. Check
 
 ```sh
-bin/check                              # build, tests, schema, ratchets
-java checks/Ratchets.java --update     # lower the comments baselines to the new counts
+bin/check                              # build, tests, jpm check (with NonJavadocComment), schema, ratchets
 ```
 
-Not every comment has to go in one change: the baselines in `checks/ratchets.properties` only go down,
-so a partial clean-up is fine as long as nothing new comes in.
+`jpm check` fails on any comment left, so the clean-up is done when it passes.
 
 ## 5. Report
 

@@ -5,7 +5,7 @@ Status: accepted
 ## Decision
 
 - `"package": "bundle"` builds a runnable jar-in-jar for a module with a main, and one flat jar for a
-  module without one (plugins), or with `--flat` (`Commands`).
+  module without one (plugins), or with `--flat` (`BuildCommand`).
 - In a jar-in-jar, an internal module gets its own class loader. Its API is the packages of the modules
   that pull it in, loaded from the shared loader (`Builder`).
 - Running a named module resolves every module on the module path (`--add-modules`), so services they

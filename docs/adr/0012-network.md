@@ -6,7 +6,7 @@ Status: accepted
 
 - Besides the JDK's CA certificates, jpm trusts the system bundle where there is one:
   `/etc/ssl/certs/ca-certificates.crt` (Debian, Ubuntu, Alpine, Arch), `/etc/pki/tls/certs/ca-bundle.crt`
-  (Fedora, RHEL), `/etc/ssl/ca-bundle.pem` (openSUSE) and `/etc/ssl/cert.pem` (macOS, BSDs) (`Net`).
+  (Fedora, RHEL), `/etc/ssl/ca-bundle.pem` (openSUSE) and `/etc/ssl/cert.pem` (macOS, BSDs) (`NetworkSettings`).
 - Proxies come from the environment (`https_proxy`, `http_proxy`, `no_proxy`) unless the JVM's proxy
   properties are set.
 - Downloads from Maven repositories are one request with no retries; see

@@ -1,6 +1,7 @@
 # jpm documentation
 
-- [Installing jpm](install.md): the install scripts, upgrading, prereleases, building from source
+- [Installing jpm](install.md): the install scripts, upgrading, prereleases, one jpm version per project,
+  building from source
 - [Commands](commands.md): every command, generated from jpm's command registry
 - [project.jsonc](manifest.md): the manifest, with every field, generated from its schema
 - [Dependencies](dependencies.md): keys and versions, repositories and credentials, resolution, Git

@@ -20,9 +20,6 @@ published as `dev.jpm:jpm-api` to `https://repo.thenextlvl.net/releases` with ev
 To try a change on another project, run `bin/jpm` (or `cli/dist/jpm`) there. To keep your own `~/.jpm`
 out of it, give it an empty home: `JPM_HOME=$(mktemp -d) bin/jpm build`.
 
-If `bin/jpm` fails with `Could not find option 'UseSerialGC'`, the `java` on your PATH is the shim of a
-jpm older than 0.8.1. Set `JAVA_HOME` to a JDK, or upgrade that jpm.
-
 ## Test
 
 ```sh

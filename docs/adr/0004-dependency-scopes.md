@@ -16,7 +16,7 @@ Status: accepted
 - The same package in two scopes: `runtime` covers `dev` and `test`, so those entries are ignored with a
   warning, unless the `test` entry has `"tests": true`, which brings the module's tests as well. `dev` and
   `test` may share a dependency (a compile-only dependency the tests run with), with the same version
-  (`Manifest`). `jpm add` keeps that pair in step (`Commands`).
+  (`Manifest`). `jpm add` keeps that pair in step (`AddCommand`).
 - Compile-only dependencies of patches are resolved and locked with the project, so their versions agree
   with it, but are on no module's classpath: only the patched classes compile against them.
 - A Git package's dev dependencies are its compile classpath and are resolved like a tool, with their

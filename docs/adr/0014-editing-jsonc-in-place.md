@@ -12,6 +12,6 @@ jpm edits manifests as text, so comments and formatting survive (`JsoncEdit`):
   its comma, with a trailing line comment and the newline. For the last member, the comma of the previous
   member goes instead.
 - When resolution fails after `jpm add`, the manifests are written back exactly as they were
-  (`Commands`). Repositories are always read from the root manifest (the workspace root in a workspace).
+  (`AddCommand`). Repositories are always read from the root manifest (the workspace root in a workspace).
 
 `.env` files take multi-line quoted values (`Env`).

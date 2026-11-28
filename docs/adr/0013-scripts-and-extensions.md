@@ -5,7 +5,7 @@ Status: accepted
 ## Decision
 
 - A script may name another script, which is useful for hooks (`Scripts`).
-- `jpm run <module>:<script>` runs another module's script from anywhere in the workspace (`Commands`).
+- `jpm run <module>:<script>` runs another module's script from anywhere in the workspace (`RunCommand`).
 - A `.java` script's classpath is its own `"dependencies"` first, then the module's runtime classpath. They
   are listed with the script in `project.jsonc` (`{"run": ..., "dependencies": {...}}`), not in the
   script: jpm does not read Java sources. They are resolved in a graph of their own and are not in

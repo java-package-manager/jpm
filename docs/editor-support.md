@@ -27,5 +27,5 @@ https://github.com/java-package-manager/jpm/releases/download/0.12.0/project.sch
 
 Editors that want the schema of the jpm they run ask it over the jpm protocol (`schema/manifest`, see
 [docs/protocol.md](protocol.md)); the [IntelliJ plugin](https://github.com/java-package-manager/jpm-intellij)
-does, so there every `project.jsonc` is covered without the line. (`jpm schema` did this before jpm 0.12.0.) The schema also describes the settings
-of the `publish` extension under `"extensions"`.
+does, so there every `project.jsonc` is covered without the line. Extensions'
+settings are not in it: each extension reads its own file (`jpm-publish.jsonc`, `jpm-format.jsonc`).

@@ -4,7 +4,7 @@ Status: accepted
 
 ## Decision
 
-Shims (`Main`, `Shims`, `JavaCommands`):
+Shims (`Main`, `Shims`, `JavaCommand`):
 
 - Started as `java`, `javac` and so on, the native binary is a shim that runs the right JDK's tool with
   the arguments untouched. Only the native binary can be one: on a JVM, argv[0] is the JVM's own `java`.
