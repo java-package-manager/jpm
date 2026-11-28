@@ -1,11 +1,11 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.HotReload;
 import dev.jpm.cli.Main;
-import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;

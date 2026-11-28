@@ -2,8 +2,8 @@ package dev.jpm.resolve.impl;
 
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
+import dev.jpm.api.log.Log;
 import dev.jpm.git.GitRepo;
-import dev.jpm.log.Log;
 import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ReleaseAge;

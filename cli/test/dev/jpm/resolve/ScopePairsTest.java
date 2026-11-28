@@ -9,10 +9,8 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
-import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
-import java.io.PrintStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -39,16 +37,10 @@ class ScopePairsTest {
      * Parses and returns {dependencies as "scope key spec", stderr}.
      */
     private static Object[] parse(String scopes) {
-        PrintStream old = System.err;
-        ByteArrayOutputStream err = new ByteArrayOutputStream();
-        System.setErr(new PrintStream(err, true));
-        try {
-            Manifest m = Manifest.parse(FILE, manifest(scopes));
-            List<String> deps = m.dependencies.stream().map(d -> d.scope().key + " " + d.key() + " " + d.spec()).toList();
-            return new Object[]{deps, err.toString()};
-        } finally {
-            System.setErr(old);
-        }
+        List<String> deps = new java.util.ArrayList<>();
+        String err = dev.jpm.testing.Logs.capture(() -> Manifest.parse(FILE, manifest(scopes)).dependencies
+                .forEach(d -> deps.add(d.scope().key + " " + d.key() + " " + d.spec())));
+        return new Object[]{deps, err};
     }
 
     @Test

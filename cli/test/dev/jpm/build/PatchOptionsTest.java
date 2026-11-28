@@ -94,14 +94,10 @@ class PatchOptionsTest {
         Project plain = Project.load(ws);
         MavenRepo r = new MavenRepo(plain.root.repositories);
         Builder b0 = new Builder(plain, Install.run(plain, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
-        java.io.PrintStream err = System.err;
-        System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
-        try {
+        dev.jpm.testing.Logs.quietly(() -> {
             JpmException e = assertThrows(JpmException.class, () -> b0.classpath(plain.modules.get(0), Builder.Cp.RUNTIME));
             assertTrue(e.getMessage().contains("\"dependencies\""), e.getMessage());
-        } finally {
-            System.setErr(err);
-        }
+        });
 
         Fs.write(ws.resolve("project.jsonc"), manifest.formatted(
                 "{ \"file\": \"patches/base.patch\", \"dependencies\": { \"g:extra\": \"1.0\" }, \"release\": 17 }"));

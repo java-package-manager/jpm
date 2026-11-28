@@ -2,9 +2,9 @@ package dev.jpm.build.impl;
 
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
-import dev.jpm.log.Log;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;

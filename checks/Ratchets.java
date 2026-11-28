@@ -39,8 +39,8 @@ public final class Ratchets {
     }
 
     static final List<Ratchet> RATCHETS = List.of(
-            new Ratchet("system-out", "System.out and System.err outside the logger", List.of("api/src", "cli/src"),
-                    s -> isLogger(s.path()) ? List.of() : matches(s, Pattern.compile("\\bSystem\\s*\\.\\s*(out|err)\\b"))),
+            new Ratchet("system-out", "System.out, System.err and printStackTrace outside the logger (dev.jpm.api.log.Log)", List.of("api/src", "cli/src"),
+                    s -> isLogger(s.path()) ? List.of() : matches(s, Pattern.compile("\\bSystem\\s*\\.\\s*(out|err)\\b|\\.printStackTrace\\s*\\("))),
             new Ratchet("live-tests", "tests that need the network (@Tag(\"live\"))", List.of("api/test", "cli/test"),
                     s -> matches(s.path(), s.text(), Pattern.compile("@Tag\\(\"live\"\\)"))),
             new Ratchet("exports-outside-api", "packages a module-info.java exports outside dev.jpm.api", List.of("api/src", "cli/src"),
@@ -61,7 +61,7 @@ public final class Ratchets {
 
     private static boolean isLogger(Path p) {
         String s = p.toString().replace('\\', '/');
-        return s.contains("/dev/jpm/log/");
+        return s.endsWith("/dev/jpm/api/log/Log.java");
     }
 
     private static List<String> matches(Source s, Pattern p) {

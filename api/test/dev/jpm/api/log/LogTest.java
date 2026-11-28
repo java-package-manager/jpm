@@ -1,0 +1,111 @@
+package dev.jpm.api.log;
+
+import org.junit.jupiter.api.Test;
+
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.function.UnaryOperator;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+class LogTest {
+    private static UnaryOperator<String> env(String... pairs) {
+        Map<String, String> m = new java.util.HashMap<>();
+        for (int i = 0; i < pairs.length; i += 2) m.put(pairs[i], pairs[i + 1]);
+        return m::get;
+    }
+
+    @Test
+    void colorOnATerminalUnlessSomethingSaysOtherwise() {
+        assertTrue(Log.Color.decide(null, env(), true));
+        assertFalse(Log.Color.decide(null, env(), false));
+        assertFalse(Log.Color.decide(null, env("TERM", "dumb"), true));
+        assertFalse(Log.Color.decide(null, env("NO_COLOR", "1"), true));
+        assertTrue(Log.Color.decide(null, env("NO_COLOR", ""), true), "an empty NO_COLOR does not count");
+        assertTrue(Log.Color.decide(null, env("FORCE_COLOR", "1"), false));
+        assertFalse(Log.Color.decide(null, env("FORCE_COLOR", "0"), true));
+    }
+
+    @Test
+    void theFlagWinsOverJpmColorWhichWinsOverTheRest() {
+        assertTrue(Log.Color.decide(Log.Color.ALWAYS, env("NO_COLOR", "1", "JPM_COLOR", "0"), false));
+        assertFalse(Log.Color.decide(Log.Color.NEVER, env("FORCE_COLOR", "1", "JPM_COLOR", "1"), true));
+        assertTrue(Log.Color.decide(null, env("JPM_COLOR", "1", "NO_COLOR", "1"), false));
+        assertFalse(Log.Color.decide(null, env("JPM_COLOR", "never", "FORCE_COLOR", "1"), true));
+        assertFalse(Log.Color.decide(Log.Color.AUTO, env("JPM_COLOR", "auto", "NO_COLOR", "1"), true));
+        assertNull(Log.Color.parse("sometimes"));
+    }
+
+    @Test
+    void warningsAreOrangeWhereTheTerminalHas256Colors() {
+        assertTrue(Log.Color.has256(env("TERM", "xterm-256color")));
+        assertTrue(Log.Color.has256(env("COLORTERM", "truecolor")));
+        assertFalse(Log.Color.has256(env("TERM", "xterm")));
+    }
+
+    @Test
+    void verboseEnvironment() {
+        assertEquals(Log.Level.INFO, Log.Level.fromVerboseEnv(null));
+        assertEquals(Log.Level.INFO, Log.Level.fromVerboseEnv("0"));
+        assertEquals(Log.Level.DEBUG, Log.Level.fromVerboseEnv("1"));
+        assertEquals(Log.Level.DEBUG, Log.Level.fromVerboseEnv("yes"));
+        assertEquals(Log.Level.TRACE, Log.Level.fromVerboseEnv("trace"));
+    }
+
+    @Test
+    void ciLogsThatShowColorsGetThemWithoutATerminal() {
+        assertTrue(Log.Color.decide(null, env("GITHUB_ACTIONS", "true"), false));
+        assertTrue(Log.Color.decide(null, env("GITLAB_CI", "true"), false));
+        assertFalse(Log.Color.decide(null, env("GITHUB_ACTIONS", "true", "NO_COLOR", "1"), false));
+        assertFalse(Log.Color.decide(null, env("CI", "true"), false), "a CI that is not known to show colors");
+        assertFalse(Log.Color.decide(null, env("TRAVIS", "false"), false));
+        assertTrue(Log.Color.has256(env("GITHUB_ACTIONS", "true")), "orange in GitHub's log");
+        assertTrue(Log.Color.has256(env("TERM_PROGRAM", "vscode")));
+    }
+
+    @Test
+    void annotationsInGitHubActionsUnlessTurnedOff() {
+        assertTrue(Log.annotations(env("GITHUB_ACTIONS", "true")));
+        assertFalse(Log.annotations(env("GITHUB_ACTIONS", "true", "JPM_ANNOTATIONS", "0")));
+        assertFalse(Log.annotations(env()));
+        assertFalse(Log.annotations(env("GITLAB_CI", "true")));
+    }
+
+    @Test
+    void annotationsEscapeWhatGitHubReads() {
+        assertEquals("::error file=a/project.jsonc,line=3,title=jpm::bad \"x\"", Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3));
+        assertEquals("::warning title=jpm::50%25 done%0Anext", Log.annotation("warning", "50% done\nnext", null, 0));
+        assertEquals("::error file=C%3A/w/a%2Cb.java,title=jpm::m", Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0));
+    }
+
+    @Test
+    void stackTracesWithoutPrintStackTrace() {
+        IllegalStateException inner = new IllegalStateException("inner");
+        RuntimeException outer = new RuntimeException("outer", inner);
+        outer.addSuppressed(new IllegalArgumentException("closing"));
+        String t = Log.stackTraceText(outer);
+        assertTrue(t.startsWith("java.lang.RuntimeException: outer\n\tat "), t);
+        assertTrue(t.contains("\tSuppressed: java.lang.IllegalArgumentException: closing\n"), t);
+        assertTrue(t.contains("Caused by: java.lang.IllegalStateException: inner\n"), t);
+        assertTrue(t.contains("stackTracesWithoutPrintStackTrace"), "frames name the methods");
+    }
+
+    @Test
+    void annotationFilesAreRelativeToTheWorkspaceThroughSymlinks(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
+        Path real = java.nio.file.Files.createDirectories(dir.resolve("real/ws"));
+        java.nio.file.Files.writeString(real.resolve("project.jsonc"), "{}");
+        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString()));
+        Path link;
+        try {
+            link = java.nio.file.Files.createSymbolicLink(dir.resolve("link"), real);
+        } catch (java.io.IOException | UnsupportedOperationException e) {
+            return;
+        }
+        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, link.toString()),
+                "as on macOS, where /var is /private/var");
+        assertEquals("::error file=a/b.java,title=jpm::m", Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()), "a file that does not exist");
+    }
+}

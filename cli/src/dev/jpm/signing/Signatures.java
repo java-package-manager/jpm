@@ -1,7 +1,7 @@
 package dev.jpm.signing;
 
 import dev.jpm.Manifest;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.signing.impl.OpenPgp;

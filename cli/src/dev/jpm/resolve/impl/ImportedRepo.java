@@ -2,10 +2,10 @@ package dev.jpm.resolve.impl;
 
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
+import dev.jpm.api.log.Log;
 import dev.jpm.git.GitRepo;
 import dev.jpm.importer.Imported;
 import dev.jpm.importer.Importer;
-import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;

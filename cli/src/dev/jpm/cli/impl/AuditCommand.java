@@ -1,8 +1,8 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.audit.Audit;
-import dev.jpm.log.Log;
 import dev.jpm.resolve.Graph;
 import dev.jpm.util.JpmException;
 

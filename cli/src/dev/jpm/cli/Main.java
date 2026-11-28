@@ -1,11 +1,11 @@
 package dev.jpm.cli;
 
+import dev.jpm.api.log.Log;
 import dev.jpm.cli.impl.Commands;
 import dev.jpm.cli.impl.JavaCommand;
 import dev.jpm.cli.impl.PinnedJpm;
 import dev.jpm.cli.impl.Shims;
 import dev.jpm.cli.impl.Upgrade;
-import dev.jpm.log.Log;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
@@ -51,7 +51,7 @@ public final class Main {
      * Prints a failure: what went wrong, where, and what to do next.
      */
     public static void report(JpmException e) {
-        Log.error(e.getMessage());
+        Log.error(e.getMessage(), e.file(), e.line());
         if (e.location() != null) Log.info("  --> " + e.location());
         if (e.hint() != null) Log.info("  hint: " + e.hint());
     }

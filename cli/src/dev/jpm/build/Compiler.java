@@ -1,8 +1,8 @@
 package dev.jpm.build;
 
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.ClassInfo;
-import dev.jpm.log.Log;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;

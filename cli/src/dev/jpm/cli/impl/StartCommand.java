@@ -1,11 +1,11 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
-import dev.jpm.log.Log;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;

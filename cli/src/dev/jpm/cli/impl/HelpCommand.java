@@ -1,6 +1,6 @@
 package dev.jpm.cli.impl;
 
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 
 import java.nio.file.Path;
 import java.util.List;

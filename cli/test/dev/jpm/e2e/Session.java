@@ -205,6 +205,7 @@ final class Session {
         env.put("JPM_NO_INSTALL", "1");
         env.put("JPM_NO_MODIFY_PATH", "1");
         env.put("NO_COLOR", "1");
+        env.put("JPM_ANNOTATIONS", "0");
         env.put("JAVA_HOME", System.getProperty("java.home"));
         env.put("PATH", pathWithoutOuterJpm());
         env.putAll(extraEnv);

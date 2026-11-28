@@ -1,6 +1,6 @@
 package dev.jpm.util.impl;
 
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.util.Fs;
 
 import javax.net.ssl.SSLContext;

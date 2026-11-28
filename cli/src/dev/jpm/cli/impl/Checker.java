@@ -3,6 +3,7 @@ package dev.jpm.cli.impl;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.TestRunner;
@@ -10,7 +11,6 @@ import dev.jpm.check.CheckResult;
 import dev.jpm.check.Problem;
 import dev.jpm.check.ProjectChecks;
 import dev.jpm.check.Reports;
-import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.Graph;
@@ -229,26 +229,16 @@ final class Checker {
         for (Problem p : r.problems()) {
             String text = Reports.lines(List.of(p), root).strip();
             String body = text.replaceFirst("(error|warning): ", "");
-            if (p.severity() == Problem.Severity.ERROR) Log.error(body);
-            else Log.warn(body);
+            int line = p.line() == null ? 0 : p.line();
+            String msg = Log.annotating() && p.file() != null ? p.message() : body;
+            if (p.severity() == Problem.Severity.ERROR) Log.error(msg, p.file(), line);
+            else Log.warn(msg, p.file(), line);
             if (p.hint() != null) Log.info("  hint: " + p.hint());
         }
     }
 
     static Problem problem(String check, JpmException e) {
-        Path file = null;
-        Integer line = null;
-        String l = e.location();
-        if (l != null) {
-            int colon = l.lastIndexOf(':');
-            if (colon > 0 && l.substring(colon + 1).matches("\\d+")) {
-                file = Path.of(l.substring(0, colon));
-                line = Integer.parseInt(l.substring(colon + 1));
-            } else {
-                file = Path.of(l);
-            }
-        }
-        Problem p = new Problem(Problem.Severity.ERROR, e.getMessage(), file, line, null, check);
+        Problem p = new Problem(Problem.Severity.ERROR, e.getMessage(), e.file(), e.line() > 0 ? e.line() : null, null, check);
         return e.hint() == null ? p : p.withHint(e.hint());
     }
 

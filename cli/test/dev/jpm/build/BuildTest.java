@@ -147,13 +147,7 @@ class BuildTest {
         } catch (Exception e) {
             throw new RuntimeException(e);
         }
-        java.io.PrintStream err = System.err;
-        System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
-        try {
-            assertThrows(JpmException.class, () -> Compiler.compile(req));
-        } finally {
-            System.setErr(err);
-        }
+        dev.jpm.testing.Logs.quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req)));
         assertFalse(Files.exists(dir.resolve("classes/p/A.class")));
     }
 
@@ -253,12 +247,6 @@ class BuildTest {
     }
 
     private static void quietly(Runnable r) {
-        java.io.PrintStream err = System.err;
-        System.setErr(new java.io.PrintStream(java.io.OutputStream.nullOutputStream()));
-        try {
-            r.run();
-        } finally {
-            System.setErr(err);
-        }
+        dev.jpm.testing.Logs.quietly(r);
     }
 }

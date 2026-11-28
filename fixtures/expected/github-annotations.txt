@@ -1,0 +1,35 @@
+$ jpm build
+::error file=project.jsonc,line=4,title=jpm::unknown field "licence"
+  --> <project>/project.jsonc:4
+  hint: did you mean "license"?
+[exit 1]
+
+$ jpm check --no-test
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+   Resolving dependencies
+      Locked 0 packages
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+::warning file=project.jsonc,line=4,title=jpm::the project is MIT but has no license file
+  hint: `jpm license MIT` writes LICENSE from SPDX's text
+    Checking the sources compile (compile)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Checking every declared dependency is used (unused-dependencies)
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+     Checked 8 checks: 0 errors, 1 warning
+
+$ jpm check --no-test
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+warning: project.jsonc:4: the project is MIT but has no license file
+  hint: `jpm license MIT` writes LICENSE from SPDX's text
+    Checking the sources compile (compile)
+    Checking every declared dependency is used (unused-dependencies)
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+     Checked 8 checks: 0 errors, 1 warning
+

@@ -1,7 +1,7 @@
 package dev.jpm.git;
 
 import dev.jpm.DepKey;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
