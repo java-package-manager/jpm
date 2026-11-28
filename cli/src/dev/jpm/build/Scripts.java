@@ -8,6 +8,7 @@ import dev.jpm.resolve.Install;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Files;
@@ -120,8 +121,21 @@ public final class Scripts {
             cmd.add("cmd");
             cmd.add("/c");
             cmd.add(value);
+        } else if (win) {
+            Path script = shFile(b.project.dir, value, args);
+            try {
+                cmd.add(windowsSh().toString());
+                cmd.add(script.toString());
+                Log.debug("script " + name + ": " + String.join(" ", cmd) + ": " + Fs.read(script).strip());
+                return Exec.inherit(m.dir, cmd, env);
+            } finally {
+                try {
+                    Files.deleteIfExists(script);
+                } catch (java.io.IOException ignored) {
+                }
+            }
         } else {
-            cmd.add(win ? windowsSh().toString() : "sh");
+            cmd.add("sh");
             cmd.add("-c");
             cmd.add(value + " \"$@\"");
             cmd.add(name);
@@ -129,6 +143,25 @@ public final class Scripts {
         cmd.addAll(args);
         Log.debug("script " + name + ": " + String.join(" ", cmd));
         return Exec.inherit(m.dir, cmd, env);
+    }
+
+    /**
+     * A script's command and arguments as an sh file, for Windows: its command line has no argument array, and
+     * Java does not escape the {@code "} inside an argument there, so {@code sh -c} would get the command cut apart.
+     */
+    static Path shFile(Path projectDir, String value, List<String> args) {
+        StringBuilder sb = new StringBuilder("set --");
+        for (String a : args) sb.append(" '").append(a.replace("'", "'\\''")).append('\'');
+        sb.append('\n').append(value).append(" \"$@\"\n");
+        Path dir = projectDir.resolve(".cache").resolve("scripts");
+        Fs.mkdirs(dir);
+        try {
+            Path f = Files.createTempFile(dir, "script-", ".sh");
+            Files.writeString(f, sb.toString());
+            return f;
+        } catch (java.io.IOException e) {
+            throw new JpmException("Could not write a script to " + dir + ": " + e.getMessage());
+        }
     }
 
     /**
