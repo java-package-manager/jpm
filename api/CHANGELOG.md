@@ -1,5 +1,11 @@
 # jpm-api
 
+## 0.18.0
+
+### Minor Changes
+
+- Breaking: `Project` and `Module` no longer have `extensions()`; the protocol sends an empty "extensions" object until its next major
+
 ## 0.17.0
 
 ## 0.16.0
