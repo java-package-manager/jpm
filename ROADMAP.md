@@ -4,15 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Windows
-
-The end-to-end sessions run on Windows in CI, on the JVM and on the native binary (paths normalized to `/`).
-Still skipped there:
-
-- [ ] The Git and extension scenarios, which use `file://` Git bases.
-- [ ] Scripts in sh syntax.
-- [ ] Then the full test suite on Windows in CI, green, not only the native smoke test.
-
 ## Build
 
 - [ ] Kotlin Multiplatform builds with targets other than the JVM.

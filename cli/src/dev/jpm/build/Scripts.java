@@ -8,6 +8,7 @@ import dev.jpm.resolve.Install;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Files;
@@ -95,8 +96,8 @@ public final class Scripts {
         env.putAll(extra);
         List<String> cmd = new ArrayList<>();
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
-        Path file = m.dir.resolve(value);
-        boolean javaScript = value.endsWith(".java") && Files.exists(file);
+        Path file = scriptFile(m.dir, value);
+        boolean javaScript = file != null && value.endsWith(".java") && Files.exists(file);
         if (!javaScript && !m.manifest.scriptDependencies.getOrDefault(name, Map.of()).isEmpty()) {
             env.put("JPM_SCRIPT_CLASSPATH", Compiler.join(scriptClasspath(b, m, name)));
         }
@@ -112,13 +113,27 @@ public final class Scripts {
                 cmd.add(all);
             }
             cmd.add(file.toString());
-        } else if (value.endsWith(".sh") && Files.exists(file)) {
-            cmd.add("sh");
+        } else if (file != null && value.endsWith(".sh") && Files.exists(file)) {
+            Path sh = win ? windowsSh() : null;
+            cmd.add(sh == null ? "sh" : sh.toString());
             cmd.add(file.toString());
-        } else if (win) {
+        } else if (win && windowsSh() == null) {
             cmd.add("cmd");
             cmd.add("/c");
             cmd.add(value);
+        } else if (win) {
+            Path script = shFile(b.project.dir, value, args);
+            try {
+                cmd.add(windowsSh().toString());
+                cmd.add(script.toString());
+                Log.debug("script " + name + ": " + String.join(" ", cmd) + ": " + Fs.read(script).strip());
+                return Exec.inherit(m.dir, cmd, env);
+            } finally {
+                try {
+                    Files.deleteIfExists(script);
+                } catch (java.io.IOException ignored) {
+                }
+            }
         } else {
             cmd.add("sh");
             cmd.add("-c");
@@ -128,6 +143,79 @@ public final class Scripts {
         cmd.addAll(args);
         Log.debug("script " + name + ": " + String.join(" ", cmd));
         return Exec.inherit(m.dir, cmd, env);
+    }
+
+    /**
+     * A script's command and arguments as an sh file, for Windows: its command line has no argument array, and
+     * Java does not escape the {@code "} inside an argument there, so {@code sh -c} would get the command cut apart.
+     */
+    static Path shFile(Path projectDir, String value, List<String> args) {
+        StringBuilder sb = new StringBuilder("set --");
+        for (String a : args) sb.append(" '").append(a.replace("'", "'\\''")).append('\'');
+        sb.append('\n').append(value).append(" \"$@\"\n");
+        Path dir = projectDir.resolve(".cache").resolve("scripts");
+        Fs.mkdirs(dir);
+        try {
+            Path f = Files.createTempFile(dir, "script-", ".sh");
+            Files.writeString(f, sb.toString());
+            return f;
+        } catch (java.io.IOException e) {
+            throw new JpmException("Could not write a script to " + dir + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * The file a script names, or null when its {@code "run"} is a command that no path can be (on Windows, one with
+     * {@code "} or {@code |}, for example).
+     */
+    static Path scriptFile(Path dir, String value) {
+        try {
+            return dir.resolve(value);
+        } catch (java.nio.file.InvalidPathException e) {
+            return null;
+        }
+    }
+
+    private static Path windowsSh;
+    private static boolean windowsShSearched;
+
+    /**
+     * The sh that runs scripts on Windows: one on PATH, else the one that comes with Git for Windows; null when there
+     * is none, and scripts run in cmd.
+     */
+    public static synchronized Path windowsSh() {
+        if (!windowsShSearched) {
+            windowsShSearched = true;
+            windowsSh = findWindowsSh();
+            Log.debug(windowsSh == null ? "scripts run in cmd: no sh on PATH or next to git" : "scripts run in " + windowsSh);
+        }
+        return windowsSh;
+    }
+
+    static Path findWindowsSh() {
+        Path sh = dev.jpm.util.Exec.which("sh");
+        if (sh != null) return sh;
+        Path git = dev.jpm.util.Exec.which("git");
+        if (git == null) return null;
+        try {
+            git = git.toRealPath();
+        } catch (java.io.IOException ignored) {
+        }
+        return shNextToGit(git);
+    }
+
+    /**
+     * The sh of the Git for Windows installation {@code git} belongs to ({@code Git/cmd/git.exe} and
+     * {@code Git/mingw64/bin/git.exe} both give {@code Git/bin/sh.exe}), or null.
+     */
+    static Path shNextToGit(Path git) {
+        Path dir = git.getParent();
+        for (int up = 0; up < 3 && dir != null; up++, dir = dir.getParent()) {
+            for (String rel : List.of("bin/sh.exe", "usr/bin/sh.exe")) {
+                if (Files.isRegularFile(dir.resolve(rel))) return dir.resolve(rel);
+            }
+        }
+        return null;
     }
 
     /**

@@ -261,6 +261,22 @@ final class Session {
         return EXE.matcher(sb.toString()).replaceAll("$1");
     }
 
+    private static final Map<Path, String> SH_VIEWS = new java.util.concurrent.ConcurrentHashMap<>();
+
+    /**
+     * On Windows, the folder as the sh that runs scripts sees it ({@code $PWD} there is a POSIX path, such as
+     * {@code /tmp/junit-1/project}); null elsewhere, or when there is no such sh.
+     */
+    private static String shView(Path p) {
+        if (java.io.File.separatorChar != '\\' || dev.jpm.build.Scripts.windowsSh() == null || !Files.isDirectory(p))
+            return null;
+        String v = SH_VIEWS.computeIfAbsent(p, d -> {
+            dev.jpm.util.Exec.Result r = dev.jpm.util.Exec.capture(d, List.of(dev.jpm.build.Scripts.windowsSh().toString(), "-c", "pwd"));
+            return r.ok() ? r.out().strip() : "";
+        });
+        return v.isEmpty() || !v.startsWith("/") ? null : v;
+    }
+
     String normalize(String s) {
         s = s.replaceAll("\u001b\\[[0-9;]*m", "").replace("\r\n", "\n");
         for (Path p : List.of(project, repo.root(), home, tmp, Path.of(System.getProperty("java.home")))) {
@@ -272,6 +288,8 @@ final class Session {
             } catch (IOException ignored) {
             }
             s = s.replace(p.toUri().toString(), label + "/").replace(p.toString(), label);
+            String sh = shView(p);
+            if (sh != null) s = s.replace(sh, label);
         }
         if (java.io.File.separatorChar == '\\') s = windows(s).replaceAll("(?m)^stty: .*\n", "");
         s = JDK_ID.matcher(s).replaceAll("<jdk>");
