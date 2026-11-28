@@ -13,6 +13,21 @@ their own (*Other projects*).
 - [ ] Remove `jpm outdated` in favor of `--check`: `jpm update --check` reports what a project would update,
       as `jpm update -g --check` already does for global extensions.
 
+## jpm version per project
+
+- [ ] Pin jpm's version in `project.jsonc`, e.g. `"jpm": "0.6.0"` (`"version"` is the project's own version).
+      jpm installs that version into a global version cache under `~/.jpm` and runs it for the project,
+      as `"java"` does for the JDK, and `setup-jpm` in CI selects the pinned version.
+
+## Extension settings
+
+- [ ] Remove extension settings from `project.jsonc`: `"extensions"` holds only extension coordinates
+      (`"github:java-package-manager/jpm-publish": "^0.2"`), and every extension reads its settings from its
+      own files. jpm-format already does; jpm-publish still reads `"extensions": { "publish": { ... } }` and
+      moves to a file of its own. Any key in `"extensions"` that is not a coordinate is an error, with no
+      warning first and no backwards compatibility: the schema drops `publish` and the plain-name settings,
+      and `docs/extensions.md` loses them.
+
 ## Windows
 
 The end-to-end sessions run on Windows in CI, on the JVM and on the native binary (paths normalized to `/`).
@@ -25,6 +40,13 @@ Still skipped there:
 ## Build
 
 - [ ] Kotlin Multiplatform builds with targets other than the JVM.
+- [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
+      machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
+      and compares the outputs.
+- [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
+      with annotation processors or a `module-info.java` (today javac then compiles every source, see
+      [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
+      kotlinc then compiles everything).
 
 ## Errors and supply chain
 
