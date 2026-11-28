@@ -38,6 +38,8 @@ public final class Jars {
 
     /**
      * Writes a jar from directories (merged in order, earlier wins) with the given manifest attributes.
+     * A jar that is already there with the same bytes is left alone: on Windows a jar that a running
+     * process has open, like the reload agent of {@code jpm dev}, can't be replaced.
      */
     public static void write(Path jar, List<Path> dirs, Map<String, String> attrs) {
         Map<String, Path> entries = new TreeMap<>();
@@ -84,6 +86,10 @@ public final class Jars {
             throw new JpmException("Could not write " + jar + ": " + e.getMessage());
         }
         try {
+            if (Files.isRegularFile(jar) && Files.mismatch(tmp, jar) == -1) {
+                Files.delete(tmp);
+                return;
+            }
             Files.move(tmp, jar, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
             throw new JpmException("Could not write " + jar + ": " + e.getMessage());
