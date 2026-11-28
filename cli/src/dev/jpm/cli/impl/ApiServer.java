@@ -2,10 +2,10 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.api.protocol.Frames;
 import dev.jpm.api.protocol.Protocol;
 import dev.jpm.cli.Main;
-import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
@@ -321,14 +321,8 @@ final class ApiServer {
         out.put("message", e.getMessage());
         if (e.location() != null) {
             Map<String, Object> loc = new LinkedHashMap<>();
-            String l = e.location();
-            int colon = l.lastIndexOf(':');
-            if (colon > 0 && l.substring(colon + 1).matches("\\d+")) {
-                loc.put("file", l.substring(0, colon));
-                loc.put("line", Integer.parseInt(l.substring(colon + 1)));
-            } else {
-                loc.put("file", l);
-            }
+            loc.put("file", e.file().toString());
+            if (e.line() > 0) loc.put("line", e.line());
             out.put("location", loc);
         }
         if (e.hint() != null) out.put("hint", e.hint());
@@ -372,9 +366,7 @@ final class ApiServer {
     }
 
     private static String stackTrace(Throwable t) {
-        java.io.StringWriter w = new java.io.StringWriter();
-        t.printStackTrace(new java.io.PrintWriter(w));
-        return w.toString();
+        return Log.stackTraceText(t);
     }
 
     private static final class ApiError extends RuntimeException {

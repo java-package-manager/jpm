@@ -241,6 +241,20 @@ class EndToEndTest {
     }
 
     @Test
+    void githubAnnotations(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.env("GITHUB_ACTIONS", "true").env("JPM_ANNOTATIONS", "1").env("GITHUB_WORKSPACE", s.project.toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"licence\": \"MIT\"\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+        Fs.write(s.project.resolve("src/app/A.java"), "package app; public class A { }");
+        s.jpm("check", "--no-test");
+        s.env("JPM_ANNOTATIONS", "0");
+        s.jpm("check", "--no-test");
+        s.verify("github-annotations");
+    }
+
+    @Test
     @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the pinned jpm of this test is a shell script")
     void runsThePinnedJpm(@TempDir Path tmp) throws Exception {
         Session s = new Session(tmp);

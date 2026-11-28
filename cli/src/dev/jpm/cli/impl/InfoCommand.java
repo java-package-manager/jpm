@@ -2,7 +2,7 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
 import dev.jpm.Project;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.resolve.Graph;
 import dev.jpm.util.JpmException;
 

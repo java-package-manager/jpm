@@ -56,8 +56,11 @@ checks/perf.sh cli/dist/jpm     # no-op install, build and info against checks/p
   both, the second over the compiled classes (jdeps).
 - **No reading of Java sources.** jpm does not parse `.java` or `.kt` files itself; what it needs comes
   from the compiler, from compiled classes or from the manifest.
-- **Output goes through `dev.jpm.log.Log`.** No `System.out` or `System.err` anywhere else (a ratchet
-  checks it). Command results go to stdout with `Log.out`; everything else goes to stderr.
+- **Output goes through `dev.jpm.api.log.Log`.** No `System.out`, `System.err` or `printStackTrace` anywhere
+  else (the `system-out` ratchet checks it). Command results go to stdout with `Log.out`; everything else goes
+  to stderr. An error or warning about a place in a file passes it (`Log.error(msg, file, line)`), so GitHub
+  Actions shows it on that line. Tests catch what is logged with `dev.jpm.testing.Logs`, not by swapping
+  `System.err`.
 - **Errors are `JpmException`s** that say what went wrong, where (`JpmException.at(file, line, ...)`)
   and what to do next (`withHint`). Stack traces only with `--verbose`.
 - **Ratchets only go down.** `checks/ratchets.properties` holds the baselines; when a count falls,

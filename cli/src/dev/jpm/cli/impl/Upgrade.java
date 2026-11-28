@@ -1,7 +1,7 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.api.log.Log;
 import dev.jpm.cli.Main;
-import dev.jpm.log.Log;
 import dev.jpm.toolchain.Foojay;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;

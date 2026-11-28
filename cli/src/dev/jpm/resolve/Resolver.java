@@ -3,7 +3,7 @@ package dev.jpm.resolve;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Pom;
 import dev.jpm.resolve.impl.GitVersions;

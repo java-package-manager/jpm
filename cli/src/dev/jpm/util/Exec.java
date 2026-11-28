@@ -1,6 +1,6 @@
 package dev.jpm.util;
 
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;

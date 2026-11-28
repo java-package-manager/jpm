@@ -2,7 +2,7 @@ package dev.jpm.resolve;
 
 import dev.jpm.DepKey;
 import dev.jpm.api.json.Jsonc;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;

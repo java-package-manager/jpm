@@ -30,7 +30,7 @@ If `java` on PATH is jpm's shim and `bin/jpm` fails, set `JAVA_HOME` to a JDK 21
 - `cli/src/dev/jpm/resolve`: dependency resolution and `project.lock`. `cli/src/dev/jpm/maven`: repositories, POMs.
 - `cli/src/dev/jpm/build`: compiling, jars, bundles, patches, scripts, the test runner.
 - `cli/src/dev/jpm/toolchain`: finding and installing JDKs. `cli/src/dev/jpm/importer`: Maven and Gradle import.
-- `cli/src/dev/jpm/log`: all console output. `cli/src/dev/jpm/util`: files, processes, HTTP, `JpmException`.
+- `api/src/dev/jpm/api/log`: all console output (`Log`, part of the public API for extensions). `cli/src/dev/jpm/util`: files, processes, HTTP, `JpmException`.
 - `cli/src/assets/dev/jpm/project.schema.json`: the manifest schema; `schema/examples` must stay valid/invalid.
 - `cli/test/dev/jpm/<area>`: unit tests. `cli/test/dev/jpm/testing`: shared helpers (`JpmHome`, `TestRepo`).
 - `cli/test/dev/jpm/e2e` with `fixtures/` and `fixtures/expected/`: end-to-end tests of the binary.
@@ -40,7 +40,7 @@ If `java` on PATH is jpm's shim and `bin/jpm` fails, set `JAVA_HOME` to a JDK 21
 
 - No dependencies in jpm: the JDK only.
 - No `//` or `/* */` comments in `api/` or `cli/` sources and tests (jpm-format's `NonJavadocComment` in `jpm check` reports them). Put decisions in `docs/adr`; Javadoc is fine on API.
-- No `System.out`/`System.err` outside `dev.jpm.log.Log`.
+- No `System.out`/`System.err` or `printStackTrace` outside `dev.jpm.api.log.Log` (`Log.stackTraceText` formats a stack trace).
 - jpm never parses `.java`/`.kt` sources itself.
 - Tests never use the network unless tagged `@Tag("live")`, and never touch `~/.jpm`.
 - No implementation class (`dev.jpm.<area>.impl`) is used from another area (the `impl-across-areas` ratchet reads the compiled classes), and implementations have no Javadoc.

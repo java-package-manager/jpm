@@ -1,8 +1,8 @@
 package dev.jpm.importer.impl;
 
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.importer.Imported;
-import dev.jpm.log.Log;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;

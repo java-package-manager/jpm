@@ -1,7 +1,7 @@
 package dev.jpm.toolchain;
 
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Jars;
-import dev.jpm.log.Log;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Http;

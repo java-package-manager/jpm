@@ -3,7 +3,7 @@ package dev.jpm.build;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;

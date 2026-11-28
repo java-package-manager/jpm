@@ -2,7 +2,7 @@ package dev.jpm.impl;
 
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;

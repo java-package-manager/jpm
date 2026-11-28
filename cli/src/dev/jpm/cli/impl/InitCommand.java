@@ -1,7 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;

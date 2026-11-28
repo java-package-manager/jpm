@@ -1,6 +1,6 @@
 package dev.jpm.util;
 
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.util.impl.NetworkSettings;
 
 import java.io.IOException;

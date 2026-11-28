@@ -2,7 +2,7 @@ package dev.jpm.build;
 
 import dev.jpm.DepKey;
 import dev.jpm.Project;
-import dev.jpm.log.Log;
+import dev.jpm.api.log.Log;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.resolve.Resolver;

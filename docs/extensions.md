@@ -41,7 +41,10 @@ refuses with the `--release` that building on a newer JDK would need.
 
 jpm runs an extension in the folder it was called from, with `JPM_EXE` (the jpm to call back),
 `JPM_PROJECT_DIR`, `JPM_MODULE_DIR`, `JPM_MANIFEST`, `JPM_NAME`, `JPM_VERSION` and `JPM_CONFIG` (the module's
-manifest as JSON).
+manifest as JSON), and `JPM_COLOR` and `JPM_VERBOSE`. An extension prints the way jpm does with jpm's logger,
+`dev.jpm.api.log.Log` in `dev.jpm:jpm-api`: it reads those two variables, colors errors red, warnings orange and
+debug messages yellow, and in GitHub Actions turns errors and warnings into annotations
+(`Log.error(message, file, line)`).
 
 An extension can also provide dependencies: see [Dependencies from extensions](dependencies.md#dependencies-from-extensions).
 

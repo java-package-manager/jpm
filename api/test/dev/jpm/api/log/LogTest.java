@@ -1,7 +1,8 @@
-package dev.jpm.log;
+package dev.jpm.api.log;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Path;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -52,5 +53,43 @@ class LogTest {
         assertEquals(Log.Level.DEBUG, Log.Level.fromVerboseEnv("1"));
         assertEquals(Log.Level.DEBUG, Log.Level.fromVerboseEnv("yes"));
         assertEquals(Log.Level.TRACE, Log.Level.fromVerboseEnv("trace"));
+    }
+
+    @Test
+    void ciLogsThatShowColorsGetThemWithoutATerminal() {
+        assertTrue(Log.Color.decide(null, env("GITHUB_ACTIONS", "true"), false));
+        assertTrue(Log.Color.decide(null, env("GITLAB_CI", "true"), false));
+        assertFalse(Log.Color.decide(null, env("GITHUB_ACTIONS", "true", "NO_COLOR", "1"), false));
+        assertFalse(Log.Color.decide(null, env("CI", "true"), false), "a CI that is not known to show colors");
+        assertFalse(Log.Color.decide(null, env("TRAVIS", "false"), false));
+        assertTrue(Log.Color.has256(env("GITHUB_ACTIONS", "true")), "orange in GitHub's log");
+        assertTrue(Log.Color.has256(env("TERM_PROGRAM", "vscode")));
+    }
+
+    @Test
+    void annotationsInGitHubActionsUnlessTurnedOff() {
+        assertTrue(Log.annotations(env("GITHUB_ACTIONS", "true")));
+        assertFalse(Log.annotations(env("GITHUB_ACTIONS", "true", "JPM_ANNOTATIONS", "0")));
+        assertFalse(Log.annotations(env()));
+        assertFalse(Log.annotations(env("GITLAB_CI", "true")));
+    }
+
+    @Test
+    void annotationsEscapeWhatGitHubReads() {
+        assertEquals("::error file=a/project.jsonc,line=3,title=jpm::bad \"x\"", Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3));
+        assertEquals("::warning title=jpm::50%25 done%0Anext", Log.annotation("warning", "50% done\nnext", null, 0));
+        assertEquals("::error file=C%3A/w/a%2Cb.java,title=jpm::m", Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0));
+    }
+
+    @Test
+    void stackTracesWithoutPrintStackTrace() {
+        IllegalStateException inner = new IllegalStateException("inner");
+        RuntimeException outer = new RuntimeException("outer", inner);
+        outer.addSuppressed(new IllegalArgumentException("closing"));
+        String t = Log.stackTraceText(outer);
+        assertTrue(t.startsWith("java.lang.RuntimeException: outer\n\tat "), t);
+        assertTrue(t.contains("\tSuppressed: java.lang.IllegalArgumentException: closing\n"), t);
+        assertTrue(t.contains("Caused by: java.lang.IllegalStateException: inner\n"), t);
+        assertTrue(t.contains("stackTracesWithoutPrintStackTrace"), "frames name the methods");
     }
 }

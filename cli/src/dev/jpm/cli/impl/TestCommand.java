@@ -1,11 +1,11 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
 import dev.jpm.build.TestRunner;
-import dev.jpm.log.Log;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;

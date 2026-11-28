@@ -1,9 +1,9 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.api.log.Log;
 import dev.jpm.check.CheckResult;
 import dev.jpm.check.Reports;
 import dev.jpm.cli.Main;
-import dev.jpm.log.Log;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 

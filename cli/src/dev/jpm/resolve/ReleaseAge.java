@@ -2,8 +2,8 @@ package dev.jpm.resolve;
 
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
+import dev.jpm.api.log.Log;
 import dev.jpm.git.GitRepo;
-import dev.jpm.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Version;
