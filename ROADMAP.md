@@ -19,6 +19,9 @@ their own (*Other projects*).
 
 - [ ] **Actionable errors:** every error says what went wrong, where (file and line for manifest
       errors), and what to do next; no stack traces unless `--verbose`.
+- [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
+      informative: progress bars for downloads, resolution, builds and tests; what jpm is doing and why
+      when it takes a while; summaries that say what changed and what to run next.
 
 ## Tests
 
