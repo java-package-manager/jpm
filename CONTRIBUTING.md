@@ -105,7 +105,9 @@ checks/perf.sh cli/dist/jpm     # no-op install, build and info against checks/p
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
 
-- **version** decides whether the run releases (`main` with an untagged version).
+- **version** decides whether the run releases (`main` with an untagged version), and whether code changed:
+  a change to documentation only (Markdown, `docs/`, `.claude/`, `LICENSE`) skips every job below but
+  **changesets**, and skipped jobs count as passed.
 - **build**, on Linux (x64, arm64), macOS (arm64, x64) and Windows (x64): what depends on the platform. The
   build and the unit tests, the native binary, the end-to-end tests on it (tagged `e2e`), smoke tests of the
   binary (a project, toolchains, native builds) and the install scripts against this build. On linux-x64 only,

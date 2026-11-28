@@ -22,8 +22,30 @@ jobs:
     outputs:
       kind: ${{ steps.decide.outputs.kind }}
       version: ${{ steps.decide.outputs.version }}
+      code: ${{ steps.changes.outputs.code }}
     steps:
       - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+
+      # A change to documentation only (Markdown, docs/, .claude/, LICENSE) needs no build: the jobs below skip,
+      # and a skipped job counts as passed for a pull request's required checks. Anything else, fixtures,
+      # checks/, schema/, bin/, the workflows and the install scripts included, runs the whole suite. So does a
+      # release, whose version change is in project.jsonc.
+      - name: Decide whether code changed
+        id: changes
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: |
+          code=true
+          if [ -n "$BASE" ] && [ "$BASE" != 0000000000000000000000000000000000000000 ] && git cat-file -e "$BASE^{commit}" 2>/dev/null; then
+            changed=$(git diff --name-only "$BASE" HEAD)
+            if [ -n "$changed" ] && ! printf '%s\n' "$changed" | grep -Ev '(\.md$|^docs/|^\.claude/|^LICENSE$)' >/dev/null; then
+              code=false
+              echo "::notice::Only documentation changed: the build, tests and checks are skipped"
+            fi
+          fi
+          echo "code=$code" >> "$GITHUB_OUTPUT"
 
       - name: Decide whether this is a release
         id: decide
@@ -42,6 +64,7 @@ jobs:
   build:
     name: ${{ matrix.name }}
     needs: version
+    if: needs.version.outputs.code == 'true'
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
@@ -311,6 +334,7 @@ jobs:
   checks:
     name: checks
     needs: version
+    if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
       JPM_HOME: ${{ github.workspace }}/../jpm-home
@@ -412,6 +436,7 @@ jobs:
   coverage:
     name: coverage
     needs: [version]
+    if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
       JPM_HOME: ${{ github.workspace }}/../jpm-home
