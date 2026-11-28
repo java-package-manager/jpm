@@ -182,7 +182,8 @@ public final class Upgrade {
             }
             if (check) {
                 if (cmp > 0) Log.info("jpm " + latest + " is available (you have " + current + "). Run `jpm upgrade`.");
-                else Log.info("jpm " + current + " is up to date" + (cmp < 0 ? " (newer than the latest release, " + latest + ")" : "") + ".");
+                else
+                    Log.info("jpm " + current + " is up to date" + (cmp < 0 ? " (newer than the latest release, " + latest + ")" : "") + ".");
                 return 0;
             }
             if (cmp == 0 && !force && !(wanted != null && !wanted.equals(current))) {
@@ -208,7 +209,8 @@ public final class Upgrade {
         String asset = asset();
         Log.step("Upgrading", "jpm " + current + " -> " + latest + Log.dim(" (" + asset + ")"));
         String expected = checksum(fetch(base + "/SHA256SUMS"), asset);
-        if (expected == null) throw new JpmException("The " + latest + " release has no " + asset + " for this platform");
+        if (expected == null)
+            throw new JpmException("The " + latest + " release has no " + asset + " for this platform");
         Path tmp = self.resolveSibling(self.getFileName() + ".new");
         String actual = download(base + "/" + asset, tmp);
         if (!expected.equals(actual)) {

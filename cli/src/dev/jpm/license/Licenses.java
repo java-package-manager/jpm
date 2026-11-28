@@ -41,7 +41,8 @@ public final class Licenses {
      * @param deprecated whether SPDX deprecated the id
      * @param urls       where its text is published
      */
-    public record License(String id, String name, boolean deprecated, List<String> urls) {}
+    public record License(String id, String name, boolean deprecated, List<String> urls) {
+    }
 
     private static Map<String, License> byId;
     private static String listVersion;
@@ -167,7 +168,8 @@ public final class Licenses {
             String n = name.strip();
             if (find(n) != null) return find(n).id();
             String normalized = normalizeName(n);
-            for (License l : all().values()) if (!l.deprecated() && normalizeName(l.name()).equals(normalized)) return l.id();
+            for (License l : all().values())
+                if (!l.deprecated() && normalizeName(l.name()).equals(normalized)) return l.id();
         }
         if (url != null) {
             String u = normalizeUrl(url);
@@ -192,7 +194,8 @@ public final class Licenses {
     /**
      * A license family recognised from its text, with the ids that name it.
      */
-    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {}
+    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {
+    }
 
     private static final List<Fingerprint> FINGERPRINTS = List.of(
             new Fingerprint(List.of("AGPL-3.0-or-later", "AGPL-3.0-only"), List.of("gnu affero general public license", "version 3"), List.of()),
@@ -223,7 +226,8 @@ public final class Licenses {
     public static List<String> detect(String text) {
         String t = text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
         for (Fingerprint f : FINGERPRINTS) {
-            if (f.phrases().stream().allMatch(t::contains) && f.absent().stream().noneMatch(t::contains)) return f.ids();
+            if (f.phrases().stream().allMatch(t::contains) && f.absent().stream().noneMatch(t::contains))
+                return f.ids();
         }
         return List.of();
     }
@@ -244,7 +248,8 @@ public final class Licenses {
         for (String i : ids) wanted.add(i.toLowerCase(Locale.ROOT));
         for (String id : ids(expression)) {
             String l = id.toLowerCase(Locale.ROOT);
-            if (wanted.contains(l) || wanted.contains(l.replaceFirst("\\+$", "-or-later")) || wanted.contains(l + "-only")) return true;
+            if (wanted.contains(l) || wanted.contains(l.replaceFirst("\\+$", "-or-later")) || wanted.contains(l + "-only"))
+                return true;
         }
         return false;
     }

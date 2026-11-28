@@ -287,7 +287,8 @@ public final class Graph {
     private void visit(String id, Set<String> want, Set<String> done, Set<String> stack, List<Pkg> out) {
         if (done.contains(id) || !stack.add(id)) return;
         Pkg p = pkgs.get(id);
-        if (p != null) for (Edge e : p.deps.values()) if (want.contains(e.target)) visit(e.target, want, done, stack, out);
+        if (p != null)
+            for (Edge e : p.deps.values()) if (want.contains(e.target)) visit(e.target, want, done, stack, out);
         stack.remove(id);
         done.add(id);
         if (p != null) out.add(p);

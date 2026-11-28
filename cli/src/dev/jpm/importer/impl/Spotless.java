@@ -15,6 +15,8 @@ import static dev.jpm.importer.impl.MavenImport.childOf;
 import static dev.jpm.importer.impl.MavenImport.elements;
 
 final class Spotless {
+    static final String FILE = "jpm-format.jsonc";
+
     private Spotless() {
     }
 
@@ -29,7 +31,8 @@ final class Spotless {
         }
     }
 
-    record Section(String language, List<String> includes, List<Step> steps) {}
+    record Section(String language, List<String> includes, List<Step> steps) {
+    }
 
     private static final Map<String, List<String>> DEFAULT_INCLUDES = Map.of(
             "kotlin", List.of("**/*.kt"),
@@ -68,7 +71,8 @@ final class Spotless {
             if (e != null) sections.add(mavenSection(lang, e, interp));
         }
         Element formats = childOf(configuration, "formats");
-        if (formats != null) for (Element e : elements(formats, "format")) sections.add(mavenSection("format", e, interp));
+        if (formats != null)
+            for (Element e : elements(formats, "format")) sections.add(mavenSection("format", e, interp));
         return convert(sections, imp, where);
     }
 
@@ -77,8 +81,7 @@ final class Spotless {
         Map<String, Object> root = byDir.get("");
         for (Map.Entry<String, Map<String, Object>> e : byDir.entrySet()) {
             Map<String, Object> cfg = e.getValue();
-            Map<String, Object> man = imp.manifests.get(e.getKey());
-            if (cfg == null || man == null) continue;
+            if (cfg == null || !imp.manifests.containsKey(e.getKey())) continue;
             if (!e.getKey().isEmpty()) {
                 if (cfg.equals(root)) continue;
                 if (cfg.remove("files") != null) {
@@ -86,12 +89,11 @@ final class Spotless {
                 }
                 if (cfg.isEmpty()) continue;
             }
-            @SuppressWarnings("unchecked") Map<String, Object> ext = (Map<String, Object>) man.computeIfAbsent("extensions", k -> new LinkedHashMap<>());
-            ext.put("format", cfg);
+            imp.files.put(e.getKey().isEmpty() ? FILE : e.getKey() + "/" + FILE, cfg);
             placed = true;
         }
         if (placed) {
-            imp.warn(null, "the Spotless settings are in \"extensions\": { \"format\": ... } for jpm-format; add it with `jpm add format`,"
+            imp.warn(null, "the Spotless settings are in " + FILE + " for jpm-format; add it with `jpm add format`,"
                     + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck");
         }
     }
@@ -108,7 +110,8 @@ final class Spotless {
                 continue;
             }
             Map<String, String> options = new LinkedHashMap<>();
-            for (Step c : chain.subList(1, chain.size())) options.put(c.name, c.args.isEmpty() ? "true" : c.args.get(0));
+            for (Step c : chain.subList(1, chain.size()))
+                options.put(c.name, c.args.isEmpty() ? "true" : c.args.get(0));
             steps.add(new Step(head.name, head.args, options));
         }
         return new Section(lang, includes, steps);
@@ -117,7 +120,8 @@ final class Spotless {
     private static Section mavenSection(String lang, Element e, UnaryOperator<String> interp) {
         List<String> includes = new ArrayList<>();
         Element inc = childOf(e, "includes");
-        if (inc != null) for (Element i : elements(inc, "include")) includes.add(path(interp.apply(i.getTextContent().trim())));
+        if (inc != null)
+            for (Element i : elements(inc, "include")) includes.add(path(interp.apply(i.getTextContent().trim())));
         List<Step> steps = new ArrayList<>();
         for (Element s : children(e)) {
             String name = s.getTagName();
@@ -134,7 +138,8 @@ final class Spotless {
 
     private static List<Element> children(Element parent) {
         List<Element> out = new ArrayList<>();
-        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling()) if (n instanceof Element c) out.add(c);
+        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+            if (n instanceof Element c) out.add(c);
         return out;
     }
 
@@ -222,7 +227,7 @@ final class Spotless {
         if (!styled) formatter.put("enabled", false);
         if (!removeUnused) imports.put("removeUnused", false);
         if (!sorted) imports.put("sort", false);
-        if (!formatter.isEmpty()) out.put("formatter", formatter);
+        if (!formatter.isEmpty()) out.put("java", formatter);
         if (!imports.isEmpty()) out.put("imports", imports);
     }
 
@@ -270,7 +275,8 @@ final class Spotless {
             case "removeSemicolons" -> "removeSemicolons";
             case "indentWithSpaces", "leadingTabsToSpaces" -> indent("space", st.arg(0));
             case "indentWithTabs", "leadingSpacesToTabs" -> indent("tab", st.arg(0));
-            case "indent" -> indent("true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
+            case "indent" ->
+                    indent("true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
             default -> null;
         };
     }
@@ -382,7 +388,8 @@ final class Spotless {
                 while (end < n && stmt.charAt(end) != '{') {
                     if (stmt.charAt(end) == '"' || stmt.charAt(end) == '\'') end = stringEnd(stmt, end);
                     else if (stmt.charAt(end) == '.' && end + 1 < n && Character.isJavaIdentifierStart(stmt.charAt(end + 1))
-                            && end > i && (stmt.charAt(end - 1) == '\'' || stmt.charAt(end - 1) == '"' || stmt.charAt(end - 1) == ')')) break;
+                            && end > i && (stmt.charAt(end - 1) == '\'' || stmt.charAt(end - 1) == '"' || stmt.charAt(end - 1) == ')'))
+                        break;
                     else end++;
                 }
                 args = args(stmt.substring(i, end));

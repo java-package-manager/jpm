@@ -18,7 +18,11 @@ import java.util.Locale;
  *
  * @param module the Git module, or the Maven classifier
  */
-public record DepKey(Kind kind, String host, String group, String artifact, String module) implements Comparable<DepKey> {
+public record DepKey(Kind kind, String host, String group, String artifact,
+                     String module) implements Comparable<DepKey> {
+    /**
+     * Where a dependency comes from: a Maven repository, Git, the workspace, a Gradle plugin or an extension.
+     */
     public enum Kind {
         MAVEN, GIT, WORKSPACE, GRADLE, EXTENSION
     }
@@ -29,7 +33,8 @@ public record DepKey(Kind kind, String host, String group, String artifact, Stri
     public static DepKey parse(String s) {
         s = s.trim();
         int colon = s.indexOf(':');
-        if (colon <= 0) throw new JpmException("Invalid dependency \"" + s + "\": expected group:artifact or github:user/repo");
+        if (colon <= 0)
+            throw new JpmException("Invalid dependency \"" + s + "\": expected group:artifact or github:user/repo");
         String prefix = s.substring(0, colon).toLowerCase(Locale.ROOT);
         String rest = s.substring(colon + 1);
         switch (prefix) {
@@ -57,7 +62,8 @@ public record DepKey(Kind kind, String host, String group, String artifact, Stri
                 return new DepKey(Kind.EXTENSION, null, parts[0], parts[1], null);
             }
             case "workspace" -> {
-                if (rest.isEmpty() || rest.contains(":")) throw new JpmException("Invalid workspace dependency \"" + s + "\"");
+                if (rest.isEmpty() || rest.contains(":"))
+                    throw new JpmException("Invalid workspace dependency \"" + s + "\"");
                 return new DepKey(Kind.WORKSPACE, null, null, rest, null);
             }
             default -> {

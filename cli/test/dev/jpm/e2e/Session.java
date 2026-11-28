@@ -73,7 +73,8 @@ final class Session {
         try (Stream<Path> s = Files.walk(from)) {
             for (Path f : (Iterable<Path>) s::iterator) {
                 Path rel = from.relativize(f);
-                if (rel.toString().startsWith(".cache") || rel.toString().contains("dist") || rel.endsWith("project.lock")) continue;
+                if (rel.toString().startsWith(".cache") || rel.toString().contains("dist") || rel.endsWith("project.lock"))
+                    continue;
                 if (Files.isRegularFile(f)) {
                     Path to = project.resolve(rel.toString());
                     Files.createDirectories(to.getParent());
@@ -254,7 +255,8 @@ final class Session {
     private static String windows(String s) {
         java.util.regex.Matcher m = WINDOWS_PATH.matcher(s);
         StringBuilder sb = new StringBuilder();
-        while (m.find()) m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(1).replace('\\', '/')));
+        while (m.find())
+            m.appendReplacement(sb, java.util.regex.Matcher.quoteReplacement(m.group(1).replace('\\', '/')));
         m.appendTail(sb);
         return EXE.matcher(sb.toString()).replaceAll("$1");
     }

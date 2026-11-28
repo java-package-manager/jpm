@@ -54,7 +54,8 @@ public final class Jars {
             java.util.jar.Manifest mf = new java.util.jar.Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             mf.getMainAttributes().putValue("Created-By", "jpm");
-            for (Map.Entry<String, String> e : attrs.entrySet()) mf.getMainAttributes().putValue(e.getKey(), e.getValue());
+            for (Map.Entry<String, String> e : attrs.entrySet())
+                mf.getMainAttributes().putValue(e.getKey(), e.getValue());
             JarEntry me = new JarEntry("META-INF/MANIFEST.MF");
             me.setTime(EPOCH);
             out.putNextEntry(me);
@@ -116,7 +117,8 @@ public final class Jars {
                 byte[] bytes = relocator.entry(original, raw);
                 String upper = name.toUpperCase(java.util.Locale.ROOT);
                 if (upper.startsWith("META-INF/") && !upper.substring(9).contains("/")
-                        && (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC"))) return;
+                        && (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC")))
+                    return;
                 if (!own && (name.equals("module-info.class") || name.endsWith("/module-info.class"))) return;
                 if (name.startsWith("META-INF/services/") && name.indexOf('/', 18) < 0) {
                     java.util.LinkedHashSet<String> lines = services.computeIfAbsent(name, k -> new java.util.LinkedHashSet<>());
@@ -138,7 +140,8 @@ public final class Jars {
             java.util.jar.Manifest mf = new java.util.jar.Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             mf.getMainAttributes().putValue("Created-By", "jpm");
-            for (Map.Entry<String, String> e : attrs.entrySet()) mf.getMainAttributes().putValue(e.getKey(), e.getValue());
+            for (Map.Entry<String, String> e : attrs.entrySet())
+                mf.getMainAttributes().putValue(e.getKey(), e.getValue());
             JarEntry me = new JarEntry("META-INF/MANIFEST.MF");
             me.setTime(EPOCH);
             out.putNextEntry(me);
@@ -211,7 +214,8 @@ public final class Jars {
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (add.containsKey(n) || drop.test(n)) continue;
-                if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC"))) continue;
+                if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))
+                    continue;
                 ZipEntry ne = new ZipEntry(n);
                 ne.setTime(EPOCH);
                 out.putNextEntry(ne);

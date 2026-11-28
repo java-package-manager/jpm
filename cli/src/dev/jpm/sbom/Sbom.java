@@ -58,7 +58,8 @@ public final class Sbom {
         for (Project.Module m : project.modules) {
             Graph g = graph.isolated.getOrDefault(m.name(), graph);
             runtime.addAll(g.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME));
-            for (Manifest.Scope s : Manifest.Scope.values()) any.addAll(g.closure(ResolveInputs.rootEdges(m, s), Graph.Walk.ALL));
+            for (Manifest.Scope s : Manifest.Scope.values())
+                any.addAll(g.closure(ResolveInputs.rootEdges(m, s), Graph.Walk.ALL));
         }
 
         boolean workspace = project.root.isWorkspaceRoot();
@@ -102,7 +103,8 @@ public final class Sbom {
         for (Project.Module m : project.modules) {
             Set<String> on = new LinkedHashSet<>();
             for (Manifest.Scope s : Manifest.Scope.values()) {
-                for (Graph.Edge e : ResolveInputs.rootEdges(m, s)) if (refs.containsKey(e.target())) on.add(refs.get(e.target()));
+                for (Graph.Edge e : ResolveInputs.rootEdges(m, s))
+                    if (refs.containsKey(e.target())) on.add(refs.get(e.target()));
             }
             dependencies.add(dependency(refs.get(m.id()), new ArrayList<>(on)));
         }

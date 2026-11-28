@@ -93,7 +93,8 @@ final class GlobalExtensions {
         return pkg;
     }
 
-    record Launch(String java, List<Path> classpath, String main) {}
+    record Launch(String java, List<Path> classpath, String main) {
+    }
 
     static Launch launch(Project p, Graph g, DepKey key, MavenRepo repo) {
         Builder b = new Builder(p, g, repo, Env.Mode.PRODUCTION);
@@ -142,7 +143,7 @@ final class GlobalExtensions {
             if (!latest && !pinned && !newest.equals(spec)) {
                 Log.info(spec.startsWith("#")
                         ? "  jpm-" + name + " has releases now (" + newest + "). Run `jpm update -g --latest " + name + "` to follow them instead of the "
-                                + spec.substring(1) + " branch."
+                        + spec.substring(1) + " branch."
                         : "  newer outside " + spec + ": " + newest + ". Run `jpm update -g --latest " + name + "` to move to it.");
             }
         }
@@ -177,11 +178,13 @@ final class GlobalExtensions {
                 Log.info("  newer outside " + d.spec() + ": " + a.outside() + ". Run `jpm update -g --latest " + name + "` to move to it.");
             }
         }
-        if (outdated > 0) Log.info("Run `jpm update -g` to install " + (outdated == 1 ? "the update." : "the updates."));
+        if (outdated > 0)
+            Log.info("Run `jpm update -g` to install " + (outdated == 1 ? "the update." : "the updates."));
         return 0;
     }
 
-    record Available(String update, String outside) {}
+    record Available(String update, String outside) {
+    }
 
     static Available available(MavenRepo repo, DepKey key, String spec, Graph.Pkg before) {
         if (key.isGit() && spec.matches("[0-9a-f]{7,40}")) return new Available(null, null);
@@ -224,7 +227,8 @@ final class GlobalExtensions {
             }
         }
         Set<String> wanted = new LinkedHashSet<>();
-        for (String n : names) wanted.add(n.contains(":") ? globalName(DepArgs.parse(n).key()) : n.replaceFirst("^jpm-", ""));
+        for (String n : names)
+            wanted.add(n.contains(":") ? globalName(DepArgs.parse(n).key()) : n.replaceFirst("^jpm-", ""));
         for (String n : wanted) {
             if (dirs.stream().noneMatch(d -> d.getFileName().toString().equals(n))) {
                 throw new JpmException("No global extension named " + n + ". Install it with `jpm add -g <dependency>`.");

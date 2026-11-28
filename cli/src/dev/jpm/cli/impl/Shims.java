@@ -48,7 +48,8 @@ public final class Shims {
         return Fs.home().resolve("default-java");
     }
 
-    record Choice(Jdk jdk, String reason, Path systemTool) {}
+    record Choice(Jdk jdk, String reason, Path systemTool) {
+    }
 
     static String defaultSpec() {
         Path f = defaultFile();
@@ -160,7 +161,8 @@ public final class Shims {
     @SuppressWarnings("restriction")
     private static void ignoreInterrupts() {
         try {
-            sun.misc.Signal.handle(new sun.misc.Signal("INT"), sig -> {});
+            sun.misc.Signal.handle(new sun.misc.Signal("INT"), sig -> {
+            });
         } catch (Throwable ignored) {
         }
     }

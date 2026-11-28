@@ -34,12 +34,15 @@ public final class JvmLanguages {
         }
     }
 
-    public record Request(Language lang, String label, String version, Jdk jdk, int release, List<Path> sourceRoots, List<Path> excludes,
-                          List<Path> classpath, Path outDir, Path stateFile) {}
+    public record Request(Language lang, String label, String version, Jdk jdk, int release, List<Path> sourceRoots,
+                          List<Path> excludes,
+                          List<Path> classpath, Path outDir, Path stateFile) {
+    }
 
     private static List<Path> files(List<Path> roots, List<Path> excludes, String ext) {
         List<Path> out = new ArrayList<>();
-        for (Path root : roots) for (Path p : Fs.files(root, ext)) if (excludes.stream().noneMatch(p::startsWith)) out.add(p);
+        for (Path root : roots)
+            for (Path p : Fs.files(root, ext)) if (excludes.stream().noneMatch(p::startsWith)) out.add(p);
         return out;
     }
 
@@ -64,7 +67,8 @@ public final class JvmLanguages {
         for (Path p : own) h.add(p + " " + Hash.sha256(p));
         for (Path p : java) h.add(p + " " + Hash.sha256(p));
         String key = h.hex();
-        if (Files.isDirectory(r.outDir) && Files.isRegularFile(r.stateFile) && Fs.read(r.stateFile).equals(key)) return false;
+        if (Files.isDirectory(r.outDir) && Files.isRegularFile(r.stateFile) && Fs.read(r.stateFile).equals(key))
+            return false;
 
         String library = runtimeLibrary(r.lang, r.version);
         String libraryJar = library.substring(library.indexOf(':') + 1);

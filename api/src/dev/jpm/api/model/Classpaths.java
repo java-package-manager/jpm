@@ -12,5 +12,7 @@ import java.util.List;
  * @param testRuntime what the tests run with
  * @param modulePath  for a named module, its module path and class path; otherwise null
  */
-public record Classpaths(List<Package> compile, List<Package> processor, List<Package> runtime, List<Package> testCompile,
-                         List<Package> testRuntime, ModuleSplit modulePath) {}
+public record Classpaths(List<Package> compile, List<Package> processor, List<Package> runtime,
+                         List<Package> testCompile,
+                         List<Package> testRuntime, ModuleSplit modulePath) {
+}

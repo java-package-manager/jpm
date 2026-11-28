@@ -62,7 +62,8 @@ public record GitModule(DepKey key, String commit, Manifest root, Manifest manif
         if (root.isWorkspaceRoot()) {
             for (String rel : root.workspace) {
                 String text = read.apply(rel);
-                if (text == null) throw new JpmException(key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
+                if (text == null)
+                    throw new JpmException(key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
                 Manifest m = Manifest.parse(Path.of(label(key, commit), rel, Manifest.FILE), text, root);
                 siblings.put(m.name, rel);
                 manifests.put(m.name, m);

@@ -45,8 +45,8 @@ public final class ResolveInputs {
         boolean hasTests = m.testDirs().stream().anyMatch(Files::isDirectory);
         boolean hasFramework = deps.stream().anyMatch(d -> d.scope() == Manifest.Scope.TEST && d.key().isMaven()
                 && (d.key().group().startsWith("org.junit") || d.key().group().equals("junit")
-                        || d.key().group().equals("org.testng") || d.key().group().startsWith("io.kotest")
-                        || d.key().group().startsWith("net.jqwik")));
+                || d.key().group().equals("org.testng") || d.key().group().startsWith("io.kotest")
+                || d.key().group().startsWith("net.jqwik")));
         if (hasTests && !hasFramework) {
             deps.add(new Manifest.Dependency(DepKey.parse(JUNIT_JUPITER), JUNIT_VERSION, Manifest.Scope.TEST, 0));
         }

@@ -75,7 +75,8 @@ public final class Fs {
      */
     public static boolean writeIfChanged(Path p, String content) {
         try {
-            if (Files.exists(p) && java.util.Arrays.equals(Files.readAllBytes(p), content.getBytes(StandardCharsets.UTF_8))) return false;
+            if (Files.exists(p) && java.util.Arrays.equals(Files.readAllBytes(p), content.getBytes(StandardCharsets.UTF_8)))
+                return false;
         } catch (IOException e) {
             throw new JpmException("Could not read " + p + ": " + e.getMessage());
         }

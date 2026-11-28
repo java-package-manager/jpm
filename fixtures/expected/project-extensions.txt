@@ -4,7 +4,6 @@ error: `jpm publish` is the extension github:java-package-manager/jpm-publish, w
 [exit 1]
 
 $ jpm install
-warning: project.jsonc has settings for the extension "hello", but does not declare it; declare it with `jpm add <its dependency, such as github:<owner>/jpm-hello>`
    Resolving dependencies
       Locked 0 packages
 
@@ -17,7 +16,7 @@ $ jpm add -g github:me/jpm-hello@1.0.0
    Installed jpm-hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm hello`
 
 $ jpm hello world
-hello world from 1.0.0, settings: true
+hello world from 1.0.0, manifest: true
 
 $ jpm add github:me/jpm-hello
     Fetching <tmp>/git/me/jpm-hello
@@ -33,25 +32,26 @@ $ jpm add github:me/jpm-hello
   "name": "app",
   "version": "1.0.0",
   "java": "21",
-  "extensions": { "hello": { "loud": true }, "github:me/jpm-hello": "^1.1.0" }
+  "extensions": {
+    "github:me/jpm-hello": "^1.1.0"
+  }
 }
 
 $ jpm hello world
     Building github:me/jpm-hello 1.1.0 (<commit>)
-hello world from 1.1.0, settings: true
+hello world from 1.1.0, manifest: true
 
 $ (cd ..) jpm hello outside
-hello outside from 1.0.0, settings: false
+hello outside from 1.0.0, manifest: false
 
 $ jpm install --frozen
   Up to date 0 packages and 1 extension in project.lock
 
 $ jpm hello again
-hello again from 1.1.0, settings: true
+hello again from 1.1.0, manifest: true
 
 $ jpm remove hello
     Removing extension github:me/jpm-hello
-warning: project.jsonc has settings for the extension "hello", but does not declare it; declare it with `jpm add github:me/jpm-hello`
    Resolving dependencies
       Locked 0 packages
 
@@ -59,7 +59,11 @@ warning: project.jsonc has settings for the extension "hello", but does not decl
 {
   "name": "app",
   "version": "1.0.0",
-  "java": "21",
-  "extensions": { "hello": { "loud": true } }
+  "java": "21"
 }
+
+$ jpm install
+error: "hello" in extensions is not an extension: "extensions" holds only extension dependency keys and their versions, such as "github:me/jpm-foo": "^1.0"; an extension reads its settings from its own files
+  --> <project>/project.jsonc:5
+[exit 1]
 

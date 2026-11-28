@@ -59,7 +59,8 @@ final class GradleConvert {
                 String kv = p.resolved.get("org.jetbrains.kotlin:kotlin-stdlib");
                 for (List<GDep> l : p.deps.values()) {
                     for (GDep d : l) {
-                        if (kv == null && "org.jetbrains.kotlin".equals(d.group()) && "kotlin-stdlib".equals(d.name())) kv = d.version();
+                        if (kv == null && "org.jetbrains.kotlin".equals(d.group()) && "kotlin-stdlib".equals(d.name()))
+                            kv = d.version();
                     }
                 }
                 if (kv != null && kv.matches("\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?")) {
@@ -70,7 +71,8 @@ final class GradleConvert {
             }
             String expectedMain = (p.dir.isEmpty() ? "" : p.dir + "/") + "src/main/java";
             for (String d : p.mainJava) {
-                if (!d.equals(expectedMain) && !d.endsWith("src/main/kotlin")) imp.warn(where, "source directory " + d + " is not built; jpm uses " + expectedMain);
+                if (!d.equals(expectedMain) && !d.endsWith("src/main/kotlin"))
+                    imp.warn(where, "source directory " + d + " is not built; jpm uses " + expectedMain);
             }
             Map<String, Object> runtime = new TreeMap<>(), dev = new TreeMap<>(), test = new TreeMap<>();
             for (Map.Entry<String, List<GDep>> e : p.deps.entrySet()) {
@@ -137,7 +139,8 @@ final class GradleConvert {
         List<String> out = new ArrayList<>();
         for (GProject p : projects) {
             for (String r : p.repositories) {
-                if (r.contains("repo.maven.apache.org") || r.contains("repo1.maven.org") || r.contains("plugins.gradle.org")) continue;
+                if (r.contains("repo.maven.apache.org") || r.contains("repo1.maven.org") || r.contains("plugins.gradle.org"))
+                    continue;
                 String u = r.endsWith("/") ? r : r + "/";
                 if (!out.contains(u)) out.add(u);
             }

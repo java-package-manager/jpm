@@ -42,8 +42,9 @@ final class WorkspaceFilter {
             if (dependents) pat = pat.substring(3);
             if (pat.isEmpty()) throw new JpmException("Empty --filter pattern \"" + raw + "\"", 2);
             Set<String> hit = new LinkedHashSet<>(match(p, cwd, pat));
-            if (hit.isEmpty()) throw new JpmException("--filter " + raw + " matches no workspace module; the modules are "
-                    + String.join(", ", p.modules.stream().map(Project.Module::name).toList()), 2);
+            if (hit.isEmpty())
+                throw new JpmException("--filter " + raw + " matches no workspace module; the modules are "
+                        + String.join(", ", p.modules.stream().map(Project.Module::name).toList()), 2);
             if (deps) hit.addAll(closure(p, hit, true));
             if (dependents) hit.addAll(closure(p, hit, false));
             if (exclude) excluded.addAll(hit);
@@ -67,7 +68,8 @@ final class WorkspaceFilter {
             PathMatcher pm = FileSystems.getDefault().getPathMatcher("glob:" + glob);
             for (Project.Module m : p.modules) {
                 Path dir = m.dir.toAbsolutePath().normalize();
-                if (pm.matches(Path.of(dir.toString().replace('\\', '/'))) || dir.toString().replace('\\', '/').equals(glob)) out.add(m.name());
+                if (pm.matches(Path.of(dir.toString().replace('\\', '/'))) || dir.toString().replace('\\', '/').equals(glob))
+                    out.add(m.name());
             }
             return out;
         }

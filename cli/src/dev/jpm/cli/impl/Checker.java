@@ -28,7 +28,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 final class Checker {
-    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {}
+    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {
+    }
 
     static final List<String> OWN = List.of("manifest", "dependencies", "release-age", "repositories", "paths", "license", "compile", "unused-dependencies",
             "duplicate-classes");
@@ -218,7 +219,8 @@ final class Checker {
         for (CheckResult r : results) done.add(r.id());
         List<String> rest = new ArrayList<>(OWN);
         if (o.tests()) rest.add("tests");
-        for (String id : rest) if (!done.contains(id) && !skipped(id)) results.add(new CheckResult(id, id, List.of(), why));
+        for (String id : rest)
+            if (!done.contains(id) && !skipped(id)) results.add(new CheckResult(id, id, List.of(), why));
         return results;
     }
 

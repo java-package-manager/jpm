@@ -10,7 +10,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -45,7 +44,7 @@ class ProjectExtensionsTest {
 
     @Test
     void anExtensionIsResolvedOnItsOwnAndLocked(@TempDir Path dir) {
-        Path p = project(dir, "{ \"g:jpm-tool\": \"1.0\", \"tool\": { \"x\": 1 } }");
+        Path p = project(dir, "{ \"g:jpm-tool\": \"1.0\" }");
         Project project = Project.load(p);
         assertEquals("tool", project.root.declaredExtensions.get(0).name());
         Graph g = Install.run(project, new MavenRepo(project.root.repositories), Install.Options.normal());
@@ -90,7 +89,7 @@ class ProjectExtensionsTest {
         JpmException version = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"g:jpm-tool\": { \"v\": 1 } }")));
         assertTrue(version.getMessage().contains("needs a version"), version.getMessage());
         JpmException settings = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"tool\": \"1.0\" }")));
-        assertTrue(settings.getMessage().contains("must be an object of settings"), settings.getMessage());
+        assertTrue(settings.getMessage().contains("\"tool\" in extensions is not an extension"), settings.getMessage());
         JpmException twice = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"g:jpm-tool\": \"1\", \"h:tool\": \"1\" }")));
         assertTrue(twice.getMessage().contains("are both the extension tool"), twice.getMessage());
         JpmException workspace = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"workspace:a\": \"*\" }")));
@@ -136,21 +135,12 @@ class ProjectExtensionsTest {
     }
 
     @Test
-    void anExtensionMayConfigureItself(@TempDir Path dir) {
-        System.setProperty("jpm.home", dir.resolve("home").toString());
-        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"extension\": {},"
-                + " \"extensions\": { \"lint\": { \"strict\": true }, \"other\": {} } }");
-        List<String> warnings = new java.util.ArrayList<>();
-        dev.jpm.log.Log.sink((level, message) -> {
-            if (level == dev.jpm.log.Log.Level.WARN) warnings.add(message);
-        });
-        try {
-            Project p = Project.load(dir.resolve("e"));
-            Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
-        } finally {
-            dev.jpm.log.Log.sink(null);
-        }
-        assertEquals(1, warnings.size(), warnings.toString());
-        assertTrue(warnings.get(0).contains("\"other\""), warnings.toString());
+    void refusesSettingsInExtensions(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\",\n  \"extensions\": { \"g:jpm-tool\": \"1.0\",\n"
+                + "    \"tool\": { \"strict\": true } } }");
+        JpmException e = assertThrows(JpmException.class, () -> Project.load(dir));
+        assertEquals(dir.resolve("project.jsonc") + ":3", e.location());
+        assertTrue(e.getMessage().contains("\"tool\" in extensions is not an extension"), e.getMessage());
+        assertTrue(e.getMessage().contains("reads its settings from its own files"), e.getMessage());
     }
 }

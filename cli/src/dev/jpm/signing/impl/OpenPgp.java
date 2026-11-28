@@ -63,7 +63,8 @@ public final class OpenPgp {
         }
     }
 
-    private record Packet(int tag, byte[] body) {}
+    private record Packet(int tag, byte[] body) {
+    }
 
     private static final byte[] ED25519_OID = {0x2B, 0x06, 0x01, 0x04, 0x01, (byte) 0xDA, 0x47, 0x0F, 0x01};
     private static final byte[] ED25519_X509 = HexFormat.of().parseHex("302a300506032b6570032100");

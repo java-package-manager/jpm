@@ -58,9 +58,11 @@ final class DoctorCommand extends Command {
         repositories();
         Log.out("");
         if (errors == 0 && warnings == 0) Log.step("Checked", "everything looks good");
-        else if (errors == 0) Log.step("Checked", warnings + (warnings == 1 ? " warning" : " warnings") + ", no errors");
-        else Log.error(errors + (errors == 1 ? " problem" : " problems") + " to fix" + (warnings == 0 ? "" : ", and " + warnings
-                + (warnings == 1 ? " warning" : " warnings")));
+        else if (errors == 0)
+            Log.step("Checked", warnings + (warnings == 1 ? " warning" : " warnings") + ", no errors");
+        else
+            Log.error(errors + (errors == 1 ? " problem" : " problems") + " to fix" + (warnings == 0 ? "" : ", and " + warnings
+                    + (warnings == 1 ? " warning" : " warnings")));
         return errors == 0 ? 0 : 1;
     }
 
@@ -89,7 +91,9 @@ final class DoctorCommand extends Command {
         Path bin = Shims.bin().toAbsolutePath().normalize();
         List<Path> dirs = new ArrayList<>();
         String path = System.getenv("PATH");
-        if (path != null) for (String d : path.split(java.io.File.pathSeparator)) if (!d.isEmpty()) dirs.add(Path.of(d).toAbsolutePath().normalize());
+        if (path != null)
+            for (String d : path.split(java.io.File.pathSeparator))
+                if (!d.isEmpty()) dirs.add(Path.of(d).toAbsolutePath().normalize());
         int binAt = dirs.indexOf(bin);
         if (binAt < 0) {
             warn(bin + " is not on PATH, so `jpm` and the java shims are not found by name",
@@ -164,7 +168,8 @@ final class DoctorCommand extends Command {
             } catch (JpmException e) {
                 j = null;
             }
-            if (j == null) fail("the default java \"" + spec + "\" (from `jpm jvm use`) is not installed", "run `jpm java install " + spec + "`");
+            if (j == null)
+                fail("the default java \"" + spec + "\" (from `jpm jvm use`) is not installed", "run `jpm java install " + spec + "`");
             else ok("the default java is " + j.id());
         }
         String jh = System.getenv("JAVA_HOME");
@@ -179,7 +184,8 @@ final class DoctorCommand extends Command {
             ok(home + " does not exist yet (it is created on first use)");
             return;
         }
-        if (!Files.isWritable(home)) fail(home + " is not writable", "fix its permissions, or set JPM_HOME to a folder you own");
+        if (!Files.isWritable(home))
+            fail(home + " is not writable", "fix its permissions, or set JPM_HOME to a folder you own");
         else ok(home + " is writable");
         int parts = 0;
         Path repo = home.resolve("repository");
@@ -189,13 +195,16 @@ final class DoctorCommand extends Command {
             } catch (IOException | java.io.UncheckedIOException ignored) {
             }
         }
-        if (parts > 0) warn(parts + " unfinished downloads in " + repo, "run `jpm cache clean repository`, or delete the .part files");
+        if (parts > 0)
+            warn(parts + " unfinished downloads in " + repo, "run `jpm cache clean repository`, or delete the .part files");
         long total = 0;
-        for (String n : CacheCommand.FOLDERS.keySet()) if (Files.isDirectory(home.resolve(n))) total += CacheCommand.size(home.resolve(n));
+        for (String n : CacheCommand.FOLDERS.keySet())
+            if (Files.isDirectory(home.resolve(n))) total += CacheCommand.size(home.resolve(n));
         ok("caches use " + CacheCommand.human(total) + Log.dim(" (`jpm cache size`)"));
         try {
             long free = Files.getFileStore(home).getUsableSpace();
-            if (free < 1024L * 1024 * 1024) warn("only " + CacheCommand.human(free) + " free on the disk of " + home, "free some space, or run `jpm cache clean`");
+            if (free < 1024L * 1024 * 1024)
+                warn("only " + CacheCommand.human(free) + " free on the disk of " + home, "free some space, or run `jpm cache clean`");
             else ok(CacheCommand.human(free) + " free on its disk");
         } catch (IOException ignored) {
         }
@@ -236,7 +245,8 @@ final class DoctorCommand extends Command {
                 if (s == 401 || s == 403) {
                     if (auth == null) warn(url + " answered HTTP " + s + Log.dim(" (fine if it only refuses listings)"),
                             "if it needs a login, set " + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)");
-                    else fail(url + " refuses the credentials in " + p + "_*", "check " + p + "_USERNAME and _PASSWORD (or _TOKEN)");
+                    else
+                        fail(url + " refuses the credentials in " + p + "_*", "check " + p + "_USERNAME and _PASSWORD (or _TOKEN)");
                 } else if (s >= 500) {
                     warn(url + " answered HTTP " + s, "try again later");
                 } else {

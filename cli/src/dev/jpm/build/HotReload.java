@@ -29,7 +29,8 @@ public final class HotReload {
     /**
      * What a reload did: {@code ok} with how many loaded classes were redefined, or not with the JVM's reason.
      */
-    public record Result(boolean ok, int redefined, String reason) {}
+    public record Result(boolean ok, int redefined, String reason) {
+    }
 
     /**
      * The JVM options that load the agent for a module, with {@code channel} as the folder jpm and the agent talk through.
@@ -76,7 +77,8 @@ public final class HotReload {
         if (!Files.isDirectory(dir)) return out;
         for (Path f : Fs.files(dir, ".class")) {
             String rel = Fs.slash(dir.relativize(f));
-            if (rel.equals("module-info.class") || rel.endsWith("/module-info.class") || rel.startsWith("META-INF/")) continue;
+            if (rel.equals("module-info.class") || rel.endsWith("/module-info.class") || rel.startsWith("META-INF/"))
+                continue;
             try {
                 out.put(rel.substring(0, rel.length() - ".class".length()).replace('/', '.'), Hash.sha256(Files.readAllBytes(f)));
             } catch (IOException ignored) {
@@ -90,7 +92,8 @@ public final class HotReload {
      */
     public static List<String> changed(Map<String, String> before, Map<String, String> after) {
         List<String> out = new ArrayList<>();
-        for (Map.Entry<String, String> e : after.entrySet()) if (!e.getValue().equals(before.get(e.getKey()))) out.add(e.getKey());
+        for (Map.Entry<String, String> e : after.entrySet())
+            if (!e.getValue().equals(before.get(e.getKey()))) out.add(e.getKey());
         return out;
     }
 
@@ -100,7 +103,8 @@ public final class HotReload {
     @SuppressWarnings("BusyWait")
     public static Result reload(Path channel, Path classesDir, List<String> classes) throws InterruptedException {
         StringBuilder sb = new StringBuilder();
-        for (String c : classes) sb.append(c).append('\t').append(classesDir.resolve(c.replace('.', '/') + ".class").toAbsolutePath()).append('\n');
+        for (String c : classes)
+            sb.append(c).append('\t').append(classesDir.resolve(c.replace('.', '/') + ".class").toAbsolutePath()).append('\n');
         Path result = channel.resolve("result");
         try {
             Files.deleteIfExists(result);
@@ -118,7 +122,8 @@ public final class HotReload {
                     Files.deleteIfExists(result);
                 } catch (IOException ignored) {
                 }
-                if (answer.startsWith("ok ")) return new Result(true, Integer.parseInt(answer.substring(3).trim()), null);
+                if (answer.startsWith("ok "))
+                    return new Result(true, Integer.parseInt(answer.substring(3).trim()), null);
                 return new Result(false, 0, answer.startsWith("fail ") ? answer.substring(5) : answer);
             }
             Thread.sleep(50);

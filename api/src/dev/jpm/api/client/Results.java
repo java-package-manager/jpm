@@ -36,7 +36,7 @@ public final class Results {
      */
     public static Project project(Map<String, Object> m) {
         return new Project(path(m, "dir"), str(m, "name"), str(m, "version"), bool(m, "workspace"), strings(m, "repositories"),
-                map(m, "extensions"), list(m, "scripts", Results::script), list(m, "modules", Results::module), bool(m, "lockfileChanged"));
+                list(m, "scripts", Results::script), list(m, "modules", Results::module), bool(m, "lockfileChanged"));
     }
 
     static Module module(Map<String, Object> m) {
@@ -49,7 +49,7 @@ public final class Results {
         return new Module(str(m, "name"), str(m, "group"), str(m, "version"), str(m, "description"), str(m, "license"), str(m, "url"),
                 path(m, "dir"), str(m, "relativeDir"), str(m, "visibility"), str(m, "package"), str(m, "layout"), main, folders,
                 path(m, "jar"), jdk, list(m, "dependencies", Results::dependency), list(m, "packages", Results::pkg),
-                list(m, "defines", Results::define), list(m, "scripts", Results::script), map(m, "extensions"), split(m.get("modulePath")));
+                list(m, "defines", Results::define), list(m, "scripts", Results::script), split(m.get("modulePath")));
     }
 
     static Dependency dependency(Map<String, Object> m) {
@@ -153,7 +153,8 @@ public final class Results {
 
     private static <T> List<T> list(Map<String, Object> m, String k, java.util.function.Function<Map<String, Object>, T> f) {
         List<T> out = new ArrayList<>();
-        if (m.get(k) instanceof List<?> l) for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
+        if (m.get(k) instanceof List<?> l)
+            for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
         return List.copyOf(out);
     }
 }

@@ -16,7 +16,8 @@ final class DepArgs {
     private DepArgs() {
     }
 
-    record DepArg(DepKey key, String spec) {}
+    record DepArg(DepKey key, String spec) {
+    }
 
     static DepArg parse(String s) {
         String keyPart = s, spec = null;

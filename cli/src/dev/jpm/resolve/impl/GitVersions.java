@@ -95,7 +95,8 @@ public final class GitVersions {
             }
             if (chosen == null) {
                 for (Selected s : pins) {
-                    if (chosen == null || Version.of(s.version()).compareTo(Version.of(chosen.version())) > 0) chosen = s;
+                    if (chosen == null || Version.of(s.version()).compareTo(Version.of(chosen.version())) > 0)
+                        chosen = s;
                 }
             }
             for (Selected s : pins) {
@@ -136,7 +137,8 @@ public final class GitVersions {
                 }
             }
             if (ok && (best == null || v.compareTo(best) > 0)) best = v;
-            if (ok && (oldEnough == null || v.compareTo(oldEnough) > 0) && age.allowsTag(key, byVersion.get(v), v.toString())) oldEnough = v;
+            if (ok && (oldEnough == null || v.compareTo(oldEnough) > 0) && age.allowsTag(key, byVersion.get(v), v.toString()))
+                oldEnough = v;
         }
         if (best != null && age.active() && !best.equals(oldEnough)) {
             if (oldEnough != null) {
@@ -182,7 +184,8 @@ public final class GitVersions {
         GitModule mod = GitModule.locate(key, commit);
         for (Map.Entry<String, String> t : tags.entrySet()) {
             String fromTag = t.getValue().equals(commit) ? Tags.version(key.module(), t.getKey(), tags.keySet()) : null;
-            if (fromTag != null && Version.of(fromTag).equals(Version.of(mod.version()))) return new Selected(fromTag, commit, t.getKey());
+            if (fromTag != null && Version.of(fromTag).equals(Version.of(mod.version())))
+                return new Selected(fromTag, commit, t.getKey());
         }
         return new Selected(mod.version() + "+" + commit.substring(0, 7), commit, tag);
     }

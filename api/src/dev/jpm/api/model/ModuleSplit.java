@@ -11,4 +11,5 @@ import java.util.List;
  * @param classPath  the class path
  * @param options    the javac options for both, as jpm compiles the module with them
  */
-public record ModuleSplit(String name, List<Path> modulePath, List<Path> classPath, List<String> options) {}
+public record ModuleSplit(String name, List<Path> modulePath, List<Path> classPath, List<String> options) {
+}

@@ -38,7 +38,8 @@ public final class Extensions {
         sb.append("  \"version\": \"0.0.0\",\n");
         if (!repositories.isEmpty()) {
             sb.append("  \"repositories\": [");
-            for (int i = 0; i < repositories.size(); i++) sb.append(i == 0 ? "" : ", ").append(Jsonc.quote(repositories.get(i)));
+            for (int i = 0; i < repositories.size(); i++)
+                sb.append(i == 0 ? "" : ", ").append(Jsonc.quote(repositories.get(i)));
             sb.append("],\n");
         }
         sb.append("  \"runtime\": { ").append(Jsonc.quote(key)).append(": ").append(Jsonc.quote(spec)).append(" }\n}\n");

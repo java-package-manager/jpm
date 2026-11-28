@@ -16,6 +16,11 @@ public final class Imported {
      */
     public final Map<String, Map<String, Object>> manifests = new LinkedHashMap<>();
 
+    /**
+     * Other files to write, by path relative to the import root, to their JSONC content (jpm-format's settings).
+     */
+    public final Map<String, Map<String, Object>> files = new LinkedHashMap<>();
+
     public final List<String> warnings = new ArrayList<>();
     public final String tool;
 
@@ -40,6 +45,13 @@ public final class Imported {
     public String render(String dir) {
         return "// Imported from " + tool + " by `jpm import`. Edit freely; jpm does not read the "
                 + (tool.equals("Maven") ? "pom.xml" : "Gradle build") + " anymore.\n" + Jsonc.write(manifests.get(dir)) + "\n";
+    }
+
+    /**
+     * The text of one of {@link #files}.
+     */
+    public String renderFile(String path) {
+        return "// Imported from " + tool + " by `jpm import`.\n" + Jsonc.write(files.get(path)) + "\n";
     }
 
     /**

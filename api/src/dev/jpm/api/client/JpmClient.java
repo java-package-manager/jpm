@@ -119,7 +119,8 @@ public final class JpmClient implements AutoCloseable {
         if (home != null && !home.isBlank()) candidates.add(Path.of(home, "bin", exe));
         candidates.add(Path.of(System.getProperty("user.home"), ".jpm", "bin", exe));
         String path = System.getenv("PATH");
-        if (path != null) for (String d : path.split(java.io.File.pathSeparator)) if (!d.isBlank()) candidates.add(Path.of(d, exe));
+        if (path != null)
+            for (String d : path.split(java.io.File.pathSeparator)) if (!d.isBlank()) candidates.add(Path.of(d, exe));
         for (Path c : candidates) if (Files.isRegularFile(c) && Files.isExecutable(c)) return c;
         throw new JpmNotInstalled("jpm is not installed: looked for " + exe + " in JPM_EXE, $JPM_HOME/bin, ~/.jpm/bin and on PATH");
     }
@@ -189,7 +190,8 @@ public final class JpmClient implements AutoCloseable {
     public Map<String, Classpaths> classpaths(Path dir, List<String> modules) {
         Map<String, Object> r = call("project/classpaths", Map.of("dir", dir.toAbsolutePath().toString(), "modules", modules));
         Map<String, Classpaths> out = new LinkedHashMap<>();
-        if (r.get("modules") instanceof Map<?, ?> m) m.forEach((k, v) -> out.put(k.toString(), Results.classpaths((Map<String, Object>) v)));
+        if (r.get("modules") instanceof Map<?, ?> m)
+            m.forEach((k, v) -> out.put(k.toString(), Results.classpaths((Map<String, Object>) v)));
         return out;
     }
 
@@ -254,7 +256,9 @@ public final class JpmClient implements AutoCloseable {
         params.put("refresh", refresh);
         Map<String, Object> r = call("dependencies/versions", params);
         Map<String, Map<String, Object>> out = new LinkedHashMap<>();
-        if (r.get("versions") instanceof Map<?, ?> m) for (Map.Entry<?, ?> e : m.entrySet()) out.put(String.valueOf(e.getKey()), (Map<String, Object>) e.getValue());
+        if (r.get("versions") instanceof Map<?, ?> m)
+            for (Map.Entry<?, ?> e : m.entrySet())
+                out.put(String.valueOf(e.getKey()), (Map<String, Object>) e.getValue());
         return out;
     }
 
@@ -295,7 +299,8 @@ public final class JpmClient implements AutoCloseable {
     public List<Map<String, Object>> search(String query, int limit) {
         Map<String, Object> r = call("dependencies/search", Map.of("query", query, "limit", limit));
         List<Map<String, Object>> out = new ArrayList<>();
-        if (r.get("results") instanceof List<?> l) for (Object o : l) if (o instanceof Map<?, ?> m) out.add((Map<String, Object>) m);
+        if (r.get("results") instanceof List<?> l)
+            for (Object o : l) if (o instanceof Map<?, ?> m) out.add((Map<String, Object>) m);
         return out;
     }
 
@@ -360,7 +365,8 @@ public final class JpmClient implements AutoCloseable {
                     CompletableFuture<Map<String, Object>> f = pending.get(n.intValue());
                     if (f != null) f.complete(msg);
                 } else if ("log".equals(msg.get("method")) && msg.get("params") instanceof Map<?, ?> p) {
-                    for (BiConsumer<String, String> l : logListeners) l.accept(String.valueOf(p.get("level")), String.valueOf(p.get("message")));
+                    for (BiConsumer<String, String> l : logListeners)
+                        l.accept(String.valueOf(p.get("level")), String.valueOf(p.get("message")));
                 }
             }
         } catch (IOException | RuntimeException e) {

@@ -21,7 +21,8 @@ public final class ScopeChecks {
 
     public static List<Manifest.Dependency> dedupe(Path file, List<Manifest.Dependency> deps) {
         Map<DepKey, Map<Manifest.Scope, Manifest.Dependency>> byKey = new TreeMap<>();
-        for (Manifest.Dependency d : deps) byKey.computeIfAbsent(d.key(), k -> new EnumMap<>(Manifest.Scope.class)).put(d.scope(), d);
+        for (Manifest.Dependency d : deps)
+            byKey.computeIfAbsent(d.key(), k -> new EnumMap<>(Manifest.Scope.class)).put(d.scope(), d);
         Set<Manifest.Dependency> drop = new HashSet<>();
         for (Map<Manifest.Scope, Manifest.Dependency> scopes : byKey.values()) {
             if (scopes.size() < 2) continue;

@@ -8,4 +8,5 @@ package dev.jpm.api.model;
  * @param value     the value: a {@link String}, a {@link Number} or a {@link Boolean}
  * @param className the generated class's fully qualified name
  */
-public record Define(String name, String type, Object value, String className) {}
+public record Define(String name, String type, Object value, String className) {
+}

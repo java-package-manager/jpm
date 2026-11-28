@@ -26,14 +26,17 @@ public final class Ratchets {
     /**
      * A ratchet: what it counts, over which files.
      */
-    record Ratchet(String name, String description, List<String> roots, Function<Source, List<String>> find) {}
+    record Ratchet(String name, String description, List<String> roots, Function<Source, List<String>> find) {
+    }
 
     /**
      * A Java file split into code (comments and literals blanked) and its comments.
      */
-    record Source(Path path, String text, String code, List<Comment> comments) {}
+    record Source(Path path, String text, String code, List<Comment> comments) {
+    }
 
-    record Comment(int line, int lines, boolean javadoc, String text) {}
+    record Comment(int line, int lines, boolean javadoc, String text) {
+    }
 
     static final List<Ratchet> RATCHETS = List.of(
             new Ratchet("system-out", "System.out and System.err outside the logger", List.of("api/src", "cli/src"),

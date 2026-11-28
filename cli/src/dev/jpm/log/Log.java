@@ -66,7 +66,8 @@ public final class Log {
             if (c == null) c = parse(env.apply("JPM_COLOR"));
             if (c == null || c == AUTO) {
                 if (present(env.apply("NO_COLOR"))) c = NEVER;
-                else if (env.apply("FORCE_COLOR") != null) c = "0".equals(env.apply("FORCE_COLOR").strip()) ? NEVER : ALWAYS;
+                else if (env.apply("FORCE_COLOR") != null)
+                    c = "0".equals(env.apply("FORCE_COLOR").strip()) ? NEVER : ALWAYS;
             }
             if (c == null || c == AUTO) return terminal && !"dumb".equals(env.apply("TERM"));
             return c == ALWAYS;

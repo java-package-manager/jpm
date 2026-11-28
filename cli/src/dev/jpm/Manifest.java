@@ -65,7 +65,8 @@ public final class Manifest {
      * @param kind   {@code sources} or {@code resources}
      * @param inputs files and folders, relative to the module, whose changes make it run again
      */
-    public record Generator(String name, String kind, List<String> inputs) {}
+    public record Generator(String name, String kind, List<String> inputs) {
+    }
 
     /**
      * The type of a define, which is the type of its constant in the generated class.
@@ -88,7 +89,8 @@ public final class Manifest {
      * project, never on anyone's runtime classpath); {@code release} compiles them for a newer Java than
      * the library's own bytecode level.
      */
-    public record PatchOptions(List<Dependency> dependencies, Integer release) {}
+    public record PatchOptions(List<Dependency> dependencies, Integer release) {
+    }
 
     /**
      * A declared dependency. Written as a version string, or as an object
@@ -98,7 +100,8 @@ public final class Manifest {
      * <p>{@code tests}: a {@code test} dependency on a workspace module that brings that module's compiled tests too
      * (Gradle's test fixtures), so tests can share base classes and helpers.
      */
-    public record Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions, boolean runtimeOnly, boolean api,
+    public record Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions,
+                             boolean runtimeOnly, boolean api,
                              boolean tests) {
         /**
          * A dependency with no options.
@@ -141,7 +144,8 @@ public final class Manifest {
         public List<String> pluginCoordinates() {
             List<String> out = new ArrayList<>();
             for (String p : plugins) {
-                if (!p.contains(":")) out.add("org.jetbrains.kotlin:kotlin-" + p + "-compiler-plugin-embeddable:" + version);
+                if (!p.contains(":"))
+                    out.add("org.jetbrains.kotlin:kotlin-" + p + "-compiler-plugin-embeddable:" + version);
                 else out.add(p.split(":").length == 2 ? p + ":" + version : p);
             }
             return out;
@@ -264,10 +268,6 @@ public final class Manifest {
     public final String license;
     public final String url;
     /**
-     * Settings for extensions, by extension name (e.g. "publish"); jpm passes them through untouched.
-     */
-    public final Map<String, Object> extensions;
-    /**
      * The extensions this project uses, declared in {@code "extensions"} by dependency key; only in a root manifest.
      */
     public final List<ExtensionDecl> declaredExtensions;
@@ -283,23 +283,28 @@ public final class Manifest {
     /**
      * An extension's description of itself: its commands with their options, and the checks it adds to {@code jpm check}.
      */
-    public record ExtensionDescriptor(String description, List<ExtensionCommand> commands, List<ExtensionCheck> checks) {}
+    public record ExtensionDescriptor(String description, List<ExtensionCommand> commands,
+                                      List<ExtensionCheck> checks) {
+    }
 
     /**
      * A command an extension adds: {@code name} is what follows {@code jpm} ({@code publish}, {@code format check}).
      */
-    public record ExtensionCommand(String name, String description, List<ExtensionOption> options) {}
+    public record ExtensionCommand(String name, String description, List<ExtensionOption> options) {
+    }
 
     /**
      * An option of an extension's command; {@code argument} names its value, null for a flag.
      */
-    public record ExtensionOption(String name, String argument, String description) {}
+    public record ExtensionOption(String name, String argument, String description) {
+    }
 
     /**
      * A check an extension adds to {@code jpm check}, by id; {@code jpm check} runs the extension with {@code run} as its
      * arguments ({@code check <id>} when the descriptor gives none).
      */
-    public record ExtensionCheck(String id, String description, List<String> run) {}
+    public record ExtensionCheck(String id, String description, List<String> run) {
+    }
 
     /**
      * An extension declared in {@code "extensions"}: {@code "github:me/jpm-foo": "^1.0"}.
@@ -412,13 +417,15 @@ public final class Manifest {
             if (!dn.isObject()) throw err(dn, "define must be an object");
             for (Jsonc.Member e : dn.members.values()) {
                 if (e.key.contains(":")) {
-                    if (!e.value.isObject()) throw err(e.value, "define values for " + e.key + " must be an object of name to value");
+                    if (!e.value.isObject())
+                        throw err(e.value, "define values for " + e.key + " must be an object of name to value");
                     Map<String, Object> vals = new LinkedHashMap<>();
                     for (Jsonc.Member v : e.value.members.values()) vals.put(v.key, v.value.value);
                     libDefs.put(DepKey.parse(e.key).toString(), vals);
                     continue;
                 }
-                if (!e.key.matches("[A-Za-z_][A-Za-z0-9_]*")) throw err(e.value, "define name \"" + e.key + "\" is not a valid Java identifier");
+                if (!e.key.matches("[A-Za-z_][A-Za-z0-9_]*"))
+                    throw err(e.value, "define name \"" + e.key + "\" is not a valid Java identifier");
                 defs.put(e.key, reader.parseDefine(e));
             }
         }
@@ -444,7 +451,8 @@ public final class Manifest {
                     throw err(e.value, "patches." + e.key + " must be a patch file or {\"file\": ..., \"dependencies\": {...}, \"release\": N}");
                 }
                 for (String k : e.value.members.keySet()) {
-                    if (!Set.of("file", "dependencies", "release").contains(k)) throw err(e.value.get(k), "unknown patch option \"" + k + "\"");
+                    if (!Set.of("file", "dependencies", "release").contains(k))
+                        throw err(e.value.get(k), "unknown patch option \"" + k + "\"");
                 }
                 Jsonc.Node f = e.value.get("file");
                 if (f == null || !f.isString()) throw err(e.value, "patches." + e.key + " needs a \"file\"");
@@ -452,7 +460,8 @@ public final class Manifest {
                 List<Dependency> pd = new ArrayList<>();
                 Jsonc.Node dn2 = e.value.get("dependencies");
                 if (dn2 != null) {
-                    if (!dn2.isObject()) throw err(dn2, "patches." + e.key + ".dependencies must be an object of dependency to version");
+                    if (!dn2.isObject())
+                        throw err(dn2, "patches." + e.key + ".dependencies must be an object of dependency to version");
                     for (Jsonc.Member d : dn2.members.values()) {
                         DepKey key;
                         try {
@@ -500,18 +509,18 @@ public final class Manifest {
         this.license = inherit(reader.str("license", false), parent == null ? null : parent.license);
         this.url = inherit(reader.str("url", false), parent == null ? null : parent.url);
         Jsonc.Node ext = root.get("extensions");
-        if (ext != null && !ext.isObject()) throw err(ext, "extensions must be an object of extension name to its settings");
-        @SuppressWarnings("unchecked") Map<String, Object> extMap = ext == null ? Map.of() : (Map<String, Object>) ext.value;
-        this.extensions = extMap;
+        if (ext != null && !ext.isObject())
+            throw err(ext, "extensions must be an object of extension dependency keys to their versions");
         List<ExtensionDecl> decls = new ArrayList<>();
         if (ext != null) {
             for (Jsonc.Member e : ext.members.values()) {
                 if (!e.key.contains(":")) {
-                    if (!e.value.isObject()) throw err(e.value, "extensions." + e.key + " must be an object of settings; declare an extension by"
-                            + " its dependency key instead (\"github:me/jpm-" + e.key + "\": \"^1.0\")");
-                    continue;
+                    throw JpmException.at(file, line(e.keyStart), "\"" + e.key + "\" in extensions is not an extension:"
+                            + " \"extensions\" holds only extension dependency keys and their versions, such as"
+                            + " \"github:me/jpm-foo\": \"^1.0\"; an extension reads its settings from its own files");
                 }
-                if (parent != null) throw JpmException.at(file, line(e.keyStart), "declare extensions in the workspace root's " + FILE + ", not in a module's");
+                if (parent != null)
+                    throw JpmException.at(file, line(e.keyStart), "declare extensions in the workspace root's " + FILE + ", not in a module's");
                 DepKey key;
                 try {
                     key = DepKey.parse(e.key);
@@ -521,20 +530,24 @@ public final class Manifest {
                 if (key.isWorkspace() || key.isExtension() || key.isGradle()) {
                     throw JpmException.at(file, line(e.keyStart), e.key + " cannot be an extension: use a Maven or Git dependency key");
                 }
-                if (!(e.value.value instanceof String spec)) throw err(e.value, "the extension " + e.key + " needs a version, such as \"^1.0\"");
+                if (!(e.value.value instanceof String spec))
+                    throw err(e.value, "the extension " + e.key + " needs a version, such as \"^1.0\"");
                 ExtensionDecl d = new ExtensionDecl(key, spec, line(e.keyStart));
                 for (ExtensionDecl o : decls) {
-                    if (o.name().equals(d.name())) throw JpmException.at(file, d.line(), o.key() + " and " + key + " are both the extension " + d.name());
+                    if (o.name().equals(d.name()))
+                        throw JpmException.at(file, d.line(), o.key() + " and " + key + " are both the extension " + d.name());
                 }
                 decls.add(d);
             }
         }
         this.declaredExtensions = List.copyOf(decls);
         Jsonc.Node marker = root.get("extension");
-        if (marker != null && !marker.isObject()) throw err(marker, "extension must be an object describing the extension, such as {}");
+        if (marker != null && !marker.isObject())
+            throw err(marker, "extension must be an object describing the extension, such as {}");
         this.isExtension = marker != null;
         this.extension = marker == null ? null : descriptor(marker);
-        if (!packaging.equals("jar") && !packaging.equals("bundle")) throw err(root.get("package"), "package must be \"jar\" or \"bundle\"");
+        if (!packaging.equals("jar") && !packaging.equals("bundle"))
+            throw err(root.get("package"), "package must be \"jar\" or \"bundle\"");
         String layoutName = reader.str("layout", false);
         this.layout = layoutName == null && parent != null ? parent.layout : Layout.named(layoutName);
         if (layout == null) throw err(root.get("layout"), "layout must be \"jpm\" or \"maven\"");
@@ -631,7 +644,8 @@ public final class Manifest {
                 if (os != null) {
                     if (!os.isObject()) throw err(os, "options must be an object of option to its description");
                     for (Jsonc.Member o : os.members.values()) {
-                        if (!o.key.startsWith("-")) throw JpmException.at(file, line(o.keyStart), "the option \"" + o.key + "\" must start with -");
+                        if (!o.key.startsWith("-"))
+                            throw JpmException.at(file, line(o.keyStart), "the option \"" + o.key + "\" must start with -");
                         if (!o.value.isObject()) throw err(o.value, "the option " + o.key + " must be an object");
                         options.add(new ExtensionOption(o.key, text(o.value, "argument"), text(o.value, "description")));
                     }
@@ -644,7 +658,8 @@ public final class Manifest {
         if (ks != null) {
             if (!ks.isObject()) throw err(ks, "extension.checks must be an object of check id to its description");
             for (Jsonc.Member k : ks.members.values()) {
-                if (!k.key.matches("[a-z][a-z0-9-]*")) throw JpmException.at(file, line(k.keyStart), "a check id is lowercase letters, digits and -, not \"" + k.key + "\"");
+                if (!k.key.matches("[a-z][a-z0-9-]*"))
+                    throw JpmException.at(file, line(k.keyStart), "a check id is lowercase letters, digits and -, not \"" + k.key + "\"");
                 if (!k.value.isObject()) throw err(k.value, "the check " + k.key + " must be an object");
                 List<String> run = List.of("check", k.key);
                 Jsonc.Node r = k.value.get("run");
@@ -677,9 +692,11 @@ public final class Manifest {
     private Duration releaseAge(Manifest parent) {
         Jsonc.Node n = root.get("minimumReleaseAge");
         if (n == null) return null;
-        if (parent != null) throw err(n, "set minimumReleaseAge in the workspace root's " + FILE + ", not in a module's");
+        if (parent != null)
+            throw err(n, "set minimumReleaseAge in the workspace root's " + FILE + ", not in a module's");
         Duration d = n.isString() ? parseAge((String) n.value) : null;
-        if (d == null) throw err(n, "minimumReleaseAge must be a number and a unit, such as \"7 days\", \"12h\" or \"2 weeks\"");
+        if (d == null)
+            throw err(n, "minimumReleaseAge must be a number and a unit, such as \"7 days\", \"12h\" or \"2 weeks\"");
         return d;
     }
 
@@ -727,9 +744,11 @@ public final class Manifest {
     private Map<String, String> releaseAgeExceptions(Manifest parent) {
         Jsonc.Node n = root.get("releaseAgeExceptions");
         if (n == null) return Map.of();
-        if (parent != null) throw err(n, "set releaseAgeExceptions in the workspace root's " + FILE + ", not in a module's");
-        if (!n.isObject()) throw err(n, "releaseAgeExceptions must be an object of package to the version that may be younger, such as"
-                + " {\"com.example:lib\": \"1.4.2\"}");
+        if (parent != null)
+            throw err(n, "set releaseAgeExceptions in the workspace root's " + FILE + ", not in a module's");
+        if (!n.isObject())
+            throw err(n, "releaseAgeExceptions must be an object of package to the version that may be younger, such as"
+                    + " {\"com.example:lib\": \"1.4.2\"}");
         Map<String, String> out = new LinkedHashMap<>();
         for (Jsonc.Member e : n.members.values()) {
             DepKey key;
@@ -738,7 +757,8 @@ public final class Manifest {
             } catch (JpmException ex) {
                 throw JpmException.at(file, line(e.keyStart), ex.getMessage());
             }
-            if (!key.isMaven() && !key.isGit()) throw JpmException.at(file, line(e.keyStart), e.key + " has no releases to wait for: name a Maven or Git package");
+            if (!key.isMaven() && !key.isGit())
+                throw JpmException.at(file, line(e.keyStart), e.key + " has no releases to wait for: name a Maven or Git package");
             if (!e.value.isString() || ((String) e.value.value).isBlank()) {
                 throw err(e.value, "releaseAgeExceptions." + e.key + " must be the one version that may be younger, such as \"1.4.2\"");
             }

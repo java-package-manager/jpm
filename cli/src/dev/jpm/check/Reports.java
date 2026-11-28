@@ -76,7 +76,8 @@ public final class Reports {
                 cases.append("      <failure message=\"").append(xml(errors.size() + (errors.size() == 1 ? " error" : " errors"))).append("\">")
                         .append(xml(lines(errors, root))).append("</failure>\n");
             }
-            if (!warnings.isEmpty()) cases.append("      <system-out>").append(xml(lines(warnings, root))).append("</system-out>\n");
+            if (!warnings.isEmpty())
+                cases.append("      <system-out>").append(xml(lines(warnings, root))).append("</system-out>\n");
             cases.append("    </testcase>\n");
         }
         return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n  <testsuite name=\"jpm check\" tests=\"" + results.size()
@@ -89,7 +90,8 @@ public final class Reports {
     public static String lines(List<Problem> problems, Path root) {
         StringBuilder sb = new StringBuilder();
         for (Problem p : problems) {
-            if (p.file() != null) sb.append(relative(root, p.file())).append(p.line() == null ? "" : ":" + p.line()).append(": ");
+            if (p.file() != null)
+                sb.append(relative(root, p.file())).append(p.line() == null ? "" : ":" + p.line()).append(": ");
             sb.append(p.severity() == Problem.Severity.ERROR ? "error" : "warning").append(": ").append(p.message()).append('\n');
         }
         return sb.toString();

@@ -82,10 +82,12 @@ public final class ProjectChecks {
         for (Project.Module m : p.modules) {
             Manifest mf = m.manifest;
             for (String s : mf.sources) {
-                if (!Files.isDirectory(m.dir.resolve(s))) out.add(missing("paths", mf, "source folder " + s, "sources"));
+                if (!Files.isDirectory(m.dir.resolve(s)))
+                    out.add(missing("paths", mf, "source folder " + s, "sources"));
             }
             for (String s : mf.resources) {
-                if (!Files.isDirectory(m.dir.resolve(s))) out.add(missing("paths", mf, "resource folder " + s, "resources"));
+                if (!Files.isDirectory(m.dir.resolve(s)))
+                    out.add(missing("paths", mf, "resource folder " + s, "resources"));
             }
             for (Map.Entry<String, String> e : mf.patches.entrySet()) {
                 if (!Files.isRegularFile(mf.dir().resolve(e.getValue()))) {
@@ -131,7 +133,8 @@ public final class ProjectChecks {
         for (Map.Entry<String, String> e : entries.entrySet()) {
             String v = e.getValue().strip();
             boolean file = !v.contains(" ") && (v.endsWith(".java") || v.endsWith(".sh"));
-            if (file && !Files.isRegularFile(m.dir.resolve(v))) out.add(missing("paths", m.manifest, what + " file " + v + " (" + e.getKey() + ")", field, e.getKey()));
+            if (file && !Files.isRegularFile(m.dir.resolve(v)))
+                out.add(missing("paths", m.manifest, what + " file " + v + " (" + e.getKey() + ")", field, e.getKey()));
         }
     }
 
@@ -176,7 +179,7 @@ public final class ProjectChecks {
             List<String> detected = Licenses.detect(Fs.read(file));
             if (license == null) {
                 out.add(Problem.warning("license", p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.get(0))
-                        + ", but " + p.dir.relativize(owner.file) + " has no \"license\"", owner.file, null)
+                                + ", but " + p.dir.relativize(owner.file) + " has no \"license\"", owner.file, null)
                         .withHint(detected.isEmpty() ? "add \"license\" with its SPDX id (https://spdx.org/licenses/)"
                                 : "add \"license\": \"" + detected.get(0) + "\" (or run `jpm license " + detected.get(0) + "`, which keeps the file)"));
             } else if (!detected.isEmpty() && !Licenses.names(license, detected)) {
@@ -241,7 +244,7 @@ public final class ProjectChecks {
                     if (age.excepted(pkg.id, version) && age.oldEnough(released)) {
                         out.add(Problem.warning("release-age", "the exception for " + pkg.id + " " + version + " is not needed: it was released "
                                 + age.ago(released) + " ago", root.file, line(root, "releaseAgeExceptions", pkg.id)).withHint("remove it from"
-                                        + " \"releaseAgeExceptions\""));
+                                + " \"releaseAgeExceptions\""));
                     }
                     continue;
                 }
@@ -258,14 +261,14 @@ public final class ProjectChecks {
                 }
                 out.add(new Problem(sev, pkg.id + " " + version + " was released " + age.ago(released) + " ago, less than the minimum release age ("
                         + ReleaseAge.describe(age.minimum) + ")", file, at, "take it now with \"releaseAgeExceptions\": {\"" + pkg.id + "\": \"" + version
-                                + "\"} in " + p.dir.relativize(root.file) + ", or wait until it is " + ReleaseAge.describe(age.minimum) + " old", "release-age"));
+                        + "\"} in " + p.dir.relativize(root.file) + ", or wait until it is " + ReleaseAge.describe(age.minimum) + " old", "release-age"));
             }
         }
         for (Map.Entry<String, String> e : root.releaseAgeExceptions.entrySet()) {
             String now = locked.get(e.getKey());
             if (e.getValue().equals(now)) continue;
             out.add(Problem.warning("release-age", "the exception for " + e.getKey() + " " + e.getValue() + " is not needed: "
-                    + (now == null ? "it is not a dependency" : "the locked version is " + now), root.file, line(root, "releaseAgeExceptions", e.getKey()))
+                            + (now == null ? "it is not a dependency" : "the locked version is " + now), root.file, line(root, "releaseAgeExceptions", e.getKey()))
                     .withHint("remove it from \"releaseAgeExceptions\""));
         }
         return out;
@@ -299,7 +302,7 @@ public final class ProjectChecks {
                 if (provided.stream().noneMatch(refs::contains)) {
                     out.add(Problem.warning("unused-dependencies", m.name() + " does not use " + d.key() + " (" + d.scope().key + ")",
                             m.manifest.file, d.line()).withHint("remove it with `jpm remove " + d.key() + "`, or make it \"runtimeOnly\" if it is"
-                                    + " only loaded at run time"));
+                            + " only loaded at run time"));
                 }
             }
         } catch (IOException | JpmException e) {
@@ -332,7 +335,7 @@ public final class ProjectChecks {
             for (Map.Entry<String, List<String>> e : clashes.entrySet()) {
                 List<String> classes = e.getValue();
                 out.add(Problem.warning("duplicate-classes", m.name() + ": " + e.getKey() + " both have " + classes.size()
-                        + (classes.size() == 1 ? " class" : " classes") + " (" + classes.get(0) + (classes.size() > 1 ? ", ..." : "") + ")",
+                                + (classes.size() == 1 ? " class" : " classes") + " (" + classes.get(0) + (classes.size() > 1 ? ", ..." : "") + ")",
                         m.manifest.file, null).withHint("exclude one of them, or drop the dependency that brings the second copy"));
             }
         } catch (IOException | JpmException e) {
@@ -371,7 +374,8 @@ public final class ProjectChecks {
                             .matcher(fail.group(3));
                     for (Path dir : m.testDirs()) {
                         Path src = dir.resolve(cls.replaceAll("\\$.*", "").replace('.', '/') + ".java");
-                        if (!Files.exists(src)) src = dir.resolve(cls.replaceAll("\\$.*", "").replace('.', '/') + ".kt");
+                        if (!Files.exists(src))
+                            src = dir.resolve(cls.replaceAll("\\$.*", "").replace('.', '/') + ".kt");
                         if (Files.exists(src)) {
                             file = src;
                             if (at.find()) line = Integer.parseInt(at.group(1));

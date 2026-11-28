@@ -35,7 +35,8 @@ public final class MavenImport {
             "japicmp-maven-plugin", "maven-remote-resources-plugin", "moditect-maven-plugin", "maven-toolchains-plugin",
             "build-helper-maven-plugin", "git-commit-id-maven-plugin", "git-commit-id-plugin", "maven-help-plugin");
 
-    private record Module(String dir, Pom pom) {}
+    private record Module(String dir, Pom pom) {
+    }
 
     public static Imported run(Path root, MavenRepo repo) {
         Path rootPom = root.resolve("pom.xml");
@@ -137,7 +138,8 @@ public final class MavenImport {
             imp.warn(where, "version " + pom.version + " differs from the workspace version " + rootModel.version + "; jpm versions workspaces in lockstep by default");
         }
         String license = license(pom, imp, where);
-        if (license != null && !(workspace && license.equals(license(rootModel, null, "")))) man.put("license", license);
+        if (license != null && !(workspace && license.equals(license(rootModel, null, ""))))
+            man.put("license", license);
         man.put("layout", "maven");
 
         Integer release = release(pom);
@@ -240,7 +242,8 @@ public final class MavenImport {
 
     static Integer release(Pom pom) {
         Map<String, String> p = pom.declaredProperties;
-        for (String k : List.of("maven.compiler.release")) if (p.containsKey(k)) return Imported.major(interp(pom, p.get(k)));
+        for (String k : List.of("maven.compiler.release"))
+            if (p.containsKey(k)) return Imported.major(interp(pom, p.get(k)));
         for (Element plugin : plugins(pom, true)) {
             if (!"maven-compiler-plugin".equals(textOf(plugin, "artifactId"))) continue;
             Element conf = childOf(plugin, "configuration");
@@ -322,7 +325,8 @@ public final class MavenImport {
                 String name = interp(pom, textOf(l, "name")), url = interp(pom, textOf(l, "url"));
                 String id = dev.jpm.license.Licenses.forNameOrUrl(name, url);
                 if (id == null) {
-                    if (imp != null) imp.warn(where, "the license \"" + (name != null ? name : url) + "\" is not on the SPDX license list; set \"license\" by hand");
+                    if (imp != null)
+                        imp.warn(where, "the license \"" + (name != null ? name : url) + "\" is not on the SPDX license list; set \"license\" by hand");
                     continue;
                 }
                 if (!ids.contains(id)) ids.add(id);
@@ -364,7 +368,8 @@ public final class MavenImport {
         if (s == null) return null;
         for (int i = 0; i < 10 && s.contains("${"); i++) {
             String before = s;
-            for (Map.Entry<String, String> e : pom.properties.entrySet()) s = s.replace("${" + e.getKey() + "}", e.getValue());
+            for (Map.Entry<String, String> e : pom.properties.entrySet())
+                s = s.replace("${" + e.getKey() + "}", e.getValue());
             if (s.equals(before)) break;
         }
         return s;
@@ -396,7 +401,8 @@ public final class MavenImport {
     static List<Element> elements(Element parent, String name) {
         List<Element> out = new ArrayList<>();
         NodeList nl = parent.getChildNodes();
-        for (int i = 0; i < nl.getLength(); i++) if (nl.item(i) instanceof Element e && e.getTagName().equals(name)) out.add(e);
+        for (int i = 0; i < nl.getLength(); i++)
+            if (nl.item(i) instanceof Element e && e.getTagName().equals(name)) out.add(e);
         return out;
     }
 

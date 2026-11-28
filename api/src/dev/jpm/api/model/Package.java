@@ -18,5 +18,7 @@ import java.util.List;
  * @param sources      its sources jar or folder, or null
  * @param dependencies the ids of the packages it depends on
  */
-public record Package(String id, String kind, String version, String commit, String scope, String module, List<Path> jars,
-                      Path classes, Path sources, List<String> dependencies) {}
+public record Package(String id, String kind, String version, String commit, String scope, String module,
+                      List<Path> jars,
+                      Path classes, Path sources, List<String> dependencies) {
+}

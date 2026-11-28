@@ -115,7 +115,8 @@ final class InitCommand extends Command {
         List<String> missing = new java.util.ArrayList<>();
         for (String e : IGNORED) {
             String bare = e.endsWith("/") ? e.substring(0, e.length() - 1) : e;
-            if (!have.contains(e) && !have.contains(bare) && !have.contains("/" + e) && !have.contains("/" + bare)) missing.add(e);
+            if (!have.contains(e) && !have.contains(bare) && !have.contains("/" + e) && !have.contains("/" + bare))
+                missing.add(e);
         }
         if (missing.isEmpty()) return missing;
         StringBuilder sb = new StringBuilder(text);

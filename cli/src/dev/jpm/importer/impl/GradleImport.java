@@ -149,7 +149,8 @@ public final class GradleImport {
             p.deps.put(e.getKey(), list);
         }
         Map<String, Object> resolved = (Map<String, Object>) m.getOrDefault("resolved", Map.of());
-        for (Map.Entry<String, Object> e : resolved.entrySet()) p.resolved.put(e.getKey(), String.valueOf(e.getValue()));
+        for (Map.Entry<String, Object> e : resolved.entrySet())
+            p.resolved.put(e.getKey(), String.valueOf(e.getValue()));
         for (Object r : (List<Object>) m.getOrDefault("repositories", List.of())) p.repositories.add(r.toString());
         Map<String, Object> ss = (Map<String, Object>) m.getOrDefault("sourceSets", Map.of());
         if (ss.get("main") instanceof Map<?, ?> main) p.mainJava = (List<String>) main.get("java");

@@ -31,7 +31,8 @@ public final class MavenSearch {
      * @param key    {@code group:artifact}
      * @param latest the newest version, or null
      */
-    public record Hit(String key, String latest) {}
+    public record Hit(String key, String latest) {
+    }
 
     /**
      * Where the search service is.
@@ -115,7 +116,8 @@ public final class MavenSearch {
         List<Hit> out = new ArrayList<>();
         if (parsed instanceof Map<?, ?> m && m.get("response") instanceof Map<?, ?> r && r.get("docs") instanceof List<?> docs) {
             for (Object d : docs) {
-                if (!(d instanceof Map<?, ?> doc) || !(doc.get("g") instanceof String g) || !(doc.get("a") instanceof String a)) continue;
+                if (!(d instanceof Map<?, ?> doc) || !(doc.get("g") instanceof String g) || !(doc.get("a") instanceof String a))
+                    continue;
                 Object v = doc.get("latestVersion");
                 out.add(new Hit(g + ":" + a, v instanceof String s ? s : null));
             }

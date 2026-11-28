@@ -19,7 +19,8 @@ public final class KnownExtensions {
      * @param dependency  what {@code jpm add} declares, such as {@code github:java-package-manager/jpm-publish}
      * @param description what it does
      */
-    public record Known(String name, String dependency, String description) {}
+    public record Known(String name, String dependency, String description) {
+    }
 
     /**
      * Every known extension, by name.

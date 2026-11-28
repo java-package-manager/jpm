@@ -66,7 +66,8 @@ class ShellSetupTest {
     void completionsAreWrittenOnceAndKeptCurrent() {
         Path dir = ShellSetup.completionsDir();
         assertTrue(ShellSetup.installCompletions());
-        for (String name : List.of("jpm.bash", "_jpm", "jpm.zsh", "jpm.fish")) assertTrue(Files.isRegularFile(dir.resolve(name)), name);
+        for (String name : List.of("jpm.bash", "_jpm", "jpm.zsh", "jpm.fish"))
+            assertTrue(Files.isRegularFile(dir.resolve(name)), name);
         assertFalse(ShellSetup.installCompletions(), "unchanged");
         Fs.write(dir.resolve("jpm.bash"), "old\n");
         assertTrue(ShellSetup.installCompletions(), "rewritten");

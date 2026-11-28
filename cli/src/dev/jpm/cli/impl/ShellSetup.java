@@ -213,7 +213,8 @@ final class ShellSetup {
             return false;
         }
         boolean changed = false;
-        for (Map.Entry<String, String> e : completionFiles().entrySet()) changed |= Fs.writeIfChanged(dir.resolve(e.getKey()), e.getValue());
+        for (Map.Entry<String, String> e : completionFiles().entrySet())
+            changed |= Fs.writeIfChanged(dir.resolve(e.getKey()), e.getValue());
         return changed;
     }
 
@@ -223,7 +224,8 @@ final class ShellSetup {
 
     private static int oldLineIndex(String[] lines) {
         for (int i = 0; i + 1 < lines.length; i++) {
-            if (lines[i].trim().equals(MARKER) && lines[i + 1].contains(".jpm/bin") && lines[i + 1].contains("PATH")) return i + 1;
+            if (lines[i].trim().equals(MARKER) && lines[i + 1].contains(".jpm/bin") && lines[i + 1].contains("PATH"))
+                return i + 1;
         }
         return -1;
     }

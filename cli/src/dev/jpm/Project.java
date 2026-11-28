@@ -172,7 +172,8 @@ public final class Project {
         if (root.isWorkspaceRoot()) {
             for (String rel : root.workspace) {
                 Path md = dir.resolve(rel).normalize();
-                if (!md.startsWith(dir)) throw new JpmException(root.file + ": workspace entry \"" + rel + "\" is outside the workspace");
+                if (!md.startsWith(dir))
+                    throw new JpmException(root.file + ": workspace entry \"" + rel + "\" is outside the workspace");
                 if (!Files.exists(md.resolve(Manifest.FILE))) {
                     throw new JpmException(root.file + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
                 }
@@ -211,7 +212,8 @@ public final class Project {
                 }
             }
         }
-        if (root.isWorkspaceRoot() && root.isolated) throw new JpmException(root.file + ": \"isolated\" applies to workspace modules, not the root");
+        if (root.isWorkspaceRoot() && root.isolated)
+            throw new JpmException(root.file + ": \"isolated\" applies to workspace modules, not the root");
         return p;
     }
 
@@ -278,7 +280,8 @@ public final class Project {
      */
     public Module module(String nameOrDir) {
         for (Module m : modules) if (m.name().equals(nameOrDir)) return m;
-        for (Module m : modules) if (m.relDir().equals(nameOrDir) || m.dir.getFileName().toString().equals(nameOrDir)) return m;
+        for (Module m : modules)
+            if (m.relDir().equals(nameOrDir) || m.dir.getFileName().toString().equals(nameOrDir)) return m;
         return null;
     }
 
@@ -324,7 +327,8 @@ public final class Project {
 
     private void visit(Module m, Map<String, Module> byName, Set<String> done, Set<String> stack, List<Module> out) {
         if (done.contains(m.name())) return;
-        if (!stack.add(m.name())) throw new JpmException("Cycle between workspace modules: " + String.join(" -> ", stack) + " -> " + m.name());
+        if (!stack.add(m.name()))
+            throw new JpmException("Cycle between workspace modules: " + String.join(" -> ", stack) + " -> " + m.name());
         for (Manifest.Dependency d : m.manifest.dependencies) {
             if (d.key().isWorkspace()) visit(module(d.key().artifact()), byName, done, stack, out);
         }

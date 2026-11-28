@@ -157,7 +157,7 @@ public final class Toolchain {
             if (!Jdk.windows()) {
                 try (Stream<Path> s = Files.walk(dir)) {
                     s.filter(p -> p.getParent() != null && p.getParent().getFileName() != null
-                            && (p.getParent().getFileName().toString().equals("bin") || p.toString().contains("/lib/")))
+                                    && (p.getParent().getFileName().toString().equals("bin") || p.toString().contains("/lib/")))
                             .filter(Files::isRegularFile)
                             .forEach(p -> p.toFile().setExecutable(true));
                 } catch (IOException e) {
@@ -166,7 +166,8 @@ public final class Toolchain {
             }
             return;
         }
-        if (Exec.which("tar") == null) throw new JpmException("Installing a JDK from " + name + " needs the `tar` command");
+        if (Exec.which("tar") == null)
+            throw new JpmException("Installing a JDK from " + name + " needs the `tar` command");
         Exec.Result r = Exec.capture(dir, List.of("tar", "-xzf", archive.toString()));
         if (!r.ok()) throw new JpmException("Could not extract " + name + ":\n" + r.err().strip());
     }

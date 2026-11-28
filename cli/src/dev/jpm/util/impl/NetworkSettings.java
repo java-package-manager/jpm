@@ -3,6 +3,10 @@ package dev.jpm.util.impl;
 import dev.jpm.log.Log;
 import dev.jpm.util.Fs;
 
+import javax.net.ssl.SSLContext;
+import javax.net.ssl.TrustManager;
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -24,10 +28,6 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import javax.net.ssl.SSLContext;
-import javax.net.ssl.TrustManager;
-import javax.net.ssl.TrustManagerFactory;
-import javax.net.ssl.X509TrustManager;
 
 public final class NetworkSettings {
     private NetworkSettings() {
@@ -89,7 +89,8 @@ public final class NetworkSettings {
             URI u = URI.create(spec.contains("://") ? spec : "http://" + spec);
             if (u.getHost() == null) return null;
             int port = u.getPort() != -1 ? u.getPort() : "https".equalsIgnoreCase(u.getScheme()) ? 443 : 80;
-            if (u.getUserInfo() != null) Log.debug("proxy credentials in the environment are not supported; using " + u.getHost() + ":" + port);
+            if (u.getUserInfo() != null)
+                Log.debug("proxy credentials in the environment are not supported; using " + u.getHost() + ":" + port);
             return new Proxy(Proxy.Type.HTTP, InetSocketAddress.createUnresolved(u.getHost(), port));
         } catch (IllegalArgumentException e) {
             Log.warn("ignoring the proxy setting \"" + spec + "\": " + e.getMessage());

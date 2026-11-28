@@ -53,7 +53,8 @@ final class Completions {
         s.append("_jpm() {\n    if (( CURRENT == 2 )); then\n        local -a commands\n        commands=(\n");
         for (Command c : commands) {
             String summary = c.usages().isEmpty() ? "" : c.usages().get(0).summary();
-            for (String n : names(c)) s.append("            ").append(quote(n + ":" + summary.replace(":", "\\:"))).append('\n');
+            for (String n : names(c))
+                s.append("            ").append(quote(n + ":" + summary.replace(":", "\\:"))).append('\n');
         }
         s.append("        )\n        _describe 'command' commands\n        return\n    fi\n    case $words[2] in\n");
         for (Command c : commands) {

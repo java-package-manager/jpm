@@ -84,7 +84,8 @@ public final class Compiler {
         Map<String, Path> sources = new TreeMap<>();
         for (int i = 0; i < r.sourceRoots.size(); i++) {
             Path root = r.sourceRoots.get(i);
-            for (Path p : Fs.files(root, ".java")) if (!excluded(r, p)) sources.put(i + ":" + Fs.slash(root.relativize(p)), p);
+            for (Path p : Fs.files(root, ".java"))
+                if (!excluded(r, p)) sources.put(i + ":" + Fs.slash(root.relativize(p)), p);
         }
         String key = new Hash().add(r.inputsKey).add(r.jdk.id()).add(Integer.toString(r.release))
                 .add(String.join("\u0001", r.extraArgs)).hex();
@@ -236,7 +237,7 @@ public final class Compiler {
         if (declared != null && r.release < 9) {
             throw JpmException.at(declared, 0, r.label + " is a Java module (module-info.java), and modules need target 9 or newer;"
                     + " the target is " + r.release).withHint("set \"target\" to 9 or newer, or remove module-info.java to build for "
-                            + r.release);
+                    + r.release);
         }
         List<String> args = new ArrayList<>();
         if (r.jdk.major() >= 9) {

@@ -80,7 +80,8 @@ public final class VersionSpecs {
      * npm operators, wildcards, hyphen ranges or alternatives: anything a bare Maven version is not.
      */
     private static boolean looksLikeNpm(String s) {
-        if (s.startsWith("^") || s.startsWith("~") || s.startsWith("<") || s.startsWith(">") || s.startsWith("=")) return true;
+        if (s.startsWith("^") || s.startsWith("~") || s.startsWith("<") || s.startsWith(">") || s.startsWith("="))
+            return true;
         if (s.contains("||") || s.contains(" - ") || s.contains(" ")) return true;
         return s.matches("v?\\d+(\\.\\d+)*(\\.[xX*])+") || s.equals("x") || s.equals("X");
     }
@@ -152,7 +153,7 @@ public final class VersionSpecs {
             return switch (s.toLowerCase(Locale.ROOT)) {
                 case "+", "latest.integration" -> new Any(text, true, true);
                 case "*", "x", "latest", "latest.release", "release" ->
-                    s.equals("LATEST") ? new Any(text, true, true) : new Any(text, false, false);
+                        s.equals("LATEST") ? new Any(text, true, true) : new Any(text, false, false);
                 case "latest.milestone" -> new Any(text, true, false);
                 default -> null;
             };
@@ -201,7 +202,8 @@ public final class VersionSpecs {
 
         static GradlePrefix parse(String s, String text) {
             String prefix = s.substring(0, s.length() - 1);
-            if (prefix.startsWith("v") && prefix.length() > 1 && Character.isDigit(prefix.charAt(1))) prefix = prefix.substring(1);
+            if (prefix.startsWith("v") && prefix.length() > 1 && Character.isDigit(prefix.charAt(1)))
+                prefix = prefix.substring(1);
             if (!prefix.matches("[0-9A-Za-z][0-9A-Za-z._-]*")) {
                 throw new IllegalArgumentException("Invalid version \"" + text + "\": a + goes after a version prefix, as in 1.+ or 1.2.+");
             }

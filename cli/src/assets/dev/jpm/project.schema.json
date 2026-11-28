@@ -1134,7 +1134,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Resources (globs relative to the resource folder, e.g. \"*.properties\") copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${extensions.publish.repo}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values."
+      "description": "Resources (globs relative to the resource folder, e.g. \"*.properties\") copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${workspace.0}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values."
     },
     "relocate": {
       "type": "object",
@@ -1162,29 +1162,19 @@
     },
     "extensions": {
       "type": "object",
-      "description": "The extensions this project uses and their settings. A dependency key (with a colon) declares an extension with its version, in the workspace root only; jpm pins it in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. A plain name holds that extension's settings, which jpm passes through untouched.",
+      "description": "The extensions this project uses, by dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. An extension reads its settings from its own files, never from project.jsonc.",
       "examples": [
         {
-          "github:java-package-manager/jpm-publish": "^0.2",
-          "publish": {
-            "javadoc": true
-          }
+          "github:java-package-manager/jpm-publish": "^0.4"
         }
       ],
-      "properties": {
-        "publish": {
-          "$ref": "#/definitions/publish"
-        }
-      },
       "patternProperties": {
         ":": {
           "type": "string",
           "description": "The extension's version: a range or tag for Git (^1.0, #main), a range or version for Maven."
         }
       },
-      "additionalProperties": {
-        "type": "object"
-      }
+      "additionalProperties": false
     },
     "extension": {
       "type": "object",
@@ -1492,95 +1482,6 @@
           }
         }
       ]
-    },
-    "publish": {
-      "type": "object",
-      "description": "Settings for `jpm publish` (the jpm-publish extension). A module's settings override the workspace root's key by key.",
-      "additionalProperties": false,
-      "properties": {
-        "repositories": {
-          "type": "object",
-          "description": "Repositories by name; `jpm publish <name>` publishes to one. Credentials come from JPM_PUBLISH_<NAME>_USERNAME and _PASSWORD.",
-          "additionalProperties": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "url": {
-                "type": "string",
-                "pattern": "^(https?|file):",
-                "description": "Where release versions go."
-              },
-              "snapshots": {
-                "type": "string",
-                "pattern": "^(https?|file):",
-                "description": "Where -SNAPSHOT versions go."
-              },
-              "type": {
-                "enum": [
-                  "maven",
-                  "central"
-                ],
-                "default": "maven",
-                "description": "central publishes to Maven Central through the Sonatype Central Portal."
-              },
-              "publishingType": {
-                "enum": [
-                  "automatic",
-                  "user_managed"
-                ],
-                "default": "automatic",
-                "description": "Maven Central: publish once validated, or wait for a release in the Portal."
-              }
-            }
-          }
-        },
-        "developers": {
-          "type": "array",
-          "description": "Required by Maven Central.",
-          "items": {
-            "type": "object",
-            "additionalProperties": false,
-            "properties": {
-              "id": {
-                "type": "string",
-                "description": "The developer's id, such as their user name."
-              },
-              "name": {
-                "type": "string",
-                "description": "The developer's name."
-              },
-              "email": {
-                "type": "string",
-                "description": "The developer's email address."
-              },
-              "url": {
-                "type": "string",
-                "description": "The developer's web page."
-              },
-              "organization": {
-                "type": "string",
-                "description": "The developer's organization."
-              }
-            }
-          }
-        },
-        "scm": {
-          "type": "string",
-          "description": "The source repository's URL. Defaults to \"url\" on GitHub, GitLab and Codeberg."
-        },
-        "javadoc": {
-          "type": "boolean",
-          "description": "Publish a javadoc jar to repositories other than Maven Central too."
-        },
-        "sign": {
-          "type": "boolean",
-          "description": "Sign with gpg. Defaults to true for Maven Central only."
-        },
-        "skip": {
-          "type": "boolean",
-          "description": "Do not publish this module."
-        }
-      }
     }
   }
 }

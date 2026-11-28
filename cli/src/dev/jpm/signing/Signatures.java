@@ -44,7 +44,8 @@ public final class Signatures {
     public static void check(Map<String, List<String>> trusted, Graph graph, MavenRepo repo) {
         if (trusted.isEmpty()) return;
         for (Graph.Pkg p : graph.pkgs.values()) {
-            if (p.kind != Graph.Kind.MAVEN || !p.hasJar || p.artifact == null || !Files.isRegularFile(p.artifact)) continue;
+            if (p.kind != Graph.Kind.MAVEN || !p.hasJar || p.artifact == null || !Files.isRegularFile(p.artifact))
+                continue;
             check(trusted, p, repo);
         }
     }
@@ -67,7 +68,8 @@ public final class Signatures {
         Path marker = asc.resolveSibling(asc.getFileName() + ".ok");
         List<String> candidates = new ArrayList<>();
         for (Map.Entry<String, List<String>> e : trusted.entrySet()) {
-            if (e.getValue().stream().anyMatch(pattern -> matches(pattern, p.group(), p.name()))) candidates.add(e.getKey());
+            if (e.getValue().stream().anyMatch(pattern -> matches(pattern, p.group(), p.name())))
+                candidates.add(e.getKey());
         }
         String sha = p.sha256 != null ? p.sha256 : dev.jpm.util.Hash.sha256(jar);
         for (String fpr : candidates) {

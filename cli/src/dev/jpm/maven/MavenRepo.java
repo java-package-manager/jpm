@@ -271,7 +271,7 @@ public final class MavenRepo {
                 }
                 throw new JpmException("Checksum mismatch for " + url + ":\n  " + algorithm + " published: " + published
                         + "\n  downloaded:       " + actual).withHint("the download or the repository is corrupt or was tampered with;"
-                                + " nothing was kept. Try again, and report it to the repository if it stays");
+                        + " nothing was kept. Try again, and report it to the repository if it stays");
             }
             Log.debug("verified " + url + " (" + algorithm + ")");
             return local;
@@ -305,7 +305,8 @@ public final class MavenRepo {
         }
         if (found != null) return found;
         String ts = tag(metadata, "timestamp"), build = tag(metadata, "buildNumber");
-        if (ts != null && build != null) return version.substring(0, version.length() - "SNAPSHOT".length()) + ts + "-" + build;
+        if (ts != null && build != null)
+            return version.substring(0, version.length() - "SNAPSHOT".length()) + ts + "-" + build;
         return null;
     }
 
@@ -370,7 +371,8 @@ public final class MavenRepo {
         return Optional.empty();
     }
 
-    private record Released(boolean found, Instant time, String problem) {}
+    private record Released(boolean found, Instant time, String problem) {
+    }
 
     private Released lastModified(String url) {
         if (url.startsWith("file:")) {

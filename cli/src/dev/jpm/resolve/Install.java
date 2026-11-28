@@ -39,7 +39,6 @@ public final class Install {
      * Brings {@code project.lock} up to date (resolving when it is not) and downloads every package; returns the graph.
      */
     public static Graph run(Project project, MavenRepo repo, Options o) {
-        warnUndeclared(project);
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
@@ -59,7 +58,8 @@ public final class Install {
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph ext = graph.extensions.get(d.name());
-                if (ext == null) throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name() + ". Run `jpm install`.");
+                if (ext == null)
+                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name() + ". Run `jpm install`.");
                 ResolveInputs.addLocal(ext, Extensions.project(project, d));
             }
         } else {
@@ -71,7 +71,8 @@ public final class Install {
                 throw new JpmException(lock == null ? Manifest.LOCK + " is missing and --frozen was given"
                         : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given. Run `jpm install` and commit the lockfile.");
             }
-            if (lock != null && lock.conflicted) Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
+            if (lock != null && lock.conflicted)
+                Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
             else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) Log.step("Resolving", "dependencies");
             if (o.updateAll()) repo.setRefreshMetadata(true);
             Graph prev = lock == null ? null : lock.graph;
@@ -89,11 +90,14 @@ public final class Install {
         for (Graph iso : graph.isolated.values()) fetch(iso, repo);
         for (Graph ext : graph.extensions.values()) fetch(ext, repo);
         origins(graph, lock == null ? null : lock.graph, repo);
-        for (Map.Entry<String, Graph> e : graph.isolated.entrySet()) origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
-        for (Map.Entry<String, Graph> e : graph.extensions.entrySet()) origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
+        for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
+            origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
+        for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
+            origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
         dev.jpm.signing.Signatures.check(project.root.trustedKeys, graph, repo);
         for (Graph iso : graph.isolated.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, iso, repo);
-        for (Graph ext : graph.extensions.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
+        for (Graph ext : graph.extensions.values())
+            dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
         Lockfile out = new Lockfile(inputs, graph);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);
@@ -112,41 +116,6 @@ public final class Install {
             }
         }
         return graph;
-    }
-
-    private static final Set<String> WARNED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-
-    /**
-     * Warns, once per process, about settings for extensions that the root manifest does not declare. An extension's own
-     * repository may configure the extension it is, without declaring itself.
-     */
-    static void warnUndeclared(Project project) {
-        Set<String> declared = new java.util.HashSet<>();
-        for (Manifest.ExtensionDecl d : project.root.declaredExtensions) declared.add(d.name());
-        if (project.root.isExtension) declared.add(project.root.name.replaceFirst("^jpm-", ""));
-        for (Project.Module m : project.modules) {
-            for (String name : m.manifest.extensions.keySet()) {
-                if (name.contains(":") || declared.contains(name) || !WARNED.add(project.dir + " " + name)) continue;
-                String key = globalKey(name);
-                if (key == null && KnownExtensions.named(name).isPresent()) key = name;
-                Path rel = project.dir.relativize(m.manifest.file);
-                Log.warn(rel + " has settings for the extension \"" + name + "\", but "
-                        + (m.manifest.file.equals(project.root.file) ? "does not declare it" : project.dir.relativize(project.root.file) + " does not declare it")
-                        + "; declare it with `jpm add "
-                        + (key == null ? "<its dependency, such as github:<owner>/jpm-" + name + ">" : key) + "`");
-            }
-        }
-    }
-
-    private static String globalKey(String name) {
-        Path file = dev.jpm.util.Fs.home().resolve("global").resolve(name).resolve(Manifest.FILE);
-        if (!java.nio.file.Files.isRegularFile(file)) return null;
-        try {
-            Manifest m = Manifest.load(file.getParent());
-            return m.dependencies.size() == 1 ? m.dependencies.get(0).key().toString() : null;
-        } catch (JpmException e) {
-            return null;
-        }
     }
 
     /**

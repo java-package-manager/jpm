@@ -53,7 +53,8 @@ public final class GradleDist {
     /**
      * An unpacked distribution: its home directory and the SHA-256 of the archive it came from.
      */
-    public record Installed(Path home, String sha256) {}
+    public record Installed(Path home, String sha256) {
+    }
 
     /**
      * Gradle versions as they name their distributions: 9.8.0, 8.14, 9.0-rc-1, 9.1.0-milestone-2.
@@ -131,7 +132,8 @@ public final class GradleDist {
                 throw new JpmException("Could not list " + dir + ": " + e.getMessage());
             }
         }
-        if (out.isEmpty()) throw new JpmException(home + " has no jars in lib/; delete " + home.getParent() + " and try again");
+        if (out.isEmpty())
+            throw new JpmException(home + " has no jars in lib/; delete " + home.getParent() + " and try again");
         return out;
     }
 

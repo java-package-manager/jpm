@@ -1,14 +1,18 @@
 # Extensions
 
 An extension is a program that adds a command: `jpm publish` runs the extension `publish`, whose artifact is
-`jpm-publish`. A project declares the extensions it uses in its root `project.jsonc`, next to their settings:
+`jpm-publish`. A project declares the extensions it uses in its root `project.jsonc`, by dependency key with
+their versions, and nothing else:
 
 ```jsonc
 "extensions": {
-  "github:java-package-manager/jpm-publish": "^0.2",
-  "publish": { "javadoc": true }
+  "github:java-package-manager/jpm-publish": "^0.4"
 }
 ```
+
+An extension reads its settings from its own files, never from `project.jsonc`: jpm-publish from
+`jpm-publish.jsonc`, jpm-format from `jpm-format.jsonc`, jpm-changeset from `jpm-changeset.jsonc`. Any other
+key in `"extensions"` is an error, with its file and line.
 
 `jpm add github:java-package-manager/jpm-publish` writes the declaration: jpm sees that it is an extension from
 the `"extension"` field in its manifest. `jpm install` resolves each declared extension in a graph of its own,
@@ -19,7 +23,6 @@ Inside the project, a declared extension wins over a global one of the same name
 extension for every project, as `~/.jpm/bin/jpm-<name>`; `jpm update -g` and `jpm remove -g` manage those.
 `jpm update -g --check` only reports: each global extension with the newer release `jpm update -g` would install,
 and a newer one outside its range, which `jpm update -g --latest <name>` moves to.
-Settings for an extension that the root does not declare give a warning naming the `jpm add` that fixes it.
 
 An extension describes itself under `"extension"` in its own manifest: a `description`, its `commands` (by
 what follows `jpm`) with their `options`, and the `checks` it adds to `jpm check`

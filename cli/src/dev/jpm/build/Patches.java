@@ -73,7 +73,8 @@ public final class Patches {
     public static void start(Project p, Graph g, MavenRepo repo, String dep) {
         String id = DepKey.parse(dep).toString();
         Graph.Pkg pkg = g.get(id);
-        if (pkg == null || pkg.kind == Graph.Kind.LOCAL) throw new JpmException(dep + " is not a dependency of this project");
+        if (pkg == null || pkg.kind == Graph.Kind.LOCAL)
+            throw new JpmException(dep + " is not a dependency of this project");
         Path work = workDir(p, id);
         if (Files.exists(work)) {
             throw new JpmException(id + " is already unpacked at " + work + ".\nEdit it, then run `jpm patch --commit " + id

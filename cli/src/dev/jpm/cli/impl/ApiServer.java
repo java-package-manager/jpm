@@ -136,8 +136,10 @@ final class ApiServer {
             case "dependencies/versions" -> versions(params);
             case "dependencies/resolve" -> resolve(params);
             case "dependencies/search" -> search(params);
-            case "extensions/list" -> Map.of("extensions", ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
-            default -> throw new ApiError(-32601, "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS), null);
+            case "extensions/list" ->
+                    Map.of("extensions", ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
+            default ->
+                    throw new ApiError(-32601, "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS), null);
         };
     }
 
@@ -171,7 +173,8 @@ final class ApiServer {
     }
 
     private Object versions(Map<?, ?> params) {
-        if (!(params.get("keys") instanceof List<?> keys)) throw new ApiError(-32602, "\"keys\" is required: Maven dependency keys (group:artifact)", null);
+        if (!(params.get("keys") instanceof List<?> keys))
+            throw new ApiError(-32602, "\"keys\" is required: Maven dependency keys (group:artifact)", null);
         List<String> repos = params.get("dir") instanceof String ? Project.find(dir(params)).root.repositories : List.of();
         dev.jpm.maven.MavenRepo repo = new dev.jpm.maven.MavenRepo(repos);
         if (Boolean.TRUE.equals(params.get("refresh"))) repo.setRefreshMetadata(true);
@@ -224,14 +227,18 @@ final class ApiServer {
             } catch (JpmException e) {
                 throw new ApiError(-32602, e.getMessage(), null);
             }
-            if (key.isGit() && project == null) throw new ApiError(-32602, d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"", null);
-            if (!key.isMaven() && !key.isGit()) throw new ApiError(-32602, d.getKey() + " is not a Maven or Git dependency key", null);
-            if (!(d.getValue() instanceof String spec) || spec.isBlank()) throw new ApiError(-32602, d.getKey() + " needs a version", null);
+            if (key.isGit() && project == null)
+                throw new ApiError(-32602, d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"", null);
+            if (!key.isMaven() && !key.isGit())
+                throw new ApiError(-32602, d.getKey() + " is not a Maven or Git dependency key", null);
+            if (!(d.getValue() instanceof String spec) || spec.isBlank())
+                throw new ApiError(-32602, d.getKey() + " needs a version", null);
             git |= key.isGit();
             roots.add(new dev.jpm.resolve.Resolver.Root("dependencies/resolve", key, spec));
         }
         List<String> classpath = new ArrayList<>();
-        for (Path jar : git ? buildClasspath(project, roots, repo) : dev.jpm.resolve.Install.classpath(roots, repo)) classpath.add(jar.toString());
+        for (Path jar : git ? buildClasspath(project, roots, repo) : dev.jpm.resolve.Install.classpath(roots, repo))
+            classpath.add(jar.toString());
         return Map.of("classpath", classpath);
     }
 
@@ -243,13 +250,15 @@ final class ApiServer {
         List<Path> out = new ArrayList<>();
         for (String id : g.closure(edges, Graph.Walk.RUNTIME)) {
             Graph.Pkg pkg = g.get(id);
-            if (pkg != null && (pkg.kind == Graph.Kind.GIT || pkg.kind == Graph.Kind.MAVEN && pkg.hasJar)) out.addAll(b.paths(id, null));
+            if (pkg != null && (pkg.kind == Graph.Kind.GIT || pkg.kind == Graph.Kind.MAVEN && pkg.hasJar))
+                out.addAll(b.paths(id, null));
         }
         return out;
     }
 
     private Path dir(Map<?, ?> params) {
-        if (!(params.get("dir") instanceof String d)) throw new ApiError(-32602, "\"dir\" is required: the project's folder", null);
+        if (!(params.get("dir") instanceof String d))
+            throw new ApiError(-32602, "\"dir\" is required: the project's folder", null);
         return cwd.resolve(d).toAbsolutePath().normalize();
     }
 

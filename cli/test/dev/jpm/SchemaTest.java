@@ -41,13 +41,16 @@ class SchemaTest {
         if (!(node instanceof Map<?, ?> m)) return;
         if (m.get("properties") instanceof Map<?, ?> props) {
             for (Map.Entry<?, ?> e : props.entrySet()) {
-                if (e.getValue() instanceof Map<?, ?> v && !v.containsKey("description") && !v.containsKey("$ref")) missing.add(path + "/" + e.getKey());
+                if (e.getValue() instanceof Map<?, ?> v && !v.containsKey("description") && !v.containsKey("$ref"))
+                    missing.add(path + "/" + e.getKey());
                 undescribed(e.getValue(), path + "/" + e.getKey(), missing);
             }
         }
         for (String k : java.util.List.of("additionalProperties", "items")) undescribed(m.get(k), path, missing);
-        if (m.get("patternProperties") instanceof Map<?, ?> pp) for (Object v : pp.values()) undescribed(v, path, missing);
-        if (m.get("definitions") instanceof Map<?, ?> d) for (Map.Entry<?, ?> e : d.entrySet()) undescribed(e.getValue(), "#" + e.getKey(), missing);
+        if (m.get("patternProperties") instanceof Map<?, ?> pp)
+            for (Object v : pp.values()) undescribed(v, path, missing);
+        if (m.get("definitions") instanceof Map<?, ?> d)
+            for (Map.Entry<?, ?> e : d.entrySet()) undescribed(e.getValue(), "#" + e.getKey(), missing);
         for (String k : java.util.List.of("oneOf", "anyOf", "allOf")) {
             if (m.get(k) instanceof java.util.List<?> l) for (Object v : l) undescribed(v, path, missing);
         }

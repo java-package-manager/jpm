@@ -1,0 +1,2 @@
+// jpm itself is released as native binaries, not to Maven repositories
+{ "skip": true }
