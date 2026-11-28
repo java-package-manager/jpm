@@ -82,19 +82,13 @@ jobs:
       - name: Bootstrap
         run: ./bootstrap.sh
 
-      - uses: actions/setup-python@v7
-        id: python
-        with:
-          python-version: "3.12"
-
-      # build, unit and end-to-end tests, `jpm check` (jpm-format's formatting and lint, changesets), the schema
-      # check and the ratchets: what bin/check runs locally
-      - name: Checks
-        env:
-          PYTHON: ${{ steps.python.outputs.python-path }}
+      # The unit tests, on every platform: file systems, processes and paths differ. The end-to-end tests run on
+      # the native binary below; on the JVM they run in the coverage job, and `jpm check`, the schema check and
+      # the ratchets, which are the same everywhere, in the checks job.
+      - name: Build and unit tests
         run: |
-          "$PYTHON" -m pip install --quiet jsonschema
-          bin/check
+          bin/jpm build --frozen
+          bin/jpm test --frozen --exclude-tag live --exclude-tag e2e
 
       - name: Native image
         run: bin/jpm build --native
@@ -164,7 +158,10 @@ jobs:
           ./dist/smoke${{ matrix.exe }} | tee native.txt
           grep -q "Hello from smoke! ko App.Pair(a=x, b=y)" native.txt
 
+      # What these check is jpm's own logic, the same on every platform (the end-to-end tests import, use Git
+      # dependencies and build bundles on all of them), so they run once.
       - name: Import real Maven and Gradle builds
+        if: matrix.name == 'linux-x64'
         run: |
           set -eux
           JPM="$PWD/cli/dist/jpm${{ matrix.exe }}"
@@ -181,7 +178,7 @@ jobs:
           (cd "$work/gradle-static" && "$JPM" import --static && "$JPM" build && cd app && "$JPM" start | grep -q "core,lombok,ObjectMapper")
 
       - name: Git dependencies by tag, branch name and #branch
-        if: runner.os != 'Windows'
+        if: matrix.name == 'linux-x64'
         run: |
           set -eux
           JPM="$PWD/cli/dist/jpm${{ matrix.exe }}"
@@ -206,6 +203,7 @@ jobs:
           rm -f project.lock && "$JPM" install && grep -q "1.1.0+$head" project.lock
 
       - name: Build and run a jar-in-jar bundle
+        if: matrix.name == 'linux-x64'
         run: |
           set -eux
           JPM="$PWD/cli/dist/jpm${{ matrix.exe }}"
@@ -308,6 +306,45 @@ jobs:
           if-no-files-found: error
 
   # Tests tagged "live" reach Maven Central; every other test is hermetic and runs in the build job.
+  # `jpm check` (jpm-format's formatting and lint, the changesets check), the schema check and the ratchets:
+  # the same on every platform, so once. `bin/check --no-test` is what runs them locally too.
+  checks:
+    name: checks
+    needs: version
+    runs-on: ubuntu-latest
+    env:
+      JPM_HOME: ${{ github.workspace }}/../jpm-home
+      JPM_NO_UPDATE_CHECK: "1"
+    steps:
+      # the whole history: `jpm check` runs jpm-changeset's check, which compares with origin/main
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: ""
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/../jpm-home/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
+      - name: Bootstrap
+        run: ./bootstrap.sh
+      - uses: actions/setup-python@v7
+        id: python
+        with:
+          python-version: "3.12"
+      - name: jpm check, schema, ratchets
+        env:
+          PYTHON: ${{ steps.python.outputs.python-path }}
+        run: |
+          "$PYTHON" -m pip install --quiet jsonschema
+          bin/check --no-test
+
   live-tests:
     name: live tests
     needs: [version, build]
@@ -412,7 +449,7 @@ jobs:
   publish-api:
     name: publish api
     if: needs.version.outputs.kind == 'release'
-    needs: [version, build]
+    needs: [version, build, checks]
     runs-on: ubuntu-latest
     env:
       JPM_PUBLISH_THENEXTLVL_USERNAME: ${{ secrets.JPM_PUBLISH_THENEXTLVL_USERNAME }}
@@ -437,7 +474,7 @@ jobs:
   release:
     name: release
     if: needs.version.outputs.kind == 'release'
-    needs: [version, build]
+    needs: [version, build, checks]
     runs-on: ubuntu-latest
     permissions:
       contents: write

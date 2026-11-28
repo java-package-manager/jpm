@@ -27,6 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * The client, dev.jpm:jpm-api, against a real jpm api.
  */
+@org.junit.jupiter.api.Tag("e2e")
 @org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT)
 class ClientTest {
     private static JpmClient connect(Session s) {
