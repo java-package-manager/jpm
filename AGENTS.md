@@ -33,7 +33,8 @@ If `java` on PATH is jpm's shim and `bin/jpm` fails, set `JAVA_HOME` to a JDK 21
 - `api/src/dev/jpm/api/log`: all console output (`Log`, part of the public API for extensions). `cli/src/dev/jpm/util`: files, processes, HTTP, `JpmException`.
 - `cli/src/assets/dev/jpm/project.schema.json`: the manifest schema; `schema/examples` must stay valid/invalid.
 - `cli/test/dev/jpm/<area>`: unit tests. `cli/test/dev/jpm/testing`: shared helpers (`JpmHome`, `TestRepo`).
-- `cli/test/dev/jpm/e2e` with `fixtures/` and `fixtures/expected/`: end-to-end tests of the binary.
+- `cli/test/dev/jpm/e2e`: end-to-end tests of the binary, run on the projects in the top-level `fixtures/`
+  and compared with the transcripts in `fixtures/expected/` (see `fixtures/README.md`).
 - `docs/adr`: decisions. `checks/`: ratchets, coverage, the comment tool.
 
 ## Rules that must not be broken
