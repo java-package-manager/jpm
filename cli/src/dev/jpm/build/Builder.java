@@ -359,7 +359,7 @@ public final class Builder {
         List<Path> dirs = new ArrayList<>();
         dirs.add(classesDir(m));
         Path stamp = m.cacheDir().resolve("jar.key");
-        String key = treeKey(dirs) + attrs;
+        String key = "jar-v" + Jars.FORMAT + " " + treeKey(dirs) + attrs;
         if (Files.exists(jar) && Files.exists(stamp) && Fs.read(stamp).equals(key)) return jar;
         Fs.mkdirs(jar.getParent());
         Jars.write(jar, dirs, attrs);
@@ -651,7 +651,7 @@ public final class Builder {
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
         Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
-        Hash key = new Hash().add("flat-v1").add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString());
+        Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString());
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
@@ -995,7 +995,7 @@ public final class Builder {
                 throw new JpmException(p.id + " targets Java " + release + ", but this project builds with " + jdk.id());
             }
 
-            Hash kh = new Hash().add(p.id).add(p.commit).add(patchHash).add(jdk.id()).add(Integer.toString(release));
+            Hash kh = new Hash().add(Jars.FORMAT).add(p.id).add(p.commit).add(patchHash).add(jdk.id()).add(Integer.toString(release));
             for (Defines.Value v : defs) kh.add(v.name() + "=" + v.value());
             for (Path c : cp) kh.add(c.toString()).add(stamp(c));
             String key = kh.hex().substring(0, 24);

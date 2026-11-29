@@ -6,7 +6,6 @@ their own (*Other projects*).
 
 ## Build
 
-- [ ] Kotlin Multiplatform builds with targets other than the JVM.
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
       machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
       and compares the outputs.
@@ -29,6 +28,10 @@ their own (*Other projects*).
 - [ ] Audit the test classes one by one: remove tests that only check implementation details, repeat other
       tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
       feature they cover.
+
+## Kotlin Multiplatform
+
+- [ ] Kotlin Multiplatform builds with targets other than the JVM.
 
 ## Documentation
 

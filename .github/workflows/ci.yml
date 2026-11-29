@@ -113,6 +113,19 @@ jobs:
           bin/jpm build --frozen
           bin/jpm test --frozen --exclude-tag live --exclude-tag e2e
 
+      # The reproducible job compares these with the other platforms' jars. Not on Windows: its checkout turns
+      # line endings into CRLF, so its sources are not the same bytes.
+      - name: Checksums of the jars
+        if: runner.os != 'Windows'
+        run: checks/reproducible.sh --sums > "$RUNNER_TEMP/jars-${{ matrix.name }}.sha256"
+
+      - uses: actions/upload-artifact@v7
+        if: runner.os != 'Windows'
+        with:
+          name: jars-${{ matrix.name }}
+          path: ${{ runner.temp }}/jars-${{ matrix.name }}.sha256
+          if-no-files-found: error
+
       - name: Native image
         run: bin/jpm build --native
 
@@ -368,6 +381,39 @@ jobs:
         run: |
           "$PYTHON" -m pip install --quiet jsonschema
           bin/check --no-test
+
+  # The same sources and project.lock give the same jars on any machine (docs/building.md): this commit is
+  # built again in another folder and time zone, and its jars are compared with every platform's.
+  reproducible:
+    name: reproducible
+    needs: [version, build]
+    runs-on: ubuntu-latest
+    env:
+      JPM_HOME: ${{ github.workspace }}/../jpm-home
+      JPM_NO_UPDATE_CHECK: "1"
+    steps:
+      - uses: actions/checkout@v7
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: ""
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/../jpm-home/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: jars-*
+          path: ${{ runner.temp }}/jars
+          merge-multiple: true
+      - name: Bootstrap
+        run: ./bootstrap.sh
+      - name: Build twice and compare
+        run: checks/reproducible.sh "$RUNNER_TEMP"/jars/*.sha256
 
   live-tests:
     name: live tests
