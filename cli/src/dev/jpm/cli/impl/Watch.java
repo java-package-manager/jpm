@@ -24,12 +24,18 @@ final class Watch {
         return n.endsWith(".java") || n.endsWith(".kt") || n.endsWith(".groovy") || n.endsWith(".scala");
     }
 
+    static boolean temporary(Path f) {
+        String n = f.getFileName().toString();
+        return n.endsWith(".tmp") || n.endsWith("~") || n.endsWith(".swp") || n.endsWith(".swx") || n.startsWith(".#")
+                || n.length() > 1 && n.startsWith("#") && n.endsWith("#");
+    }
+
     static String code(Project.Module m) {
         StringBuilder sb = new StringBuilder();
         for (Path r : m.srcDirs()) {
             if (!Files.isDirectory(r)) continue;
             for (Path f : Fs.files(r, null)) {
-                if (!code(f)) continue;
+                if (!code(f) || temporary(f)) continue;
                 try {
                     sb.append(f).append(' ').append(Files.size(f)).append(' ').append(Files.getLastModifiedTime(f).toMillis()).append('\n');
                 } catch (IOException ignored) {
@@ -57,7 +63,7 @@ final class Watch {
         for (Path r : roots) {
             List<Path> files = Files.isDirectory(r) ? Fs.files(r, null) : Files.exists(r) ? List.of(r) : List.of();
             for (Path f : files) {
-                if (skip.test(f)) continue;
+                if (temporary(f) || skip.test(f)) continue;
                 try {
                     sb.append(f).append(' ').append(Files.size(f)).append(' ').append(Files.getLastModifiedTime(f).toMillis()).append('\n');
                 } catch (IOException ignored) {

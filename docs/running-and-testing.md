@@ -23,7 +23,8 @@ compile error leaves it running the code it had. The JVM can only replace method
 or removes members, or a change to anything else (resources, the manifest, env files, other modules),
 restarts the app. On JetBrains Runtime (`"java": "jetbrains-21"`), jpm adds
 `-XX:+AllowEnhancedClassRedefinition`, which takes structural changes too. `jpm dev --restart` always
-restarts.
+restarts. `jpm dev` and `jpm test --watch` ignore the temporary and backup files that editors save
+through (`*.tmp`, `*~`, `*.swp`, `*.swx`, `.#*`, `#*#`).
 
 ## Scripts and hooks
 
