@@ -120,7 +120,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
         if (managed) {
             try {
                 Path root = managedRoot().toRealPath();
-                for (Path q = home; q.getParent() != null; q = q.getParent()) {
+                for (Path q = home.toRealPath(); q.getParent() != null; q = q.getParent()) {
                     if (q.getParent().equals(root)) return q;
                 }
             } catch (IOException ignored) {

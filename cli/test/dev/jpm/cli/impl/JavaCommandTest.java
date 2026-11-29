@@ -25,12 +25,13 @@ class JavaCommandTest {
         Jdk sys25 = jdk(Path.of("/usr/lib/jvm/java-25-openjdk"), "openjdk", "25.0.5", false, false);
         Jdk sys11 = jdk(Path.of("/usr/lib/jvm/java-11-openjdk"), "openjdk", "11.0.33", false, false);
         Jdk ij = jdk(Path.of(HOME, ".jdks", "ms-25.0.3"), "microsoft", "25.0.3", false, false);
-        List<String> rows = JavaCommand.listRows(List.of(sys25, graal, tem, ij, sys11), sys11, sys25);
+        List<String> rows = JavaCommand.listRows(List.of(sys25, graal, tem, ij, sys11), sys11, sys25).stream()
+                .map(r -> r.replaceAll("\u001b\\[[0-9;]*m", "")).toList();
         assertEquals(List.of(
-                "/j (jpm)",
+                Path.of("/j") + " (jpm)",
                 "├──   temurin-17.0.21                 temurin-17.0.21+9",
                 "└──   graalvm-21.0.2    native-image  graalvm_community-21.0.2",
-                "/usr/lib/jvm (system)",
+                Path.of("/usr/lib/jvm") + " (system)",
                 "├── * openjdk-11.0.33                 java-11-openjdk",
                 "└──   openjdk-25.0.5    (default)     java-25-openjdk",
                 "~" + java.io.File.separator + ".jdks (IntelliJ)",
