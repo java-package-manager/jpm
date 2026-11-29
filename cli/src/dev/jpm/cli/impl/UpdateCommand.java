@@ -74,6 +74,7 @@ final class UpdateCommand extends Command {
             return check(only, extensionsOnly, "jpm update" + (extensionsOnly ? " --extensions" : "") + (args.isEmpty() ? "" : " " + String.join(" ", args)));
         MavenRepo repo = new MavenRepo(p.root.repositories);
         repo.setRefreshMetadata(true);
+        List<String> ranges = new ArrayList<>();
         if (latest) {
             for (Project.Module m : extensionsOnly ? List.<Project.Module>of() : p.modules) {
                 String src = Fs.read(m.manifest.file);
@@ -82,7 +83,7 @@ final class UpdateCommand extends Command {
                     if (pinned(d.key(), d.spec())) continue;
                     String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
                     if (!spec.equals(d.spec())) {
-                        Log.step("Updating", d.key() + " " + d.spec() + " -> " + spec);
+                        ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(m.manifest.file) + ")"));
                         src = JsoncEdit.set(src, List.of(d.scope().key), d.key().toString(), Jsonc.quote(spec));
                     }
                 }
@@ -94,15 +95,40 @@ final class UpdateCommand extends Command {
                 if (pinned(d.key(), d.spec())) continue;
                 String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
                 if (!spec.equals(d.spec())) {
-                    Log.step("Updating", "extension " + d.key() + " " + d.spec() + " -> " + spec);
+                    ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(p.root.file) + ")"));
                     rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                 }
             }
             Fs.write(p.root.file, rootSrc);
             p = Project.find(cwd);
         }
-        Install.run(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
+        List<Install.Change> changes = Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
+        summarize(ranges, changes);
         return 0;
+    }
+
+    private static void summarize(List<String> ranges, List<Install.Change> changes) {
+        for (String r : ranges) Log.step("Changed", r);
+        for (Install.Change c : changes) {
+            String where = c.where() == null ? "" : Log.dim(" (" + c.where() + ")");
+            if (c.before() == null) Log.step("Added", c.id() + " " + c.after() + where);
+            else if (c.after() == null) Log.step("Removed", c.id() + " " + c.before() + where);
+            else Log.step("Updated", c.id() + " " + c.before() + " -> " + c.after() + where);
+        }
+        if (ranges.isEmpty() && changes.isEmpty())
+            Log.info("Nothing changed: every package is already the newest its range allows.");
+        else if (!changes.isEmpty()) Log.step("Locked", Manifest.LOCK + ": " + counts(changes));
+    }
+
+    private static String counts(List<Install.Change> changes) {
+        long added = changes.stream().filter(c -> c.before() == null).count();
+        long removed = changes.stream().filter(c -> c.after() == null).count();
+        long updated = changes.size() - added - removed;
+        List<String> parts = new ArrayList<>();
+        if (updated > 0) parts.add(updated + " updated");
+        if (added > 0) parts.add(added + " added");
+        if (removed > 0) parts.add(removed + " removed");
+        return String.join(", ", parts);
     }
 
     private int check(Set<String> only, boolean extensionsOnly, String apply) {

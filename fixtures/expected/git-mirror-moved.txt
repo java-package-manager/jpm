@@ -7,6 +7,6 @@ $ jpm install
 $ jpm update
    Resolving dependencies
     Fetching <tmp>/new/me/lib
-  ~ github:me/lib 1.0.0 -> 1.1.0
-      Locked 1 package (0 added, 1 changed, 0 removed)
+     Updated github:me/lib 1.0.0 -> 1.1.0
+      Locked project.lock: 1 updated
 
