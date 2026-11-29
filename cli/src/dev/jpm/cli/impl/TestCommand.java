@@ -84,19 +84,26 @@ final class TestCommand extends Command {
         List<Project.Module> mods = targets(c.project(), module != null ? List.of(module) : List.of(), filters);
         int worst = 0;
         boolean matched = false;
-        for (Project.Module m : mods) {
-            Builder mb = b.forModule(m);
-            Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
-            Path dir = reports == null ? null : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
-            int code = TestRunner.run(mb, m, selection, dir);
-            if (code == TestRunner.NO_MATCH) continue;
-            if (selection.trace()) {
-                Log.step("Traced", m.name() + ": what the tests use merged into " + m.dir.relativize(dev.jpm.build.Builder.nativeConfigDir(m))
-                        + "; `jpm build --native` uses it");
+        try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
+            for (Project.Module m : mods) {
+                progress.item(m.name());
+                Builder mb = b.forModule(m);
+                Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
+                Path dir = reports == null ? null : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
+                int code = TestRunner.run(mb, m, selection, dir);
+                if (code == TestRunner.NO_MATCH) {
+                    progress.advance();
+                    continue;
+                }
+                if (selection.trace()) {
+                    Log.step("Traced", m.name() + ": what the tests use merged into " + m.dir.relativize(dev.jpm.build.Builder.nativeConfigDir(m))
+                            + "; `jpm build --native` uses it");
+                }
+                matched = true;
+                if (code != 0) worst = code;
+                else Scripts.hooks(mb, m, m.manifest, "post", "test", null, Env.Mode.DEVELOPMENT);
+                progress.advance();
             }
-            matched = true;
-            if (code != 0) worst = code;
-            else Scripts.hooks(mb, m, m.manifest, "post", "test", null, Env.Mode.DEVELOPMENT);
         }
         if (!matched && !args.isEmpty()) {
             throw new JpmException("No test class " + String.join(", ", args) + " in " + (mods.size() == 1 ? mods.get(0).name()

@@ -19,3 +19,12 @@ Status: accepted
   request. They go to stderr like every other message, which the runner reads commands from too, so stdout
   stays the command's own output. The file is relative to `GITHUB_WORKSPACE`. `JPM_ANNOTATIONS=0` turns them
   off; the end-to-end tests set it, so transcripts are the same in CI.
+- Long steps show one progress line at the bottom of the terminal (`Log.progress`): a bar with a count or
+  megabytes when the total is known, the count alone when it is not, and the latest item. Messages print
+  above it and it is drawn again below them, from one lock, so threads that download in parallel can share
+  it. It is drawn by a ticker every 100 ms, not on every update, and not in the first 150 ms, so quick steps
+  do not flicker. Only on a terminal that is not `TERM=dumb`, at the info level, and not under `jpm api`;
+  logs, CI and the end-to-end transcripts never see it. A child process that writes to the terminal itself
+  (tests, scripts, `native-image`) runs with the line hidden (`Log.pause`, in `Exec.inherit`). Lines are
+  cut to the terminal's width (`COLUMNS`, else `stty size`, else 80), because a line that wraps cannot be
+  redrawn in place.

@@ -1,6 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
@@ -54,20 +55,24 @@ final class BuildCommand extends Command {
         boolean all = mods.size() == c.project().modules.size() && c.project().root.isWorkspaceRoot();
         Project.Module rootMod = c.project().rootModule();
         if (all) Scripts.hooks(b, rootMod, c.project().root, "pre", "build", profile, Env.Mode.PRODUCTION);
-        for (Project.Module m : mods) {
-            Builder mb = b.forModule(m);
-            Scripts.hooks(mb, m, m.manifest, "pre", "build", profile, Env.Mode.PRODUCTION);
-            mb.jar(m);
-            if (bundleFlag || flat || m.manifest.packaging.equals("bundle")) {
-                if (flat || m.manifest.mains.isEmpty()) mb.flatBundle(m);
-                else mb.bundle(m);
+        try (Log.Progress progress = Log.progress("Building", "modules", mods.size())) {
+            for (Project.Module m : mods) {
+                progress.item(m.name());
+                Builder mb = b.forModule(m);
+                Scripts.hooks(mb, m, m.manifest, "pre", "build", profile, Env.Mode.PRODUCTION);
+                mb.jar(m);
+                if (bundleFlag || flat || m.manifest.packaging.equals("bundle")) {
+                    if (flat || m.manifest.mains.isEmpty()) mb.flatBundle(m);
+                    else mb.bundle(m);
+                }
+                if (nativeImage) {
+                    if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
+                    else if (mods.size() == 1)
+                        throw new JpmException(m.manifest.file + " has no \"main\" to build natively");
+                }
+                Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
+                progress.advance();
             }
-            if (nativeImage) {
-                if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
-                else if (mods.size() == 1)
-                    throw new JpmException(m.manifest.file + " has no \"main\" to build natively");
-            }
-            Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
         }
         if (all) Scripts.hooks(b, rootMod, c.project().root, "post", "build", profile, Env.Mode.PRODUCTION);
         return 0;
