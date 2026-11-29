@@ -134,20 +134,42 @@ public final class JavaCommand extends Command {
     }
 
     static List<String> listRows(List<Jdk> all, Jdk current, Jdk defJdk) {
-        List<String> names = new ArrayList<>();
+        Map<Path, List<Jdk>> groups = new LinkedHashMap<>();
+        for (Jdk j : all)
+            if (j.managed()) groups.computeIfAbsent(j.folder().getParent(), k -> new ArrayList<>()).add(j);
+        for (Jdk j : all)
+            if (!j.managed()) groups.computeIfAbsent(j.folder().getParent(), k -> new ArrayList<>()).add(j);
+        groups.values().forEach(g -> g.sort(java.util.Comparator.comparing((Jdk j) -> dev.jpm.version.Version.of(j.version()))
+                .thenComparing(Jdk::name)));
+        int nameWidth = 0, tagWidth = 0;
         for (Jdk j : all) {
-            List<String> notes = new ArrayList<>();
-            if (j.origin() != null) notes.add(j.origin());
-            if (j.equals(defJdk)) notes.add("default");
-            names.add(j.name() + (j.graal() ? " native-image" : "") + (notes.isEmpty() ? "" : " (" + String.join(", ", notes) + ")"));
+            nameWidth = Math.max(nameWidth, j.name().length());
+            tagWidth = Math.max(tagWidth, tags(j, defJdk).length());
         }
-        int width = names.stream().mapToInt(String::length).max().orElse(0);
+        String uh = System.getProperty("user.home");
         List<String> rows = new ArrayList<>();
-        for (int i = 0; i < all.size(); i++) {
-            Jdk j = all.get(i);
-            rows.add((j.equals(current) ? "*" : " ") + " " + names.get(i) + " ".repeat(width - names.get(i).length() + 2) + j.home());
+        for (Map.Entry<Path, List<Jdk>> g : groups.entrySet()) {
+            String dir = g.getKey().toString();
+            if (dir.startsWith(uh + File.separator)) dir = "~" + dir.substring(uh.length());
+            String origin = g.getValue().get(0).origin();
+            rows.add(Log.bold(dir) + (origin != null ? Log.dim(" (" + origin + ")") : ""));
+            for (int i = 0; i < g.getValue().size(); i++) {
+                Jdk j = g.getValue().get(i);
+                String tags = tags(j, defJdk);
+                String branch = i == g.getValue().size() - 1 ? "└── " : "├── ";
+                String cells = pad(j.name(), nameWidth) + (tagWidth > 0 ? "  " + pad(tags, tagWidth) : "");
+                rows.add(branch + (j.equals(current) ? "* " : "  ") + cells + "  " + Log.dim(j.folder().getFileName().toString()));
+            }
         }
         return rows;
+    }
+
+    private static String tags(Jdk j, Jdk defJdk) {
+        return String.join(" ", (j.graal() ? "native-image" : ""), j.equals(defJdk) ? "(default)" : "").strip();
+    }
+
+    private static String pad(String s, int width) {
+        return s + " ".repeat(width - s.length());
     }
 
     private int install(List<String> args) {
