@@ -1,5 +1,12 @@
 # jpm-api
 
+## 0.21.0
+
+### Minor Changes
+
+- Log.progress(verb, label, total) counts things, Progress.advance and item show how far it is, and Log.pause hides the progress line for a child process
+- dev.jpm.api.log.Log: jpm's console output for extensions, with jpm's levels and colors (from JPM_VERBOSE and JPM_COLOR), GitHub annotations (`Log.error(message, file, line)`) and `Log.stackTraceText`
+
 ## 0.20.0
 
 ## 0.19.0

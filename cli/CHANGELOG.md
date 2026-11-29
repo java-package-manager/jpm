@@ -1,5 +1,20 @@
 # jpm
 
+## 0.21.0
+
+### Minor Changes
+
+- Progress bars on the terminal while jpm resolves dependencies, downloads packages and builds or tests the modules of a workspace
+- On Windows, scripts run in sh like everywhere else: the sh on PATH, else the one that comes with Git for Windows, so a script in sh syntax works on every OS. Without either they still run in cmd /c
+- Tab completion completes arguments, not just commands and options: script names, entry points, dependencies, modules, profiles, license ids, check names and installed JDKs, with descriptions in zsh and fish. `jvm` completes too.
+- In GitHub Actions, errors and warnings are annotations on their file and line (`JPM_ANNOTATIONS=0` turns them off), and jpm colors its output in the logs of CI services that show colors; errors are red across the whole line, warnings orange, debug messages yellow
+
+### Patch Changes
+
+- `jvm list` lines up its columns, shows where each JDK came from (jpm, IntelliJ, SDKMAN, system) and names GraalVM the way you type it; `jvm remove` takes a folder name or path, says which tool installed a JDK it will not remove, and suggests the closest name for a typo
+- The error for a "jpm" range gives the first version that can be pinned as its example
+- On Windows, a script whose command has a character no path may hold, such as ", runs instead of failing with "unexpected failure: InvalidPathException"
+
 ## 0.20.0
 
 ### Minor Changes
