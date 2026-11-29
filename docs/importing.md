@@ -38,5 +38,7 @@ warnings. `jpm import` does not overwrite an existing `jpm-format.jsonc` without
 
 **Git dependencies without a `project.jsonc`** are imported the same way when they have a `pom.xml` or
 a Gradle build, then built from source like any Git dependency. jpm never runs a dependency's build
-scripts: Gradle builds of dependencies are always read as text. Imports are cached per commit in
-`~/.jpm/imported`.
+scripts: Gradle builds of dependencies are always read as text. Imports are cached per commit and jpm
+version in `~/.jpm/imported`, so a newer jpm imports again with its fixes. Repositories in a
+`publishing` block are where the build uploads to, not where it downloads from, and are left out, as
+are repository URLs the build computes (`"https://repo.example.org/$channel"`).
