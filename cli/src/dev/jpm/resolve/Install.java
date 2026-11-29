@@ -44,9 +44,31 @@ public final class Install {
     }
 
     /**
+     * One package that {@link #update} added, moved or removed: {@code before} is null when it was added, {@code after}
+     * when it was removed. {@code where} names the graph outside the project's own: {@code isolated <module>} or
+     * {@code extension <name>}, else null.
+     */
+    public record Change(String id, String before, String after, String where) {
+    }
+
+    /**
      * Brings {@code project.lock} up to date (resolving when it is not) and downloads every package; returns the graph.
      */
     public static Graph run(Project project, MavenRepo repo, Options o) {
+        return install(project, repo, o, null);
+    }
+
+    /**
+     * Like {@link #run}, but says nothing about the packages that changed: returns them, for the caller to report
+     * once at the end.
+     */
+    public static List<Change> update(Project project, MavenRepo repo, Options o) {
+        List<Change> changes = new ArrayList<>();
+        install(project, repo, o, changes);
+        return changes;
+    }
+
+    private static Graph install(Project project, MavenRepo repo, Options o, List<Change> changes) {
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
@@ -110,7 +132,13 @@ public final class Install {
         Lockfile out = new Lockfile(inputs, graph);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);
-            if (!fresh) {
+            if (!fresh && changes != null) {
+                changes.addAll(diff(lock == null ? null : lock.graph, graph, null));
+                for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
+                    changes.addAll(diff(lock == null ? null : lock.graph.isolated.get(e.getKey()), e.getValue(), "isolated " + e.getKey()));
+                for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
+                    changes.addAll(diff(lock == null ? null : lock.graph.extensions.get(e.getKey()), e.getValue(), "extension " + e.getKey()));
+            } else if (!fresh) {
                 report(lock == null ? null : lock.graph, graph);
                 for (Map.Entry<String, Graph> e : graph.isolated.entrySet()) {
                     Graph before = lock == null ? null : lock.graph.isolated.get(e.getKey());
@@ -243,25 +271,44 @@ public final class Install {
         }
     }
 
-    private static void report(Graph before, Graph after) {
-        int added = 0, changed = 0, removed = 0;
+    private static List<Change> diff(Graph before, Graph after, String where) {
+        List<Change> out = new ArrayList<>();
         for (Graph.Pkg p : after.pkgs.values()) {
             if (p.kind == Graph.Kind.LOCAL) continue;
             Graph.Pkg b = before == null ? null : before.get(p.id);
             if (b == null) {
-                added++;
-                Log.info("  " + Log.bold("+") + " " + p.id + " " + p.version);
-            } else if (!b.version.equals(p.version) || (p.commit != null && !p.commit.equals(b.commit))) {
-                changed++;
-                Log.info("  " + Log.bold("~") + " " + p.id + " " + b.version + " -> " + p.version);
+                out.add(new Change(p.id, null, p.version, where));
+            } else if (!b.version.equals(p.version)) {
+                out.add(new Change(p.id, b.version, p.version, where));
+            } else if (p.commit != null && !p.commit.equals(b.commit)) {
+                out.add(new Change(p.id, withCommit(b), withCommit(p), where));
             }
         }
         if (before != null) {
             for (Graph.Pkg b : before.pkgs.values()) {
-                if (after.get(b.id) == null) {
-                    removed++;
-                    Log.info("  " + Log.bold("-") + " " + b.id + " " + b.version);
-                }
+                if (b.kind != Graph.Kind.LOCAL && after.get(b.id) == null)
+                    out.add(new Change(b.id, b.version, null, where));
+            }
+        }
+        return out;
+    }
+
+    private static String withCommit(Graph.Pkg p) {
+        return p.commit == null ? p.version : p.version + " (" + p.commit.substring(0, Math.min(7, p.commit.length())) + ")";
+    }
+
+    private static void report(Graph before, Graph after) {
+        int added = 0, changed = 0, removed = 0;
+        for (Change c : diff(before, after, null)) {
+            if (c.before() == null) {
+                added++;
+                Log.info("  " + Log.bold("+") + " " + c.id() + " " + c.after());
+            } else if (c.after() == null) {
+                removed++;
+                Log.info("  " + Log.bold("-") + " " + c.id() + " " + c.before());
+            } else {
+                changed++;
+                Log.info("  " + Log.bold("~") + " " + c.id() + " " + c.before() + " -> " + c.after());
             }
         }
         long total = after.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).count();

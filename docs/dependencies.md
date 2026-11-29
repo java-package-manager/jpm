@@ -137,6 +137,11 @@ for Git, a SHA-256 for Maven jars (verified on every install) and for their POMs
 resolving), the repository a Maven package came from when it is not Maven Central (`"repository"`), and its
 edges. It is reused as long as the declared dependencies are unchanged.
 
+**What `jpm update` changed.** When it is done, `jpm update` lists every change once, at the end: each range
+`--latest` rewrote in a manifest (`Changed`), then each package of `project.lock` that moved to another version
+or commit (`Updated`), came in (`Added`) or went (`Removed`), transitive ones included; a package of an
+extension or an isolated module says which. When nothing moved, it says so.
+
 **Merge conflicts in `project.lock`.** Do not resolve them by hand: `jpm install` reads both sides of every
 conflict, starts from the higher version of each package, resolves again and writes a clean lockfile.
 `jpm install --frozen` fails on a lockfile with conflict markers, so CI never builds from one.

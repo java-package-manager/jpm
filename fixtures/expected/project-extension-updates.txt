@@ -23,10 +23,8 @@ Run `jpm update --extensions` to install the update.
 $ jpm update --extensions
    Resolving dependencies
     Fetching <tmp>/git/me/jpm-hello
-      Locked 1 package
-  extension hello:
-  ~ github:me/jpm-hello 1.0.0 -> 1.1.0
-      Locked 1 package (0 added, 1 changed, 0 removed)
+     Updated github:me/jpm-hello 1.0.0 -> 1.1.0 (extension hello)
+      Locked project.lock: 1 updated
 
 $ jpm hello
     Building github:me/jpm-hello 1.1.0 (<commit>)
@@ -39,12 +37,10 @@ $ jpm update --check hello
 
 $ jpm update --latest jpm-hello
     Fetching <tmp>/git/me/jpm-hello
-    Updating extension github:me/jpm-hello ^1.0.0 -> ^2.0.0
    Resolving dependencies
-      Locked 1 package
-  extension hello:
-  ~ github:me/jpm-hello 1.1.0 -> 2.0.0
-      Locked 1 package (0 added, 1 changed, 0 removed)
+     Changed github:me/jpm-hello ^1.0.0 -> ^2.0.0 (project.jsonc)
+     Updated github:me/jpm-hello 1.1.0 -> 2.0.0 (extension hello)
+      Locked project.lock: 1 updated
 
 --- project.jsonc
 {
@@ -75,9 +71,7 @@ All extensions are up to date.
 $ jpm update --extensions --latest
     Fetching <tmp>/git/me/jpm-hello
    Resolving dependencies
-      Locked 1 package
-  extension hello:
-      Locked 1 package
+Nothing changed: every package is already the newest its range allows.
 
 --- project.jsonc
 {
