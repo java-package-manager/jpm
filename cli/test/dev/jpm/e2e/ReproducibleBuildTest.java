@@ -4,6 +4,8 @@ import dev.jpm.testing.TestRepo;
 import dev.jpm.util.Hash;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -19,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 /**
  * The same sources and lockfile give byte-identical output, wherever and whenever they are built.
  */
+@Execution(ExecutionMode.CONCURRENT)
 class ReproducibleBuildTest {
     @Test
     void twoBuildsAreByteIdentical(@TempDir Path tmp) throws Exception {
