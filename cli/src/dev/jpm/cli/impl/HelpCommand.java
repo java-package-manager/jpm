@@ -21,6 +21,12 @@ final class HelpCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        if (!positional.isEmpty()) return Completer.Values.NONE;
+        return Completer.Values.words(Commands.all(cwd).stream().map(Command::name).toList());
+    }
+
+    @Override
     int run(List<String> args) {
         Log.print(Commands.help());
         return 0;

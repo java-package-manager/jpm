@@ -74,7 +74,7 @@ public final class Exec {
         if (dir != null) pb.directory(dir.toFile());
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
-        try {
+        try (Log.Paused ignored = Log.pause()) {
             Process p = pb.start();
             Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
             if (Log.sunk()) p.getInputStream().transferTo(Log.stderr());

@@ -156,10 +156,22 @@ public record JavaSpec(String distribution, String version) {
         return next == '.' || next == '+' || next == '_' || next == '-';
     }
 
+    /**
+     * A distribution as {@link #parse} reads it back: {@code graalvm} for GraalVM Community, {@code oracle-graalvm} for
+     * Oracle GraalVM, the Foojay name otherwise.
+     */
+    public static String displayName(String distribution) {
+        return switch (distribution) {
+            case "graalvm_community" -> "graalvm";
+            case "graalvm" -> "oracle-graalvm";
+            default -> distribution;
+        };
+    }
+
     @Override
     public String toString() {
         if (distribution == null) return version == null ? "any JDK" : version;
-        String d = distribution.equals("graalvm_community") ? "graalvm" : distribution;
+        String d = displayName(distribution);
         return version == null ? d : d + "-" + version;
     }
 }

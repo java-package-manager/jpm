@@ -32,6 +32,11 @@ final class PatchCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.lockedPackages(cwd) : Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         boolean commit = flag(args, "--commit");
         noMoreFlags(args);

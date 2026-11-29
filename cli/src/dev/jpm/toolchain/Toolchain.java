@@ -186,21 +186,53 @@ public final class Toolchain {
     }
 
     /**
-     * Removes installed JDKs matching the spec. Only JDKs jpm installed can be removed.
+     * The JDKs that {@code arg} names: by folder name or path ({@code ms-25.0.3}, {@code ~/.jdks/ms-25.0.3}), or else as a
+     * spec ({@code 21}, {@code microsoft-25.0.3}).
+     *
+     * @throws JpmException when nothing has that folder name and it is not a spec either
      */
-    public static List<Jdk> remove(JavaSpec spec) {
-        List<Jdk> removed = new ArrayList<>();
-        for (Jdk j : Jdk.discover()) {
-            if (!j.managed() || !spec.matches(j)) continue;
-            Path dir = j.home();
-            Path root;
+    public static List<Jdk> select(String arg, List<Jdk> all) {
+        String a = arg.strip();
+        Path path = null;
+        if (a.startsWith("~/") || a.startsWith("~\\")) a = System.getProperty("user.home") + a.substring(1);
+        if (a.contains("/") || a.contains("\\")) {
             try {
-                root = Jdk.managedRoot().toRealPath();
-            } catch (IOException e) {
-                continue;
+                path = Path.of(a).toAbsolutePath().normalize();
+                if (Files.exists(path)) path = path.toRealPath();
+            } catch (IOException | java.nio.file.InvalidPathException e) {
+                path = null;
             }
-            while (dir.getParent() != null && !dir.getParent().equals(root)) dir = dir.getParent();
-            if (dir.getParent() == null) continue;
+        }
+        List<Jdk> byFolder = new ArrayList<>();
+        for (Jdk j : all) {
+            Path folder = j.folder();
+            if (path != null ? path.equals(folder) || path.equals(j.home())
+                    : folder.getFileName() != null && folder.getFileName().toString().equalsIgnoreCase(a)) {
+                byFolder.add(j);
+            }
+        }
+        if (!byFolder.isEmpty() || path != null) return byFolder;
+        JavaSpec spec = JavaSpec.parse(a);
+        return all.stream().filter(spec::matches).toList();
+    }
+
+    /**
+     * Removes JDKs that jpm installed, each with the whole folder it was installed into; others are left alone.
+     *
+     * @return the ones removed
+     */
+    public static List<Jdk> remove(List<Jdk> jdks) {
+        List<Jdk> removed = new ArrayList<>();
+        Path root;
+        try {
+            root = Jdk.managedRoot().toRealPath();
+        } catch (IOException e) {
+            return removed;
+        }
+        for (Jdk j : jdks) {
+            if (!j.managed()) continue;
+            Path dir = j.folder();
+            if (dir.getParent() == null || !dir.getParent().equals(root)) continue;
             Fs.deleteTree(dir);
             removed.add(j);
         }

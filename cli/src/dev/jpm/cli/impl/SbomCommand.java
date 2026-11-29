@@ -35,6 +35,11 @@ final class SbomCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("-o", "--output");
+    }
+
+    @Override
     int run(List<String> args) {
         boolean frozen = flag(args, "--frozen");
         String output = option(args, "-o");

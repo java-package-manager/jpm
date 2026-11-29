@@ -38,6 +38,16 @@ final class AuditCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("--ignore");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         boolean json = flag(args, "--json");
         boolean frozen = flag(args, "--frozen");

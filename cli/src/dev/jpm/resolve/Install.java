@@ -209,7 +209,7 @@ public final class Install {
         }
         if (todo.isEmpty()) return;
         ExecutorService pool = Executors.newFixedThreadPool(Math.min(8, todo.size()));
-        try {
+        try (Log.Progress progress = Log.progress("Downloading", "packages", todo.size())) {
             List<Future<?>> fs = new ArrayList<>();
             for (Graph.Pkg p : todo) {
                 fs.add(pool.submit(() -> {
@@ -224,6 +224,7 @@ public final class Install {
                     }
                     p.sha256 = sha;
                     p.artifact = jar;
+                    progress.advance(p.id + " " + p.version);
                     return null;
                 }));
             }

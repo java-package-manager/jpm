@@ -52,6 +52,11 @@ final class StartCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.entries(cwd) : Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         List<String> appArgs = passthrough(args);
         boolean trace = flag(args, "--trace");

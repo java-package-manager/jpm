@@ -346,8 +346,8 @@ public final class Log {
      */
     public static void error(String msg, Path file, int line) {
         if (toSink(Level.ERROR, msg)) return;
-        if (ANNOTATIONS) err().println(annotation("error", msg, file, line));
-        else err().println(c("1;31", "error:") + " " + c("31", msg));
+        if (ANNOTATIONS) line(err(), annotation("error", msg, file, line));
+        else line(err(), c("1;31", "error:") + " " + c("31", msg));
     }
 
     /**
@@ -370,9 +370,9 @@ public final class Log {
     public static void warn(String msg, Path file, int line) {
         if (toSink(Level.WARN, msg)) return;
         if (!enabled(Level.WARN)) return;
-        if (ANNOTATIONS) err().println(annotation("warning", msg, file, line));
+        if (ANNOTATIONS) line(err(), annotation("warning", msg, file, line));
         else
-            err().println(c(COLORS_256 ? "1;38;5;208" : "1;33", "warning:") + " " + c(COLORS_256 ? "38;5;208" : "33", msg));
+            line(err(), c(COLORS_256 ? "1;38;5;208" : "1;33", "warning:") + " " + c(COLORS_256 ? "38;5;208" : "33", msg));
     }
 
     /**
@@ -430,7 +430,7 @@ public final class Log {
      */
     public static void info(String msg) {
         if (toSink(Level.INFO, msg)) return;
-        if (enabled(Level.INFO)) err().println(msg);
+        if (enabled(Level.INFO)) line(err(), msg);
     }
 
     /**
@@ -441,7 +441,7 @@ public final class Log {
      */
     public static void step(String verb, String msg) {
         if (toSink(Level.INFO, verb + " " + msg)) return;
-        if (enabled(Level.INFO)) err().println(c("1;32", String.format("%12s", verb)) + " " + msg);
+        if (enabled(Level.INFO)) line(err(), c("1;32", String.format("%12s", verb)) + " " + msg);
     }
 
     /**
@@ -451,7 +451,7 @@ public final class Log {
      */
     public static void debug(String msg) {
         if (toSink(Level.DEBUG, msg)) return;
-        if (enabled(Level.DEBUG)) err().println(c("33", "  " + msg));
+        if (enabled(Level.DEBUG)) line(err(), c("33", "  " + msg));
     }
 
     /**
@@ -461,7 +461,7 @@ public final class Log {
      */
     public static void trace(String msg) {
         if (toSink(Level.TRACE, msg)) return;
-        if (enabled(Level.TRACE)) err().println(c("2", "  " + msg));
+        if (enabled(Level.TRACE)) line(err(), c("2", "  " + msg));
     }
 
     /**
@@ -471,7 +471,7 @@ public final class Log {
      */
     public static void out(String line) {
         if (toSink(Level.INFO, line)) return;
-        out().println(line);
+        line(out(), line);
     }
 
     /**
@@ -481,7 +481,12 @@ public final class Log {
      */
     public static void print(String text) {
         if (toSink(Level.INFO, text.stripTrailing())) return;
-        out().print(text);
+        synchronized (LOCK) {
+            clearBar();
+            out().print(text);
+            out().flush();
+            if (text.endsWith("\n")) drawBar();
+        }
     }
 
     /**
@@ -491,7 +496,7 @@ public final class Log {
      */
     public static void tool(String text) {
         if (text.isEmpty() || toSink(Level.INFO, text)) return;
-        err().println(text);
+        line(err(), text);
     }
 
     /**
@@ -500,7 +505,7 @@ public final class Log {
      * @param t the failure, or null
      */
     public static void stackTrace(Throwable t) {
-        if (verbose() && t != null) err().print(stackTraceText(t));
+        if (verbose() && t != null) line(err(), stackTraceText(t).stripTrailing());
     }
 
     /**
@@ -535,55 +540,281 @@ public final class Log {
         err().flush();
     }
 
+    private static final Object LOCK = new Object();
+    private static final java.util.ArrayDeque<Progress> BARS = new java.util.ArrayDeque<>();
+    private static final long BAR_DELAY_NANOS = 150_000_000L;
+    private static int paused;
+    private static String shownBar;
+    private static volatile int columns;
+    private static java.util.concurrent.ScheduledExecutorService ticker;
+    private static java.util.concurrent.ScheduledFuture<?> ticking;
+
+    private static void line(PrintStream stream, String text) {
+        synchronized (LOCK) {
+            clearBar();
+            stream.println(text);
+            if (!BARS.isEmpty()) {
+                stream.flush();
+                drawBar();
+            }
+        }
+    }
+
+    private static void clearBar() {
+        if (shownBar == null) return;
+        err().print("\r\u001b[K");
+        err().flush();
+        shownBar = null;
+    }
+
+    private static void drawBar() {
+        Progress p = BARS.peek();
+        if (p == null || paused > 0 || System.nanoTime() - p.started < BAR_DELAY_NANOS) return;
+        String text = c("1;32", String.format("%12s", p.verb)) + " " + fit(p.text(), columns() - 13);
+        if (text.equals(shownBar)) return;
+        err().print("\r" + text + "\u001b[K");
+        err().flush();
+        shownBar = text;
+    }
+
+    private static String fit(String s, int width) {
+        if (width <= 1) return "";
+        return s.length() <= width ? s : s.substring(0, width);
+    }
+
+    private static int columns() {
+        return columns == 0 ? 80 : columns;
+    }
+
+    static int terminalColumns(UnaryOperator<String> env) {
+        String c = env.apply("COLUMNS");
+        if (c != null && c.strip().matches("[1-9]\\d{0,4}")) return Integer.parseInt(c.strip());
+        java.io.File tty = new java.io.File("/dev/tty");
+        if (!tty.exists()) return 80;
+        try {
+            Process p = new ProcessBuilder("stty", "size").redirectInput(tty).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+            if (p.waitFor() == 0 && out.matches("\\d+ [1-9]\\d{0,4}"))
+                return Integer.parseInt(out.substring(out.indexOf(' ') + 1));
+            return 80;
+        } catch (java.io.IOException e) {
+            return 80;
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 80;
+        }
+    }
+
+    private static void startTicker() {
+        if (ticker == null) {
+            ticker = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+                Thread t = new Thread(r, "jpm-progress");
+                t.setDaemon(true);
+                return t;
+            });
+        }
+        if (ticking == null) {
+            ticking = ticker.scheduleAtFixedRate(() -> {
+                synchronized (LOCK) {
+                    drawBar();
+                }
+            }, 50, 100, java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+    }
+
     /**
-     * A progress line, redrawn in place ({@code  Downloading x 42% of 180 MB}). Nothing is drawn unless stderr is a
-     * terminal and info messages are shown, so logs and CI output stay clean.
+     * A progress line for bytes, redrawn in place at the bottom of the terminal
+     * ({@code  Downloading [=====>       ] 75.2/180.0 MB Temurin 21}), with other messages printed above it.
+     * Nothing is drawn unless stderr is a terminal and info messages are shown, so logs and CI output stay clean;
+     * nor for the first 150 milliseconds, so what is quick does not flicker.
      *
      * @param verb  what is happening, such as {@code Downloading}
      * @param label to what
      * @return the progress line, to update and close
      */
     public static Progress progress(String verb, String label) {
-        return new Progress(TERMINAL && enabled(Level.INFO) && sink == null, verb, label);
+        return start(new Progress(verb, label, true, 0));
     }
 
     /**
-     * See {@link #progress(String, String)}.
+     * A progress line for a number of things, such as packages or modules, drawn like
+     * {@link #progress(String, String)}: {@code    Building [=====>     ] 2/5 modules: app}.
+     *
+     * @param verb  what is happening, such as {@code Building}
+     * @param label what is counted, such as {@code modules}, or null
+     * @param total how many there are, or 0 when that is not known yet
+     * @return the progress line, to {@link Progress#advance advance} and close
      */
-    public static final class Progress implements AutoCloseable {
-        private final boolean draw;
-        private final String verb, label;
-        private int last = -1;
-        private boolean drawn;
+    public static Progress progress(String verb, String label, long total) {
+        return start(new Progress(verb, label, false, total));
+    }
 
-        private Progress(boolean draw, String verb, String label) {
-            this.draw = draw;
-            this.verb = verb;
-            this.label = label;
+    private static Progress start(Progress p) {
+        if (!TERMINAL || "dumb".equals(System.getenv("TERM")) || !enabled(Level.INFO) || sink != null) return p;
+        if (columns == 0) columns = terminalColumns(System::getenv);
+        synchronized (LOCK) {
+            p.draw = true;
+            BARS.push(p);
+            clearBar();
+            startTicker();
+        }
+        return p;
+    }
+
+    /**
+     * Hides the progress line until the result is closed, for a child process that writes to the terminal itself.
+     *
+     * @return what shows the progress line again when closed
+     */
+    public static Paused pause() {
+        synchronized (LOCK) {
+            paused++;
+            clearBar();
+        }
+        return new Paused();
+    }
+
+    /**
+     * See {@link #pause()}.
+     */
+    public static final class Paused implements AutoCloseable {
+        private boolean closed;
+
+        private Paused() {
         }
 
         /**
-         * Shows how far it is; does nothing when the total is unknown.
-         *
-         * @param done  the bytes done
-         * @param total the bytes in all, or 0 or less when unknown
-         */
-        public void update(long done, long total) {
-            if (!draw || total <= 0) return;
-            int pct = (int) (done * 100 / total);
-            if (pct == last) return;
-            last = pct;
-            drawn = true;
-            err().print("\r" + c("1;32", String.format("%12s", verb)) + " " + label + " " + pct + "% of " + (total >> 20) + " MB");
-        }
-
-        /**
-         * Clears the line.
+         * Shows the progress line again, unless something else still hides it.
          */
         @Override
         public void close() {
-            if (drawn) err().print("\r\u001b[K");
+            synchronized (LOCK) {
+                if (closed) return;
+                closed = true;
+                paused--;
+                drawBar();
+            }
         }
+    }
+
+    /**
+     * See {@link #progress(String, String)} and {@link #progress(String, String, long)}. Safe to use from several
+     * threads at once.
+     */
+    public static final class Progress implements AutoCloseable {
+        private final String verb, label;
+        private final boolean bytes;
+        private final long started = System.nanoTime();
+        private long done, total;
+        private String item;
+        private boolean draw, closed;
+
+        private Progress(String verb, String label, boolean bytes, long total) {
+            this.verb = verb;
+            this.label = label;
+            this.bytes = bytes;
+            this.total = Math.max(0, total);
+        }
+
+        /**
+         * Shows how far it is.
+         *
+         * @param done  the bytes (or things) done
+         * @param total the bytes (or things) in all, or 0 or less when unknown
+         */
+        public void update(long done, long total) {
+            synchronized (LOCK) {
+                this.done = done;
+                this.total = Math.max(0, total);
+            }
+        }
+
+        /**
+         * Counts one more thing as done.
+         */
+        public void advance() {
+            synchronized (LOCK) {
+                done++;
+            }
+        }
+
+        /**
+         * Counts one more thing as done and shows it as the latest.
+         *
+         * @param item what was done, such as {@code com.google.guava:guava 33.4.0-jre}
+         */
+        public void advance(String item) {
+            synchronized (LOCK) {
+                done++;
+                this.item = item;
+            }
+        }
+
+        /**
+         * Shows what is being worked on now, without counting it.
+         *
+         * @param item what, such as a module's name, or null for nothing
+         */
+        public void item(String item) {
+            synchronized (LOCK) {
+                this.item = item;
+            }
+        }
+
+        /**
+         * How many things (or bytes) are done.
+         *
+         * @return the count
+         */
+        public long done() {
+            synchronized (LOCK) {
+                return done;
+            }
+        }
+
+        private String text() {
+            return render(label, item, done, total, bytes);
+        }
+
+        /**
+         * Takes the line away, and shows the one it was drawn over, if any.
+         */
+        @Override
+        public void close() {
+            if (!draw) return;
+            synchronized (LOCK) {
+                if (closed) return;
+                closed = true;
+                boolean top = BARS.peek() == this;
+                BARS.remove(this);
+                if (top) {
+                    clearBar();
+                    drawBar();
+                }
+                if (BARS.isEmpty() && ticking != null) {
+                    ticking.cancel(false);
+                    ticking = null;
+                }
+            }
+        }
+    }
+
+    static String render(String label, String item, long done, long total, boolean bytes) {
+        StringBuilder sb = new StringBuilder();
+        if (total > 0) {
+            int width = 24;
+            int filled = (int) Math.min(width, Math.max(0, done) * width / total);
+            sb.append('[').append("=".repeat(filled));
+            if (filled < width) sb.append('>').append(" ".repeat(width - filled - 1));
+            sb.append("] ").append(bytes ? megabytes(done) + "/" + megabytes(total) + " MB" : done + "/" + total);
+        } else sb.append(bytes ? megabytes(done) + " MB" : done);
+        if (label != null && !label.isEmpty()) sb.append(' ').append(label);
+        if (item != null && !item.isEmpty()) sb.append(bytes || label == null ? " " : ": ").append(item);
+        return sb.toString();
+    }
+
+    private static String megabytes(long n) {
+        return String.format(Locale.ROOT, "%.1f", n / 1048576.0);
     }
 
     /**

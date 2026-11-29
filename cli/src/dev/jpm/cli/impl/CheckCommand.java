@@ -36,6 +36,21 @@ final class CheckCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("--exclude-tag", "--sarif", "--junit");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return option.equals("--exclude-tag") ? Completer.Values.NONE : Completer.Values.FILES;
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.Values.words(Checker.OWN);
+    }
+
+    @Override
     int run(List<String> args) {
         boolean noTest = flag(args, "--no-test");
         boolean failOnWarning = flag(args, "--fail-on-warning");

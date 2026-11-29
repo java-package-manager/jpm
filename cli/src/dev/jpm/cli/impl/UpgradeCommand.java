@@ -31,6 +31,11 @@ final class UpgradeCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         return Upgrade.run(args);
     }

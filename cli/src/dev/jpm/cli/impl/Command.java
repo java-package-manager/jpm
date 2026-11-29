@@ -51,6 +51,22 @@ abstract class Command {
 
     abstract int run(List<String> args);
 
+    List<String> valueOptions() {
+        return List.of("--module", "--filter", "--profile");
+    }
+
+    Completer.Values completeOption(String option) {
+        return switch (option) {
+            case "--module", "--filter" -> Completer.modules(cwd);
+            case "--profile" -> Completer.profiles(cwd);
+            default -> Completer.Values.FILES;
+        };
+    }
+
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.Values.words(flags().stream().filter(f -> !f.startsWith("-")).toList()) : Completer.Values.NONE;
+    }
+
 
     static boolean flag(List<String> args, String... names) {
         boolean found = false;

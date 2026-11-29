@@ -1,0 +1,233 @@
+package dev.jpm.cli.impl;
+
+import dev.jpm.Manifest;
+import dev.jpm.Project;
+import dev.jpm.api.log.Log;
+import dev.jpm.license.Licenses;
+import dev.jpm.resolve.Graph;
+import dev.jpm.resolve.Lockfile;
+import dev.jpm.toolchain.Jdk;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Supplier;
+
+public final class Completer {
+    private Completer() {
+    }
+
+    public static final String COMMAND = "__complete";
+
+    record Candidate(String value, String description) {
+        Candidate(String value) {
+            this(value, null);
+        }
+    }
+
+    record Values(List<Candidate> candidates, boolean files) {
+        static final Values NONE = new Values(List.of(), false);
+        static final Values FILES = new Values(List.of(), true);
+
+        static Values of(List<Candidate> candidates) {
+            return new Values(candidates, false);
+        }
+
+        static Values words(List<String> words) {
+            return of(words.stream().map(Candidate::new).toList());
+        }
+
+        Values withFiles() {
+            return new Values(candidates, true);
+        }
+    }
+
+    private static final List<String> GLOBAL = List.of("--verbose", "--quiet", "--color", "--offline", "--help", "--version");
+
+    public static int run(Path cwd, List<String> args) {
+        Log.configure(Log.Level.ERROR, Log.Color.NEVER);
+        try {
+            for (String line : lines(cwd, args)) Log.out(line);
+        } catch (RuntimeException e) {
+            Log.debug("completion failed: " + e);
+        }
+        return 0;
+    }
+
+    static List<String> lines(Path cwd, List<String> args) {
+        if (args.size() < 2) return List.of();
+        String program = args.get(0);
+        int n;
+        try {
+            n = Integer.parseInt(args.get(1));
+        } catch (NumberFormatException e) {
+            return List.of();
+        }
+        List<String> words = args.subList(2, args.size());
+        if (n < 0 || n > words.size()) return List.of();
+        List<String> before = new ArrayList<>(words.subList(0, n));
+        String current = words.size() > n ? words.get(n) : "";
+        Values v = complete(cwd, program, before, current);
+        List<String> out = new ArrayList<>();
+        if (v.files()) out.add(":files");
+        java.util.Set<String> seen = new java.util.HashSet<>();
+        for (Candidate c : v.candidates()) {
+            if (!c.value().startsWith(current) || !seen.add(c.value())) continue;
+            String d = c.description() == null ? "" : c.description().replaceAll("[\\t\\n\\r]+", " ").strip();
+            if (d.length() > 80) d = d.substring(0, 79) + "…";
+            out.add(d.isEmpty() ? c.value() : c.value() + "\t" + d);
+        }
+        return out;
+    }
+
+    static Values complete(Path cwd, String program, List<String> before, String current) {
+        Command cmd;
+        List<String> rest;
+        if (program.equals("jvm")) {
+            cmd = new JavaCommand(cwd, true);
+            rest = before;
+        } else {
+            if (before.isEmpty()) {
+                if (current.startsWith("-")) return Values.words(GLOBAL);
+                List<Candidate> out = new ArrayList<>();
+                for (Command c : Commands.all(cwd)) {
+                    String summary = c.usages().isEmpty() ? null : c.usages().get(0).summary();
+                    out.add(new Candidate(c.name(), summary));
+                    for (String a : c.aliases()) out.add(new Candidate(a, summary));
+                }
+                return Values.of(out);
+            }
+            int i = 0;
+            while (i < before.size() && before.get(i).startsWith("-")) i++;
+            if (i == before.size()) return complete(cwd, program, List.of(), current);
+            cmd = Commands.find(cwd, before.get(i));
+            if (cmd instanceof ExtensionCommand) return Values.FILES;
+            rest = before.subList(i + 1, before.size());
+        }
+        if (rest.contains("--")) return Values.FILES;
+        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+        if (prev != null && cmd.valueOptions().contains(prev)) return cmd.completeOption(prev);
+        if (current.startsWith("-")) return Values.words(cmd.flags().stream().filter(f -> f.startsWith("-")).toList());
+        return cmd.completeArgument(positional(cmd, rest), current);
+    }
+
+    private static List<String> positional(Command cmd, List<String> rest) {
+        List<String> out = new ArrayList<>();
+        for (int i = 0; i < rest.size(); i++) {
+            String a = rest.get(i);
+            if (cmd.valueOptions().contains(a)) i++;
+            else if (!a.startsWith("-")) out.add(a);
+        }
+        return out;
+    }
+
+    static <T> T quietly(Supplier<T> s, T fallback) {
+        try {
+            return s.get();
+        } catch (RuntimeException e) {
+            return fallback;
+        }
+    }
+
+    static Project project(Path cwd) {
+        return quietly(() -> Project.find(cwd), null);
+    }
+
+    static Project.Module here(Project p, Path cwd) {
+        Project.Module m = p.moduleAt(cwd);
+        return m != null ? m : p.rootModule();
+    }
+
+    static Values modules(Path cwd) {
+        Project p = project(cwd);
+        if (p == null) return Values.NONE;
+        List<Candidate> out = new ArrayList<>();
+        for (Project.Module m : p.modules)
+            out.add(new Candidate(m.name(), p.dir.relativize(m.dir).toString().replace('\\', '/')));
+        return Values.of(out);
+    }
+
+    static Values scripts(Path cwd) {
+        Project p = project(cwd);
+        if (p == null) return Values.NONE;
+        Map<String, String> all = new LinkedHashMap<>(here(p, cwd).manifest.scripts);
+        p.root.scripts.forEach(all::putIfAbsent);
+        return Values.of(all.entrySet().stream().map(e -> new Candidate(e.getKey(), e.getValue())).toList());
+    }
+
+    static Values entries(Path cwd) {
+        Project p = project(cwd);
+        if (p == null) return Values.NONE;
+        return Values.of(here(p, cwd).manifest.mains.entrySet().stream().map(e -> new Candidate(e.getKey(), e.getValue())).toList());
+    }
+
+    static Values dependencies(Path cwd) {
+        Project p = project(cwd);
+        if (p == null) return Values.NONE;
+        List<Candidate> out = new ArrayList<>();
+        for (Manifest.Dependency d : here(p, cwd).manifest.dependencies) {
+            out.add(new Candidate(d.key().toString(), d.spec() + (d.scope() == Manifest.Scope.RUNTIME ? "" : " (" + d.scope().key + ")")));
+        }
+        return Values.of(out);
+    }
+
+    static Values lockedPackages(Path cwd) {
+        Project p = project(cwd);
+        if (p == null) return Values.NONE;
+        List<Candidate> out = new ArrayList<>(dependencies(cwd).candidates());
+        Path lock = p.lockFile();
+        if (Files.isRegularFile(lock)) {
+            Graph g = quietly(() -> Lockfile.read(lock).graph, null);
+            if (g != null) for (Graph.Pkg pkg : g.pkgs.values()) out.add(new Candidate(pkg.id, pkg.version));
+        }
+        return Values.of(out);
+    }
+
+    static Values profiles(Path cwd) {
+        Project p = project(cwd);
+        List<Candidate> out = new ArrayList<>(List.of(new Candidate("release", "what --release uses")));
+        if (p == null) return Values.of(out);
+        for (Project.Module m : p.modules) {
+            for (String hook : m.manifest.hooks.keySet()) {
+                int colon = hook.indexOf(':');
+                if (colon > 0) out.add(new Candidate(hook.substring(colon + 1)));
+            }
+        }
+        return Values.of(out);
+    }
+
+    static Values licenses() {
+        return Values.of(quietly(() -> Licenses.all().values().stream().filter(l -> !l.deprecated())
+                .map(l -> new Candidate(l.id(), l.name())).toList(), List.of()));
+    }
+
+    static Values jdks(boolean onlyRemovable) {
+        List<Candidate> out = new ArrayList<>();
+        for (Jdk j : quietly(Jdk::discover, List.<Jdk>of())) {
+            if (onlyRemovable && !j.managed()) continue;
+            String origin = j.origin();
+            out.add(new Candidate(j.name(), (origin != null ? origin + ": " : "") + j.folder()));
+        }
+        return Values.of(out);
+    }
+
+    static Values installable(String current) {
+        List<String> lts = List.of("25", "21", "17", "11", "8");
+        List<Candidate> out = new ArrayList<>();
+        int dash = current.lastIndexOf('-');
+        if (dash > 0) {
+            String dist = current.substring(0, dash);
+            for (String v : lts) out.add(new Candidate(dist + "-" + v));
+            return Values.of(out);
+        }
+        for (String v : lts) out.add(new Candidate(v, "the newest Temurin " + v));
+        for (String d : List.of("temurin", "zulu", "corretto", "liberica", "microsoft", "sap_machine", "semeru", "oracle", "graalvm",
+                "oracle-graalvm", "mandrel", "jetbrains")) {
+            out.add(new Candidate(d + "-" + lts.get(1)));
+        }
+        return Values.of(out);
+    }
+}

@@ -747,12 +747,32 @@ class EndToEndTest {
     void shellCompletions(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path user = tmp.resolve("user");
+        Path launcher = tmp.resolve("bin/jpm");
+        StringBuilder exec = new StringBuilder("#!/bin/sh\nexec");
+        for (String a : Session.binary()) exec.append(" '").append(a.replace("'", "'\\''")).append('\'');
+        Fs.write(launcher, exec.append(" \"$@\"\n").toString());
+        org.junit.jupiter.api.Assertions.assertTrue(launcher.toFile().setExecutable(true));
+        Fs.write(launcher.resolveSibling("jvm"), Fs.read(launcher));
+        org.junit.jupiter.api.Assertions.assertTrue(launcher.resolveSibling("jvm").toFile().setExecutable(true));
         s.unsetEnv("JPM_NO_MODIFY_PATH").env("HOME", user.toString()).env("ZDOTDIR", user.toString()).env("SHELL", "/bin/zsh")
-                .env("PATH", s.home.resolve("bin") + java.io.File.pathSeparator + "/usr/bin" + java.io.File.pathSeparator + "/bin");
+                .env("PATH", launcher.getParent() + java.io.File.pathSeparator + s.home.resolve("bin") + java.io.File.pathSeparator
+                        + "/usr/bin" + java.io.File.pathSeparator + "/bin");
         s.jpm("jvm", "setup", "--no-shims");
         s.show("../user/.zshrc").tree("../home/completions");
-        s.exec(".", "bash", "-c", ". \"$JPM_HOME/completions/jpm.bash\"; COMP_WORDS=(jpm bu); COMP_CWORD=1; _jpm; echo \"${COMPREPLY[*]}\"");
-        s.exec(".", "bash", "-c", ". \"$JPM_HOME/completions/jpm.bash\"; COMP_WORDS=(jpm add --d); COMP_CWORD=2; _jpm; echo \"${COMPREPLY[*]}\"");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "runtime": { "org.example:money": "1.0.0" },
+                  "scripts": { "format": "scripts/format.sh", "deploy": "scripts/deploy.sh" }
+                }
+                """);
+        String bash = ". \"$JPM_HOME/completions/jpm.bash\"; COMP_WORDS=(%s); COMP_CWORD=%d; _jpm; printf '%%s\\n' \"${COMPREPLY[@]}\"";
+        s.exec(".", "bash", "-c", bash.formatted("jpm bu", 1));
+        s.exec(".", "bash", "-c", bash.formatted("jpm add --d", 2));
+        s.exec(".", "bash", "-c", bash.formatted("jpm run ''", 2));
+        s.exec(".", "bash", "-c", bash.formatted("jpm remove org", 2));
+        s.exec(".", "bash", "-c", bash.formatted("jvm ins", 1));
         s.jpm("jvm", "setup", "--no-shims");
         s.env("JPM_NO_COMPLETIONS", "1").jpm("jvm", "setup", "--no-shims");
         s.tree("../home/completions");

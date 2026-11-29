@@ -37,6 +37,11 @@ final class ImportCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.Values.FILES : Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         boolean dryRun = flag(args, "--dry-run", "-n");
         boolean force = flag(args, "--force", "-f");

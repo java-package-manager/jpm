@@ -29,4 +29,11 @@ jvm install temurin-17 · jvm list · jvm remove temurin-17 · jvm home 21 · jv
 `jvm setup` creates the shims, the PATH setup and tab completion for jpm (the installer does this, and
 `jpm upgrade` refreshes it; `JPM_NO_SHIMS=1` skips the shims, `JPM_NO_COMPLETIONS=1` the completions) and `jvm setup --remove` takes the shims away. `JPM_JAVA=21` overrides the choice for one shell or command.
 
+`jvm list` shows every JDK jpm finds as a tree, grouped by the folder they are in and where they came from:
+`(jpm)` for `~/.jpm/jdks`, `(IntelliJ)` for `~/.jdks`, `(SDKMAN)`, or `(system)` for a package manager's folder
+such as `/usr/lib/jvm`. Each line has the name, which can be typed back into any `jvm` command (`temurin-21.0.5`,
+`graalvm-21.0.2`), `native-image` and `(default)` where they apply, and the JDK's folder name.
+`jvm remove` takes such a name, a version, the JDK's folder name (`ms-25.0.3`) or its path. It deletes only
+JDKs that jpm installed; for any other JDK it says which tool installed it and how to remove it there.
+
 Native builds are described in [Building](building.md#native-builds).
