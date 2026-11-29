@@ -78,7 +78,7 @@ class NetworkSettingsTest {
 
     @Test
     void parsesProxySettings() {
-        assertEquals(new InetSocketAddress("h", 80).getPort(), ((InetSocketAddress) NetworkSettings.proxy("h").address()).getPort());
+        assertEquals(80, ((InetSocketAddress) NetworkSettings.proxy("h").address()).getPort());
         assertEquals(3128, ((InetSocketAddress) NetworkSettings.proxy("http://u:p@h:3128/").address()).getPort());
         assertNull(NetworkSettings.proxy(null));
         assertTrue(NetworkSettings.bypass("anything", List.of("*")));
