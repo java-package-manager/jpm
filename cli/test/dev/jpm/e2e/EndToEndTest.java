@@ -1083,6 +1083,12 @@ class EndToEndTest {
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
                 + " \"main\": \"app.Main\", \"runtime\": { \"github:me/maven-lib\": \"2.0.0\" } }");
         s.jpm("install");
+        try (Stream<Path> files = java.nio.file.Files.walk(s.home.resolve("imported"))) {
+            assertTrue(files.anyMatch(f -> f.endsWith("jpm-" + dev.jpm.BuildConfig.VERSION + "/modules.txt")),
+                    "an import made by an earlier jpm is not reused");
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
         s.jpm("start");
         s.verify("git-maven");
     }

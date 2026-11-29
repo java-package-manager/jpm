@@ -171,9 +171,15 @@ class ImportTest {
                 repositories {
                     maven("https://repo.example.org/releases/") // releases
                     maven("https://repo.example.org/snapshots/")
+                    maven("https://repo.example.org/$channel/")
                 }
                 dependencies {
                     api(libs.gson)
+                }
+                publishing {
+                    repositories.maven {
+                        url = uri("https://upload.example.org/releases")
+                    }
                 }
                 tasks.register("check-all") {
                     group = "verification"
@@ -196,7 +202,8 @@ class ImportTest {
         Imported imp = GradleScripts.runStatic(dir);
         assertEquals(List.of("server-api", "server-core"), imp.manifests.get("").get("workspace"), "includeBuild is another build");
         assertEquals(List.of("https://repo.example.org/releases/", "https://repo.example.org/snapshots/"),
-                imp.manifests.get("").get("repositories"));
+                imp.manifests.get("").get("repositories"), "neither publishing targets nor computed URLs");
+        assertTrue(imp.warnings.stream().anyMatch(w -> w.startsWith("server-api: repository https://repo.example.org/$channel/")), imp.warnings::toString);
         Map<String, Object> api = imp.manifests.get("server-api"), core = imp.manifests.get("server-core");
         assertEquals("org.example", api.get("group"), "a task's group is not the project's");
         assertEquals("org.example", core.get("group"));

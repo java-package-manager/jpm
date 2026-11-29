@@ -108,7 +108,7 @@ public final class GradleScripts {
             p.release = javaVersion(noComments);
             p.mainClass = mainClass(noComments);
             readDependencies(noComments, p, catalog, accessors(projects), imp);
-            readRepositories(noComments, p);
+            readRepositories(withoutBlocks(noComments, "publishing"), p, imp);
         }
         if (rootBuild != null) {
             String rb = stripComments(rootBuild);
@@ -458,9 +458,14 @@ public final class GradleScripts {
         imp.warn(p.dir, "could not read dependency `" + conf + "(" + arg + ")`");
     }
 
-    static void readRepositories(String build, GProject p) {
+    static void readRepositories(String build, GProject p, Imported imp) {
         Matcher m = Pattern.compile("maven\\s*(?:\\{[^}]*?url\\s*[=(]?\\s*(?:uri\\s*\\()?|\\(\\s*(?:url\\s*=\\s*)?(?:uri\\s*\\()?)[\"']([^\"']+)[\"']").matcher(build);
-        while (m.find()) p.repositories.add(m.group(1));
+        while (m.find()) {
+            String url = m.group(1);
+            if (url.contains("$"))
+                imp.warn(p.dir, "repository " + url + " is computed by the build; add it to \"repositories\" by hand if it is needed");
+            else p.repositories.add(url);
+        }
         if (build.contains("google()")) p.repositories.add("https://dl.google.com/dl/android/maven2/");
     }
 

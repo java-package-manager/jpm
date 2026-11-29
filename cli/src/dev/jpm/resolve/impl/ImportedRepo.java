@@ -22,7 +22,8 @@ public final class ImportedRepo {
 
     public static Map<String, String> manifests(DepKey key, String commit) {
         DepKey rk = key.repoKey();
-        Path cache = Fs.home().resolve("imported").resolve(rk.host()).resolve(rk.group()).resolve(rk.artifact()).resolve(commit);
+        Path cache = Fs.home().resolve("imported").resolve(rk.host()).resolve(rk.group()).resolve(rk.artifact()).resolve(commit)
+                .resolve("jpm-" + dev.jpm.BuildConfig.VERSION);
         Path index = cache.resolve("modules.txt");
         if (!Files.exists(index)) {
             Path src = GitRepo.of(key).checkout(commit);
