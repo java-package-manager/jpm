@@ -134,59 +134,63 @@ public final class Resolver {
         Map<String, Selected> selected = new HashMap<>();
         Map<String, List<Request>> requests = null;
         Map<String, Set<String>> visitedFrom = null;
-        for (int iteration = 0; iteration < 40; iteration++) {
-            requests = new TreeMap<>();
-            visitedFrom = new LinkedHashMap<>();
-            Map<String, Selected> provisional = new HashMap<>(selected);
-            Map<String, List<Set<String>>> seen = new HashMap<>();
-            Deque<Object[]> queue = new ArrayDeque<>();
+        try (Log.Progress progress = Log.progress("Resolving", "packages", 0)) {
+            for (int iteration = 0; iteration < 40; iteration++) {
+                requests = new TreeMap<>();
+                visitedFrom = new LinkedHashMap<>();
+                Map<String, Selected> provisional = new HashMap<>(selected);
+                Map<String, List<Set<String>>> seen = new HashMap<>();
+                Deque<Object[]> queue = new ArrayDeque<>();
 
-            for (Root r : roots) {
-                String id = ResolveInputs.idOf(r.key());
-                kinds.put(id, ResolveInputs.kindOf(r.key()));
-                requests.computeIfAbsent(id, k -> new ArrayList<>()).add(new Request(r.spec(), true, true, r.from()));
-                queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
-            }
-            while (!queue.isEmpty()) {
-                Object[] item = queue.poll();
-                String id = (String) item[0];
-                @SuppressWarnings("unchecked") Set<String> ex = (Set<String>) item[1];
-                List<Set<String>> prior = seen.computeIfAbsent(id, k -> new ArrayList<>());
-                boolean covered = false;
-                for (Set<String> s : prior) if (ex.containsAll(s)) {
-                    covered = true;
-                    break;
+                for (Root r : roots) {
+                    String id = ResolveInputs.idOf(r.key());
+                    kinds.put(id, ResolveInputs.kindOf(r.key()));
+                    requests.computeIfAbsent(id, k -> new ArrayList<>()).add(new Request(r.spec(), true, true, r.from()));
+                    queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
                 }
-                if (covered) continue;
-                prior.add(ex);
-                visitedFrom.computeIfAbsent(id, k -> new LinkedHashSet<>());
-                Selected sel = provisional.get(id);
-                if (sel == null) {
-                    sel = choose(id, requests.get(id));
-                    provisional.put(id, sel);
+                while (!queue.isEmpty()) {
+                    Object[] item = queue.poll();
+                    String id = (String) item[0];
+                    @SuppressWarnings("unchecked") Set<String> ex = (Set<String>) item[1];
+                    List<Set<String>> prior = seen.computeIfAbsent(id, k -> new ArrayList<>());
+                    boolean covered = false;
+                    for (Set<String> s : prior) if (ex.containsAll(s)) {
+                        covered = true;
+                        break;
+                    }
+                    if (covered) continue;
+                    prior.add(ex);
+                    visitedFrom.computeIfAbsent(id, k -> new LinkedHashSet<>());
+                    progress.update(visitedFrom.size(), 0);
+                    progress.item(id);
+                    Selected sel = provisional.get(id);
+                    if (sel == null) {
+                        sel = choose(id, requests.get(id));
+                        provisional.put(id, sel);
+                    }
+                    Expanded exp = expand(id, sel);
+                    for (EdgeReq e : exp.edges) {
+                        if (Graph.excluded(e.target, ex)) continue;
+                        kinds.putIfAbsent(e.target, e.kind);
+                        boolean hard = e.kind == Graph.Kind.GIT || !VersionSpecs.isBareVersion(e.spec);
+                        requests.computeIfAbsent(e.target, k -> new ArrayList<>()).add(new Request(e.spec, hard, false, id));
+                        visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
+                        Set<String> next = new LinkedHashSet<>(ex);
+                        next.addAll(e.exclusions);
+                        queue.add(new Object[]{e.target, next});
+                    }
                 }
-                Expanded exp = expand(id, sel);
-                for (EdgeReq e : exp.edges) {
-                    if (Graph.excluded(e.target, ex)) continue;
-                    kinds.putIfAbsent(e.target, e.kind);
-                    boolean hard = e.kind == Graph.Kind.GIT || !VersionSpecs.isBareVersion(e.spec);
-                    requests.computeIfAbsent(e.target, k -> new ArrayList<>()).add(new Request(e.spec, hard, false, id));
-                    visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
-                    Set<String> next = new LinkedHashSet<>(ex);
-                    next.addAll(e.exclusions);
-                    queue.add(new Object[]{e.target, next});
+                Map<String, Selected> next = new HashMap<>();
+                for (Map.Entry<String, List<Request>> e : requests.entrySet()) {
+                    Selected cur = provisional.get(e.getKey());
+                    Selected s = choose(e.getKey(), e.getValue());
+                    next.put(e.getKey(), s);
+                    Log.debug("select " + e.getKey() + " -> " + s.version + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
                 }
+                if (next.equals(selected)) break;
+                selected = next;
+                if (iteration == 39) Log.warn("dependency resolution did not settle; using the last result");
             }
-            Map<String, Selected> next = new HashMap<>();
-            for (Map.Entry<String, List<Request>> e : requests.entrySet()) {
-                Selected cur = provisional.get(e.getKey());
-                Selected s = choose(e.getKey(), e.getValue());
-                next.put(e.getKey(), s);
-                Log.debug("select " + e.getKey() + " -> " + s.version + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
-            }
-            if (next.equals(selected)) break;
-            selected = next;
-            if (iteration == 39) Log.warn("dependency resolution did not settle; using the last result");
         }
 
         Graph g = new Graph();

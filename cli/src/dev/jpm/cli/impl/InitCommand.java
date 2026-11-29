@@ -36,6 +36,21 @@ final class InitCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("--license", "--author");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return option.equals("--license") ? Completer.licenses() : Completer.Values.NONE;
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         String license = option(args, "--license");
         String author = option(args, "--author");

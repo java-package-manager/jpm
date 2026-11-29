@@ -77,6 +77,58 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
         return distribution + "-" + version;
     }
 
+    /**
+     * The name to show and to type, such as {@code temurin-21.0.5} or {@code graalvm-21.0.2}: like {@link #id()}, with
+     * the distribution spelled as {@link JavaSpec#parse} reads it.
+     */
+    public String name() {
+        return JavaSpec.displayName(distribution) + "-" + version;
+    }
+
+    /**
+     * Who put the JDK here, when that is known: {@code jpm}, {@code IntelliJ} (its {@code ~/.jdks}), {@code SDKMAN} or
+     * {@code system} (a package manager's folder such as {@code /usr/lib/jvm}); otherwise null.
+     */
+    public String origin() {
+        if (managed) return "jpm";
+        String uh = System.getProperty("user.home");
+        if (under(Path.of(uh, ".jdks"))) return "IntelliJ";
+        if (under(Path.of(uh, ".sdkman"))) return "SDKMAN";
+        if (under(Path.of("/usr/lib/jvm")) || under(Path.of("/Library/Java/JavaVirtualMachines"))) return "system";
+        return null;
+    }
+
+    private boolean under(Path dir) {
+        if (home.startsWith(dir)) return true;
+        try {
+            return Files.isDirectory(dir) && home.startsWith(dir.toRealPath());
+        } catch (IOException e) {
+            return false;
+        }
+    }
+
+    /**
+     * The folder that holds the whole JDK: its home, or the bundle around a macOS {@code Contents/Home}.
+     */
+    public Path folder() {
+        Path p = home;
+        if (p.getFileName() != null && p.getFileName().toString().equals("Home") && p.getParent() != null
+                && p.getParent().getFileName() != null && p.getParent().getFileName().toString().equals("Contents")
+                && p.getParent().getParent() != null) {
+            p = p.getParent().getParent();
+        }
+        if (managed) {
+            try {
+                Path root = managedRoot().toRealPath();
+                for (Path q = home.toRealPath(); q.getParent() != null; q = q.getParent()) {
+                    if (q.getParent().equals(root)) return q;
+                }
+            } catch (IOException ignored) {
+            }
+        }
+        return p;
+    }
+
     private static List<Jdk> cached;
 
     /**

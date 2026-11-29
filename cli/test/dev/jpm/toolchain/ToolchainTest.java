@@ -140,4 +140,61 @@ class ToolchainTest {
         assertEquals("zulu", m.distribution());
         assertTrue(m.managed());
     }
+
+    private static Path fakeJdk(Path home, String implementor, String version) {
+        String javac = System.getProperty("os.name").toLowerCase().contains("win") ? "javac.exe" : "javac";
+        Fs.write(home.resolve("bin").resolve(javac), "");
+        Fs.write(home.resolve("release"), "IMPLEMENTOR=\"" + implementor + "\"\nJAVA_VERSION=\"" + version + "\"\n");
+        return home;
+    }
+
+    @Test
+    void namesJdksTheWayTheyAreTyped() {
+        assertEquals("graalvm-21.0.2", jdk("graalvm_community", "21.0.2", true).name());
+        assertEquals("oracle-graalvm-21.0.2", jdk("graalvm", "21.0.2", true).name());
+        assertEquals("temurin-17.0.9", jdk("temurin", "17.0.9", false).name());
+        assertEquals("graalvm_community-21.0.2", jdk("graalvm_community", "21.0.2", true).id());
+        for (Jdk j : List.of(jdk("graalvm_community", "21.0.2", true), jdk("graalvm", "21.0.2", true))) {
+            assertTrue(JavaSpec.parse(j.name()).matches(j), j.name());
+        }
+        assertEquals("oracle-graalvm-21", JavaSpec.parse("oracle-graalvm-21").toString());
+    }
+
+    @Test
+    void tellsWhereAJdkCameFrom() {
+        String uh = System.getProperty("user.home");
+        assertEquals("IntelliJ", new Jdk(Path.of(uh, ".jdks", "ms-25.0.3"), 25, "25.0.3", false, "microsoft", false).origin());
+        assertEquals("SDKMAN", new Jdk(Path.of(uh, ".sdkman", "candidates", "java", "21-tem"), 21, "21", false, "temurin", false).origin());
+        assertEquals("system", new Jdk(Path.of("/usr/lib/jvm/java-21-openjdk"), 21, "21", false, "openjdk", false).origin());
+        assertEquals("jpm", new Jdk(Path.of("/anywhere"), 21, "21", false, "temurin", true).origin());
+        assertNull(new Jdk(Path.of("/opt/somewhere"), 21, "21", false, "temurin", false).origin());
+        assertEquals(Path.of("/L/zulu-21.jdk"), new Jdk(Path.of("/L/zulu-21.jdk/Contents/Home"), 21, "21", false, "zulu", false).folder());
+    }
+
+    @Test
+    void selectsJdksByFolderPathOrSpec(@TempDir Path dir) throws Exception {
+        Jdk ms = Jdk.probe(fakeJdk(dir.resolve("ms-25.0.3"), "Microsoft", "25.0.3").toRealPath());
+        Jdk tem = Jdk.probe(fakeJdk(dir.resolve("temurin-21.0.5+11"), "Eclipse Adoptium", "21.0.5").toRealPath());
+        List<Jdk> all = List.of(ms, tem);
+        assertEquals(List.of(ms), Toolchain.select("ms-25.0.3", all));
+        assertEquals(List.of(ms), Toolchain.select("microsoft-25.0.3", all));
+        assertEquals(List.of(ms), Toolchain.select(dir.resolve("ms-25.0.3").toString(), all));
+        assertEquals(List.of(tem), Toolchain.select("21", all));
+        assertEquals(List.of(), Toolchain.select(dir.resolve("nothing").toString(), all));
+        assertThrows(JpmException.class, () -> Toolchain.select("ms-26", all));
+    }
+
+    @Test
+    void removesOnlyWhatJpmInstalled(@TempDir Path dir) throws Exception {
+        Path installed = Jdk.managedRoot().resolve("zulu-21.0.5");
+        fakeJdk(installed.resolve("zulu-21.jdk/Contents/Home"), "Azul Systems, Inc.", "21.0.5");
+        Fs.write(installed.resolve(Jdk.METADATA), "zulu\n21.0.5\n");
+        Jdk managed = Toolchain.probeInstalled(installed);
+        Jdk foreign = Jdk.probe(fakeJdk(dir.resolve("zulu-21"), "Azul Systems, Inc.", "21.0.4").toRealPath());
+        assertEquals(installed.toRealPath(), managed.folder());
+        assertEquals(List.of(managed), Toolchain.select("zulu-21.0.5", List.of(managed, foreign)));
+        assertEquals(List.of(managed), Toolchain.remove(List.of(managed, foreign)));
+        assertFalse(java.nio.file.Files.exists(installed));
+        assertTrue(java.nio.file.Files.exists(foreign.home()));
+    }
 }

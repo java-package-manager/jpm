@@ -6,7 +6,6 @@ their own (*Other projects*).
 
 ## Build
 
-- [ ] Kotlin Multiplatform builds with targets other than the JVM.
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
       machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
       and compares the outputs.
@@ -20,14 +19,19 @@ their own (*Other projects*).
 - [ ] **Actionable errors:** every error says what went wrong, where (file and line for manifest
       errors), and what to do next; no stack traces unless `--verbose`.
 - [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
-      informative: progress bars for downloads, resolution, builds and tests; what jpm is doing and why
-      when it takes a while; summaries that say what changed and what to run next.
+      informative: progress while tests run (per test, today the bar counts modules and hides while the
+      test JVM prints); what jpm is doing and why when it takes a while; summaries that say what changed
+      and what to run next.
 
 ## Tests
 
 - [ ] Audit the test classes one by one: remove tests that only check implementation details, repeat other
       tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
       feature they cover.
+
+## Kotlin Multiplatform
+
+- [ ] Kotlin Multiplatform builds with targets other than the JVM.
 
 ## Documentation
 

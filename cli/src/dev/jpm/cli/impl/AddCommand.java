@@ -47,6 +47,21 @@ final class AddCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("-r", "--repo", "--repository");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         boolean dev = flag(args, "--dev", "-D");
         boolean test = flag(args, "--test", "-T");

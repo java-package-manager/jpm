@@ -32,9 +32,23 @@ public final class Jars {
     }
 
     /**
-     * 1980-02-01, the conventional reproducible-build timestamp.
+     * 1980-02-01 00:00, the conventional reproducible-build timestamp. It is set as a local date and time,
+     * which zip stores as it is: a time in milliseconds would be converted with the machine's time zone, so
+     * the same build would give other bytes in another time zone.
      */
-    private static final long EPOCH = 315532800000L + 31L * 24 * 3600 * 1000;
+    private static final java.time.LocalDateTime TIME = java.time.LocalDateTime.of(1980, 2, 1, 0, 0);
+
+    /**
+     * Changes when the bytes jpm writes for the same entries change, so that jars jpm keeps between builds
+     * (a module's jar, a Git dependency's) are written again.
+     */
+    public static final String FORMAT = "2";
+
+    private static JarEntry entry(String name) {
+        JarEntry e = new JarEntry(name);
+        e.setTimeLocal(TIME);
+        return e;
+    }
 
     /**
      * Writes a jar from directories (merged in order, earlier wins) with the given manifest attributes.
@@ -58,8 +72,7 @@ public final class Jars {
             mf.getMainAttributes().putValue("Created-By", "jpm");
             for (Map.Entry<String, String> e : attrs.entrySet())
                 mf.getMainAttributes().putValue(e.getKey(), e.getValue());
-            JarEntry me = new JarEntry("META-INF/MANIFEST.MF");
-            me.setTime(EPOCH);
+            JarEntry me = entry("META-INF/MANIFEST.MF");
             out.putNextEntry(me);
             mf.write(out);
             out.closeEntry();
@@ -70,14 +83,12 @@ public final class Jars {
                 for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) {
                     String dir = name.substring(0, i + 1);
                     if (dirsWritten.add(dir)) {
-                        JarEntry de = new JarEntry(dir);
-                        de.setTime(EPOCH);
+                        JarEntry de = entry(dir);
                         out.putNextEntry(de);
                         out.closeEntry();
                     }
                 }
-                JarEntry je = new JarEntry(name);
-                je.setTime(EPOCH);
+                JarEntry je = entry(name);
                 out.putNextEntry(je);
                 Files.copy(e.getValue(), out);
                 out.closeEntry();
@@ -148,8 +159,7 @@ public final class Jars {
             mf.getMainAttributes().putValue("Created-By", "jpm");
             for (Map.Entry<String, String> e : attrs.entrySet())
                 mf.getMainAttributes().putValue(e.getKey(), e.getValue());
-            JarEntry me = new JarEntry("META-INF/MANIFEST.MF");
-            me.setTime(EPOCH);
+            JarEntry me = entry("META-INF/MANIFEST.MF");
             out.putNextEntry(me);
             mf.write(out);
             out.closeEntry();
@@ -160,14 +170,12 @@ public final class Jars {
                 for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) {
                     String dir = name.substring(0, i + 1);
                     if (dirsWritten.add(dir)) {
-                        JarEntry de = new JarEntry(dir);
-                        de.setTime(EPOCH);
+                        JarEntry de = entry(dir);
                         out.putNextEntry(de);
                         out.closeEntry();
                     }
                 }
-                JarEntry je = new JarEntry(name);
-                je.setTime(EPOCH);
+                JarEntry je = entry(name);
                 out.putNextEntry(je);
                 out.write(e.getValue());
                 out.closeEntry();
@@ -222,8 +230,7 @@ public final class Jars {
                 if (add.containsKey(n) || drop.test(n)) continue;
                 if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))
                     continue;
-                ZipEntry ne = new ZipEntry(n);
-                ne.setTime(EPOCH);
+                ZipEntry ne = entry(n);
                 out.putNextEntry(ne);
                 if (!e.isDirectory()) try (InputStream is = zf.getInputStream(e)) {
                     is.transferTo(out);
@@ -231,8 +238,7 @@ public final class Jars {
                 out.closeEntry();
             }
             for (Map.Entry<String, Path> e : add.entrySet()) {
-                ZipEntry ne = new ZipEntry(e.getKey());
-                ne.setTime(EPOCH);
+                ZipEntry ne = entry(e.getKey());
                 out.putNextEntry(ne);
                 Files.copy(e.getValue(), out);
                 out.closeEntry();

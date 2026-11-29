@@ -33,7 +33,7 @@ final class CompletionsCommand extends Command {
         if (args.size() != 1 || !Completions.SHELLS.contains(args.get(0))) {
             throw new JpmException("Usage: jpm completions <shell>", 2).withHint("the shells are " + String.join(", ", Completions.SHELLS));
         }
-        Log.print(Completions.script(args.get(0), Commands.all(cwd)));
+        Log.print(Completions.script(args.get(0)));
         return 0;
     }
 }

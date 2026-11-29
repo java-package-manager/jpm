@@ -15,6 +15,7 @@ Facts for AI agents working on jpm. The reasons behind them are in [CONTRIBUTING
 | One test class | `bin/jpm test dev.jpm.build.BuildTest` |
 | One test method | `bin/jpm test 'dev.jpm.e2e.EndToEndTest#workspace(java.nio.file.Path)'` |
 | Rewrite end-to-end transcripts | `JPM_UPDATE_EXPECTED=1 bin/jpm test dev.jpm.e2e.EndToEndTest` |
+| Reproducible build check (CI runs it) | `checks/reproducible.sh` |
 | Ratchets | `java checks/Ratchets.java` (`--list <name>` shows the hits, `--update` lowers baselines) |
 | Comments in a file | `java checks/Comments.java list <path>` |
 | Update the SPDX license list | `python3 schema/spdx.py` (writes `spdx-licenses.json` and the schema's ids; CI opens a pull request weekly when SPDX has a new list) |

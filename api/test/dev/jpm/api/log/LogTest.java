@@ -108,4 +108,23 @@ class LogTest {
                 "as on macOS, where /var is /private/var");
         assertEquals("::error file=a/b.java,title=jpm::m", Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()), "a file that does not exist");
     }
+
+    @Test
+    void progressBarsCountThingsOrBytes() {
+        assertEquals("[============>           ] 2/4 modules: app", Log.render("modules", "app", 2, 4, false));
+        assertEquals("[========================] 4/4 modules", Log.render("modules", null, 4, 4, false));
+        assertEquals("[>                       ] 0/8 packages", Log.render("packages", null, 0, 8, false));
+        assertEquals("[======>                 ] 1.0/4.0 MB Temurin 21", Log.render("Temurin 21", null, 1 << 20, 4 << 20, true));
+    }
+
+    @Test
+    void withoutATotalOnlyTheCountShows() {
+        assertEquals("42 packages: com.google.guava:guava", Log.render("packages", "com.google.guava:guava", 42, 0, false));
+        assertEquals("2.5 MB Gradle 9.2", Log.render("Gradle 9.2", null, 5 << 19, 0, true));
+    }
+
+    @Test
+    void theTerminalsWidthFromColumns() {
+        assertEquals(132, Log.terminalColumns(env("COLUMNS", "132")));
+    }
 }
