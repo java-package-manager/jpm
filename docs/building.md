@@ -8,7 +8,7 @@ with `--release`. Per module, a hash of the classpath, define values, JDK and
 flags decides whether to reuse output. Per file, changed sources are recompiled; when a class's public
 signature changes, every source that refers to it is recompiled too, and a change to a compile-time
 constant rebuilds the module (javac inlines constants without leaving a reference). Dev dependencies are
-the annotation processor path. Jars are reproducible.
+the annotation processor path. Jars are [reproducible](#reproducible-builds).
 
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env
@@ -166,6 +166,29 @@ Isolation controls what each part of the program can see: the app cannot reach a
 private dependencies, and an implementation's dependencies never leak onto the app's classpath. Versions
 are still resolved once for the whole graph, so an isolated module cannot use a different version of a
 package that the app also uses.
+
+## Reproducible builds
+
+The same sources and `project.lock` give byte-identical jars and bundles (flat and jar-in-jar), whatever the
+folder, time zone, language or operating system they are built on. Entries are written in name order, each
+with the time 1980-02-01 00:00, stored as it is rather than converted with the machine's time zone. The
+manifest holds only what `project.jsonc` and `project.lock` say (`Main-Class`, the name and the version, and a
+Git dependency's commit): no build time, user or JDK. `sha256sum dist/*.jar` after two builds gives the same lines.
+
+The bytes also depend on the tools that make them, so a build that has to match one made elsewhere uses
+the same ones:
+
+- the JDK: `"java": "21"` takes the newest JDK 21 that is installed, and javac of another vendor or update
+  may write other bytes. An exact version, such as `"java": "temurin-21.0.5"`, makes every machine use the
+  same one;
+- jpm itself (`"jpm"` pins it). A jpm that writes jars differently writes the jars it keeps between
+  builds again;
+- the Kotlin, Groovy and Scala versions, which `project.jsonc` names, and annotation processors and build
+  scripts, which must not write the time or the machine into what they generate;
+- the sources: Git on Windows turns line endings into CRLF unless `.gitattributes` says otherwise
+  (`* text=auto eol=lf`), and a resource with other line endings is another file.
+
+Native binaries (`jpm build --native`) are not reproducible: native-image does not promise that.
 
 ## Native builds
 
