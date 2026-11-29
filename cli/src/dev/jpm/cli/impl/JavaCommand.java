@@ -12,6 +12,7 @@ import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Strings;
 
 import java.io.File;
 import java.nio.file.Files;
@@ -67,8 +68,8 @@ public final class JavaCommand extends Command {
               use <java>                      Make it the default for java, javac, ... outside projects
               use --project <java>            Set "java" in this project's project.jsonc instead
               current                         Show which JDK `java` runs here, and why
-              install <java...>   (i)         Install JDKs into ~/.jpm/jdks
-              remove <java...>                Remove JDKs that jpm installed
+              install <java...>               Install JDKs into ~/.jpm/jdks
+              remove <java...>                Remove JDKs that jpm installed (by name, folder or path)
               list [--available [vendor]]     List installed JDKs, or what can be installed
               exec [java] <command...>        Run one command with a JDK (java is implied for -jar, .jar, -version)
               env <java>                      Print exports for this shell only: eval "$(jvm env 21)"
@@ -127,13 +128,26 @@ public final class JavaCommand extends Command {
         }
         String def = Shims.defaultSpec();
         Jdk defJdk = def == null ? null : Toolchain.find(JavaSpec.parse(def));
-        for (Jdk j : all) {
-            String mark = j.equals(current) ? "*" : " ";
-            String tags = (j.graal() ? " native-image" : "") + (j.managed() ? " (jpm)" : "") + (j.equals(defJdk) ? " (default)" : "");
-            Log.out(mark + " " + String.format("%-40s %s", j.id() + tags, j.home()));
-        }
+        for (String row : listRows(all, current, defJdk)) Log.out(row);
         if (current != null) Log.info(Log.dim("* what `java` runs here: " + reason));
         return 0;
+    }
+
+    static List<String> listRows(List<Jdk> all, Jdk current, Jdk defJdk) {
+        List<String> names = new ArrayList<>();
+        for (Jdk j : all) {
+            List<String> notes = new ArrayList<>();
+            if (j.origin() != null) notes.add(j.origin());
+            if (j.equals(defJdk)) notes.add("default");
+            names.add(j.name() + (j.graal() ? " native-image" : "") + (notes.isEmpty() ? "" : " (" + String.join(", ", notes) + ")"));
+        }
+        int width = names.stream().mapToInt(String::length).max().orElse(0);
+        List<String> rows = new ArrayList<>();
+        for (int i = 0; i < all.size(); i++) {
+            Jdk j = all.get(i);
+            rows.add((j.equals(current) ? "*" : " ") + " " + names.get(i) + " ".repeat(width - names.get(i).length() + 2) + j.home());
+        }
+        return rows;
     }
 
     private int install(List<String> args) {
@@ -156,13 +170,57 @@ public final class JavaCommand extends Command {
     private int remove(List<String> args) {
         if (args.isEmpty()) throw new JpmException("Usage: " + self + " remove <java>");
         for (String a : args) {
-            List<Jdk> removed = Toolchain.remove(JavaSpec.parse(a));
-            if (removed.isEmpty()) {
-                throw new JpmException("No JDK installed by jpm matches " + a + ". jpm only removes JDKs in " + Jdk.managedRoot());
+            List<Jdk> all = Jdk.discover();
+            List<Jdk> hits;
+            try {
+                hits = Toolchain.select(a, all);
+            } catch (JpmException e) {
+                String near = closestJdk(a, all);
+                throw near == null ? e : new JpmException("No JDK on this machine is " + a).withHint("did you mean " + near + "?");
             }
-            for (Jdk j : removed) Log.step("Removed", j.id());
+            List<Jdk> removed = Toolchain.remove(hits);
+            if (removed.isEmpty()) throw notRemovable(a, hits, all);
+            for (Jdk j : removed) Log.step("Removed", j.name() + Log.dim(" (" + j.folder() + ")"));
         }
         return 0;
+    }
+
+    static JpmException notRemovable(String a, List<Jdk> hits, List<Jdk> all) {
+        if (hits.isEmpty()) {
+            String near = closestJdk(a, all);
+            return new JpmException("No JDK on this machine matches " + a)
+                    .withHint(near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine");
+        }
+        Jdk j = hits.get(0);
+        String more = hits.size() > 1 ? " (and " + (hits.size() - 1) + " more)" : "";
+        String origin = j.origin();
+        String from = switch (origin == null ? "" : origin) {
+            case "IntelliJ" -> " (IntelliJ downloaded it)";
+            case "SDKMAN" -> " (SDKMAN installed it)";
+            case "system" -> " (it came with a system package)";
+            default -> "";
+        };
+        String how = switch (origin == null ? "" : origin) {
+            case "IntelliJ" ->
+                    "remove it in IntelliJ (Project Structure > SDKs), or delete " + j.folder() + " yourself";
+            case "SDKMAN" -> "run `sdk uninstall java " + j.folder().getFileName() + "`";
+            case "system" -> "uninstall it with your system's package manager";
+            default -> "delete " + j.folder() + " yourself";
+        };
+        String what = a.equalsIgnoreCase(j.name()) ? j.name() : a + " (" + j.name() + ")";
+        return new JpmException(what + " in " + j.folder() + more + " was not installed by jpm" + from
+                + "; jpm only removes JDKs in " + Jdk.managedRoot()).withHint(how);
+    }
+
+    static String closestJdk(String a, List<Jdk> all) {
+        Map<String, String> byKey = new LinkedHashMap<>();
+        for (Jdk j : all) {
+            byKey.putIfAbsent(j.name(), j.name());
+            byKey.putIfAbsent(j.id(), j.name());
+            if (j.folder().getFileName() != null) byKey.putIfAbsent(j.folder().getFileName().toString(), j.name());
+        }
+        String near = Strings.closest(a, byKey.keySet());
+        return near == null ? null : byKey.get(near);
     }
 
     private int home(List<String> args) {
