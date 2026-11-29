@@ -39,6 +39,11 @@ final class RunCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.scripts(cwd) : Completer.Values.FILES;
+    }
+
+    @Override
     int run(List<String> args) {
         int dashes = args.indexOf("--");
         List<String> own = new ArrayList<>(dashes < 0 ? args : args.subList(0, dashes));

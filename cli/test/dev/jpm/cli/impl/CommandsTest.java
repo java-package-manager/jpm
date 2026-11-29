@@ -6,11 +6,9 @@ import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
 import java.util.HashSet;
-import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -55,13 +53,11 @@ class CommandsTest {
     }
 
     @Test
-    void completionsNameEveryCommand() {
-        List<Command> all = Commands.all(Path.of(""));
+    void completionScriptsAskJpm() {
         for (String shell : Completions.SHELLS) {
-            String script = Completions.script(shell, all);
-            for (Command c : all) assertTrue(script.contains(c.name()), shell + ": " + c.name());
-            assertFalse(script.isBlank());
+            String script = Completions.script(shell);
+            assertTrue(script.contains("__complete"), shell);
+            assertTrue(script.contains("jvm"), shell + " completes jvm too");
         }
-        assertTrue(Completions.script("bash", all).contains("add) COMPREPLY=($(compgen -W \"--dev -D --test -T -g --global -r --repo --repository\""));
     }
 }

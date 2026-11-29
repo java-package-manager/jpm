@@ -39,6 +39,11 @@ final class BuildCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.modules(cwd);
+    }
+
+    @Override
     int run(List<String> args) {
         boolean release = flag(args, "--release");
         boolean nativeImage = flag(args, "--native");

@@ -181,12 +181,11 @@ final class ShellSetup {
     }
 
     static Map<String, String> completionFiles() {
-        List<Command> commands = Commands.all(Path.of(""));
         Map<String, String> files = new LinkedHashMap<>();
-        files.put("jpm.bash", Completions.script("bash", commands));
-        files.put("_jpm", Completions.script("zsh", commands));
+        files.put("jpm.bash", Completions.script("bash"));
+        files.put("_jpm", Completions.script("zsh"));
         files.put("jpm.zsh", zshLoader());
-        files.put("jpm.fish", Completions.script("fish", commands));
+        files.put("jpm.fish", Completions.script("fish"));
         return files;
     }
 

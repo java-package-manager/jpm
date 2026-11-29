@@ -36,6 +36,21 @@ final class LicenseCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("--author");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.licenses() : Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         String author = option(args, "--author");
         boolean force = flag(args, "--force");

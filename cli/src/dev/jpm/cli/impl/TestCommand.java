@@ -38,6 +38,21 @@ final class TestCommand extends Command {
     }
 
     @Override
+    List<String> valueOptions() {
+        return List.of("--module", "--filter", "--tag", "--exclude-tag", "--reports");
+    }
+
+    @Override
+    Completer.Values completeOption(String option) {
+        return option.equals("--tag") || option.equals("--exclude-tag") ? Completer.Values.NONE : super.completeOption(option);
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.Values.NONE;
+    }
+
+    @Override
     @SuppressWarnings("BusyWait")
     int run(List<String> args) {
         boolean frozen = flag(args, "--frozen");

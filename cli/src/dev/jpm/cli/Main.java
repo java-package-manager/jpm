@@ -2,6 +2,7 @@ package dev.jpm.cli;
 
 import dev.jpm.api.log.Log;
 import dev.jpm.cli.impl.Commands;
+import dev.jpm.cli.impl.Completer;
 import dev.jpm.cli.impl.JavaCommand;
 import dev.jpm.cli.impl.PinnedJpm;
 import dev.jpm.cli.impl.Shims;
@@ -140,6 +141,9 @@ public final class Main {
         boolean nativeImage = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
         String invoked = invokedName();
         if (nativeImage && Shims.isTool(invoked)) return Shims.run(invoked, args);
+        if (!args.isEmpty() && args.get(0).equals(Completer.COMMAND)) {
+            return Completer.run(Path.of("").toAbsolutePath(), new ArrayList<>(args.subList(1, args.size())));
+        }
         if (invokedAsJvm()) {
             if (args.isEmpty() || args.get(0).equals("-h") || args.get(0).equals("--help")) {
                 Log.print(JavaCommand.JVM_HELP);

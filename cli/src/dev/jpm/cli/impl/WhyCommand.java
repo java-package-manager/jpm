@@ -31,6 +31,11 @@ final class WhyCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return positional.isEmpty() ? Completer.lockedPackages(cwd) : Completer.Values.NONE;
+    }
+
+    @Override
     int run(List<String> args) {
         noMoreFlags(args);
         if (args.size() != 1) throw new JpmException("Usage: jpm why <dependency>");

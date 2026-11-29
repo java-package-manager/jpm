@@ -14,9 +14,13 @@ The scripts:
   first and moves it back to the front before every prompt, so a JDK that something else prepends later
   cannot shadow the shims (fish gets `conf.d/jpm.fish`; Windows gets the folder in the user PATH, but
   the system PATH comes first there). `JPM_NO_MODIFY_PATH=1` skips this;
-- set up tab completion for `jpm` in bash, zsh and fish: the scripts go into `~/.jpm/completions`, which
-  `~/.jpm/env` loads in interactive bash and zsh and fish finds through `conf.d/jpm.fish`. `jpm upgrade`
-  rewrites them, so new commands complete too. `JPM_NO_COMPLETIONS=1` skips this (and removes them on the
+- set up tab completion for `jpm` and `jvm` in bash, zsh and fish: the scripts go into `~/.jpm/completions`,
+  which `~/.jpm/env` loads in interactive bash and zsh and fish finds through `conf.d/jpm.fish`. Each Tab asks
+  jpm itself, so arguments complete from where you are, not just commands and options: script names for
+  `jpm run`, entry points for `jpm start`, dependencies for `jpm remove`, `update` and `why`, modules for
+  `--filter` and `--module`, profiles for `--profile`, license ids for `jpm license` and `init --license`,
+  check names for `jpm check`, and installed JDKs for `jvm use`, `jvm remove`, `jvm home` and `jvm exec`
+  (zsh and fish show a description next to each). `jpm upgrade` rewrites the scripts. `JPM_NO_COMPLETIONS=1` skips this (and removes them on the
   next `jvm setup`); on Windows, add `jpm completions powershell | Out-String | Invoke-Expression` to your
   `$PROFILE`;
 - create `java`, `javac`, ... shims there, so `java` runs your project's JDK (see

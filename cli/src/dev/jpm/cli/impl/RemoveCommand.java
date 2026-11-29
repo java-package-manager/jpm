@@ -44,6 +44,11 @@ final class RemoveCommand extends Command {
     }
 
     @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        return Completer.dependencies(cwd);
+    }
+
+    @Override
     int run(List<String> args) {
         boolean global = flag(args, "-g", "--global");
         noMoreFlags(args);

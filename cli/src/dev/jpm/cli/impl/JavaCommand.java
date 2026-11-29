@@ -58,7 +58,7 @@ public final class JavaCommand extends Command {
 
     @Override
     List<String> flags() {
-        return List.of("list", "install", "remove", "use", "current", "exec", "setup", "--available");
+        return List.of("list", "install", "remove", "use", "current", "exec", "setup", "--available", "--project", "--unset", "--remove", "--no-shims");
     }
 
     public static final String JVM_HELP = """
@@ -83,6 +83,28 @@ public final class JavaCommand extends Command {
             <java> is a version or vendor-version: 21, 21.0.5, temurin-17, zulu-21, graalvm-21, oracle-graalvm-21.
             Missing JDKs are installed automatically (set JPM_NO_INSTALL to turn that off).
             """;
+
+    @Override
+    List<String> valueOptions() {
+        return List.of();
+    }
+
+    @Override
+    Completer.Values completeArgument(List<String> positional, String current) {
+        if (positional.isEmpty()) {
+            return Completer.Values.words(asJvm ? List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help")
+                    : List.of("list", "install", "remove", "use"));
+        }
+        boolean first = positional.size() == 1;
+        return switch (positional.get(0)) {
+            case "install", "i", "add" -> Completer.installable(current);
+            case "remove", "rm", "uninstall" -> Completer.jdks(true);
+            case "use", "home", "env" -> first ? Completer.jdks(false) : Completer.Values.NONE;
+            case "exec", "run" -> first ? Completer.jdks(false).withFiles() : Completer.Values.FILES;
+            case "current", "which" -> first ? Completer.Values.words(Shims.TOOLS) : Completer.Values.NONE;
+            default -> Completer.Values.NONE;
+        };
+    }
 
     @Override
     public int run(List<String> args) {
