@@ -1,5 +1,16 @@
 # jpm
 
+## 0.22.0
+
+### Minor Changes
+
+- `jpm update` lists exactly what changed at the end: each range `--latest` rewrote, then each package that was updated, added or removed, extensions and isolated modules included, instead of a list per graph mixed into the output
+
+### Patch Changes
+
+- jpm dev no longer restarts the app when an editor saves through a temporary or backup file next to a source file, and jpm test --watch no longer runs the tests again for one
+- Jars and bundles are the same bytes in every time zone: entry times no longer move with the machine's time zone. Jars an older jpm kept between builds, Git dependencies' included, are built again once.
+
 ## 0.21.0
 
 ### Minor Changes
