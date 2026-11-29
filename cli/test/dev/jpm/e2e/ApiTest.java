@@ -29,6 +29,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code jpm api} spoken to over its real stdin and stdout, as docs/protocol.md specifies it.
  */
 @SuppressWarnings("unchecked")
+@org.junit.jupiter.api.Tag("e2e")
+@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT)
 class ApiTest {
     private Process process;
     private OutputStream in;
@@ -49,7 +51,7 @@ class ApiTest {
 
     @AfterEach
     void stop() {
-        if (process != null) process.destroyForcibly();
+        if (process != null) Session.stop(process);
     }
 
     private Map<String, Object> call(String method, Map<String, Object> params) throws IOException {

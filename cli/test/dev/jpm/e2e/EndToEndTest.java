@@ -24,6 +24,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code fixtures/expected/}. These tests are the safety net for the restructure: a change to an expected
  * transcript is a change in behavior.
  */
+@org.junit.jupiter.api.Tag("e2e")
+@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT)
 class EndToEndTest {
     private static final String MONEY_V1 = """
             package org.example.money;
@@ -674,8 +676,7 @@ class EndToEndTest {
             Fs.write(test, cartTest("EUR 3.50"));
             waitFor(out, "tests passed; watching for changes", 2);
         } finally {
-            p.destroy();
-            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+            Session.stop(p);
             reader.join(10_000);
         }
     }
@@ -713,9 +714,7 @@ class EndToEndTest {
             waitFor(out, "tick v3", 1);
             org.junit.jupiter.api.Assertions.assertTrue(out.toString().contains("Restarting the change cannot be reloaded"), out.toString());
         } finally {
-            ProcessHandle.of(p.pid()).ifPresent(h -> h.descendants().forEach(ProcessHandle::destroy));
-            p.destroy();
-            if (!p.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) p.destroyForcibly();
+            Session.stop(p);
             reader.join(10_000);
         }
     }

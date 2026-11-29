@@ -16,3 +16,8 @@ Status: accepted
 - jpm's own tests: every test gets an empty jpm home (`dev.jpm.testing.JpmHome`), tests that need the
   network are tagged `live` and run in a separate CI job, and the end-to-end tests in `dev.jpm.e2e`
   compare transcripts in `fixtures/expected/`.
+- jpm's end-to-end tests (`EndToEndTest`, `ApiTest`, `ClientTest`) run their tests concurrently
+  (`@Execution(CONCURRENT)`, with parallel execution on in `junit-platform.properties`): each scenario is jpm
+  processes in a folder and a home of their own, so they share nothing, and the suite takes a third of the time.
+  Every other test class runs one test at a time, because the jpm home (`jpm.home`) and `Log.sink` are the
+  whole JVM's; `JpmHome` leaves concurrent classes alone for the same reason.

@@ -105,14 +105,20 @@ checks/perf.sh cli/dist/jpm     # no-op install, build and info against checks/p
 
 `.github/workflows/ci.yml` runs on every pull request and every push to `main`:
 
-- **version** decides whether the run releases (`main` with an untagged version).
-- **build**, on Linux (x64, arm64), macOS (arm64, x64) and Windows (x64): `bin/check`, the native binary, the
-  end-to-end tests on the native binary, smoke tests of the binary (a project, toolchains, native builds,
-  imports of real Maven and Gradle builds, Git dependencies, bundles) and the install scripts against this
-  build; on linux-x64 also the performance budget (`checks/perf.sh`). The binaries are uploaded as artifacts.
+- **version** decides whether the run releases (`main` with an untagged version), and whether code changed:
+  a change to documentation only (Markdown, `docs/`, `.claude/`, `LICENSE`) skips every job below but
+  **changesets**, and skipped jobs count as passed.
+- **build**, on Linux (x64, arm64), macOS (arm64, x64) and Windows (x64): what depends on the platform. The
+  build and the unit tests, the native binary, the end-to-end tests on it (tagged `e2e`), smoke tests of the
+  binary (a project, toolchains, native builds) and the install scripts against this build. On linux-x64 only,
+  what is the same everywhere: imports of real Maven and Gradle builds, Git dependencies, a bundle, and the
+  performance budget (`checks/perf.sh`). The binaries are uploaded as artifacts.
+- **checks**, once: `bin/check --no-test`, that is `jpm check` (formatting, lint, changesets), the schema check
+  and the ratchets.
 - **live tests** (`--tag live`, against Maven Central), **java versions** (every target with every supported
-  JDK, see [docs/java-versions.md](docs/java-versions.md)) and **coverage** (the report is an artifact).
+  JDK, see [docs/java-versions.md](docs/java-versions.md)) and **coverage**: every test on the JVM, the
+  end-to-end tests included, with the report as an artifact. It starts with the builds, not after them.
 - **changesets**, on pull requests: a changed module needs a changeset.
-- **publish api** and **release**, only when the run releases.
+- **publish api** and **release**, only when the run releases, and only after **build** and **checks** pass.
 
 `release.yml` keeps the Version packages pull request, and `spdx.yml` the weekly SPDX license list update.
