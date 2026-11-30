@@ -11,6 +11,8 @@ their own (*Other projects*).
 - [ ] **`jpm init <name>` creates a folder:** with a name, `jpm init` always creates the project in a new
       folder of that name (`jpm init hello-world` in `~` creates `~/hello-world`), instead of a project named
       `hello-world` in the current folder.
+- [ ] **Debug headers with `jvm install`:** `jvm install` also downloads the JDK's debug headers (debug
+      symbols), so native debuggers and profilers can resolve the JDK's own frames.
 
 ## Extensions
 
