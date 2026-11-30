@@ -130,14 +130,26 @@ final class StartCommand extends Command {
         if (!split.get(1).isEmpty()) {
             args.add("-cp");
             args.add(Compiler.join(split.get(1)));
-            args.add("--add-reads");
-            args.add(module + "=ALL-UNNAMED");
+            for (String reader : classPathReaders(module, split.get(0))) {
+                args.add("--add-reads");
+                args.add(reader + "=ALL-UNNAMED");
+            }
         }
         args.add("--add-modules");
         args.add("ALL-MODULE-PATH");
         args.add("-m");
         args.add(module + "/" + main);
         return args;
+    }
+
+    static Set<String> classPathReaders(String module, List<Path> modulePath) {
+        Set<String> readers = new java.util.LinkedHashSet<>();
+        readers.add(module);
+        for (Path p : modulePath) {
+            String name = Files.isDirectory(p) ? dev.jpm.build.Modules.declaredName(p) : dev.jpm.build.Modules.descriptorName(p);
+            if (name != null) readers.add(name);
+        }
+        return readers;
     }
 
     private static String mainClass(Project.Module m, String entry) {
