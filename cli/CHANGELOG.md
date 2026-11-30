@@ -1,5 +1,12 @@
 # jpm
 
+## 0.22.1
+
+### Patch Changes
+
+- `jpm start` and `jpm dev`: every module on the module path reads the class path, not only the one with main, so a workspace module using a non-modular dependency no longer fails with IllegalAccessError
+- Git dependencies built with Gradle are imported again by each jpm version, so a fixed importer replaces a broken cached import; repositories in a `publishing` block and URLs the build computes (`$channel`) are no longer used to download dependencies.
+
 ## 0.22.0
 
 ### Minor Changes
