@@ -4,6 +4,11 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
+## Fixes
+
+- [ ] **Tab completion for `jvm`:** completing the `jvm` command (`jvm use`, `jvm current`, `jvm exec`
+      and their arguments) does not work.
+
 ## Build
 
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
