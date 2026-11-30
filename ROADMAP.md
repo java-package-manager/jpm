@@ -9,6 +9,16 @@ their own (*Other projects*).
 - [ ] **Tab completion for `jvm`:** completing the `jvm` command (`jvm use`, `jvm current`, `jvm exec`
       and their arguments) does not work.
 
+## Extensions
+
+- [ ] **Native binaries of extensions from GitHub releases:** jpm builds every extension from its Git tag and
+      runs it on a JVM (the `jpm add -g` launcher in `~/.jpm/bin` is `exec java -cp ... Main`). When the tag's
+      GitHub release has a binary for the platform, jpm downloads it, checks it against the release's
+      `SHA256SUMS` (as `jpm upgrade` does for jpm), and writes a launcher that runs it with `JPM_JAVA_HOME` (the
+      extension's JDK) and the classpath it builds today (jpm-format reads it as `JPM_FORMAT_CLASSPATH`, for
+      what still runs on a JVM); without one it builds from source as now. jpm-format's binary works
+      (java-package-manager/jpm-format#50) and becomes the default this way.
+
 ## Build
 
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
