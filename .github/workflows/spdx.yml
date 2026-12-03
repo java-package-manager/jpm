@@ -20,16 +20,24 @@ jobs:
   update:
     name: update the SPDX license list
     runs-on: ubuntu-latest
-    env:
-      # a token of its own, so CI runs on the pull request (one opened with github.token starts no workflows)
-      GH_TOKEN: ${{ secrets.CHANGESET_TOKEN || github.token }}
     steps:
+      # the GitHub App opens the pull request, so CI runs on it (one opened with github.token starts no workflows)
+      - id: app
+        if: vars.CHANGESET_APP_CLIENT_ID != ''
+        uses: actions/create-github-app-token@v3
+        with:
+          client-id: ${{ vars.CHANGESET_APP_CLIENT_ID }}
+          private-key: ${{ secrets.CHANGESET_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
       - uses: actions/checkout@v7
         with:
-          token: ${{ secrets.CHANGESET_TOKEN || github.token }}
+          token: ${{ steps.app.outputs.token || github.token }}
       - name: Update from spdx.org
         run: python3 schema/spdx.py
       - name: Open or update the pull request
+        env:
+          GH_TOKEN: ${{ steps.app.outputs.token || github.token }}
         run: |
           set -euo pipefail
           if [ -z "$(git status --porcelain)" ]; then
