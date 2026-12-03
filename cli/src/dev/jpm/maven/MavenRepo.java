@@ -193,12 +193,23 @@ public final class MavenRepo {
     private final ConcurrentHashMap<Path, String> failures = new ConcurrentHashMap<>();
 
     /**
+     * One lock per cache path, so a file is downloaded and checked once and nobody gets it before it is checked.
+     */
+    private static final ConcurrentHashMap<Path, Object> FETCHING = new ConcurrentHashMap<>();
+
+    /**
      * Fetches a file into the cache, returning null if no repository has it. "Not found" is only remembered
      * (in a {@code .missing} file) when every repository answered 404 or 410: a rate limit, a server error,
      * a refusal or a network error is not proof the file does not exist, so the next run asks again.
      */
     public Path fetch(String group, String artifact, String version, String classifier, String ext) {
         Path local = local(group, artifact, version, classifier, ext);
+        synchronized (FETCHING.computeIfAbsent(local, k -> new Object())) {
+            return fetch(local, group, artifact, version, classifier, ext);
+        }
+    }
+
+    private Path fetch(Path local, String group, String artifact, String version, String classifier, String ext) {
         if (Files.exists(local)) return local;
         Path missing = local.resolveSibling(local.getFileName() + ".missing");
         String searched = String.join("\n", repos);
@@ -502,7 +513,7 @@ public final class MavenRepo {
                 Files.createDirectories(target.getParent());
                 Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".part");
                 Files.copy(src, tmp, StandardCopyOption.REPLACE_EXISTING);
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Fs.replace(tmp, target);
                 return Result.FOUND;
             } catch (IOException | IllegalArgumentException e) {
                 throw new JpmException("Could not read " + url + ": " + e.getMessage());
@@ -523,7 +534,7 @@ public final class MavenRepo {
                     Files.deleteIfExists(tmp);
                     throw e;
                 }
-                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                Fs.replace(tmp, target);
                 return Result.FOUND;
             }
             resp.body().close();

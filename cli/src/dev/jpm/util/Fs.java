@@ -3,8 +3,10 @@ package dev.jpm.util;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.FileSystemException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
@@ -66,12 +68,38 @@ public final class Fs {
             Path tmp = p.resolveSibling(p.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");
             try {
                 Files.writeString(tmp, content, StandardCharsets.UTF_8);
-                Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                replace(tmp, p);
             } finally {
                 Files.deleteIfExists(tmp);
             }
         } catch (IOException e) {
             throw new JpmException("Could not write " + p + ": " + e.getMessage());
+        }
+    }
+
+    /**
+     * Moves a finished file over {@code target} in one step. Windows refuses that while another thread or process has
+     * the target open, so there it tries again for a few seconds.
+     */
+    @SuppressWarnings("BusyWait")
+    public static void replace(Path tmp, Path target) throws IOException {
+        boolean windows = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
+        long deadline = System.nanoTime() + 5_000_000_000L;
+        while (true) {
+            try {
+                Files.move(tmp, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+                return;
+            } catch (NoSuchFileException e) {
+                throw e;
+            } catch (FileSystemException e) {
+                if (!windows || Files.isDirectory(target) || System.nanoTime() > deadline) throw e;
+                try {
+                    Thread.sleep(java.util.concurrent.ThreadLocalRandom.current().nextLong(5, 30));
+                } catch (InterruptedException interrupted) {
+                    Thread.currentThread().interrupt();
+                    throw e;
+                }
+            }
         }
     }
 
