@@ -11,6 +11,13 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.concurrent.CyclicBarrier;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -78,5 +85,32 @@ class ChecksumsTest {
         Project changed = Project.load(p);
         JpmException e = assertThrows(JpmException.class, () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal()));
         assertTrue(e.getMessage().contains("Checksum mismatch for the POM of g:lib 1.0"), e.getMessage());
+    }
+
+    @Test
+    void theSameFileCanBeDownloadedManyTimesAtOnce(@TempDir Path dir) throws Exception {
+        Path repo = dir.resolve("repo");
+        new TestRepo(repo).artifact("g:lib:1.0").publish();
+        Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), Hash.of("sha1", jar(repo)) + "\n");
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        MavenRepo maven = new MavenRepo(List.of(repo.toUri().toString()));
+        int threads = 8;
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (int round = 0; round < 50; round++) {
+                Fs.deleteTree(dir.resolve("home/repository/g"));
+                CyclicBarrier start = new CyclicBarrier(threads);
+                List<Future<Path>> fetches = new ArrayList<>();
+                for (int i = 0; i < threads; i++) {
+                    fetches.add(pool.submit(() -> {
+                        start.await();
+                        return maven.fetch("g", "lib", "1.0", null, "jar");
+                    }));
+                }
+                for (Future<Path> f : fetches) assertEquals(Hash.sha256(jar(repo)), Hash.sha256(f.get()));
+            }
+        }
+        try (Stream<Path> files = Files.list(dir.resolve("home/repository/g/lib/1.0"))) {
+            assertEquals(List.of("lib-1.0.jar", "lib-1.0.jar.from"), files.map(f -> f.getFileName().toString()).sorted().toList());
+        }
     }
 }
