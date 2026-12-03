@@ -251,13 +251,17 @@ public final class MavenRepo {
      */
     private Path verified(String url, Path local) {
         for (String algorithm : CHECKSUMS) {
-            Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + ".download");
+            Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + "." + java.util.UUID.randomUUID() + ".download");
             Result r = download(url + "." + algorithm, sum);
             if (!r.found()) continue;
-            String published = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(java.util.Locale.ROOT);
+            String published;
             try {
-                Files.deleteIfExists(sum);
-            } catch (IOException ignored) {
+                published = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(java.util.Locale.ROOT);
+            } finally {
+                try {
+                    Files.deleteIfExists(sum);
+                } catch (IOException ignored) {
+                }
             }
             if (!published.matches("[0-9a-f]{40,128}")) {
                 Log.debug(url + "." + algorithm + " is not a checksum; ignoring it");

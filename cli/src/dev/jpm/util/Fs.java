@@ -57,14 +57,19 @@ public final class Fs {
     }
 
     /**
-     * Writes text as UTF-8, creating folders, through a temporary file so readers never see half a file.
+     * Writes text as UTF-8, creating folders, through a temporary file of its own so readers never
+     * see half a file and writers do not get in each other's way.
      */
     public static void write(Path p, String content) {
         try {
             if (p.getParent() != null) Files.createDirectories(p.getParent());
-            Path tmp = p.resolveSibling(p.getFileName() + ".tmp");
-            Files.writeString(tmp, content, StandardCharsets.UTF_8);
-            Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Path tmp = p.resolveSibling(p.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");
+            try {
+                Files.writeString(tmp, content, StandardCharsets.UTF_8);
+                Files.move(tmp, p, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            } finally {
+                Files.deleteIfExists(tmp);
+            }
         } catch (IOException e) {
             throw new JpmException("Could not write " + p + ": " + e.getMessage());
         }
