@@ -1,5 +1,11 @@
 # jpm
 
+## 0.22.4
+
+### Patch Changes
+
+- fix downloads of the same file at the same time failing on Windows
+
 ## 0.22.3
 
 ### Patch Changes
