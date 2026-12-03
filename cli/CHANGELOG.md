@@ -1,5 +1,11 @@
 # jpm
 
+## 0.22.2
+
+### Patch Changes
+
+- A GPL-3.0 license file is no longer detected as AGPL-3.0
+
 ## 0.22.1
 
 ### Patch Changes
