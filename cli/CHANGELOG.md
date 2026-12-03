@@ -1,5 +1,11 @@
 # jpm
 
+## 0.22.3
+
+### Patch Changes
+
+- fix downloads of the same file at the same time failing with "Could not read ... .sha1.download" or "Could not write ... .from"
+
 ## 0.22.2
 
 ### Patch Changes
