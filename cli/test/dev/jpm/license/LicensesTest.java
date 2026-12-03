@@ -58,6 +58,19 @@ class LicensesTest {
     }
 
     @Test
+    void aLicenseNamedLaterInTheTextIsNotItsLicense() {
+        assertEquals("GPL-3.0-or-later", Licenses.detect("GNU GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n"
+                + "13. Use with the GNU Affero General Public License.\nunder version 3 of the GNU Affero General Public License\n"
+                + "use the GNU Lesser General\nPublic License instead of this License.").get(0));
+        assertEquals("AGPL-3.0-or-later", Licenses.detect("GNU AFFERO GENERAL PUBLIC LICENSE\nVersion 3, 19 November 2007\n"
+                + "13. Remote Network Interaction; Use with the GNU General Public License.\nversion 3 of the GNU General Public License").get(0));
+        assertEquals("LGPL-3.0-or-later", Licenses.detect("GNU LESSER GENERAL PUBLIC LICENSE\nVersion 3, 29 June 2007\n"
+                + "incorporates the terms and conditions of version 3 of the GNU General Public License").get(0));
+        assertEquals("GPL-2.0-or-later", Licenses.detect("GNU GENERAL PUBLIC LICENSE\nVersion 2, June 1991\n"
+                + "covered by the GNU Lesser General Public License instead").get(0));
+    }
+
+    @Test
     void fillsInTheYearAndTheHolder() {
         assertEquals("Copyright (c) 2026 Ann Smith\n", Licenses.fill("Copyright (c) <year> <copyright holders>", 2026, "Ann Smith"));
         assertEquals("Copyright 2026 Ann\n", Licenses.fill("Copyright [yyyy] [name of copyright owner]", 2026, "Ann"));

@@ -221,15 +221,22 @@ public final class Licenses {
 
     /**
      * The ids that name the license this text is of, the most likely first (for the GPL family, {@code -or-later}, which
-     * the text alone cannot tell from {@code -only}); empty when it is none jpm recognises.
+     * the text alone cannot tell from {@code -only}); empty when it is none jpm recognises. A text that names several
+     * licenses, as the GPL names the AGPL and the LGPL, is the one it names first.
      */
     public static List<String> detect(String text) {
         String t = text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        List<String> ids = List.of();
+        int first = Integer.MAX_VALUE;
         for (Fingerprint f : FINGERPRINTS) {
-            if (f.phrases().stream().allMatch(t::contains) && f.absent().stream().noneMatch(t::contains))
-                return f.ids();
+            if (!f.phrases().stream().allMatch(t::contains) || f.absent().stream().anyMatch(t::contains)) continue;
+            int at = t.indexOf(f.phrases().get(0));
+            if (at < first) {
+                first = at;
+                ids = f.ids();
+            }
         }
-        return List.of();
+        return ids;
     }
 
     /**
