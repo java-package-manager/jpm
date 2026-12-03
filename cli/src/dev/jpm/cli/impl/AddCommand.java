@@ -117,7 +117,7 @@ final class AddCommand extends Command {
                 for (Manifest.Scope s : Manifest.Scope.values()) {
                     if (s == scope) continue;
                     if (s == pair && declared.stream().anyMatch(x -> x.key().equals(d.key()) && x.scope() == pair)) {
-                        src = setSpec(src, s.key, d.key().toString(), spec);
+                        src = DepArgs.setSpec(src, s.key, d.key().toString(), spec);
                     } else {
                         src = JsoncEdit.remove(src, List.of(s.key), d.key().toString());
                     }
@@ -176,13 +176,5 @@ final class AddCommand extends Command {
         StringBuilder raw = new StringBuilder("[");
         for (int i = 0; i < all.size(); i++) raw.append(i == 0 ? "" : ", ").append(Jsonc.quote(all.get(i)));
         return JsoncEdit.set(src, List.of(), "repositories", raw.append(']').toString());
-    }
-
-    private static String setSpec(String src, String scope, String key, String spec) {
-        Jsonc.Node scopeNode = Jsonc.parseNode(src).get(scope);
-        Jsonc.Node value = scopeNode == null ? null : scopeNode.get(key);
-        return value != null && value.isObject()
-                ? JsoncEdit.set(src, List.of(scope, key), "version", Jsonc.quote(spec))
-                : JsoncEdit.set(src, List.of(scope), key, Jsonc.quote(spec));
     }
 }

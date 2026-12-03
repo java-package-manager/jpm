@@ -86,10 +86,10 @@ final class UpdateCommand extends Command {
                 for (Manifest.Dependency d : m.manifest.dependencies) {
                     if (d.key().isWorkspace() || (!only.isEmpty() && !only.contains(d.key().toString()))) continue;
                     if (pinned(d.key(), d.spec())) continue;
-                    String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
+                    String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), d.spec());
                     if (!spec.equals(d.spec())) {
                         ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(m.manifest.file) + ")"));
-                        src = JsoncEdit.set(src, List.of(d.scope().key), d.key().toString(), Jsonc.quote(spec));
+                        src = DepArgs.setSpec(src, d.scope().key, d.key().toString(), spec);
                     }
                 }
                 Fs.write(m.manifest.file, src);
@@ -98,7 +98,7 @@ final class UpdateCommand extends Command {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
                 if (!only.isEmpty() && !only.contains(d.key().toString())) continue;
                 if (pinned(d.key(), d.spec())) continue;
-                String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
+                String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), d.spec());
                 if (!spec.equals(d.spec())) {
                     ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(p.root.file) + ")"));
                     rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));

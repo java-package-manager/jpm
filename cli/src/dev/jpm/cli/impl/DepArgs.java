@@ -1,16 +1,23 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.DepKey;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.git.GitRepo;
+import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.ReleaseAge;
+import dev.jpm.util.JpmException;
 import dev.jpm.version.Tags;
 import dev.jpm.version.Version;
+import dev.jpm.version.VersionSpecs;
 
+import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 
 final class DepArgs {
     private DepArgs() {
@@ -47,7 +54,7 @@ final class DepArgs {
 
     static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age) {
         if (key.isGradle()) return dev.jpm.resolve.GradleDist.latest();
-        if (key.isExtension()) return dev.jpm.resolve.ExtensionDeps.resolve(key, "latest").version();
+        if (key.isExtension()) return ExtensionDeps.resolve(key, "latest").version();
         if (key.isMaven()) {
             List<Version> all = repo.versions(key.group(), key.artifact());
             Optional<Version> best = age.pick(key.toString(), all, vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder()));
@@ -72,4 +79,45 @@ final class DepArgs {
         return "*";
     }
 
+    static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age, String current) {
+        String latest = latestSpec(repo, key, age);
+        return latest.equals(current) || reaches(repo, key, current, latest) ? current : latest;
+    }
+
+    private static boolean reaches(MavenRepo repo, DepKey key, String current, String latest) {
+        if (key.isExtension()) {
+            try {
+                return ExtensionDeps.resolve(key, current).version().equals(latest);
+            } catch (JpmException e) {
+                return false;
+            }
+        }
+        List<Version> all = new ArrayList<>();
+        if (key.isMaven()) {
+            all.addAll(repo.versions(key.group(), key.artifact()));
+        } else if (key.isGit() && latest.startsWith("^") && VersionSpecs.looksLikeSpec(current)) {
+            Set<String> tags = GitRepo.of(key).tags().keySet();
+            for (String t : tags) {
+                String v = Tags.version(key.module(), t, tags);
+                if (v != null) all.add(Version.of(v));
+            }
+        } else {
+            return false;
+        }
+        Version newest = Version.of(key.isGit() ? latest.substring(1) : latest);
+        all.removeIf(v -> v.compareTo(newest) > 0);
+        try {
+            return VersionSpecs.parse(current, key.isGit()).best(all).filter(newest::equals).isPresent();
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
+    }
+
+    static String setSpec(String src, String scope, String key, String spec) {
+        Jsonc.Node scopeNode = Jsonc.parseNode(src).get(scope);
+        Jsonc.Node value = scopeNode == null ? null : scopeNode.get(key);
+        return value != null && value.isObject()
+                ? JsoncEdit.set(src, List.of(scope, key), "version", Jsonc.quote(spec))
+                : JsoncEdit.set(src, List.of(scope), key, Jsonc.quote(spec));
+    }
 }

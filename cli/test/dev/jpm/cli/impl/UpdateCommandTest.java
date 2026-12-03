@@ -58,4 +58,42 @@ class UpdateCommandTest {
             Log.sink(null);
         }
     }
+
+    @Test
+    void latestKeepsDependencyOptionsAndRangesThatReachTheNewest(@TempDir Path dir) {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        TestRepo repo = new TestRepo(dir.resolve("repo"));
+        repo.publish("g:kept:3.2.7").publish("g:moved:1.0.0").publish("g:moved:2.0.0");
+        repo.publish("g:inside:1.0.0").publish("g:inside:1.1.0").publish("g:preferred:1.0.0").publish("g:preferred:1.1.0");
+        repo.publish("g:any:1.0.0").publish("g:any:2.0.0-beta");
+        Path file = dir.resolve("p/project.jsonc");
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "repositories": ["%s"],
+                  "runtime": {
+                    "g:kept": {
+                      "version": "^3.2.7",
+                      "exclude": ["g:gson", "g:guava"]
+                    },
+                    "g:moved": {
+                      "version": "^1.0.0", // why
+                      "exclude": ["g:gson"],
+                      "runtimeOnly": true
+                    },
+                    "g:inside": "^1.0.0",
+                    "g:preferred": "[1.0,2.0)!!1.0.0",
+                    "g:any": "*"
+                  }
+                }
+                """.formatted(repo.uri());
+        Fs.write(file, manifest);
+        assertEquals(0, new UpdateCommand(file.getParent()).run(new ArrayList<>(List.of("--latest"))));
+        String updated = manifest.replace("\"^1.0.0\", // why", "\"2.0.0\", // why").replace("[1.0,2.0)!!1.0.0", "1.1.0");
+        assertEquals(updated, Fs.read(file));
+        assertTrue(Fs.read(dir.resolve("p/project.lock")).contains("1.1.0"));
+        assertEquals(0, new UpdateCommand(file.getParent()).run(new ArrayList<>(List.of("--latest"))));
+        assertEquals(updated, Fs.read(file));
+    }
 }

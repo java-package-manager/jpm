@@ -142,6 +142,9 @@ edges. It is reused as long as the declared dependencies are unchanged.
 or commit (`Updated`), came in (`Added`) or went (`Removed`), transitive ones included; a package of an
 extension or an isolated module says which. When nothing moved, it says so.
 
+`--latest` changes only the version: options such as `"exclude"` stay. A range that already resolves to the newest
+version stays as written, so `^3.2.7` is kept when 3.2.7 is the newest.
+
 **Merge conflicts in `project.lock`.** Do not resolve them by hand: `jpm install` reads both sides of every
 conflict, starts from the higher version of each package, resolves again and writes a clean lockfile.
 `jpm install --frozen` fails on a lockfile with conflict markers, so CI never builds from one.

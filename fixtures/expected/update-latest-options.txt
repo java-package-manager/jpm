@@ -1,0 +1,36 @@
+$ jpm install
+   Resolving dependencies
+  + org.example:lib 3.2.7
+  + org.example:money 1.2.0
+      Locked 2 packages (2 added, 0 changed, 0 removed)
+
+$ jpm update --latest
+   Resolving dependencies
+     Changed org.example:money ^1.0.0 -> 2.0.0 (project.jsonc)
+     Updated org.example:money 1.2.0 -> 2.0.0
+      Locked project.lock: 1 updated
+
+--- project.jsonc
+{
+  "name": "app",
+  "version": "1.0.0",
+  "java": "21",
+  "runtime": {
+    "org.example:lib": {
+      "version": "^3.2.7",
+      "exclude": [
+        "com.google.code.gson:gson",
+        "com.google.guava:guava"
+      ]
+    },
+    "org.example:money": {
+      "version": "2.0.0",
+      "exclude": ["com.google.guava:guava"]
+    }
+  }
+}
+
+$ jpm update --latest
+   Resolving dependencies
+Nothing changed: every package is already the newest its range allows.
+
