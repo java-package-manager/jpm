@@ -20,12 +20,9 @@ jobs:
     name: version pull request
     runs-on: ubuntu-latest
     steps:
-      # the same token for git: changeset-action pushes the version branch with the credentials checkout
-      # stores, and a push made with github.token starts no workflows either
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-          token: ${{ secrets.CHANGESET_TOKEN || github.token }}
       # jpm built from this commit, as CI (ci.yml) builds and checks it: `jpm changeset version` installs, and a
       # released jpm can write project.lock differently (0.13.0 left out the "pom" pins), which CI's
       # `--frozen` then refuses
@@ -48,5 +45,6 @@ jobs:
       - if: steps.pending.outputs.any != ''
         uses: java-package-manager/changeset-action@v1
         with:
-          # a token of its own, so CI runs on the pull request (one opened with github.token starts no workflows)
-          github-token: ${{ secrets.CHANGESET_TOKEN || github.token }}
+          # the GitHub App opens it, so CI runs on the pull request (one opened with github.token starts no workflows)
+          app-client-id: ${{ vars.CHANGESET_APP_CLIENT_ID }}
+          app-private-key: ${{ secrets.CHANGESET_APP_PRIVATE_KEY }}
