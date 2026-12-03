@@ -60,6 +60,38 @@ class EndToEndTest {
     }
 
     @Test
+    void updateLatestKeepsOptions(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.publish("org.example:lib:3.2.7");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "runtime": {
+                    "org.example:lib": {
+                      "version": "^3.2.7",
+                      "exclude": [
+                        "com.google.code.gson:gson",
+                        "com.google.guava:guava"
+                      ]
+                    },
+                    "org.example:money": {
+                      "version": "^1.0.0",
+                      "exclude": ["com.google.guava:guava"]
+                    }
+                  }
+                }
+                """);
+        s.jpm("install");
+        s.jpm("update", "--latest");
+        s.show("project.jsonc");
+        s.jpm("update", "--latest");
+        s.verify("update-latest-options");
+    }
+
+    @Test
     void workspace(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);
