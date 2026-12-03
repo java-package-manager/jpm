@@ -2,7 +2,7 @@
 {
   "$schema": "./cli/src/assets/dev/jpm/project.schema.json",
   "name": "jpm-workspace",
-  "version": "0.22.4",
+  "version": "0.22.5",
   "group": "dev.jpm",
   "license": "MIT",
   "java": "21",
