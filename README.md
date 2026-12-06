@@ -31,8 +31,7 @@ date, and `"jpm": "0.20.0"` in `project.jsonc` makes a project run with one jpm 
 ## Five minutes
 
 ```sh
-mkdir hello && cd hello
-jpm init                              # project.jsonc, src/hello/App.java, test/, .gitignore
+jpm init hello && cd hello            # hello/: project.jsonc, src/hello/App.java, test/, .gitignore
 jpm add com.google.guava:guava        # the latest release, written into project.jsonc
 jpm start                             # build and run main (the JDK is installed if it is missing)
 jpm test                              # JUnit 5 is there without asking

@@ -1,14 +1,14 @@
 $ jpm init hello
-     Created project.jsonc, src/hello/App.java and test/hello/AppTest.java
-Next: `jpm start` to run it, `jpm test` to test it.
+     Created project.jsonc, src/hello/App.java and test/hello/AppTest.java in hello/
+Next: `cd hello`, then `jpm start` to run it, `jpm test` to test it.
 
 --- files in .
-.gitignore
-project.jsonc
-src/hello/App.java
-test/hello/AppTest.java
+hello/.gitignore
+hello/project.jsonc
+hello/src/hello/App.java
+hello/test/hello/AppTest.java
 
---- project.jsonc
+--- hello/project.jsonc
 {
   "$schema": "https://github.com/java-package-manager/jpm/releases/latest/download/project.schema.json",
   "name": "hello",
@@ -19,12 +19,12 @@ test/hello/AppTest.java
   "test": {}
 }
 
---- .gitignore
+--- hello/.gitignore
 .cache/
 dist/
 .env.local
 
-$ jpm add --test org.junit.jupiter:junit-jupiter@*
+$ (cd hello) jpm add --test org.junit.jupiter:junit-jupiter@*
       Adding org.junit.jupiter:junit-jupiter * (test)
    Resolving dependencies
   + org.apiguardian:apiguardian-api <test-framework>
@@ -38,17 +38,17 @@ $ jpm add --test org.junit.jupiter:junit-jupiter@*
   + org.opentest4j:opentest4j <test-framework>
       Locked 9 packages (9 added, 0 changed, 0 removed)
 
-$ jpm build
+$ (cd hello) jpm build
     Compiled hello 0.1.0 (<jdk>, release 21)
     Packaged dist/hello-0.1.0.jar
 
---- files in dist
+--- files in hello/dist
 hello-0.1.0.jar
 
-$ jpm start
+$ (cd hello) jpm start
 Hello from hello!
 
-$ jpm test
+$ (cd hello) jpm test
     Compiled hello tests
      Testing hello
 ╷
@@ -71,16 +71,36 @@ Test run finished after <n> ms
 [         0 tests failed          ]
 
 
-$ jpm info
-hello 0.1.0  <project>
+$ (cd hello) jpm info
+hello 0.1.0  <project>/hello
   test  org.junit.jupiter:junit-jupiter * -> <test-framework>
 
-$ jpm clean
+$ (cd hello) jpm clean
      Cleaned build output
 
---- files in dist
+--- files in hello/dist
 
-$ jpm init
+$ (cd hello) jpm init
 error: project.jsonc already exists here
 [exit 1]
+
+$ jpm init hello
+error: hello/project.jsonc already exists
+  hint: `cd hello` to work on that project
+[exit 1]
+
+$ jpm init notes
+error: The folder notes already exists and is not empty
+  hint: pick another name, or run `jpm init` inside notes to create the project there
+[exit 1]
+
+$ jpm init apps/greeter
+     Created project.jsonc, src/greeter/App.java and test/greeter/AppTest.java in apps/greeter/
+Next: `cd apps/greeter`, then `jpm start` to run it, `jpm test` to test it.
+
+--- files in apps
+greeter/.gitignore
+greeter/project.jsonc
+greeter/src/greeter/App.java
+greeter/test/greeter/AppTest.java
 
