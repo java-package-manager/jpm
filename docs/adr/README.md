@@ -29,5 +29,6 @@ API types.
 | [0021](0021-console-output.md) | Console output |
 | [0022](0022-reproducible-builds.md) | Reproducible builds |
 | [0023](0023-extension-manifest.md) | Extensions declare what they run |
+| [0024](0024-native-extensions.md) | Extensions built natively on install |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

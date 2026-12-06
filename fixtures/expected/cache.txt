@@ -10,7 +10,7 @@ $ jpm cache clean repository
 (output not recorded)
 
 $ jpm cache clean nothing
-error: No cache named "nothing"; the caches are repository, git, git-src, builds, imported, patched, git-patched, gradle, downloads, cache
+error: No cache named "nothing"; the caches are repository, git, git-src, builds, imported, native, patched, git-patched, gradle, downloads, cache
 [exit 2]
 
 $ jpm cache frobnicate

@@ -5,6 +5,7 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
@@ -105,6 +106,7 @@ final class GlobalExtensions {
             new ExtensionSet(cwd, here, others).check();
             build(e);
             Fs.write(stamp, added + "\n");
+            e.buildNative(NativeExtensions.standard());
             return e;
         } catch (RuntimeException ex) {
             if (before == null) {

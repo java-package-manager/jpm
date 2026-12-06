@@ -132,6 +132,7 @@ class ProjectExtensionsTest {
                 { "name": "lint", "version": "1.0.0", "extension": {
                   "id": "me/lint",
                   "description": "Lints",
+                  "native": true,
                   "commands": {
                     "lint": {
                       "run": ["java:lint.Main"],
@@ -166,6 +167,11 @@ class ProjectExtensionsTest {
         assertEquals(List.of("java:lint.Resolve"), d.resolve());
         assertEquals(List.of("java:lint.Main", "check", "style"), d.checks().get(0).run(), "a check runs the first command by default");
         assertEquals(List.of("lint", "--own"), d.checks().get(1).run());
+        assertTrue(d.nativeImage());
+        assertEquals(List.of("lint.Main", "lint.After", "lint.Resolve"), d.javaMains(),
+                "every distinct java: class of its commands, checks, after and resolve");
+        Fs.write(dir.resolve("f/project.jsonc"), "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+        assertFalse(Manifest.load(dir.resolve("f")).extension.nativeImage(), "native is false unless declared");
     }
 
     @Test
@@ -195,6 +201,7 @@ class ProjectExtensionsTest {
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"style\": {} } }").contains("needs a \"run\""));
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"command\": {} }").contains("unknown field \"command\" in extension"));
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"description\": 1 }").contains("description must be a string"));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"native\": \"yes\" }").contains("native must be true or false"));
     }
 
     @Test

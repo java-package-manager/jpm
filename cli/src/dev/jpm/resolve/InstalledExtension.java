@@ -7,6 +7,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Env;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Toolchain;
@@ -22,7 +23,9 @@ import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Optional;
 import java.util.Set;
+import java.util.function.Supplier;
 
 /**
  * An installed extension: declared in a project's {@code "extensions"} or installed for every project with
@@ -170,27 +173,77 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
 
     /**
      * The command line that runs {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by
-     * {@code args}: {@code java:<class>} runs the class with a JDK and the extension's classpath, a path is a file of
-     * the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows), anything else a
-     * program on PATH.
+     * {@code args}: {@code java:<class>} runs the class's native binary when the extension declares {@code "native"}
+     * and one was built when it was installed (ADR 0024), otherwise the class with a JDK and the extension's classpath;
+     * a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows),
+     * anything else a program on PATH.
      */
     public List<String> command(List<String> run, List<String> args) {
+        return command(run, args, NativeExtensions.standard(), this::classpath);
+    }
+
+    List<String> command(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath) {
         List<String> out = new ArrayList<>();
         String first = run.get(0);
         if (first.startsWith("java:")) {
-            MavenRepo repo = new MavenRepo(project.root.repositories);
-            Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
-            List<Path> cp = b.classpath(project.modules.get(0), Builder.Cp.RUNTIME);
-            out.add(Toolchain.require(JavaSpec.any()).java());
-            out.add("-cp");
-            out.add(Compiler.join(cp));
-            out.add(first.substring(5));
+            String main = first.substring(5);
+            Optional<Path> binary = descriptor.nativeImage() ? natives.find(id(), nativeVersion(), main) : Optional.empty();
+            if (binary.isPresent()) {
+                Log.debug("running " + main + " of " + id() + " natively: " + binary.get());
+                out.add(binary.get().toString());
+            } else {
+                out.add(Toolchain.require(JavaSpec.any()).java());
+                out.add("-cp");
+                out.add(Compiler.join(classpath.get()));
+                out.add(main);
+            }
         } else {
             out.add(program(first).toString());
         }
         out.addAll(run.subList(1, run.size()));
         out.addAll(args);
         return out;
+    }
+
+    /**
+     * The extension's runtime classpath: its jar, built from its checkout when needed, and its dependencies.
+     */
+    public List<Path> classpath() {
+        MavenRepo repo = new MavenRepo(project.root.repositories);
+        Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
+        return b.classpath(project.modules.get(0), Builder.Cp.RUNTIME);
+    }
+
+    /**
+     * The version its native binaries are kept by: the locked commit.
+     */
+    public String nativeVersion() {
+        return pkg.commit;
+    }
+
+    /**
+     * Builds a native binary for every {@code java:<class>} the extension runs ({@link Manifest.ExtensionDescriptor#javaMains})
+     * with its classpath and its own Java version, when it declares {@code "native": true} and native builds are on
+     * (ADR 0024). Called when the extension is installed or updated, never on a call; a binary that is already built is
+     * kept, and a build that fails leaves the class on the JVM with a warning.
+     */
+    public void buildNative(NativeExtensions natives) {
+        buildNative(natives, this::classpath);
+    }
+
+    void buildNative(NativeExtensions natives, Supplier<List<Path>> classpath) {
+        if (!descriptor.nativeImage() || !natives.enabled()) return;
+        List<String> mains = descriptor.javaMains();
+        if (mains.isEmpty()) return;
+        List<Path> cp;
+        try {
+            cp = classpath.get();
+        } catch (JpmException e) {
+            Log.warn("Could not build " + id() + " natively (" + e.getMessage() + "); it runs on the JVM");
+            return;
+        }
+        JavaSpec java = JavaSpec.parse(module.manifest().java);
+        for (String main : mains) natives.build(id(), nativeVersion(), cp, main, java);
     }
 
     private Path program(String first) {

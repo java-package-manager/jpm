@@ -2,6 +2,7 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
@@ -49,6 +50,11 @@ final class ExtensionSet {
 
     static ExtensionSet load(Path cwd, Project p, Graph g) {
         return new ExtensionSet(cwd, p, InstalledExtension.all(p, g, true));
+    }
+
+    static void buildNative(Project p, Graph g, NativeExtensions natives) {
+        if (p.root.declaredExtensions.isEmpty() || !natives.enabled()) return;
+        for (InstalledExtension e : InstalledExtension.ofProject(p, g)) e.buildNative(natives);
     }
 
     static ExtensionSet forCall(Path cwd, Project p) {

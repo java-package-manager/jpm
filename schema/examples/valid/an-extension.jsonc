@@ -4,6 +4,7 @@
   "extension": {
     "id": "example/lint",
     "description": "Lints the sources",
+    "native": true,
     "commands": {
       "lint": {
         "description": "Lint every module",

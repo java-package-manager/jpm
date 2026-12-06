@@ -56,7 +56,8 @@ extension: inside the project, the project's version wins.
   },
   "after": { "test": ["java:dev.example.Verify"] },     // runs after a built-in command succeeded
   "resolve": ["java:dev.example.Resolve"],              // makes its ext: dependencies
-  "checks": { "pom": { "description": "The POM has what Maven Central requires", "run": ["java:dev.jpm.mavenpublish.Main", "--check-pom"] } }
+  "checks": { "pom": { "description": "The POM has what Maven Central requires", "run": ["java:dev.jpm.mavenpublish.Main", "--check-pom"] } },
+  "native": false                                       // build its java: runs natively on install (below)
 }
 ```
 
@@ -83,6 +84,7 @@ extension: inside the project, the project's version wins.
   `test`, `install`, `start`, or with a profile `build:release`), after the project's own post hooks. Its failure fails
   the command, as a hook's does.
 - **`resolve`**: see [Dependencies from extensions](dependencies.md#dependencies-from-extensions).
+- **`native`**: see [Native extensions](#native-extensions).
 - **`checks`** add to `jpm check`, under the id `<last part of the extension's id>:<check>`. A check runs its `run`
   (by default the first command's `run` followed by `check <id>`) with `JPM_CHECK_PROBLEMS` naming a file for the
   problems it finds (a JSON array of `{severity, message, file?, line?, hint?}`, paths relative to the project); a
@@ -128,6 +130,31 @@ annotations (`Log.error(message, file, line)`).
 IDEs get the manifests through the protocol (`extensions/list`, see [protocol.md](protocol.md#extension)), so they
 show an extension's commands without running it. To write one, start from
 [jpm-extension-template](https://github.com/java-package-manager/jpm-extension-template).
+
+## Native extensions
+
+An extension written in Java starts a JVM on every call, which is most of the time of a quick command such as
+`jpm format` on save. With `"native": true` in its `"extension"` block, jpm builds a native binary of every distinct
+class its `java:<class>` runs name (its commands, its checks, its `after` and its `resolve`) when the extension is
+installed or updated: `jpm install`, `jpm add` and `jpm update` for a project's extensions, `jpm add -g` and
+`jpm update -g` for global ones. It uses native-image from a GraalVM of the extension's own `"java"`, installed when
+missing as for [`jpm build --native`](building.md#native-builds), and the extension's runtime classpath. A
+`java:<class>` run then starts that binary with the same arguments, environment and folder instead of the JVM;
+nothing else changes. jpm never builds on a call: a call runs a binary that is there, or the JVM.
+
+Only an extension's author should set it, because native-image needs to know what the code reaches by reflection,
+resources and proxies. The extension must ship that reachability metadata in its jar, under
+`src/assets/META-INF/native-image/`, which `jpm start --trace` (and `jpm test --trace`) record by running it under the
+tracing agent. jpm never builds an extension natively that does not declare it.
+
+Building takes a minute or more and several GB of memory per class. A build that fails, or a platform without a
+GraalVM, leaves the extension on the JVM with one warning, which is not repeated for the same version, GraalVM and
+platform; a command never fails because its extension could not be built natively. The binaries are a cache, not
+part of `project.lock` (native-image is not reproducible): they are kept in `~/.jpm/native` by extension id, commit,
+GraalVM, operating system and architecture, and built again when one of those changes. `jpm cache clean native`
+deletes them. `JPM_NATIVE_EXTENSIONS=0` turns native builds off, for machines where building costs more than it
+saves, such as CI without a cache: nothing is built, no GraalVM is installed for them, and every call runs the JVM
+([ADR 0024](adr/0024-native-extensions.md)).
 
 ## Known extensions
 
