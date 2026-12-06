@@ -1,6 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.api.log.Log;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -27,6 +28,7 @@ final class CacheCommand extends Command {
         m.put("git-src", "Git checkouts");
         m.put("builds", "built Git dependencies");
         m.put("imported", "Git dependencies built with Maven or Gradle");
+        m.put(NativeExtensions.FOLDER, "extensions built natively");
         m.put("patched", "patched jars");
         m.put("git-patched", "patched Git dependencies");
         m.put("gradle", "Gradle distributions");
@@ -49,7 +51,7 @@ final class CacheCommand extends Command {
         return List.of(
                 new Usage(Group.MAINTENANCE, "cache size", "Show how much space jpm's caches use",
                         "Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies and their builds,"
-                                + " patched jars, Gradle distributions, JDK downloads)"),
+                                + " native builds of extensions, patched jars, Gradle distributions, JDK downloads)"),
                 new Usage(Group.MAINTENANCE, "cache clean [cache...]", "Delete jpm's caches; they are downloaded again when needed",
                         "Delete jpm's caches, or only the ones named (`repository`, `git`, `builds`, ...: see `jpm cache size`); what a"
                                 + " project needs is downloaded or built again. Installed JDKs, global extensions and shims are kept"));

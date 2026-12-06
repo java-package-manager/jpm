@@ -60,7 +60,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 
 | Command | |
 |---|---|
-| `jpm cache size` | Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies and their builds, patched jars, Gradle distributions, JDK downloads) |
+| `jpm cache size` | Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies and their builds, native builds of extensions, patched jars, Gradle distributions, JDK downloads) |
 | `jpm cache clean [cache...]` | Delete jpm's caches, or only the ones named (`repository`, `git`, `builds`, ...: see `jpm cache size`); what a project needs is downloaded or built again. Installed JDKs, global extensions and shims are kept |
 | `jpm doctor` | Check this machine, not the project: PATH order, the shims, the shell setup, installed JDKs and the default one, jpm's home and caches, and whether the Maven repositories answer; prints what to fix and exits 1 on an error. `--offline` skips the network |
 | `jpm upgrade [version]` | Upgrade jpm itself to the latest release (`--check` only reports, `--canary` also takes prereleases, such as `0.13.0-beta.0`) |

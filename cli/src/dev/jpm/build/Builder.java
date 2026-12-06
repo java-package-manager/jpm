@@ -105,6 +105,22 @@ public final class Builder {
     public Jdk graalvm(Manifest m) {
         JavaSpec spec = JavaSpec.parse(m.java);
         if (spec.version() == null) spec = new JavaSpec(spec.distribution(), Integer.toString(jdk(m).major()));
+        return graalvm(spec, true);
+    }
+
+    /**
+     * The GraalVM for native builds with a Java version: the spec's JDK if it is GraalVM, otherwise any installed
+     * GraalVM of the same major version, otherwise GraalVM Community, installed when {@code install} is set and
+     * jpm may install JDKs. Null when none is installed and {@code install} is not set.
+     *
+     * @throws JpmException when no GraalVM can be had, or the one found has no native-image
+     */
+    public static Jdk graalvm(JavaSpec spec, boolean install) {
+        if (spec.version() == null) {
+            Jdk any = install ? Toolchain.require(spec) : Toolchain.find(spec);
+            if (any == null) return null;
+            spec = new JavaSpec(spec.distribution(), Integer.toString(any.major()));
+        }
         Jdk g = null;
         if (spec.graal()) {
             g = Toolchain.find(spec);
@@ -116,12 +132,34 @@ public final class Builder {
                     break;
                 }
         }
-        if (g == null) g = Toolchain.require(spec.asGraal());
+        if (g == null) {
+            if (!install) return null;
+            g = Toolchain.require(spec.asGraal());
+        }
         if (!g.hasNativeImage()) {
             throw new JpmException(g.id() + " (" + g.home() + ") has no native-image. Install a GraalVM with"
                     + " `jpm java install graalvm-" + g.major() + "`.");
         }
         return g;
+    }
+
+    /**
+     * The native-image command that builds {@code main} from {@code classpath} into {@code out} ({@code .exe} is
+     * appended on Windows), with extra native-image options. Configuration under {@code META-INF/native-image} in
+     * the jars is read by native-image itself.
+     */
+    public static List<String> nativeImageCommand(Jdk graal, List<String> options, List<Path> classpath, Path out,
+                                                  String main) {
+        List<String> cmd = new ArrayList<>();
+        cmd.add(graal.bin("native-image").toString());
+        cmd.add("--no-fallback");
+        cmd.addAll(options);
+        cmd.add("-cp");
+        cmd.add(Compiler.join(Compiler.distinct(classpath)));
+        cmd.add("-o");
+        cmd.add(out.toString());
+        cmd.add(main);
+        return cmd;
     }
 
     /**
@@ -140,15 +178,7 @@ public final class Builder {
         cp.addAll(classpath(m, Cp.RUNTIME));
         String exe = m.name() + (entry != null && mains.size() > 1 ? "-" + entry : "");
         Path out = m.dir.resolve("dist").resolve(exe);
-        List<String> cmd = new ArrayList<>();
-        cmd.add(graal.bin("native-image").toString());
-        cmd.add("--no-fallback");
-        cmd.addAll(m.manifest.nativeArgs);
-        cmd.add("-cp");
-        cmd.add(Compiler.join(Compiler.distinct(cp)));
-        cmd.add("-o");
-        cmd.add(out.toString());
-        cmd.add(main);
+        List<String> cmd = nativeImageCommand(graal, m.manifest.nativeArgs, cp, out, main);
         Log.step("Native", m.name() + " with " + graal.id() + Log.dim(" (this takes a while)"));
         int code = dev.jpm.util.Exec.inherit(m.dir, cmd, Map.of());
         if (code != 0) throw new JpmException("native-image failed for " + m.name() + " (exit " + code + ")", code);
