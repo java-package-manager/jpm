@@ -364,16 +364,19 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
      * declares (by id; the project's wins).
      */
     public static List<InstalledExtension> all(Project p, Graph g, boolean install) {
+        return merge(p != null && g != null ? ofProject(p, g) : List.of(), global(install));
+    }
+
+    /**
+     * The extensions that apply in a project: {@code project}, then those of {@code global} whose id is not among
+     * them, each id once. A global and a project extension with the same id are one extension, and inside the project
+     * the project's version wins: its commands, aliases, {@code after} and checks.
+     */
+    public static List<InstalledExtension> merge(List<InstalledExtension> project, List<InstalledExtension> global) {
         List<InstalledExtension> out = new ArrayList<>();
         Set<String> ids = new LinkedHashSet<>();
-        if (p != null && g != null) {
-            for (InstalledExtension e : ofProject(p, g)) {
-                if (ids.add(e.id())) out.add(e);
-            }
-        }
-        for (InstalledExtension e : global(install)) {
-            if (ids.add(e.id())) out.add(e);
-        }
+        for (InstalledExtension e : project) if (ids.add(e.id())) out.add(e);
+        for (InstalledExtension e : global) if (ids.add(e.id())) out.add(e);
         return out;
     }
 }

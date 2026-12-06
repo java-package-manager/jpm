@@ -33,7 +33,8 @@ and their own packages, never its dependencies, and `jpm update --check` (with `
 `jpm remove -g` manage those, by id, by the last part of the id or by dependency key. `jpm update -g --check` only
 reports: each global extension with the newer release `jpm update -g` would install, and a newer one outside its
 range, which `jpm update -g --latest <name>` moves to. A global and a project extension with the same id are one
-extension: inside the project, the project's version wins.
+extension, never a clash: inside the project, the project's version wins (its commands, aliases, `after` runs and
+checks, each once), and the global one is used everywhere else.
 
 ## The manifest
 

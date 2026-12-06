@@ -10,8 +10,6 @@ their own (*Other projects*).
 
 ## Fixes
 
-- [ ] Extensions installed in both global and project scopes collide
-      > error: `jpm maven-publish` is a command of both java-package-manager/maven-publish and java-package-manager/maven-publish, so they cannot be installed together
 - [ ] **Tab completion for `jvm`:** completing the `jvm` command (`jvm use`, `jvm current`, `jvm exec`
       and their arguments) does not work.
 - [ ] **`jpm init <name>` creates a folder:** with a name, `jpm init` always creates the project in a new
