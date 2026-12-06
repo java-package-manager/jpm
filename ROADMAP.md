@@ -4,8 +4,14 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
+## Improvements
+
+- [ ] `jpm audit` should print a more readable output
+
 ## Fixes
 
+- [ ] Extensions installed in both global and project scopes collide
+      > error: `jpm maven-publish` is a command of both java-package-manager/maven-publish and java-package-manager/maven-publish, so they cannot be installed together
 - [ ] **Tab completion for `jvm`:** completing the `jvm` command (`jvm use`, `jvm current`, `jvm exec`
       and their arguments) does not work.
 - [ ] **`jpm init <name>` creates a folder:** with a name, `jpm init` always creates the project in a new
