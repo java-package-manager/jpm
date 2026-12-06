@@ -1,8 +1,0 @@
-// jpm publish publishes jpm-api; cli/jpm-publish.jsonc leaves jpm itself out
-{
-  "repositories": {
-    // CI publishes every release here: `jpm publish thenextlvl`
-    "thenextlvl": { "url": "https://repo.thenextlvl.net/releases" }
-  },
-  "javadoc": true
-}

@@ -523,8 +523,8 @@ jobs:
     needs: [version, build, checks]
     runs-on: ubuntu-latest
     env:
-      JPM_PUBLISH_THENEXTLVL_USERNAME: ${{ secrets.JPM_PUBLISH_THENEXTLVL_USERNAME }}
-      JPM_PUBLISH_THENEXTLVL_PASSWORD: ${{ secrets.JPM_PUBLISH_THENEXTLVL_PASSWORD }}
+      MAVEN_PUBLISH_THENEXTLVL_USERNAME: ${{ secrets.JPM_PUBLISH_THENEXTLVL_USERNAME }}
+      MAVEN_PUBLISH_THENEXTLVL_PASSWORD: ${{ secrets.JPM_PUBLISH_THENEXTLVL_PASSWORD }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
@@ -540,7 +540,7 @@ jobs:
             echo "dev.jpm:jpm-api $v is published already"
             exit 0
           fi
-          ./jpm publish thenextlvl --module jpm-api
+          ./jpm maven-publish thenextlvl --module jpm-api
 
   release:
     name: release
