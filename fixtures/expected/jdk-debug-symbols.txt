@@ -20,7 +20,6 @@ zulu publishes no debug symbols for jpm to add; zulu-21.0.99 is installed withou
 .jpm-jdk
 bin/java.debuginfo
 bin/javac
-bin/javac.exe
 lib/server/libjvm.debuginfo
 release
 
