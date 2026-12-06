@@ -67,6 +67,15 @@ abstract class Command {
         return positional.isEmpty() ? Completer.Values.words(flags().stream().filter(f -> !f.startsWith("-")).toList()) : Completer.Values.NONE;
     }
 
+    Completer.Values complete(List<String> rest, String current) {
+        if (rest.contains("--")) return Completer.Values.FILES;
+        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+        if (prev != null && valueOptions().contains(prev)) return completeOption(prev);
+        if (current.startsWith("-"))
+            return Completer.Values.words(flags().stream().filter(f -> f.startsWith("-")).toList());
+        return completeArgument(Completer.positional(this, rest), current);
+    }
+
 
     static boolean flag(List<String> args, String... names) {
         boolean found = false;
