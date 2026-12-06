@@ -92,7 +92,7 @@ public final class Report {
         for (Audit.Finding f : group) {
             String severity = f.severity() == null ? "UNKNOWN" : f.severity().toUpperCase(Locale.ROOT);
             String ids = pad(f.id(), idWidth) + (cveWidth == 0 ? "" : "  " + pad(cve(f), cveWidth));
-            String fix = f.fixed() == null ? "no fix yet" : "fixed in " + f.fixed();
+            String fix = f.fixed() == null ? "no fix yet" : "fixed in " + fixedVersion(f);
             out.add((" ".repeat(INDENT) + paint(severityColor(f.severity()), pad(severity, SEVERITY), color) + "  " + ids
                     + "  " + fix).stripTrailing());
             if (!f.summary().isBlank()) {
@@ -108,7 +108,7 @@ public final class Report {
         Version target = null;
         for (Audit.Finding f : group) {
             if (f.fixed() == null) continue;
-            Version v = Version.of(f.fixed());
+            Version v = Version.of(fixedVersion(f));
             if (target == null || v.compareTo(target) > 0) target = v;
         }
         if (target == null)
@@ -123,6 +123,20 @@ public final class Report {
         String covers = fixed == group.size() ? "" : " (fixes " + fixed + " of " + group.size() + ")";
         if (first.path().size() <= 2) return add + covers;
         return "update " + first.path().get(1) + ", or " + add + covers;
+    }
+
+    /**
+     * The version that fixes a finding, with the locked version's Guava-style build suffix: OSV names one build
+     * ({@code 33.7.2-android}) for both, and a project on {@code -jre} wants {@code 33.7.2-jre}.
+     */
+    static String fixedVersion(Audit.Finding f) {
+        String fixed = f.fixed();
+        if (fixed == null) return null;
+        for (String[] pair : new String[][]{{"-jre", "-android"}, {"-android", "-jre"}}) {
+            if (f.version().endsWith(pair[0]) && fixed.endsWith(pair[1]))
+                return fixed.substring(0, fixed.length() - pair[1].length()) + pair[0];
+        }
+        return fixed;
     }
 
     private static String cve(Audit.Finding f) {
