@@ -3,6 +3,7 @@ package dev.jpm.cli.impl;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.audit.Audit;
+import dev.jpm.audit.Report;
 import dev.jpm.resolve.Graph;
 import dev.jpm.util.JpmException;
 
@@ -27,8 +28,9 @@ final class AuditCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(new Usage(Group.DEPENDENCIES, "audit", "Report locked dependencies with known vulnerabilities (OSV)",
-                "Report the locked dependencies with known vulnerabilities, from the OSV database: id, severity, the version"
-                        + " that fixes it and how the project gets it; exits 1 when there are any. `--ignore <id>` (repeatable)"
+                "Report the locked dependencies with known vulnerabilities, from the OSV database, by package: how the project"
+                        + " gets it, each vulnerability's severity, id and the version that fixes it, and the command that fixes"
+                        + " them; exits 1 when there are any. `--ignore <id>` (repeatable)"
                         + " accepts one, `--json` prints them as JSON, `--frozen`"));
     }
 
@@ -73,23 +75,16 @@ final class AuditCommand extends Command {
                 out.add(m);
             }
             Log.out(Jsonc.write(out));
+        } else if (findings.isEmpty()) {
+            long n = g.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).count();
+            Log.step("Audited", n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
+                    + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
         } else {
-            for (Audit.Finding f : findings) {
-                String alias = f.aliases().stream().filter(a -> a.startsWith("CVE-")).findFirst().orElse(null);
-                Log.out((f.severity() == null ? "UNKNOWN" : f.severity()) + "  " + f.pkg() + " " + f.version() + "  " + f.id()
-                        + (alias == null ? "" : " (" + alias + ")"));
-                Log.out("  " + f.summary());
-                Log.out("  " + (f.fixed() == null ? "no fixed version known" : "fixed in " + f.fixed()) + "; via " + String.join(" > ", f.path()));
-            }
-            long packages = findings.stream().map(Audit.Finding::pkg).distinct().count();
-            if (findings.isEmpty()) {
-                long n = g.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).count();
-                Log.step("Audited", n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
-                        + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
-            } else {
-                Log.error(findings.size() + (findings.size() == 1 ? " vulnerability" : " vulnerabilities") + " in " + packages
-                        + (packages == 1 ? " package" : " packages") + "; update them, or `--ignore <id>` what does not apply");
-            }
+            for (String line : Report.lines(findings, Math.max(60, Math.min(Log.width(), 100)), Log.color()))
+                Log.out(line);
+            Log.out("");
+            Log.info(Log.dim("Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply."));
+            Log.error(Report.summary(findings));
         }
         return findings.isEmpty() ? 0 : 1;
     }

@@ -191,10 +191,30 @@ time its repository sends for the POM, a Git tag's from its date. Snapshots and 
 not checked. See [ADR 0018](adr/0018-minimum-release-age.md).
 
 **Vulnerabilities.** `jpm audit` asks the [OSV](https://osv.dev) database about every locked package (Maven
-packages by name and version, Git packages by commit) and prints each known vulnerability with its id and
-CVE, its severity, the version that fixes it and how the project gets the package; it exits 1 when there is
-one, so it can run in CI. `--ignore <id>` accepts one (an OSV id or a CVE), and `--json` prints them as JSON.
-`JPM_OSV_URL` points it at another OSV server.
+packages by name and version, Git packages by commit) and prints the vulnerable ones, the most severe first.
+Each package comes with how the project gets it (a direct dependency of a module, or which dependency pulls
+it in), its vulnerabilities from the most severe down (severity, OSV id and CVE, the version that fixes it,
+the summary), and what to run: `jpm add` with the version that fixes all of them, or, for a package that
+another one pulls in, updating that one. A one-line summary closes the report:
+
+```
+org.springframework:spring-core 5.3.0  2 vulnerabilities
+  runtime dependency of app, pulled in by org.springframework:spring-web
+  HIGH      GHSA-jmp9-x22r-554x  CVE-2025-41249  no fix yet
+            Spring Framework annotation detection mechanism may result in improper authorization
+  MODERATE  GHSA-6gf2-pvqw-37ph  CVE-2021-22060  fixed in 5.3.14
+            Log entry injection in Spring Framework
+  -> update org.springframework:spring-web, or `jpm add org.springframework:spring-core@5.3.14`
+     (fixes 1 of 2)
+
+Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply.
+error: 2 vulnerabilities in 1 package: 1 high, 1 moderate; 1 has a fix
+```
+
+Lines wrap at the terminal's width (at most 100 columns), and severities are colored unless colors are off
+(`--color=never`, `NO_COLOR`). Without findings it prints `Audited 9 packages: no known vulnerabilities`. It
+exits 1 when there is one, so it can run in CI. `--ignore <id>` accepts one (an OSV id or a CVE), and `--json`
+prints them as JSON. `JPM_OSV_URL` points it at another OSV server.
 
 **SBOM.** `jpm sbom` writes a [CycloneDX](https://cyclonedx.org) 1.6 software bill of materials (JSON) for
 the locked dependencies of every module: each package with its package URL, the SHA-256 from `project.lock`,

@@ -3,13 +3,17 @@ $ jpm audit
   + org.example:money 1.0.0
   + org.example:shop 1.0.0
       Locked 2 packages (2 added, 0 changed, 0 removed)
-HIGH  org.example:money 1.0.0  GHSA-0000-1111-2222 (CVE-2026-0001)
-  Rounding leaks cents
-  fixed in 1.2.0; via app > org.example:shop > org.example:money
-UNKNOWN  org.example:money 1.0.0  GHSA-3333-4444-5555
-  Money is not a number
-  no fixed version known; via app > org.example:shop > org.example:money
-error: 2 vulnerabilities in 1 package; update them, or `--ignore <id>` what does not apply
+org.example:money 1.0.0  2 vulnerabilities
+  runtime dependency of app, pulled in by org.example:shop
+  HIGH      GHSA-0000-1111-2222  CVE-2026-0001  fixed in 1.2.0
+            Rounding leaks cents
+  UNKNOWN   GHSA-3333-4444-5555                 no fix yet
+            Money is not a number
+  -> update org.example:shop, or `jpm add org.example:money@1.2.0`
+     (fixes 1 of 2)
+
+Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply.
+error: 2 vulnerabilities in 1 package: 1 high, 1 of unknown severity; 1 has a fix
 [exit 1]
 
 $ jpm audit --ignore CVE-2026-0001 --ignore GHSA-3333-4444-5555
@@ -30,10 +34,23 @@ $ jpm audit --json --ignore GHSA-3333-4444-5555
 ]
 [exit 1]
 
+$ jpm audit --ignore GHSA-3333-4444-5555
+   Resolving dependencies
+  - org.example:shop 1.0.0
+      Locked 1 package (0 added, 0 changed, 1 removed)
+org.example:money 1.0.0  1 vulnerability
+  direct test dependency of app
+  HIGH      GHSA-0000-1111-2222  CVE-2026-0001  fixed in 1.2.0
+            Rounding leaks cents
+  -> `jpm add --test org.example:money@1.2.0`
+
+Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply.
+error: 1 vulnerability in 1 package: 1 high; it has a fix
+[exit 1]
+
 $ jpm audit
    Resolving dependencies
   ~ org.example:money 1.0.0 -> 2.0.0
-  - org.example:shop 1.0.0
-      Locked 1 package (0 added, 1 changed, 1 removed)
+      Locked 1 package (0 added, 1 changed, 0 removed)
      Audited 1 package: no known vulnerabilities
 
