@@ -152,15 +152,19 @@ class ClientTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Path lint = tmp.resolve("git/me/jpm-lint");
         extension(lint, "jpm-lint", "1.0.0", "{ \"id\": \"me/lint\", \"commands\": { \"lint\": { \"run\": [\"java:x.Main\"] } } }");
-        extension(lint, "jpm-lint", "2.0.0", "{ \"id\": \"me/lint\", \"description\": \"Lints the sources\", \"commands\": {"
+        Fs.write(lint.resolve("schema/lint.schema.json"), "{ \"title\": \"lint.jsonc\" }");
+        extension(lint, "jpm-lint", "2.0.0", "{ \"id\": \"me/lint\", \"description\": \"Lints the sources\","
+                + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"schema/lint.schema.json\" }, \"commands\": {"
                 + " \"lint\": { \"description\": \"Lint\", \"run\": [\"java:x.Main\"], \"requires\": [\"build\"], \"aliases\": [\"verify\"],"
                 + " \"arguments\": [{ \"name\": \"path\", \"argument\": \"file\", \"repeatable\": true }],"
                 + " \"options\": { \"--fix\": { \"description\": \"Fix it\" }, \"--module\": { \"argument\": \"module\", \"repeatable\": true, \"short\": \"-m\" } } },"
                 + " \"lint report\": { \"run\": [\"java:x.Main\", \"report\"], \"parallel\": true } },"
                 + " \"after\": { \"test\": [\"java:x.Main\"] }, \"checks\": { \"style\": { \"description\": \"The style\" } } }");
-        extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{ \"id\": \"me/hello\" }");
+        extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{ \"id\": \"me/hello\","
+                + " \"settings\": { \"file\": \"hello.jsonc\", \"schema\": \"hello.schema.json\" } }");
         s.jpm("add", "-g", "github:me/jpm-lint@1.0.0");
-        s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
+        String added = s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
+        assertTrue(added.contains("me/hello declares the schema hello.schema.json for hello.jsonc, which is not a file of the extension"), added);
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-lint\": \"^2.0\" } }");
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("extensions/list"));
@@ -180,8 +184,19 @@ class ClientTest {
             assertEquals(List.of("test"), l.after());
             assertEquals(List.of(new Extension.Check("style", "The style")), l.checks());
             assertEquals(List.of(), all.get(1).commands(), "an extension may have no commands");
+            Extension.Settings settings = l.settings();
+            assertEquals("lint.jsonc", settings.file());
+            assertFalse(settings.schemaIsUrl());
+            Path schema = Path.of(settings.schema());
+            assertTrue(schema.isAbsolute(), schema.toString());
+            assertEquals("{ \"title\": \"lint.jsonc\" }", Fs.read(schema), "the schema is the file in the installed extension");
+            assertEquals("hello.jsonc", all.get(1).settings().file());
+            assertTrue(all.get(1).settings().schema().endsWith("hello.schema.json"), "a missing schema is still named");
+
             assertEquals(List.of("me/hello", "me/lint"), jpm.extensions(null).stream().map(Extension::id).sorted().toList());
         }
+        String installed = s.jpm("install");
+        assertFalse(installed.contains("declares the schema"), "the project's lint has its schema: " + installed);
     }
 
     @Test

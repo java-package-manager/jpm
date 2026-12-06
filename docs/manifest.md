@@ -332,5 +332,8 @@ Type: an object.
     - `description` (a string): What the check checks, shown in `jpm check`'s output.
     - `run` (a list of strings): What `jpm check` runs, in the form of a command's "run" (default: the first command's run followed by check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations.
 - `native` (`true` or `false`): Build its java:<class> runs into native binaries when it is installed or updated, so its commands start without a JVM (ADR 0024). Only its author sets it: the extension must ship native-image's reachability metadata in its jar (META-INF/native-image, which `jpm start --trace` records). A failed build leaves it on the JVM with one warning; JPM_NATIVE_EXTENSIONS=0 turns native builds off.
+- `settings` (an object): The settings file the extension reads in a project or module folder, and that file's JSON Schema (ADR 0026). Editors that ask jpm (extensions/list) give every file of that name the schema, without a "$schema" line in it.
+  - `file` (a string): The file's name, not a path: the extension reads it in the project's root or a module's folder.
+  - `schema` (a string): The file's JSON Schema: a path relative to this project.jsonc that stays inside the extension (with / between folders, no ..), or an https:// URL. jpm gives editors the absolute path of the file in the installed extension, and `jpm install` warns when the extension has no such file.
 
 <!-- /fields -->

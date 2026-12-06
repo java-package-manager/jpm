@@ -28,4 +28,7 @@ https://github.com/java-package-manager/jpm/releases/download/0.12.0/project.sch
 Editors that want the schema of the jpm they run ask it over the jpm protocol (`schema/manifest`, see
 [docs/protocol.md](protocol.md)); the [IntelliJ plugin](https://github.com/java-package-manager/jpm-intellij)
 does, so there every `project.jsonc` is covered without the line. Extensions'
-settings are not in it: each extension reads its own file (`maven-publish.jsonc`, `jpm-format.jsonc`).
+settings are not in it: each extension reads its own file (`maven-publish.jsonc`, `jpm-format.jsonc`). An extension
+that declares that file and its schema in its manifest (`"settings"`, see [Extensions](extensions.md#the-manifest))
+is listed with both by `extensions/list`, the schema as an absolute path in the installed extension, so an editor that
+asks jpm maps the file to its schema without a `"$schema"` line too ([ADR 0026](adr/0026-extension-settings.md)).

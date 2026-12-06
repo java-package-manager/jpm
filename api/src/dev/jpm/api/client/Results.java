@@ -84,8 +84,10 @@ public final class Results {
                         str(o, "short"))),
                 strings(c, "requires"), bool(c, "parallel")));
         List<Extension.Check> checks = list(m, "checks", c -> new Extension.Check(str(c, "id"), str(c, "description")));
+        Map<String, Object> sm = map(m, "settings");
+        Extension.Settings settings = sm.isEmpty() ? null : new Extension.Settings(str(sm, "file"), str(sm, "schema"));
         return new Extension(str(m, "id"), str(m, "key"), str(m, "version"), str(m, "source"), str(m, "description"), commands,
-                strings(m, "after"), checks);
+                strings(m, "after"), checks, settings);
     }
 
     static Script script(Map<String, Object> m) {

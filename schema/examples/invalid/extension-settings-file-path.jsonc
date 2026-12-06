@@ -1,0 +1,1 @@
+{ "name": "lint", "version": "1.0.0", "extension": { "id": "example/lint", "settings": { "file": "config/lint.jsonc", "schema": "lint.schema.json" } } }

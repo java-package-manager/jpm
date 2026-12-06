@@ -2,6 +2,7 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
@@ -55,6 +56,18 @@ final class ExtensionSet {
     static void buildNative(Project p, Graph g, NativeExtensions natives) {
         if (p.root.declaredExtensions.isEmpty() || !natives.enabled()) return;
         for (InstalledExtension e : InstalledExtension.ofProject(p, g)) e.buildNative(natives);
+    }
+
+    static void warnMissingSchemas(Project p, Graph g) {
+        if (p.root.declaredExtensions.isEmpty()) return;
+        for (InstalledExtension e : InstalledExtension.ofProject(p, g)) warnMissingSchema(e);
+    }
+
+    static void warnMissingSchema(InstalledExtension e) {
+        String missing = e.missingSettingsSchema();
+        if (missing == null) return;
+        Log.warn(e.id() + " declares the schema " + missing + " for " + e.descriptor().settings().file()
+                + ", which is not a file of the extension; editors get no schema for it (report it to the extension's author)");
     }
 
     static ExtensionSet forCall(Path cwd, Project p) {

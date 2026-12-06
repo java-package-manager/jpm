@@ -175,6 +175,48 @@ class ProjectExtensionsTest {
     }
 
     @Test
+    void readsTheSettings(@TempDir Path dir) {
+        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
+                + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"./schema//lint.schema.json\" } } }");
+        Manifest.ExtensionSettings s = Manifest.load(dir.resolve("e")).extension.settings();
+        assertEquals(new Manifest.ExtensionSettings("lint.jsonc", "schema/lint.schema.json"), s, "the path is normalized");
+        assertFalse(s.schemaIsUrl());
+        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
+                + " \"settings\": { \"file\": \".lint.jsonc\", \"schema\": \"https://example.com/lint.schema.json\" } } }");
+        s = Manifest.load(dir.resolve("e")).extension.settings();
+        assertEquals(new Manifest.ExtensionSettings(".lint.jsonc", "https://example.com/lint.schema.json"), s);
+        assertTrue(s.schemaIsUrl());
+        Fs.write(dir.resolve("f/project.jsonc"), "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+        assertNull(Manifest.load(dir.resolve("f")).extension.settings(), "settings are optional");
+    }
+
+    @Test
+    void checksTheSettings(@TempDir Path dir) {
+        String ext = "{ \"id\": \"me/lint\", \"settings\": ";
+        JpmException notObject = descriptorError(dir, ext + "\"lint.jsonc\" }");
+        assertTrue(notObject.getMessage().contains("extension.settings must be an object"), notObject.getMessage());
+        assertEquals(dir.resolve("d/project.jsonc") + ":2", notObject.location());
+        assertTrue(error(dir, ext + "{ \"schema\": \"s.json\" } }").contains("extension.settings needs a \"file\""));
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\" } }").contains("extension.settings needs a \"schema\""));
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"s.json\", \"files\": [] } }")
+                .contains("unknown field \"files\" in extension.settings"));
+        for (String file : List.of("config/lint.jsonc", "config\\\\lint.jsonc", "..", "", "lint jsonc", "1")) {
+            String value = file.equals("1") ? "1" : "\"" + file + "\"";
+            assertTrue(error(dir, ext + "{ \"file\": " + value + ", \"schema\": \"s.json\" } }")
+                    .contains("extension.settings.file must be a file name"), file);
+        }
+        assertTrue(error(dir, ext + "{ \"file\": \"project.jsonc\", \"schema\": \"s.json\" } }").contains("which is jpm's own"));
+        for (String schema : List.of("../s.json", "schema/../../s.json", "/etc/s.json", "C:/s.json", "schema\\\\s.json", "", "./")) {
+            String m = error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"" + schema + "\" } }");
+            assertTrue(m.contains("extension.settings.schema"), schema + ": " + m);
+        }
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"../s.json\" } }").contains("must stay inside the extension"));
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"http://example.com/s.json\" } }")
+                .contains("a path in the extension or an https:// URL"));
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"https:///s.json\" } }").contains("is not a valid URL"));
+    }
+
+    @Test
     void checksTheManifest(@TempDir Path dir) {
         JpmException noId = descriptorError(dir, "{ \"commands\": {} }");
         assertTrue(noId.getMessage().contains("needs an \"id\""), noId.getMessage());

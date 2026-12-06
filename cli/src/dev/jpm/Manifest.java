@@ -296,12 +296,13 @@ public final class Manifest {
      * @param resolve     what makes its {@code ext:} dependencies (jpm appends {@code <name> <version>}), or an empty list
      * @param checks      the checks it adds to {@code jpm check}
      * @param nativeImage whether jpm builds its {@code java:} runs natively when it installs it ({@code "native"}, ADR 0024)
+     * @param settings    the settings file it reads and that file's schema ({@code "settings"}, ADR 0026), or null
      * @param file        the manifest it was read from, for messages
      * @param line        the line of {@code "extension"}, for messages
      */
     public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
                                       Map<String, List<String>> after, List<String> resolve,
-                                      List<ExtensionCheck> checks, boolean nativeImage,
+                                      List<ExtensionCheck> checks, boolean nativeImage, ExtensionSettings settings,
                                       Path file, int line) {
         /**
          * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
@@ -387,6 +388,23 @@ public final class Manifest {
      */
     public record ExtensionOption(String name, String argument, boolean repeatable, String description,
                                   List<String> breaks, String shortName) {
+    }
+
+    /**
+     * The settings file an extension reads in a project or module folder, and its JSON Schema (ADR 0026), which
+     * editors map to the file without a {@code "$schema"} line.
+     *
+     * @param file   the file's name, such as {@code jpm-format.jsonc}; never a path
+     * @param schema an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
+     *               inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     */
+    public record ExtensionSettings(String file, String schema) {
+        /**
+         * True when {@code schema} is a URL rather than a file of the extension.
+         */
+        public boolean schemaIsUrl() {
+            return schema.startsWith("https://");
+        }
     }
 
     /**
@@ -716,7 +734,7 @@ public final class Manifest {
     public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
 
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native");
+        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings");
         Jsonc.Node idNode = n.get("id");
         if (idNode == null)
             throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
@@ -782,7 +800,59 @@ public final class Manifest {
             }
         }
         return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
-                resolve, List.copyOf(checks), bool(n, "native"), file, line(n.start));
+                resolve, List.copyOf(checks), bool(n, "native"), settings(n.get("settings")), file, line(n.start));
+    }
+
+    private static final String SETTINGS_EXAMPLE = "{ \"file\": \"lint.jsonc\", \"schema\": \"lint.schema.json\" }";
+
+    private ExtensionSettings settings(Jsonc.Node n) {
+        if (n == null) return null;
+        if (!n.isObject()) throw err(n, "extension.settings must be an object such as " + SETTINGS_EXAMPLE);
+        fields(n, "extension.settings", "file", "schema");
+        Jsonc.Node f = n.get("file");
+        if (f == null)
+            throw err(n, "extension.settings needs a \"file\", the name of the file the extension reads, such as \"lint.jsonc\"");
+        String name = f.value instanceof String text ? text : "";
+        if (!name.matches("[A-Za-z0-9._-]+") || name.equals(".") || name.equals("..")) {
+            throw err(f, "extension.settings.file must be a file name (letters, digits, '.', '_' and '-'), such as \"lint.jsonc\";"
+                    + " it is read in a project or module folder, so it is not a path");
+        }
+        if (name.equals(FILE) || name.equals(LOCK))
+            throw err(f, "extension.settings.file cannot be " + name + ", which is jpm's own");
+        Jsonc.Node s = n.get("schema");
+        if (s == null) {
+            throw err(n, "extension.settings needs a \"schema\": the file's JSON Schema, as a path in the extension"
+                    + " (\"lint.schema.json\") or an https:// URL");
+        }
+        return new ExtensionSettings(name, schemaRef(s));
+    }
+
+    private String schemaRef(Jsonc.Node s) {
+        String what = "extension.settings.schema";
+        String ref = s.value instanceof String text ? text : "";
+        if (ref.startsWith("https://")) {
+            String host;
+            try {
+                host = new java.net.URI(ref).getHost();
+            } catch (java.net.URISyntaxException e) {
+                host = null;
+            }
+            if (host == null || host.isEmpty()) throw err(s, what + " is not a valid URL: " + ref);
+            return ref;
+        }
+        if (ref.contains("://")) throw err(s, what + " must be a path in the extension or an https:// URL, not " + ref);
+        if (ref.isBlank() || ref.contains("\\") || ref.startsWith("/") || ref.matches("[A-Za-z]:.*")) {
+            throw err(s, what + " must be a path relative to the extension's project.jsonc, with / between folders"
+                    + " (\"lint.schema.json\", \"schema/lint.json\"), or an https:// URL");
+        }
+        List<String> parts = new ArrayList<>();
+        for (String part : ref.split("/", -1)) {
+            if (part.isEmpty() || part.equals(".")) continue;
+            if (part.equals("..")) throw err(s, what + " must stay inside the extension, without \"..\": " + ref);
+            parts.add(part);
+        }
+        if (parts.isEmpty()) throw err(s, what + " must name a file of the extension, not " + ref);
+        return String.join("/", parts);
     }
 
     private ExtensionCommand command(Jsonc.Member c) {

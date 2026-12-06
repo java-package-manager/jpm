@@ -56,6 +56,7 @@ final class InstallCommand extends Command {
                     + " in " + Manifest.LOCK);
         }
         ExtensionSet.load(cwd, p, g).check();
+        ExtensionSet.warnMissingSchemas(p, g);
         ExtensionSet.buildNative(p, g, NativeExtensions.standard());
         AfterRuns.run(cwd, p, g, "install", null);
         return 0;

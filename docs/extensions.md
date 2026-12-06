@@ -16,7 +16,9 @@ and nothing else:
 
 An extension reads its settings from its own files, never from `project.jsonc`: maven-publish from
 `maven-publish.jsonc`, jpm-format from `jpm-format.jsonc`, jpm-changeset from `jpm-changeset.jsonc`. Any other
-key in `"extensions"` is an error, with its file and line.
+key in `"extensions"` is an error, with its file and line. An extension that declares its file and the file's schema
+(`"settings"`, below) gets the schema applied in editors that ask jpm, such as jpm-intellij, without a `"$schema"`
+line.
 
 `jpm add github:java-package-manager/maven-publish` writes the declaration: jpm sees that it is an extension from
 the `"extension"` block in its manifest. `jpm install` resolves each declared extension in a graph of its own,
@@ -57,7 +59,8 @@ extension: inside the project, the project's version wins.
   "after": { "test": ["java:dev.example.Verify"] },     // runs after a built-in command succeeded
   "resolve": ["java:dev.example.Resolve"],              // makes its ext: dependencies
   "checks": { "pom": { "description": "The POM has what Maven Central requires", "run": ["java:dev.jpm.mavenpublish.Main", "--check-pom"] } },
-  "native": false                                       // build its java: runs natively on install (below)
+  "native": false,                                      // build its java: runs natively on install (below)
+  "settings": { "file": "maven-publish.jsonc", "schema": "maven-publish.schema.json" }  // its settings file (below)
 }
 ```
 
@@ -90,6 +93,12 @@ extension: inside the project, the project's version wins.
   the command, as a hook's does.
 - **`resolve`**: see [Dependencies from extensions](dependencies.md#dependencies-from-extensions).
 - **`native`**: see [Native extensions](#native-extensions).
+- **`settings`** ([ADR 0026](adr/0026-extension-settings.md)): the settings file the extension reads and the file's
+  JSON Schema, so editors that ask jpm give the file its schema without a `"$schema"` line. `file` is a file name, not
+  a path: the extension reads it in the project's root or a module's folder. `schema` is a path in the extension,
+  relative to its `project.jsonc` and inside it (with `/` between folders, no `..`), or an `https://` URL. jpm gives
+  editors the absolute path of the schema in the installed extension (`extensions/list`), so it always matches the
+  extension's version, and `jpm install`, `jpm add` and `jpm add -g` warn when the extension has no such file.
 - **`checks`** add to `jpm check`, under the id `<last part of the extension's id>:<check>`. A check runs its `run`
   (by default the first command's `run` followed by `check <id>`) with `JPM_CHECK_PROBLEMS` naming a file for the
   problems it finds (a JSON array of `{severity, message, file?, line?, hint?}`, paths relative to the project); a

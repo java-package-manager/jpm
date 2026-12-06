@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.4", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.4", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.5", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.5", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -58,7 +58,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
 | `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
 | `schema/manifest` | none | `{schema, version}` |
-| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3; options' `short` since 1.4) |
+| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3; options' `short` since 1.4, `settings` since 1.5) |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
 | `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
@@ -96,7 +96,8 @@ What every extension declares in its manifest (Extension, section 5): the ones i
 is given, the ones the project declares, which come first and take the place of global ones with the same id. jpm
 reads each manifest at the locked commit; it never runs an extension to list it. Protocol 1.3 changed the records to
 the manifest of [ADR 0023](adr/0023-extension-manifest.md): an extension is named by its `id`, and its commands carry
-their aliases, arguments, requires and `parallel`.
+their aliases, arguments, requires and `parallel`. Since 1.5 an extension that declares a settings file carries
+`settings`, so an editor can give the file its schema without a `"$schema"` line ([ADR 0026](adr/0026-extension-settings.md)).
 
 ### `check/run`
 
@@ -242,13 +243,19 @@ working with an older jpm-api.
 | `commands` | [Command] | |
 | `after` | [string] | the built-in commands it runs after, as hooks name them (`test`, `build:release`) |
 | `checks` | [{`id`, `description?`}] | the checks it adds to `jpm check` |
+| `settings?` | {`file`, `schema`} | since 1.5: the settings file it reads and that file's JSON Schema (below) |
 
 A Command is `name` (what follows `jpm`: `maven-publish`, `format check`), `description?`, `aliases` ([string]),
 `arguments` ([{`name`, `argument?`, `description?`, `repeatable`, `required`}]), `options` ([{`name`, `short?`,
 `argument?`, `repeatable`, `description?`}]), `requires` ([string], such as `build --bundle`) and `parallel` (boolean).
 `short` (since 1.4, [ADR 0025](adr/0025-short-options.md)) is the option's short form, such as `-m`; jpm passes the
 extension the long form, so a client that does not know `short` misses only the shorter spelling.
-`argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions,
+`settings` (since 1.5, [ADR 0026](adr/0026-extension-settings.md)) is absent when the extension declares none.
+`file` is a file name, such as `jpm-format.jsonc`, which the extension reads in the project's root and module folders:
+an editor maps every file of that name there to the schema. `schema` is the absolute path of the schema file in the
+extension's checkout (jpm checks it out when it is not yet; `jpm install` warns when the extension has no such file),
+or an `https://` URL when the extension names one. A client on 1.4 ignores the field, as it ignores any it does not
+know. `argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions,
 in the order of its `"extensions"`, then the global ones in the order they were added, without a global one the
 project also declares (by id).
 
