@@ -78,7 +78,8 @@ final class ExtensionCommand extends Command {
             List<String> passed = Calls.validate(action.command(), rest);
             int code = requires(set.combine(List.of(action)));
             if (code != 0) return code;
-            return Exec.inherit(cwd, action.extension().command(action.command().run(), passed), env(cwd, project));
+            InstalledExtension.Launch launch = action.extension().launch(action.command().run(), passed);
+            return Exec.inherit(cwd, launch.command(), with(env(cwd, project), launch));
         }
         ExtensionSet.Alias alias = set.alias(name);
         AliasMemory.warn(cwd, project, alias);
@@ -178,8 +179,8 @@ final class ExtensionCommand extends Command {
             try {
                 List<Future<Output>> futures = new ArrayList<>();
                 for (ExtensionSet.Action a : actions) {
-                    List<String> line = a.extension().command(a.command().run(), passed.get(a));
-                    futures.add(pool.submit(() -> Output.of(cwd, line, env, null)));
+                    InstalledExtension.Launch launch = a.extension().launch(a.command().run(), passed.get(a));
+                    futures.add(pool.submit(() -> Output.of(cwd, launch.command(), with(env, launch), null)));
                 }
                 for (int i = 0; i < actions.size(); i++) {
                     Output o = futures.get(i).get();
@@ -197,7 +198,8 @@ final class ExtensionCommand extends Command {
         } else {
             for (int i = 0; i < actions.size(); i++) {
                 ExtensionSet.Action a = actions.get(i);
-                Output o = Output.of(cwd, a.extension().command(a.command().run(), passed.get(a)), env, header(a));
+                InstalledExtension.Launch launch = a.extension().launch(a.command().run(), passed.get(a));
+                Output o = Output.of(cwd, launch.command(), with(env, launch), header(a));
                 any |= o.printed;
                 if (o.exit == 0) continue;
                 failed.add(a.id() + " (exit " + o.exit + ")");
@@ -360,9 +362,16 @@ final class ExtensionCommand extends Command {
     }
 
     static int launch(Path cwd, Project project, InstalledExtension e, List<String> run, Map<String, String> extraEnv) {
-        Map<String, String> env = new LinkedHashMap<>(env(cwd, project));
+        InstalledExtension.Launch launch = e.launch(run, List.of());
+        Map<String, String> env = with(env(cwd, project), launch);
         env.putAll(extraEnv);
-        return Exec.inherit(cwd, e.command(run, List.of()), env);
+        return Exec.inherit(cwd, launch.command(), env);
+    }
+
+    private static Map<String, String> with(Map<String, String> env, InstalledExtension.Launch launch) {
+        Map<String, String> out = new LinkedHashMap<>(env);
+        out.putAll(launch.env());
+        return out;
     }
 
     static Map<String, String> env(Path cwd, Project p) {

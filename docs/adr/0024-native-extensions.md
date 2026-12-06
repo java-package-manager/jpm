@@ -23,6 +23,16 @@ an extension author should not need: jpm already builds extensions from source w
   update, when any of those changes.
 - A native build that fails, or a platform without a GraalVM, falls back to the JVM with one warning; a command never
   fails because its extension could not be built natively.
+- The `"nativeArgs"` of the extension's own manifest go to native-image, as for `jpm build --native`: an extension
+  that needs `--add-modules=jdk.compiler` or `-H:+AllowJRTFileSystem` natively declares them where its own
+  `jpm build --native` reads them. They are part of the binary's key, so changed arguments build again.
+- Every `java:<class>` run, native or on the JVM, gets `JPM_EXTENSION_CLASSPATH` (the runtime classpath jpm starts the
+  class with on the JVM, joined with the platform's path separator) and `JPM_EXTENSION_JAVA` (the `java` it starts it
+  with). Some of an extension's work must still run on a JVM (jpm-format's projects with their own rules, its Spotless
+  worker), and a binary has no jar next to it to find its classpath from; without them it had to call jpm back to ask.
+  Computing them on a native call costs about 1 ms of a call of 85 ms (the classpath's jars are built and resolved
+  already), so jpm sets them always rather than on request. A native run whose classpath cannot be had runs without
+  them instead of failing. Scripts and binaries an extension ships get neither: they are not run with its classpath.
 - `JPM_NATIVE_EXTENSIONS=0` turns it off, for machines where building costs more than it saves, such as CI without a
   cache. Building takes a minute or more and several GB of memory per binary, so it happens on install and update,
   never on a call.

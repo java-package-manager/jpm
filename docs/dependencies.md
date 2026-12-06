@@ -228,5 +228,6 @@ prepares what it provides, logs to stderr, and prints one JSON object:
 The jars go on the classpaths of the scope the dependency is in. The dependencies are Maven packages, resolved
 with the rest of the graph from the project's repositories. `project.lock` keeps the version and the SHA-256
 of the jars, so an extension that makes different bytes for a locked version fails the install. jpm passes
-`JPM_HOME` (where the extension can cache), `JPM_EXE` and `JPM_OFFLINE`. Versions such as `latest` mean what the
+`JPM_HOME` (where the extension can cache), `JPM_EXE` and `JPM_OFFLINE`, and a `java:<class>` `resolve` also gets
+`JPM_EXTENSION_CLASSPATH` and `JPM_EXTENSION_JAVA` ([Running](extensions.md#running)). Versions such as `latest` mean what the
 extension says; once locked, the locked version is used until `jpm update`.

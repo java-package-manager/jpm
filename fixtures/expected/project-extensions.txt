@@ -16,7 +16,7 @@ $ jpm add -g github:me/jpm-hello@1.0.0
    Installed me/hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm hello`
 
 $ jpm hello world
-hello world from 1.0.0, manifest: true
+hello world from 1.0.0, manifest: true, own classpath and java: true
 
 $ jpm add github:me/jpm-hello
     Fetching <tmp>/git/me/jpm-hello
@@ -39,16 +39,16 @@ $ jpm add github:me/jpm-hello
 
 $ jpm hello world
     Building github:me/jpm-hello 1.1.0 (<commit>)
-hello world from 1.1.0, manifest: true
+hello world from 1.1.0, manifest: true, own classpath and java: true
 
 $ (cd ..) jpm hello outside
-hello outside from 1.0.0, manifest: false
+hello outside from 1.0.0, manifest: false, own classpath and java: true
 
 $ jpm install --frozen
   Up to date 0 packages and 1 extension in project.lock
 
 $ jpm hello again
-hello again from 1.1.0, manifest: true
+hello again from 1.1.0, manifest: true, own classpath and java: true
 
 $ jpm remove hello
     Removing extension github:me/jpm-hello

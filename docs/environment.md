@@ -33,3 +33,4 @@
 | `JPM_REPO`, `JPM_INSTALL_BASE` | Install scripts, `jpm upgrade` and the pinned jpm (`"jpm"`): another GitHub repository, or another download location |
 | `JPM_NO_PIN` | `1` runs commands with the installed jpm even where `project.jsonc` pins another (`"jpm"`) |
 | `JPM_PINNED` | Set by jpm for the pinned jpm it runs, so that one does not look for a pin again |
+| `JPM_EXTENSION_CLASSPATH`, `JPM_EXTENSION_JAVA` | Set by jpm for an extension's `java:<class>` run, native or on the JVM: the extension's runtime classpath (joined with `:`, `;` on Windows) and the `java` jpm starts it with on the JVM, so that a native extension can start a class on a JVM ([Native extensions](extensions.md#native-extensions)) |

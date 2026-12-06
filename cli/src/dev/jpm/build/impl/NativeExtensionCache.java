@@ -38,7 +38,8 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     @Override
-    public Optional<Path> build(String extension, String version, List<Path> classpath, String mainClass, JavaSpec java) {
+    public Optional<Path> build(String extension, String version, List<Path> classpath, String mainClass, JavaSpec java,
+                                List<String> options) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
         Path noGraalvm = base.resolve(NO_GRAALVM + safe(javaLabel(java)) + "-" + platform() + FAILED);
@@ -55,9 +56,10 @@ public final class NativeExtensionCache implements NativeExtensions {
             return fail(noGraalvm, extension, mainClass, "no GraalVM for Java " + javaLabel(java));
         }
         Path dir = base.resolve(safe(graalvm.distribution() + "-" + graalvm.version()) + "-" + platform());
-        Path binary = Jdk.windowsExe(dir.resolve(safe(mainClass)));
+        String name = name(mainClass, options);
+        Path binary = Jdk.windowsExe(dir.resolve(name));
         if (Files.isRegularFile(binary)) return Optional.of(binary);
-        Path failed = dir.resolve(safe(mainClass) + FAILED);
+        Path failed = dir.resolve(name + FAILED);
         if (Files.exists(failed)) {
             Log.debug("Not building " + mainClass + " of " + extension + " natively again: " + Fs.read(failed).strip());
             return Optional.empty();
@@ -66,7 +68,7 @@ public final class NativeExtensionCache implements NativeExtensions {
         try {
             Fs.mkdirs(tmp);
             Log.step("Native", extension + " " + mainClass + " with " + graalvm.id() + Log.dim(" (this takes a while)"));
-            int code = image.run(graalvm, classpath, mainClass, tmp.resolve("image"));
+            int code = image.run(graalvm, options, classpath, mainClass, tmp.resolve("image"));
             Path built = Jdk.windowsExe(tmp.resolve("image"));
             if (code != 0) return fail(failed, extension, mainClass, "native-image exited with " + code);
             if (!Files.isRegularFile(built)) return fail(failed, extension, mainClass, "native-image wrote no binary");
@@ -81,19 +83,26 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     @Override
-    public Optional<Path> find(String extension, String version, String mainClass) {
+    public Optional<Path> find(String extension, String version, String mainClass, List<String> options) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
         if (!Files.isDirectory(base)) return Optional.empty();
         String suffix = "-" + platform();
         try (Stream<Path> dirs = Files.list(base)) {
             return dirs.filter(d -> Files.isDirectory(d) && d.getFileName().toString().endsWith(suffix))
-                    .map(d -> Jdk.windowsExe(d.resolve(safe(mainClass))))
+                    .map(d -> Jdk.windowsExe(d.resolve(name(mainClass, options))))
                     .filter(Files::isRegularFile)
                     .max(Comparator.comparing(NativeExtensionCache::modified));
         } catch (IOException e) {
             return Optional.empty();
         }
+    }
+
+    static String name(String mainClass, List<String> options) {
+        if (options.isEmpty()) return safe(mainClass);
+        Hash h = new Hash();
+        for (String o : options) h.add(o);
+        return safe(mainClass) + "-" + h.hex().substring(0, 12);
     }
 
     private Path base(String extension, String version) {
