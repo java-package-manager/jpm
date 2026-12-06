@@ -1,0 +1,1 @@
+{ "name": "lint", "version": "1.0.0", "extension": { "id": "me/lint", "commands": { "lint": { "run": ["lint"], "options": { "--hint": { "short": "-h" } } } } } }

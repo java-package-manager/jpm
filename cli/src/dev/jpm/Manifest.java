@@ -383,9 +383,10 @@ public final class Manifest {
      * @param repeatable  whether it may be given more than once
      * @param description what it does, or null
      * @param breaks      ids of extensions whose actions on an alias this one must not share it with
+     * @param shortName   its short form, such as {@code -m}, or null; jpm passes the extension the long form
      */
     public record ExtensionOption(String name, String argument, boolean repeatable, String description,
-                                  List<String> breaks) {
+                                  List<String> breaks, String shortName) {
     }
 
     /**
@@ -832,13 +833,32 @@ public final class Manifest {
                     throw JpmException.at(file, line(o.keyStart), "the option " + o.key + " is jpm's own; an extension cannot declare it");
                 }
                 if (!o.value.isObject()) throw err(o.value, "the option " + o.key + " must be an object");
-                fields(o.value, "the option " + o.key, "argument", "repeatable", "description", "breaks");
+                fields(o.value, "the option " + o.key, "argument", "repeatable", "description", "breaks", "short");
                 options.add(new ExtensionOption(o.key, text(o.value, "argument"), bool(o.value, "repeatable"), text(o.value, "description"),
-                        breaks(o.value, "the option " + o.key)));
+                        breaks(o.value, "the option " + o.key), shortForm(o, options)));
             }
         }
         return new ExtensionCommand(c.key, text(v, "description"), run, requires, aliases, pn != null && (Boolean) pn.value, breaks,
                 List.copyOf(arguments), List.copyOf(options), line(c.keyStart));
+    }
+
+    private String shortForm(Jsonc.Member o, List<ExtensionOption> before) {
+        String what = "the option " + o.key;
+        for (ExtensionOption b : before) {
+            if (o.key.equals(b.shortName()))
+                throw JpmException.at(file, line(o.keyStart), what + " is the short form of " + b.name() + " already");
+        }
+        Jsonc.Node n = o.value.get("short");
+        if (n == null) return null;
+        if (!(n.value instanceof String s) || !s.matches("-[A-Za-z0-9]"))
+            throw err(n, what + ".short must be - and one letter or digit, such as \"-m\"");
+        if (!o.key.startsWith("--")) throw err(n, what + " is short already; only a --long option has a \"short\"");
+        if (s.equals("-h")) throw err(n, what + " cannot have the short form -h, which is jpm's help");
+        for (ExtensionOption b : before) {
+            if (s.equals(b.shortName()) || s.equals(b.name()))
+                throw err(n, what + " has the short form " + s + ", which " + b.name() + " has already");
+        }
+        return s;
     }
 
     private void fields(Jsonc.Node n, String what, String... known) {

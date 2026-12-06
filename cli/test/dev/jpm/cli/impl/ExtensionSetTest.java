@@ -162,6 +162,66 @@ class ExtensionSetTest {
         assertEquals(2, assertThrows(JpmException.class, () -> Calls.validateAlias(a, List.of("--other"))).exitCode());
     }
 
+    private static final InstalledExtension SHORT_MAVEN = ext("jpm/maven-publish", """
+            { "maven-publish": { "run": ["java:m.Main"], "aliases": ["publish"],
+              "options": { "--module": { "argument": "module", "repeatable": true, "short": "-m" }, "--dry-run": { "short": "-n" } } } }
+            """);
+    private static final InstalledExtension SHORT_MC = ext("jpm/mc-publish", """
+            { "mc-publish": { "run": ["java:mc.Main"], "aliases": ["publish"],
+              "options": { "--module": { "argument": "module", "repeatable": true }, "--dry-run": { "short": "-n" },
+                "--store": { "argument": "name", "short": "-s" } } } }
+            """);
+
+    @Test
+    void aShortFormReachesTheExtensionAsItsLongForm() {
+        Manifest.ExtensionCommand c = SHORT_MAVEN.descriptor().command("maven-publish");
+        assertEquals(List.of("--module", "a", "--module=b", "--dry-run", "--module", "c"),
+                Calls.validate(c, List.of("-m", "a", "-m=b", "-n", "--module", "c")));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("-n", "--dry-run"))).getMessage()
+                .contains("takes --dry-run only once"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("-m"))).getMessage().contains("--module of jpm maven-publish needs a value"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("-n=1"))).getMessage().contains("takes no value"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("-mn"))).getMessage().contains("Unknown option -mn"),
+                "no bundling of short forms");
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("-x"))).getMessage().contains("Unknown option -x"));
+        assertEquals(List.of("--", "-m"), Calls.validate(c, List.of("--", "-m")), "after -- nothing is rewritten");
+        String help = ExtensionCommand.help(set(SHORT_MAVEN).command("maven-publish"));
+        assertTrue(help.contains("  -m, --module <module>...") && help.contains("  -n, --dry-run"), help);
+    }
+
+    @Test
+    void anAliasTakesAShortFormThatEveryActionMeansTheSameBy() {
+        ExtensionSet.Alias a = set(SHORT_MAVEN, SHORT_MC).alias("publish");
+        assertTrue(a.excluded().isEmpty(), a.excluded().toString());
+        Map<ExtensionSet.Action, List<String>> passed = Calls.validateAlias(a, List.of("-m", "x", "-n", "-s", "modrinth"));
+        assertEquals(List.of("--module", "x", "--dry-run"), passed.get(a.actions().get(0)));
+        assertEquals(List.of("--module", "x", "--dry-run", "--store", "modrinth"), passed.get(a.actions().get(1)),
+                "-m reaches mc-publish as --module, although only maven-publish declared it");
+        String help = ExtensionCommand.help(a);
+        assertTrue(help.contains("  -m, --module <module>...") && help.contains("  -s, --store <name>") && help.contains("      --fail-fast"), help);
+    }
+
+    @Test
+    void aShortFormClashLeavesOutTheOneAddedLater() {
+        InstalledExtension notes = ext("me/notes", "{ \"notes\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"--notes\": { \"argument\": \"file\", \"short\": \"-m\" } } } }");
+        ExtensionSet.Alias a = set(SHORT_MAVEN, notes).alias("publish");
+        assertEquals(List.of("jpm/maven-publish"), a.actions().stream().map(ExtensionSet.Action::id).toList());
+        ExtensionSet.Excluded x = a.excluded().get(0);
+        assertEquals("me/notes", x.action().id());
+        assertTrue(x.unintended());
+        assertEquals("its -m means --notes and jpm/maven-publish's means --module", x.reason());
+        assertEquals(List.of("me/notes"), set(notes, SHORT_MAVEN).alias("publish").actions().stream().map(ExtensionSet.Action::id).toList(),
+                "the one added first stays");
+        InstalledExtension single = ext("me/single", "{ \"single\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"-n\": {} } } }");
+        assertEquals("its option -n is jpm/maven-publish's short form of --dry-run", set(SHORT_MAVEN, single).alias("publish").excluded().get(0).reason(),
+                "an option named like another's short form clashes too");
+        InstalledExtension breaking = ext("me/notes", "{ \"notes\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"--notes\": { \"short\": \"-m\", \"breaks\": [\"jpm/maven-publish\"] } } } }");
+        assertFalse(set(SHORT_MAVEN, breaking).alias("publish").excluded().get(0).unintended(), "declared: no report to the author");
+    }
+
     @Test
     void aSubcommandWinsOverAnArgument() {
         Set<String> names = Set.of("format", "format check", "format test");

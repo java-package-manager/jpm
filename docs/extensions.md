@@ -49,8 +49,8 @@ extension: inside the project, the project's version wins.
       "breaks": ["someone/other-publish"],              // ids it must not share an alias with
       "arguments": [{ "name": "repository", "argument": "name", "required": false }],
       "options": {
-        "--module": { "argument": "module", "repeatable": true, "description": "Publish only this module" },
-        "--dry-run": { "description": "Show what would be uploaded" }
+        "--module": { "argument": "module", "repeatable": true, "short": "-m", "description": "Publish only this module" },
+        "--dry-run": { "short": "-n", "description": "Show what would be uploaded" }
       }
     }
   },
@@ -76,6 +76,11 @@ extension: inside the project, the project's version wins.
   value, a repeated option that is not `"repeatable"`, too many arguments or a missing required one exit with 2.
   `"argument"` names the kind of a value: `module` (completed with the workspace's modules), `file`, `dir`, or any
   other word, shown as the value's name. Everything after `--` is passed on unchecked.
+- **Short forms** ([ADR 0025](adr/0025-short-options.md)): `"short": "-m"` lets a call give `-m value` (or
+  `-m=value`) for `--module value`, and `-n` for the flag `--dry-run`. A short form is `-` and one letter or digit,
+  unique among the command's options, and never `-h`, which is jpm's help; several flags in one word (`-mn`) are not
+  split. jpm passes the extension the long form, always, so an extension never parses short forms. Help shows
+  `-m, --module <module>`, and completion offers short forms after a single `-`.
 - **`requires`**: built-in commands (with options only) that run once before the call, however many actions require
   them, with their options combined: `build` and `build --bundle` run as `build --bundle`. Options that cannot be
   combined (`build --profile a` and `build --profile b`) are an error in the manifests, which `jpm add` and
@@ -109,7 +114,9 @@ An extension whose command, or one of its options, declares `"breaks"` with the 
 alias is left out of that alias; its own command still runs it. When two extensions declare one option in
 different shapes (one with a value, one without) and neither declared it, the one added later is left out the same
 way, and the warning says that this is probably unintended and should be reported to its author, who can declare
-`"breaks": ["<id>"]`. jpm warns about a left-out extension once, when the set of actions on an alias changes; it
+`"breaks": ["<id>"]`. A short form works on an alias when every action that declares it means the same option by
+it; when two extensions mean different options by one short form, the one added later is left out in the same way.
+jpm warns about a left-out extension once, when the set of actions on an alias changes; it
 remembers the last set per project in `.cache/aliases.json`.
 
 ## Running

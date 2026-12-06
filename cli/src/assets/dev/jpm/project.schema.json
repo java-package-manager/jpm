@@ -1328,6 +1328,17 @@
                       "type": "string",
                       "description": "What the option does."
                     },
+                    "short": {
+                      "type": "string",
+                      "pattern": "^-[A-Za-z0-9]$",
+                      "not": {
+                        "const": "-h"
+                      },
+                      "description": "Its short form: - and one letter or digit, unique among the command's options, never -h (jpm's help). jpm accepts -m value (and -m=value) and passes the extension the long form.",
+                      "examples": [
+                        "-m"
+                      ]
+                    },
                     "breaks": {
                       "type": "array",
                       "items": {

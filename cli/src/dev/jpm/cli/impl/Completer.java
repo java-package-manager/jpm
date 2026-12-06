@@ -136,24 +136,30 @@ public final class Completer {
             }
         }
         if (name == null) return Values.of(subs);
-        Map<String, Manifest.ExtensionOption> options = new LinkedHashMap<>();
+        List<Manifest.ExtensionOption> declared = new ArrayList<>();
         List<Manifest.ExtensionArgument> arguments = List.of();
         ExtensionSet.Action action = set.command(name);
         if (action != null) {
-            for (Manifest.ExtensionOption o : action.command().options()) options.put(o.name(), o);
+            declared.addAll(action.command().options());
             arguments = action.command().arguments();
         } else {
-            for (ExtensionSet.Action a : set.alias(name).actions())
-                for (Manifest.ExtensionOption o : a.command().options()) options.putIfAbsent(o.name(), o);
-            options.put("--fail-fast", new Manifest.ExtensionOption("--fail-fast", null, false, "Stop at the first action that fails", List.of()));
-            options.put("--parallel", new Manifest.ExtensionOption("--parallel", null, false, "Run the actions at the same time", List.of()));
+            declared.addAll(Calls.union(set.alias(name)).values());
+            declared.add(new Manifest.ExtensionOption("--fail-fast", null, false, "Stop at the first action that fails", List.of(), null));
+            declared.add(new Manifest.ExtensionOption("--parallel", null, false, "Run the actions at the same time", List.of(), null));
         }
+        Map<String, Manifest.ExtensionOption> options = Calls.lookup(declared);
         if (rest.contains("--")) return Values.FILES;
         String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
         if (prev != null && options.containsKey(prev) && options.get(prev).argument() != null)
             return kind(cwd, options.get(prev).argument());
         if (current.startsWith("-")) {
-            return Values.of(options.values().stream().map(o -> new Candidate(o.name(), o.description())).toList());
+            List<Candidate> out = new ArrayList<>();
+            for (Manifest.ExtensionOption o : declared) out.add(new Candidate(o.name(), o.description()));
+            if (!current.startsWith("--")) {
+                for (Manifest.ExtensionOption o : declared)
+                    if (o.shortName() != null) out.add(new Candidate(o.shortName(), o.description()));
+            }
+            return Values.of(out);
         }
         int n = 0;
         for (int k = 0; k < rest.size(); k++) {

@@ -141,7 +141,7 @@ class ProjectExtensionsTest {
                       "parallel": true,
                       "breaks": ["you/verify"],
                       "arguments": [{ "name": "path", "argument": "file", "repeatable": true }],
-                      "options": { "--module": { "argument": "module", "repeatable": true, "breaks": ["them/x"] }, "--fix": {} }
+                      "options": { "--module": { "argument": "module", "repeatable": true, "breaks": ["them/x"], "short": "-m" }, "--fix": {} }
                     },
                     "lint report": { "run": ["bin/lint-{os}-{arch}", "report"] }
                   },
@@ -160,8 +160,8 @@ class ProjectExtensionsTest {
         assertTrue(lint.parallel());
         assertEquals(List.of("you/verify"), lint.breaks());
         assertEquals(new Manifest.ExtensionArgument("path", "file", null, true, false), lint.arguments().get(0));
-        assertEquals(new Manifest.ExtensionOption("--module", "module", true, null, List.of("them/x")), lint.option("--module"));
-        assertEquals(new Manifest.ExtensionOption("--fix", null, false, null, List.of()), lint.option("--fix"));
+        assertEquals(new Manifest.ExtensionOption("--module", "module", true, null, List.of("them/x"), "-m"), lint.option("--module"));
+        assertEquals(new Manifest.ExtensionOption("--fix", null, false, null, List.of(), null), lint.option("--fix"));
         assertEquals(List.of("bin/lint-{os}-{arch}", "report"), d.command("lint report").run());
         assertEquals(List.of("test", "build:release"), List.copyOf(d.after().keySet()));
         assertEquals(List.of("java:lint.Resolve"), d.resolve());
@@ -189,6 +189,19 @@ class ProjectExtensionsTest {
         assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"--parallel\": {} } } } }").contains("is jpm's own"));
         assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"--x\": { \"value\": 1 } } } } }")
                 .contains("unknown field \"value\" in the option --x"));
+        String opts = cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { ";
+        assertTrue(error(dir, opts + "\"--message\": { \"short\": \"-mm\" } } } } }").contains("short must be - and one letter or digit"));
+        assertTrue(error(dir, opts + "\"--message\": { \"short\": \"m\" } } } } }").contains("short must be - and one letter or digit"));
+        assertTrue(error(dir, opts + "\"--message\": { \"short\": \"--m\" } } } } }").contains("short must be - and one letter or digit"));
+        assertTrue(error(dir, opts + "\"--message\": { \"short\": 1 } } } } }").contains("short must be - and one letter or digit"));
+        assertTrue(error(dir, opts + "\"--hint\": { \"short\": \"-h\" } } } } }").contains("cannot have the short form -h, which is jpm's help"));
+        assertTrue(error(dir, opts + "\"-x\": { \"short\": \"-y\" } } } } }").contains("only a --long option has a \"short\""));
+        assertTrue(error(dir, opts + "\"--message\": { \"short\": \"-m\" }, \"--module\": { \"short\": \"-m\" } } } } }")
+                .contains("the option --module has the short form -m, which --message has already"));
+        assertTrue(error(dir, opts + "\"-m\": {}, \"--module\": { \"short\": \"-m\" } } } } }")
+                .contains("the option --module has the short form -m, which -m has already"));
+        assertTrue(error(dir, opts + "\"--module\": { \"short\": \"-m\" }, \"-m\": {} } } } }")
+                .contains("the option -m is the short form of --module already"));
         assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"breaks\": [\"nobody\"] } } }").contains("breaks takes extension ids"));
         assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"arguments\": [{ \"name\": \"a\", \"repeatable\": true }, { \"name\": \"b\" }] } } }")
                 .contains("only the last argument can repeat"));

@@ -54,6 +54,7 @@ final class ExtensionList {
             for (Manifest.ExtensionOption o : c.options()) {
                 Map<String, Object> om = new LinkedHashMap<>();
                 om.put("name", o.name());
+                if (o.shortName() != null) om.put("short", o.shortName());
                 if (o.argument() != null) om.put("argument", o.argument());
                 om.put("repeatable", o.repeatable());
                 if (o.description() != null) om.put("description", o.description());

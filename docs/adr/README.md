@@ -30,5 +30,6 @@ API types.
 | [0022](0022-reproducible-builds.md) | Reproducible builds |
 | [0023](0023-extension-manifest.md) | Extensions declare what they run |
 | [0024](0024-native-extensions.md) | Extensions built natively on install |
+| [0025](0025-short-options.md) | Short options |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

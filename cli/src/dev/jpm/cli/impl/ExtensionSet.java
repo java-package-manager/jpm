@@ -138,6 +138,14 @@ final class ExtensionSet {
                                 + b.id() + "'s " + (theirs.argument() == null ? "does not" : "does"), true, b.id());
                         break;
                     }
+                    String word = o.shortName() != null ? o.shortName() : o.name().startsWith("--") ? null : o.name();
+                    Manifest.ExtensionOption other = word == null ? null : meaning(b.command(), word);
+                    if (other != null && !other.name().equals(o.name())) {
+                        String reason = word.equals(o.name()) ? "its option " + word + " is " + b.id() + "'s short form of " + other.name()
+                                : "its " + word + " means " + o.name() + " and " + b.id() + "'s means " + other.name();
+                        clash = new Excluded(a, reason, true, b.id());
+                        break;
+                    }
                 }
                 if (clash != null) break;
             }
@@ -145,6 +153,12 @@ final class ExtensionSet {
             else in.add(a);
         }
         return new Alias(name, in, out);
+    }
+
+    private static Manifest.ExtensionOption meaning(Manifest.ExtensionCommand c, String word) {
+        for (Manifest.ExtensionOption o : c.options())
+            if (o.name().equals(word) || word.equals(o.shortName())) return o;
+        return null;
     }
 
     private static boolean breaks(Manifest.ExtensionCommand c, String id) {

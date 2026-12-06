@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.3", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.3", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.4", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.4", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -58,7 +58,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
 | `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
 | `schema/manifest` | none | `{schema, version}` |
-| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3) |
+| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3; options' `short` since 1.4) |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
 | `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
@@ -244,8 +244,10 @@ working with an older jpm-api.
 | `checks` | [{`id`, `description?`}] | the checks it adds to `jpm check` |
 
 A Command is `name` (what follows `jpm`: `maven-publish`, `format check`), `description?`, `aliases` ([string]),
-`arguments` ([{`name`, `argument?`, `description?`, `repeatable`, `required`}]), `options` ([{`name`, `argument?`,
-`repeatable`, `description?`}]), `requires` ([string], such as `build --bundle`) and `parallel` (boolean).
+`arguments` ([{`name`, `argument?`, `description?`, `repeatable`, `required`}]), `options` ([{`name`, `short?`,
+`argument?`, `repeatable`, `description?`}]), `requires` ([string], such as `build --bundle`) and `parallel` (boolean).
+`short` (since 1.4, [ADR 0025](adr/0025-short-options.md)) is the option's short form, such as `-m`; jpm passes the
+extension the long form, so a client that does not know `short` misses only the shorter spelling.
 `argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions,
 in the order of its `"extensions"`, then the global ones in the order they were added, without a global one the
 project also declares (by id).
