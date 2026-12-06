@@ -58,16 +58,23 @@ final class ExtensionSet {
         for (InstalledExtension e : InstalledExtension.ofProject(p, g)) e.buildNative(natives);
     }
 
-    static void warnMissingSchemas(Project p, Graph g) {
+    static void warnAboutSettings(Project p, Graph g) {
         if (p.root.declaredExtensions.isEmpty()) return;
-        for (InstalledExtension e : InstalledExtension.ofProject(p, g)) warnMissingSchema(e);
+        for (InstalledExtension e : InstalledExtension.ofProject(p, g)) warnAboutSettings(e);
     }
 
-    static void warnMissingSchema(InstalledExtension e) {
+    static void warnAboutSettings(InstalledExtension e) {
+        Manifest.ExtensionSettings settings = e.descriptor().settings();
+        if (settings == null) return;
         String missing = e.missingSettingsSchema();
-        if (missing == null) return;
-        Log.warn(e.id() + " declares the schema " + missing + " for " + e.descriptor().settings().file()
-                + ", which is not a file of the extension; editors get no schema for it (report it to the extension's author)");
+        if (missing != null) {
+            Log.warn(e.id() + " declares the schema " + missing + " for " + settings.file()
+                    + ", which is not a file of the extension; editors get no schema for it (report it to the extension's author)");
+        }
+        if (e.descriptor().checks().isEmpty()) {
+            Log.warn(e.id() + " declares the settings file " + settings.file()
+                    + " but no check; jpm check cannot verify it (ADR 0026; report it to the extension's author)");
+        }
     }
 
     static ExtensionSet forCall(Path cwd, Project p) {

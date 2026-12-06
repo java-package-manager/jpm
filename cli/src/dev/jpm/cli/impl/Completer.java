@@ -115,11 +115,7 @@ public final class Completer {
             if (cmd instanceof ExtensionCommand) return extension(cwd, before.subList(i, before.size()), current);
             rest = before.subList(i + 1, before.size());
         }
-        if (rest.contains("--")) return Values.FILES;
-        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
-        if (prev != null && cmd.valueOptions().contains(prev)) return cmd.completeOption(prev);
-        if (current.startsWith("-")) return Values.words(cmd.flags().stream().filter(f -> f.startsWith("-")).toList());
-        return cmd.completeArgument(positional(cmd, rest), current);
+        return cmd.complete(rest, current);
     }
 
     static Values extension(Path cwd, List<String> words, String current) {
@@ -186,7 +182,7 @@ public final class Completer {
         };
     }
 
-    private static List<String> positional(Command cmd, List<String> rest) {
+    static List<String> positional(Command cmd, List<String> rest) {
         List<String> out = new ArrayList<>();
         for (int i = 0; i < rest.size(); i++) {
             String a = rest.get(i);
