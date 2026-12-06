@@ -32,5 +32,6 @@ API types.
 | [0024](0024-native-extensions.md) | Extensions built natively on install |
 | [0025](0025-short-options.md) | Short options |
 | [0026](0026-extension-settings.md) | Extensions declare their settings file and its schema |
+| [0027](0027-jdk-debug-symbols.md) | JDK debug symbols on request, beside the JDK |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

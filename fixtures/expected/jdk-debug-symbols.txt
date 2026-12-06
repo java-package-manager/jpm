@@ -1,0 +1,26 @@
+$ jpm java install temurin-21.0.99
+ Downloading temurin 21.0.99 (http://<server>/dl/OpenJDK21U-jdk_x64_linux_hotspot_21.0.99_1.zip)
+   Installed temurin-21.0.99 (<home>/jdks/temurin-21.0.99)
+
+$ jpm jvm install temurin-21.0.99 --debug-symbols
+   Installed temurin-21.0.99 is already in <home>/jdks/temurin-21.0.99
+ Downloading debug symbols of temurin-21.0.99 (http://<server>/dl/OpenJDK21U-debugimage_x64_linux_hotspot_21.0.99_1.zip)
+   Installed debug symbols of temurin-21.0.99 (2 files in <home>/jdks/temurin-21.0.99)
+
+$ jpm jvm install --debug-symbols temurin-21.0.99
+   Installed temurin-21.0.99 is already in <home>/jdks/temurin-21.0.99
+   Installed debug symbols of temurin-21.0.99 are already there
+
+$ jpm jvm install zulu-21.0.99 --debug-symbols
+ Downloading zulu 21.0.99 (http://<server>/dl/zulu21.99-ca-jdk21.0.99-linux_x64.zip)
+   Installed zulu-21.0.99 (<home>/jdks/zulu-21.0.99)
+zulu publishes no debug symbols for jpm to add; zulu-21.0.99 is installed without them
+
+--- files in ../home/jdks/temurin-21.0.99
+.jpm-jdk
+bin/java.debuginfo
+bin/javac
+bin/javac.exe
+lib/server/libjvm.debuginfo
+release
+
