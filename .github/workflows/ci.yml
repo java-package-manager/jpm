@@ -434,16 +434,26 @@ jobs:
         run: .cache/native/jpm test --frozen --tag live
 
   # A pull request that changes a module needs a changeset (`jpm changeset add`), so the release notes have it.
+  # jpm built from this commit runs it, as in the checks job: the released jpm may not read the extensions' manifests.
   changesets:
     name: changesets
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
+    env:
+      JPM_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - uses: java-package-manager/setup-jpm@v1
-      - run: jpm changeset status --check --since "origin/${{ github.base_ref }}"
+      - uses: graalvm/setup-graalvm@v1
+        with:
+          java-version: "21"
+          distribution: graalvm-community
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          cache: ""
+      - name: Bootstrap
+        run: ./bootstrap.sh
+      - run: bin/jpm changeset status --check --since "origin/${{ github.base_ref }}"
 
   java-versions:
     name: java versions
