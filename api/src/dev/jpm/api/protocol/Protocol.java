@@ -11,7 +11,7 @@ public final class Protocol {
     /**
      * The protocol version of this jpm and of this client jar.
      */
-    public static final String VERSION = "2.0";
+    public static final String VERSION = "1.3";
 
     /**
      * JSON-RPC error code: {@code initialize} with another major version.

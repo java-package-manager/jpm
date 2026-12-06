@@ -225,10 +225,11 @@ public final class Graph {
             if (stop.contains(id)) continue;
             List<Set<String>> prior = seen.computeIfAbsent(id, k -> new ArrayList<>());
             boolean covered = false;
-            for (Set<String> s : prior) if (ex.containsAll(s)) {
-                covered = true;
-                break;
-            }
+            for (Set<String> s : prior)
+                if (ex.containsAll(s)) {
+                    covered = true;
+                    break;
+                }
             if (covered) continue;
             prior.add(ex);
             order.add(id);

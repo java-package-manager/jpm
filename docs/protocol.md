@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "2.0", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "2.0", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.3", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.3", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -58,7 +58,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
 | `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
 | `schema/manifest` | none | `{schema, version}` |
-| `extensions/list` | `dir?` | `{extensions: [Extension]}` (2.0) |
+| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3) |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
 | `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
@@ -94,7 +94,7 @@ that want a file write it themselves; the protocol does not write `~/.jpm/schema
 
 What every extension declares in its manifest (Extension, section 5): the ones installed globally and, when `dir`
 is given, the ones the project declares, which come first and take the place of global ones with the same id. jpm
-reads each manifest at the locked commit; it never runs an extension to list it. Protocol 2.0 changed the records to
+reads each manifest at the locked commit; it never runs an extension to list it. Protocol 1.3 changed the records to
 the manifest of [ADR 0023](adr/0023-extension-manifest.md): an extension is named by its `id`, and its commands carry
 their aliases, arguments, requires and `parallel`.
 
@@ -228,7 +228,9 @@ name, the same for every define of a module).
 
 ### Extension
 
-Since protocol 2.0 (protocol 1 had `ExtensionDescriptor`, named after the command it added).
+Since protocol 1.3 (before, `ExtensionDescriptor`, named after the command it added). Only `extensions/list`
+changed shape, and only jpm-intellij calls it, so this stays within major 1: extensions that load projects keep
+working with an older jpm-api.
 
 | Field | Type | |
 |---|---|---|

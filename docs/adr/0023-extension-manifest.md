@@ -77,4 +77,6 @@ Minecraft plugin goes to Modrinth needed two commands, and every workflow had to
   needs, so the `"group"` no longer decides what jpm-changeset publishes.
 - jpm-publish is renamed maven-publish: the repository, its settings file (`maven-publish.jsonc`), its
   environment variables (`MAVEN_PUBLISH_*`) and its package.
-- The protocol's `extensions/list` describes the new manifest; it is a breaking change of the protocol.
+- The protocol's `extensions/list` describes the new manifest. Its records change shape, but only jpm-intellij calls
+  it and changes with it, so the protocol becomes 1.3 rather than 2.0: every extension built against an older
+  jpm-api keeps working, which lets jpm and its own extensions change without a release that neither can build.

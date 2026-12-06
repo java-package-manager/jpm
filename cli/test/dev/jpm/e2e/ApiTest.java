@@ -98,11 +98,11 @@ class ApiTest {
     void handshake(@TempDir Path tmp) throws Exception {
         start(workspace(tmp));
         assertEquals(Protocol.NOT_INITIALIZED, ((Number) error(call("project/load", Map.of("dir", "."))).get("code")).intValue());
-        Map<String, Object> mismatch = error(call("initialize", Map.of("protocolVersion", "1.2", "client", Map.of("name", "ide", "version", "9"))));
+        Map<String, Object> mismatch = error(call("initialize", Map.of("protocolVersion", "2.0", "client", Map.of("name", "ide", "version", "9"))));
         assertEquals(Protocol.PROTOCOL_MISMATCH, ((Number) mismatch.get("code")).intValue());
-        assertTrue(mismatch.get("message").toString().contains("speaks protocol " + Protocol.VERSION + ", ide 9 speaks protocol 1.2"),
+        assertTrue(mismatch.get("message").toString().contains("speaks protocol " + Protocol.VERSION + ", ide 9 speaks protocol 2.0"),
                 mismatch.toString());
-        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "2.7", "client", Map.of("name", "newer", "version", "1"))));
+        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.7", "client", Map.of("name", "newer", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("project/load"));
         assertEquals(-32601, ((Number) error(call("no/such", Map.of())).get("code")).intValue());
