@@ -55,6 +55,14 @@ class ShellSetupTest {
     }
 
     @Test
+    void fishLoadsTheCompletionsOfJvmFromAFileOfItsOwn() {
+        String fish = ShellSetup.completionFiles().get("jvm.fish");
+        assertEquals(ShellSetup.completionFiles().get("jpm.fish"), fish);
+        assertTrue(fish.contains("complete -c jvm -e\n"), "loading both files registers jvm once");
+        assertTrue(fish.contains("complete -c jvm -f -a '(__jpm_complete)'"), fish);
+    }
+
+    @Test
     void zshLoaderAddsTheFolderToFpathOnce() {
         String loader = ShellSetup.zshLoader();
         assertTrue(loader.contains("fpath[(Ie)$__jpm_completions]"), loader);
@@ -66,7 +74,7 @@ class ShellSetupTest {
     void completionsAreWrittenOnceAndKeptCurrent() {
         Path dir = ShellSetup.completionsDir();
         assertTrue(ShellSetup.installCompletions());
-        for (String name : List.of("jpm.bash", "_jpm", "jpm.zsh", "jpm.fish"))
+        for (String name : List.of("jpm.bash", "_jpm", "jpm.zsh", "jpm.fish", "jvm.fish"))
             assertTrue(Files.isRegularFile(dir.resolve(name)), name);
         assertFalse(ShellSetup.installCompletions(), "unchanged");
         Fs.write(dir.resolve("jpm.bash"), "old\n");

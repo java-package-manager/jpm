@@ -82,4 +82,5 @@ Global options, for every command: `-v`/`--verbose` (`-vv` for more), `-q`/`--qu
 and `--offline`; see [Environment variables](environment.md).
 
 Shell completions: the installer sets them up for bash, zsh and fish (`jvm setup` does it, and `jpm upgrade`
-keeps them current); `jpm completions bash|zsh|fish|powershell` prints them for anything else.
+keeps them current); `jpm completions bash|zsh|fish|powershell` prints them for anything else. They complete
+`jvm` too; fish loads them per command, so save the fish script as both `jpm.fish` and `jvm.fish`.

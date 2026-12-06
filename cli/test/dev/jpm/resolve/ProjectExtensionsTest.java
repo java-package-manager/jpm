@@ -181,6 +181,7 @@ class ProjectExtensionsTest {
         Manifest.ExtensionSettings s = Manifest.load(dir.resolve("e")).extension.settings();
         assertEquals(new Manifest.ExtensionSettings("lint.jsonc", "schema/lint.schema.json"), s, "the path is normalized");
         assertFalse(s.schemaIsUrl());
+        assertEquals(List.of(), Manifest.load(dir.resolve("e")).extension.checks(), "settings without a check are a warning on install, not a manifest error");
         Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                 + " \"settings\": { \"file\": \".lint.jsonc\", \"schema\": \"https://example.com/lint.schema.json\" } } }");
         s = Manifest.load(dir.resolve("e")).extension.settings();

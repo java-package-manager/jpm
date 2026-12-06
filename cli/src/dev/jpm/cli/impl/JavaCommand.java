@@ -104,10 +104,51 @@ public final class JavaCommand extends Command {
             case "install", "i", "add" -> Completer.installable(current);
             case "remove", "rm", "uninstall" -> Completer.jdks(true);
             case "use", "home", "env" -> first ? Completer.jdks(false) : Completer.Values.NONE;
-            case "exec", "run" -> first ? Completer.jdks(false).withFiles() : Completer.Values.FILES;
             case "current", "which" -> first ? Completer.Values.words(Shims.TOOLS) : Completer.Values.NONE;
             default -> Completer.Values.NONE;
         };
+    }
+
+    @Override
+    Completer.Values complete(List<String> rest, String current) {
+        int at = 0;
+        while (at < rest.size() && rest.get(at).startsWith("-")) at++;
+        String sub = at < rest.size() ? rest.get(at) : null;
+        if (sub != null && List.of("exec", "run").contains(sub))
+            return completeExec(rest.subList(at + 1, rest.size()), current);
+        if (sub != null && current.startsWith("-")) {
+            return Completer.Values.words(switch (sub) {
+                case "list", "ls" -> List.of("--available");
+                case "use" -> asJvm ? List.of("--project", "--unset") : List.of("--unset");
+                case "setup" -> List.of("--remove", "--no-shims");
+                default -> List.<String>of();
+            });
+        }
+        return super.complete(rest, current);
+    }
+
+    private static Completer.Values completeExec(List<String> after, String current) {
+        if (after.isEmpty()) {
+            if (current.startsWith("-")) return Completer.Values.NONE;
+            List<Completer.Candidate> out = new ArrayList<>(Completer.jdks(false).candidates());
+            for (String t : Shims.TOOLS) out.add(new Completer.Candidate(t));
+            return new Completer.Values(out, true);
+        }
+        String spec = after.get(0);
+        int command = after.size() > 1 && after.get(1).equals("--") ? 2 : 1;
+        if (!looksLikeSpec(spec) || after.size() > command || current.startsWith("-")) return Completer.Values.FILES;
+        Jdk j = Completer.quietly(() -> Toolchain.find(JavaSpec.parse(spec)), null);
+        return Completer.Values.words(j != null ? executables(j) : Shims.TOOLS).withFiles();
+    }
+
+    static List<String> executables(Jdk j) {
+        try (var files = Files.list(j.home().resolve("bin"))) {
+            return files.filter(f -> Files.isRegularFile(f) && Files.isExecutable(f))
+                    .map(f -> f.getFileName().toString().replaceFirst("(?i)\\.(exe|cmd|bat)$", ""))
+                    .sorted().distinct().toList();
+        } catch (java.io.IOException | RuntimeException e) {
+            return Shims.TOOLS;
+        }
     }
 
     @Override
