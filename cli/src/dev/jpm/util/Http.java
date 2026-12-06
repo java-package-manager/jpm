@@ -100,6 +100,24 @@ public final class Http {
     }
 
     /**
+     * True when a HEAD request for the URL, following redirects, answers 200.
+     */
+    public static boolean exists(String url) {
+        if (Fs.offline()) throw new JpmException("Offline: cannot reach " + url);
+        Log.debug("HEAD " + url);
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "jpm")
+                .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
+        try {
+            return client().send(req, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
+        } catch (IOException e) {
+            throw new JpmException("Could not reach " + url + ": " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        }
+    }
+
+    /**
      * Downloads to {@code target} (atomically), printing progress for large files, and returns the
      * SHA-256 of what was downloaded.
      */

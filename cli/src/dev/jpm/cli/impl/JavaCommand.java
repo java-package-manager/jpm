@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.json.JsoncEdit;
+import dev.jpm.toolchain.DebugSymbols;
 import dev.jpm.toolchain.Foojay;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
@@ -49,8 +50,9 @@ public final class JavaCommand extends Command {
         return List.of(
                 new Usage(Group.TOOLCHAIN, "java list [--available]", "List installed JDKs, or what can be installed",
                         "Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`)"),
-                new Usage(Group.TOOLCHAIN, "java install <java>", "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
-                        "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...)"),
+                new Usage(Group.TOOLCHAIN, "java install <java> [--debug-symbols]", "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
+                        "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols`"
+                                + " adds the vendor's native debug symbols for debuggers and profilers"),
                 new Usage(Group.TOOLCHAIN, "java remove <java>", "Remove a JDK jpm installed"),
                 new Usage(Group.TOOLCHAIN, "java use <java>", "Set \"java\" in the manifest (and install it)",
                         "Set `\"java\"` in the manifest, installing it if needed"));
@@ -58,7 +60,7 @@ public final class JavaCommand extends Command {
 
     @Override
     List<String> flags() {
-        return List.of("list", "install", "remove", "use", "current", "exec", "setup", "--available", "--project", "--unset", "--remove", "--no-shims");
+        return List.of("list", "install", "remove", "use", "current", "exec", "setup", "--available", "--debug-symbols", "--project", "--unset", "--remove", "--no-shims");
     }
 
     public static final String JVM_HELP = """
@@ -69,6 +71,8 @@ public final class JavaCommand extends Command {
               use --project <java>            Set "java" in this project's project.jsonc instead
               current                         Show which JDK `java` runs here, and why
               install <java...>               Install JDKs into ~/.jpm/jdks
+              install --debug-symbols <java>  Also add the JDK's native debug symbols (gdb, perf, async-profiler);
+                                              on an installed JDK, adds just them
               remove <java...>                Remove JDKs that jpm installed (by name, folder or path)
               list [--available [vendor]]     List installed JDKs, or what can be installed
               exec [java] <command...>        Run one command with a JDK (java is implied for -jar, .jar, -version)
@@ -187,7 +191,8 @@ public final class JavaCommand extends Command {
     }
 
     private static String tags(Jdk j, Jdk defJdk) {
-        return String.join(" ", (j.graal() ? "native-image" : ""), j.equals(defJdk) ? "(default)" : "").strip();
+        return String.join(" ", java.util.stream.Stream.of(j.graal() ? "native-image" : "", j.debugSymbols() ? "debug-symbols" : "",
+                j.equals(defJdk) ? "(default)" : "").filter(t -> !t.isEmpty()).toList());
     }
 
     private static String pad(String s, int width) {
@@ -195,6 +200,7 @@ public final class JavaCommand extends Command {
     }
 
     private int install(List<String> args) {
+        boolean debugSymbols = args.remove("--debug-symbols");
         if (args.isEmpty())
             throw new JpmException("Usage: " + self + " install <java>, e.g. 21, temurin-17 or graalvm-21");
         for (String a : args) {
@@ -202,11 +208,14 @@ public final class JavaCommand extends Command {
             if (spec.version() == null)
                 throw new JpmException("Say which version to install, e.g. " + spec.installDistribution() + "-21");
             Jdk have = Toolchain.find(spec);
+            Jdk j;
             if (have != null && !spec.exact()) {
                 Log.step("Installed", spec + " is already available: " + have.id() + " (" + have.home() + ")");
-                continue;
+                j = have;
+            } else {
+                j = Toolchain.install(spec);
             }
-            Toolchain.install(spec);
+            if (debugSymbols) DebugSymbols.add(j);
         }
         return 0;
     }

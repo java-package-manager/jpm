@@ -1,6 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.toolchain.Jdk;
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 
@@ -36,6 +37,22 @@ class JavaCommandTest {
                 "└──   openjdk-25.0.5    (default)     java-25-openjdk",
                 "~" + java.io.File.separator + ".jdks (IntelliJ)",
                 "└──   microsoft-25.0.3                ms-25.0.3"), rows);
+    }
+
+    @Test
+    void marksJdksWithDebugSymbols() {
+        Path home = Jdk.managedRoot().resolve("temurin-21.0.5");
+        String javac = System.getProperty("os.name").toLowerCase().contains("win") ? "javac.exe" : "javac";
+        Fs.write(home.resolve("bin").resolve(javac), "");
+        Fs.write(home.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.5\"\n");
+        Fs.write(home.resolve(Jdk.METADATA), "temurin\n21.0.5\nhttps://x/jdk.tar.gz\n");
+        Jdk plain = Jdk.probe(home);
+        assertEquals("└──   temurin-21.0.5  temurin-21.0.5", JavaCommand.listRows(List.of(plain), null, null).get(1)
+                .replaceAll("\u001b\\[[0-9;]*m", ""));
+        Fs.write(home.resolve(Jdk.METADATA), "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n");
+        Jdk withSymbols = Jdk.probe(home);
+        assertEquals("└──   temurin-21.0.5  debug-symbols (default)  temurin-21.0.5",
+                JavaCommand.listRows(List.of(withSymbols), null, withSymbols).get(1).replaceAll("\u001b\\[[0-9;]*m", ""));
     }
 
     @Test

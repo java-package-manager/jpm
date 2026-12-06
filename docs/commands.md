@@ -49,7 +49,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm build --native` | Also build a native executable of `main` with GraalVM into `dist/` |
 | `jpm start --trace` | Run under the native-image tracing agent, recording configuration for native builds |
 | `jpm java list [--available]` | Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`) |
-| `jpm java install <java>` | Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...) |
+| `jpm java install <java> [--debug-symbols]` | Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols` adds the vendor's native debug symbols for debuggers and profilers |
 | `jpm java remove <java>` | Remove a JDK jpm installed |
 | `jpm java use <java>` | Set `"java"` in the manifest, installing it if needed |
 | `jvm use <java>` | Choose the JDK that `java` runs outside projects (shims in ~/.jpm/bin) |

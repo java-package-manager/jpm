@@ -236,9 +236,17 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
     }
 
     /**
+     * True when jpm added the JDK's debug symbols ({@code jvm install --debug-symbols}).
+     */
+    public boolean debugSymbols() {
+        Path meta = managed ? metadataFile(home) : null;
+        return meta != null && Fs.read(meta).lines().anyMatch(l -> l.startsWith(DebugSymbols.MARKER));
+    }
+
+    /**
      * The metadata file for a jpm-installed JDK.
      */
-    private static Path metadataFile(Path home) {
+    static Path metadataFile(Path home) {
         Path p = home;
         for (int i = 0; i < 4 && p != null; i++, p = p.getParent()) {
             Path m = p.resolve(METADATA);

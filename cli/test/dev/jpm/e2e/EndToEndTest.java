@@ -966,6 +966,72 @@ class EndToEndTest {
     }
 
     @Test
+    void jdkDebugSymbols(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Map<String, byte[]> files = new java.util.HashMap<>();
+        files.put("/dl/OpenJDK21U-jdk_x64_linux_hotspot_21.0.99_1.zip", zip(Map.of(
+                "jdk-21.0.99+1/bin/javac", "", "jdk-21.0.99+1/bin/javac.exe", "",
+                "jdk-21.0.99+1/release", "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.99\"\n")));
+        files.put("/dl/OpenJDK21U-debugimage_x64_linux_hotspot_21.0.99_1.zip", zip(Map.of(
+                "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/lib/server/libjvm.debuginfo", "symbols",
+                "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/bin/java.debuginfo", "symbols")));
+        files.put("/dl/zulu21.99-ca-jdk21.0.99-linux_x64.zip", zip(Map.of(
+                "zulu21/bin/javac", "", "zulu21/bin/javac.exe", "",
+                "zulu21/release", "IMPLEMENTOR=\"Azul Systems, Inc.\"\nJAVA_VERSION=\"21.0.99\"\n")));
+        for (String f : List.copyOf(files.keySet())) {
+            files.put(f + ".sha256.txt", (java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
+                    .digest(files.get(f))) + "  " + f.substring(4) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        }
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        String base = "http://127.0.0.1:" + server.getAddress().getPort();
+        server.createContext("/", ex -> {
+            String path = ex.getRequestURI().getPath();
+            String query = String.valueOf(ex.getRequestURI().getQuery());
+            byte[] body = files.get(path);
+            if (path.equals("/packages")) {
+                String dist = query.contains("distribution=zulu") ? "zulu" : "temurin";
+                String file = dist.equals("zulu") ? "zulu21.99-ca-jdk21.0.99-linux_x64.zip" : "OpenJDK21U-jdk_x64_linux_hotspot_21.0.99_1.zip";
+                body = ("{\"result\": [{\"id\": \"" + dist + "\", \"distribution\": \"" + dist + "\", \"java_version\": \"21.0.99\","
+                        + " \"jdk_version\": 21, \"filename\": \"" + file + "\", \"archive_type\": \"zip\", \"lib_c_type\": \"glibc\","
+                        + " \"links\": {\"pkg_info_uri\": \"" + base + "/ids/" + file + "\"}}]}").getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            } else if (path.startsWith("/ids/")) {
+                String file = path.substring(5);
+                body = ("{\"result\": [{\"direct_download_uri\": \"" + base + "/dl/" + file + "\", \"checksum\": \"\","
+                        + " \"checksum_type\": \"sha256\", \"checksum_uri\": \"" + base + "/dl/" + file + ".sha256.txt\"}]}")
+                        .getBytes(java.nio.charset.StandardCharsets.UTF_8);
+            }
+            boolean head = ex.getRequestMethod().equals("HEAD");
+            ex.sendResponseHeaders(body == null ? 404 : 200, body == null || head ? -1 : body.length);
+            if (body != null && !head) ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+        try {
+            s.env("JPM_FOOJAY_URL", base);
+            s.jpm("java", "install", "temurin-21.0.99");
+            s.jpm("jvm", "install", "temurin-21.0.99", "--debug-symbols");
+            s.jpm("jvm", "install", "--debug-symbols", "temurin-21.0.99");
+            s.jpm("jvm", "install", "zulu-21.0.99", "--debug-symbols");
+        } finally {
+            server.stop(0);
+        }
+        s.tree("../home/jdks/temurin-21.0.99");
+        s.verify("jdk-debug-symbols");
+    }
+
+    private static byte[] zip(Map<String, String> entries) throws java.io.IOException {
+        java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
+        try (java.util.zip.ZipOutputStream z = new java.util.zip.ZipOutputStream(out)) {
+            for (Map.Entry<String, String> e : new java.util.TreeMap<>(entries).entrySet()) {
+                z.putNextEntry(new java.util.zip.ZipEntry(e.getKey()));
+                z.write(e.getValue().getBytes(java.nio.charset.StandardCharsets.UTF_8));
+                z.closeEntry();
+            }
+        }
+        return out.toByteArray();
+    }
+
+    @Test
     void pomProfiles(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
