@@ -20,9 +20,11 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -172,29 +174,66 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     }
 
     /**
-     * The command line that runs {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by
-     * {@code args}: {@code java:<class>} runs the class's native binary when the extension declares {@code "native"}
-     * and one was built when it was installed (ADR 0024), otherwise the class with a JDK and the extension's classpath;
-     * a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows),
-     * anything else a program on PATH.
+     * The environment variable with the runtime classpath of an extension a {@code java:<class>} run starts, entries
+     * joined with the platform's path separator: the one it runs with on the JVM, set for a native run too, so that a
+     * native binary can start a class of its extension on a JVM (ADR 0024).
      */
-    public List<String> command(List<String> run, List<String> args) {
-        return command(run, args, NativeExtensions.standard(), this::classpath);
+    public static final String CLASSPATH_VARIABLE = "JPM_EXTENSION_CLASSPATH";
+
+    /**
+     * The environment variable with the {@code java} executable jpm starts a {@code java:<class>} run with on the JVM,
+     * set for a native run too.
+     */
+    public static final String JAVA_VARIABLE = "JPM_EXTENSION_JAVA";
+
+    /**
+     * How a {@code "run"} of the extension is started.
+     *
+     * @param command the command line
+     * @param env     the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE} and
+     *                {@link #JAVA_VARIABLE} for a {@code java:<class>} run, nothing for a program
+     */
+    public record Launch(List<String> command, Map<String, String> env) {
     }
 
-    List<String> command(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath) {
+    /**
+     * How to start {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by {@code args}:
+     * {@code java:<class>} runs the class's native binary when the extension declares {@code "native"} and one was
+     * built when it was installed (ADR 0024), otherwise the class with a JDK and the extension's classpath, and either
+     * way with {@link #CLASSPATH_VARIABLE} and {@link #JAVA_VARIABLE} set (a native run whose classpath cannot be had
+     * runs without them); a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and
+     * {@code .exe} on Windows), anything else a program on PATH.
+     */
+    public Launch launch(List<String> run, List<String> args) {
+        return launch(run, args, NativeExtensions.standard(), this::classpath, () -> Toolchain.require(JavaSpec.any()).java());
+    }
+
+    Launch launch(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath,
+                  Supplier<String> java) {
         List<String> out = new ArrayList<>();
+        Map<String, String> env = new LinkedHashMap<>();
         String first = run.get(0);
         if (first.startsWith("java:")) {
             String main = first.substring(5);
-            Optional<Path> binary = descriptor.nativeImage() ? natives.find(id(), nativeVersion(), main) : Optional.empty();
+            Optional<Path> binary = descriptor.nativeImage() ? natives.find(id(), nativeVersion(), main, nativeArgs()) : Optional.empty();
             if (binary.isPresent()) {
                 Log.debug("running " + main + " of " + id() + " natively: " + binary.get());
+                try {
+                    env.put(CLASSPATH_VARIABLE, Compiler.join(classpath.get()));
+                    env.put(JAVA_VARIABLE, java.get());
+                } catch (JpmException e) {
+                    env.clear();
+                    Log.debug("running " + main + " of " + id() + " without " + CLASSPATH_VARIABLE + ": " + e.getMessage());
+                }
                 out.add(binary.get().toString());
             } else {
-                out.add(Toolchain.require(JavaSpec.any()).java());
+                String cp = Compiler.join(classpath.get());
+                String javaExe = java.get();
+                env.put(CLASSPATH_VARIABLE, cp);
+                env.put(JAVA_VARIABLE, javaExe);
+                out.add(javaExe);
                 out.add("-cp");
-                out.add(Compiler.join(classpath.get()));
+                out.add(cp);
                 out.add(main);
             }
         } else {
@@ -202,7 +241,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         }
         out.addAll(run.subList(1, run.size()));
         out.addAll(args);
-        return out;
+        return new Launch(out, env);
     }
 
     /**
@@ -219,6 +258,14 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
      */
     public String nativeVersion() {
         return pkg.commit;
+    }
+
+    /**
+     * The {@code "nativeArgs"} of its own manifest, which native-image gets when it is built natively, as for
+     * {@code jpm build --native}.
+     */
+    public List<String> nativeArgs() {
+        return module.manifest().nativeArgs;
     }
 
     /**
@@ -243,7 +290,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
             return;
         }
         JavaSpec java = JavaSpec.parse(module.manifest().java);
-        for (String main : mains) natives.build(id(), nativeVersion(), cp, main, java);
+        for (String main : mains) natives.build(id(), nativeVersion(), cp, main, java, nativeArgs());
     }
 
     private Path program(String first) {

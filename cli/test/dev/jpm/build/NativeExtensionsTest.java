@@ -49,8 +49,8 @@ class NativeExtensionsTest {
         }
 
         @Override
-        public int run(Jdk graalvm, List<Path> classpath, String mainClass, Path out) {
-            built.add(mainClass + " " + graalvm.version() + " " + classpath);
+        public int run(Jdk graalvm, List<String> options, List<Path> classpath, String mainClass, Path out) {
+            built.add(mainClass + " " + graalvm.version() + " " + classpath + (options.isEmpty() ? "" : " " + options));
             seen.add(out);
             if (exit != 0) return exit;
             Fs.write(Jdk.windowsExe(out), "binary of " + mainClass + " with " + graalvm.version());
@@ -67,8 +67,13 @@ class NativeExtensionsTest {
     }
 
     private static Optional<Path> build(NativeExtensions n, String extension, String version, List<Path> cp, String main) {
+        return build(n, extension, version, cp, main, List.of());
+    }
+
+    private static Optional<Path> build(NativeExtensions n, String extension, String version, List<Path> cp, String main,
+                                        List<String> options) {
         AtomicReference<Optional<Path>> out = new AtomicReference<>();
-        Logs.quietly(() -> out.set(n.build(extension, version, cp, main, JAVA)));
+        Logs.quietly(() -> out.set(n.build(extension, version, cp, main, JAVA, options)));
         return out.get();
     }
 
@@ -81,7 +86,7 @@ class NativeExtensionsTest {
         assertEquals("binary of " + MAIN + " with 21.0.5", Files.readString(binary));
         assertEquals(binary, build(n, "1.0.0", MAIN).orElseThrow());
         assertEquals(List.of(MAIN + " 21.0.5 [format.jar]"), image.built);
-        assertEquals(Optional.of(binary), n.find("someone/format", "1.0.0", MAIN));
+        assertEquals(Optional.of(binary), n.find("someone/format", "1.0.0", MAIN, List.of()));
     }
 
     @Test
@@ -96,7 +101,26 @@ class NativeExtensionsTest {
         assertEquals(4, image.built.size());
         assertEquals(4, Stream.of(first, otherVersion, otherMain, otherGraalvm).distinct().count());
         assertTrue(Files.exists(first));
-        assertEquals(Optional.empty(), n.find("someone/format", "2.0.0", MAIN));
+        assertEquals(Optional.empty(), n.find("someone/format", "2.0.0", MAIN, List.of()));
+    }
+
+    @Test
+    void nativeArgsArePassedAndKeyTheBinary(@TempDir Path root) {
+        FakeImage image = new FakeImage();
+        NativeExtensions n = NativeExtensions.of(root, true, image);
+        List<Path> cp = List.of(Path.of("format.jar"));
+        List<String> args = List.of("--add-modules=jdk.compiler", "-H:+AllowJRTFileSystem");
+        Path plain = build(n, "someone/format", "1.0.0", cp, MAIN).orElseThrow();
+        Path withArgs = build(n, "someone/format", "1.0.0", cp, MAIN, args).orElseThrow();
+        Path otherArgs = build(n, "someone/format", "1.0.0", cp, MAIN, List.of("--add-modules=jdk.compiler")).orElseThrow();
+        assertEquals(List.of(MAIN + " 21.0.5 [format.jar]", MAIN + " 21.0.5 [format.jar] " + args,
+                MAIN + " 21.0.5 [format.jar] [--add-modules=jdk.compiler]"), image.built, "native-image gets them, and other ones build again");
+        assertEquals(3, Stream.of(plain, withArgs, otherArgs).distinct().count());
+        assertEquals(withArgs, build(n, "someone/format", "1.0.0", cp, MAIN, args).orElseThrow());
+        assertEquals(3, image.built.size(), "the same ones reuse the binary");
+        assertEquals(Optional.of(withArgs), n.find("someone/format", "1.0.0", MAIN, args));
+        assertEquals(Optional.of(plain), n.find("someone/format", "1.0.0", MAIN, List.of()));
+        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN, List.of("-O1")), "a binary built with other ones is not run");
     }
 
     @Test
@@ -118,13 +142,13 @@ class NativeExtensionsTest {
         image.exit = 1;
         NativeExtensions n = NativeExtensions.of(root, true, image);
         List<Optional<Path>> out = new ArrayList<>();
-        String first = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA)));
-        String second = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA)));
+        String first = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
+        String second = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
         assertEquals(List.of(Optional.empty(), Optional.empty()), out);
         assertTrue(first.contains("someone/format") && first.contains("native-image exited with 1") && first.contains("JVM"), first);
         assertFalse(second.contains("Could not build"), second);
         assertEquals(1, image.built.size());
-        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN));
+        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN, List.of()));
         image.exit = 0;
         assertTrue(build(n, "1.0.1", MAIN).isPresent());
     }
@@ -137,7 +161,7 @@ class NativeExtensionsTest {
         AtomicInteger warnings = new AtomicInteger();
         for (String main : List.of(MAIN, MAIN, "dev.example.format.Check")) {
             String log = Logs.capture(() -> assertEquals(Optional.empty(),
-                    n.build("someone/format", "1.0.0", List.of(), main, JAVA)));
+                    n.build("someone/format", "1.0.0", List.of(), main, JAVA, List.of())));
             if (log.contains("Could not build")) {
                 warnings.incrementAndGet();
                 assertTrue(log.contains("someone/format") && log.contains("offline"), log);
@@ -155,11 +179,11 @@ class NativeExtensionsTest {
         FakeImage image = new FakeImage();
         NativeExtensions n = NativeExtensions.of(root, false, image);
         String log = Logs.capture(() -> assertEquals(Optional.empty(),
-                n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA)));
+                n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
         assertEquals("", log);
         assertTrue(image.installs.isEmpty());
         build(NativeExtensions.of(root, true, image), "1.0.0", MAIN).orElseThrow();
-        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN));
+        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN, List.of()));
         assertFalse(NativeExtensions.enabled("0"));
         assertTrue(NativeExtensions.enabled(null));
         assertTrue(NativeExtensions.enabled("1"));

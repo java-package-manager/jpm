@@ -126,7 +126,7 @@ final class GlobalExtensions {
         if (!e.descriptor().resolve().isEmpty()) runs.add(e.descriptor().resolve());
         for (List<String> r : runs) {
             if (r.get(0).startsWith("java:")) {
-                e.command(r, List.of());
+                e.launch(r, List.of());
                 return;
             }
         }

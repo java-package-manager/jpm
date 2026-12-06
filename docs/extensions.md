@@ -134,6 +134,11 @@ way jpm does with jpm's logger, `dev.jpm.api.log.Log` in `dev.jpm:jpm-api`: it r
 errors red, warnings orange and debug messages yellow, and in GitHub Actions turns errors and warnings into
 annotations (`Log.error(message, file, line)`).
 
+A `java:<class>` run, natively or on the JVM, also gets `JPM_EXTENSION_CLASSPATH`, the extension's runtime classpath
+(its jar and its dependencies, joined with the platform's path separator, `:` or `;`), exactly the one jpm starts the
+class with on the JVM, and `JPM_EXTENSION_JAVA`, the `java` of the JDK jpm starts it with. A script or a binary of
+the extension gets neither.
+
 IDEs get the manifests through the protocol (`extensions/list`, see [protocol.md](protocol.md#extension)), so they
 show an extension's commands without running it. To write one, start from
 [jpm-extension-template](https://github.com/java-package-manager/jpm-extension-template).
@@ -145,7 +150,9 @@ An extension written in Java starts a JVM on every call, which is most of the ti
 class its `java:<class>` runs name (its commands, its checks, its `after` and its `resolve`) when the extension is
 installed or updated: `jpm install`, `jpm add` and `jpm update` for a project's extensions, `jpm add -g` and
 `jpm update -g` for global ones. It uses native-image from a GraalVM of the extension's own `"java"`, installed when
-missing as for [`jpm build --native`](building.md#native-builds), and the extension's runtime classpath. A
+missing as for [`jpm build --native`](building.md#native-builds), the extension's runtime classpath, and the
+`"nativeArgs"` of the extension's own manifest, which native-image gets as for `jpm build --native` (such as
+`--add-modules=jdk.compiler`; it runs in a temporary folder, so they name no relative paths). A
 `java:<class>` run then starts that binary with the same arguments, environment and folder instead of the JVM;
 nothing else changes. jpm never builds on a call: a call runs a binary that is there, or the JVM.
 
@@ -158,10 +165,16 @@ Building takes a minute or more and several GB of memory per class. A build that
 GraalVM, leaves the extension on the JVM with one warning, which is not repeated for the same version, GraalVM and
 platform; a command never fails because its extension could not be built natively. The binaries are a cache, not
 part of `project.lock` (native-image is not reproducible): they are kept in `~/.jpm/native` by extension id, commit,
-GraalVM, operating system and architecture, and built again when one of those changes. `jpm cache clean native`
-deletes them. `JPM_NATIVE_EXTENSIONS=0` turns native builds off, for machines where building costs more than it
-saves, such as CI without a cache: nothing is built, no GraalVM is installed for them, and every call runs the JVM
-([ADR 0024](adr/0024-native-extensions.md)).
+GraalVM, operating system, architecture and `"nativeArgs"`, and built again when one of those changes.
+`jpm cache clean native` deletes them. `JPM_NATIVE_EXTENSIONS=0` turns native builds off, for machines where building
+costs more than it saves, such as CI without a cache: nothing is built, no GraalVM is installed for them, and every
+call runs the JVM ([ADR 0024](adr/0024-native-extensions.md)).
+
+Some work may still need a JVM, such as loading classes at run time. A native binary has no jar next to it, so jpm
+tells it how it would have run on the JVM: `JPM_EXTENSION_CLASSPATH` and `JPM_EXTENSION_JAVA` (see
+[Running](#running)) are set for a native run too, and `"$JPM_EXTENSION_JAVA" -cp "$JPM_EXTENSION_CLASSPATH"
+<class> ...` starts the extension's class, or another class of it, on a JVM. When the classpath cannot be had on a
+native run (its jar can no longer be built, say), the binary runs without the two variables rather than not at all.
 
 ## Known extensions
 

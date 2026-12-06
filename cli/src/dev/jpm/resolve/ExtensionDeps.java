@@ -83,9 +83,11 @@ public final class ExtensionDeps {
         if (provider.descriptor().resolve().isEmpty()) {
             throw new JpmException(key + ": the extension " + provider.id() + " provides no dependencies (its manifest has no \"resolve\")");
         }
-        List<String> cmd = provider.command(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
+        InstalledExtension.Launch launch = provider.launch(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
+        List<String> cmd = launch.command();
         Log.debug("extension dependency: " + String.join(" ", cmd));
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.INHERIT);
+        pb.environment().putAll(launch.env());
         pb.environment().put("JPM_EXE", dev.jpm.util.Self.exe());
         pb.environment().put("JPM_VERSION_OF_JPM", dev.jpm.BuildConfig.VERSION);
         pb.environment().putAll(Log.childEnv());

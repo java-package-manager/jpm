@@ -395,7 +395,9 @@ class EndToEndTest {
         Session s = new Session(tmp);
         Path ext = tmp.resolve("git/me/jpm-hello");
         String main = "package hello; public class Main { public static void main(String[] a) {"
-                + " System.out.println(\"hello %s from VERSION, manifest: \" + String.valueOf(System.getenv(\"JPM_CONFIG\")).contains(\"\\\"app\\\"\")); } }";
+                + " System.out.println(\"hello %s from VERSION, manifest: \" + String.valueOf(System.getenv(\"JPM_CONFIG\")).contains(\"\\\"app\\\"\")"
+                + " + \", own classpath and java: \" + (String.valueOf(System.getenv(\"JPM_EXTENSION_CLASSPATH\")).contains(\"jpm-hello\")"
+                + " && new java.io.File(String.valueOf(System.getenv(\"JPM_EXTENSION_JAVA\"))).canExecute())); } }";
         Fs.write(ext.resolve("src/hello/Main.java"), main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.0.0"));
         Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
         git(ext, "init", "-q", "-b", "main");
