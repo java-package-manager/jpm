@@ -155,7 +155,7 @@ class ClientTest {
         extension(lint, "jpm-lint", "2.0.0", "{ \"id\": \"me/lint\", \"description\": \"Lints the sources\", \"commands\": {"
                 + " \"lint\": { \"description\": \"Lint\", \"run\": [\"java:x.Main\"], \"requires\": [\"build\"], \"aliases\": [\"verify\"],"
                 + " \"arguments\": [{ \"name\": \"path\", \"argument\": \"file\", \"repeatable\": true }],"
-                + " \"options\": { \"--fix\": { \"description\": \"Fix it\" }, \"--module\": { \"argument\": \"module\", \"repeatable\": true } } },"
+                + " \"options\": { \"--fix\": { \"description\": \"Fix it\" }, \"--module\": { \"argument\": \"module\", \"repeatable\": true, \"short\": \"-m\" } } },"
                 + " \"lint report\": { \"run\": [\"java:x.Main\", \"report\"], \"parallel\": true } },"
                 + " \"after\": { \"test\": [\"java:x.Main\"] }, \"checks\": { \"style\": { \"description\": \"The style\" } } }");
         extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{ \"id\": \"me/hello\" }");
@@ -175,7 +175,7 @@ class ClientTest {
             assertEquals(List.of("verify"), c.aliases());
             assertEquals(List.of("build"), c.requires());
             assertEquals(List.of(new Extension.Argument("path", "file", null, true, false)), c.arguments());
-            assertEquals(List.of(new Extension.Option("--fix", null, false, "Fix it"), new Extension.Option("--module", "module", true, null)), c.options());
+            assertEquals(List.of(new Extension.Option("--fix", null, false, "Fix it"), new Extension.Option("--module", "module", true, null, "-m")), c.options());
             assertTrue(l.commands().get(1).parallel());
             assertEquals(List.of("test"), l.after());
             assertEquals(List.of(new Extension.Check("style", "The style")), l.checks());

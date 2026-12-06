@@ -312,7 +312,9 @@ final class ExtensionCommand extends Command {
         }
         if (!c.options().isEmpty()) {
             out.append("\nOptions:\n");
-            for (Manifest.ExtensionOption o : c.options()) out.append(row(option(o), o.description()));
+            boolean shorts = c.options().stream().anyMatch(o -> o.shortName() != null);
+            for (Manifest.ExtensionOption o : c.options())
+                out.append(row(option(o, o.shortName(), shorts), o.description()));
         }
         return out.toString();
     }
@@ -334,17 +336,21 @@ final class ExtensionCommand extends Command {
                 who.computeIfAbsent(o.name(), k -> new ArrayList<>()).add(a.id());
             }
         }
+        Map<String, Manifest.ExtensionOption> withShorts = Calls.union(alias);
+        boolean shorts = withShorts.values().stream().anyMatch(o -> o.shortName() != null);
+        String pad = shorts ? "    " : "";
         for (Manifest.ExtensionOption o : union.values()) {
             String d = o.description() == null ? "" : o.description() + " ";
-            out.append(row(option(o), d + "(" + String.join(", ", who.get(o.name())) + ")"));
+            out.append(row(option(o, withShorts.get(o.name()).shortName(), shorts), d + "(" + String.join(", ", who.get(o.name())) + ")"));
         }
-        out.append(row("--fail-fast", "Stop at the first action that fails"));
-        out.append(row("--parallel", "Run the actions at the same time, each one's output printed as a block"));
+        out.append(row(pad + "--fail-fast", "Stop at the first action that fails"));
+        out.append(row(pad + "--parallel", "Run the actions at the same time, each one's output printed as a block"));
         return out.toString();
     }
 
-    private static String option(Manifest.ExtensionOption o) {
-        return o.name() + (o.argument() == null ? "" : " <" + o.argument() + ">") + (o.repeatable() ? "..." : "");
+    private static String option(Manifest.ExtensionOption o, String shortName, boolean shorts) {
+        String prefix = shortName != null ? shortName + ", " : shorts ? "    " : "";
+        return prefix + o.name() + (o.argument() == null ? "" : " <" + o.argument() + ">") + (o.repeatable() ? "..." : "");
     }
 
     private static String row(String left, String right) {

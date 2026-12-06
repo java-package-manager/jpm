@@ -51,8 +51,20 @@ public record Extension(String id, String key, String version, String source, St
      * @param argument    the kind of its value ({@code module}, {@code file}, {@code dir} or another word), or null for a flag
      * @param repeatable  whether it may be given more than once
      * @param description what it does, or null
+     * @param shortName   its short form, such as {@code -m}, or null (since protocol 1.4); jpm passes the long form on
      */
-    public record Option(String name, String argument, boolean repeatable, String description) {
+    public record Option(String name, String argument, boolean repeatable, String description, String shortName) {
+        /**
+         * An option without a short form, as protocol 1.3 described it.
+         *
+         * @param name        such as {@code --dry-run}
+         * @param argument    the kind of its value, or null for a flag
+         * @param repeatable  whether it may be given more than once
+         * @param description what it does, or null
+         */
+        public Option(String name, String argument, boolean repeatable, String description) {
+            this(name, argument, repeatable, description, null);
+        }
     }
 
     /**

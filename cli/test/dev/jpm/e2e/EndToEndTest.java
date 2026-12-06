@@ -449,24 +449,29 @@ class EndToEndTest {
     /**
      * Two project extensions and a global one on the alias publish (ADR 0023): each gets only the options it declares,
      * the requires run once before them, the global one that declares --dry-run with a value is left out with one
-     * warning, failures and --fail-fast, calls checked before anything runs, after-runs, and unknown commands.
+     * warning, failures and --fail-fast, calls checked before anything runs, after-runs, and unknown commands. Short
+     * forms (ADR 0025) reach each extension as their long forms, and the global one whose -n means another option is
+     * left out too.
      */
     @Test
     void extensionAliases(@TempDir Path tmp) {
         Session s = new Session(tmp);
         extension(tmp, "beta", """
                 { "id": "me/beta", "commands": { "beta": { "run": ["java:beta.Main", "--from-beta"], "requires": ["build"], "aliases": ["publish"],
-                  "options": { "--dry-run": {}, "--fail": {}, "--silent": {}, "--target": { "argument": "name" } } } } }""");
+                  "options": { "--dry-run": { "short": "-n" }, "--fail": {}, "--silent": {}, "--target": { "argument": "name", "short": "-t" } } } } }""");
         extension(tmp, "alpha", """
                 { "id": "me/alpha", "description": "Alpha",
                   "commands": { "alpha": { "description": "Publish with alpha", "run": ["java:alpha.Main"], "requires": ["build --release"],
                     "aliases": ["publish"], "arguments": [{ "name": "target", "argument": "name" }],
-                    "options": { "--dry-run": { "description": "Show only" }, "--module": { "argument": "module", "repeatable": true },
+                    "options": { "--dry-run": { "description": "Show only", "short": "-n" }, "--module": { "argument": "module", "repeatable": true, "short": "-m" },
                       "--silent": {} } } },
                   "after": { "build": ["java:alpha.After"] } }""");
         extension(tmp, "gamma", """
                 { "id": "me/gamma", "commands": { "gamma": { "run": ["java:gamma.Main"], "aliases": ["publish"],
                   "options": { "--dry-run": { "argument": "level" } } } } }""");
+        extension(tmp, "delta", """
+                { "id": "me/delta", "commands": { "delta": { "run": ["java:delta.Main"], "aliases": ["publish"],
+                  "options": { "--draft": { "short": "-n" } } } } }""");
         extension(tmp, "copy", """
                 { "id": "you/alpha", "commands": { "alpha": { "run": ["java:copy.Main"] } } }""");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
@@ -474,9 +479,11 @@ class EndToEndTest {
         Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
         s.jpm("add", "github:me/beta", "github:me/alpha");
         s.jpm("add", "-g", "github:me/gamma");
+        s.jpm("add", "-g", "github:me/delta");
         s.jpm("add", "github:me/copy");
         s.jpm("publish", "--help");
         s.jpm("publish", "--dry-run", "--module", "app", "--target", "central");
+        s.jpm("publish", "-n", "-m=app", "-t", "central");
         s.jpm("publish", "--silent");
         s.jpm("publish", "--fail");
         s.jpm("publish", "--fail", "--fail-fast");
@@ -484,15 +491,21 @@ class EndToEndTest {
         s.jpm("publish", "central");
         s.jpm("publish", "--nope");
         s.jpm("alpha", "central", "--module", "app");
+        s.jpm("alpha", "-m", "app", "central");
+        s.jpm("alpha", "--help");
+        s.jpm("alpha", "-mn");
         s.jpm("alpha", "one", "two");
         s.jpm("gamma", "--dry-run", "full");
         s.jpm("gamma", "--help");
+        s.jpm("delta", "-n");
         s.jpm("nothing");
         s.jpm("nothing", "--help");
         s.jpm("mc-publish");
         s.jpm("__complete", "jpm", "0", "al");
         s.jpm("__complete", "jpm", "1", "publish", "--");
         s.jpm("__complete", "jpm", "2", "alpha", "--module", "");
+        s.jpm("__complete", "jpm", "1", "alpha", "-");
+        s.jpm("__complete", "jpm", "2", "alpha", "-m", "");
         s.verify("extension-aliases");
     }
 

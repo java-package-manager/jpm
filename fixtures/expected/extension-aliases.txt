@@ -20,6 +20,14 @@ $ jpm add -g github:me/gamma
     Building github:me/gamma 1.0.0 (<commit>)
    Installed me/gamma (github:me/gamma 1.0.0 (<commit>)); run it with `jpm gamma`, `jpm publish`
 
+$ jpm add -g github:me/delta
+     Cloning <tmp>/git/me/delta
+   Resolving dependencies
+  + github:me/delta 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Building github:me/delta 1.0.0 (<commit>)
+   Installed me/delta (github:me/delta 1.0.0 (<commit>)); run it with `jpm delta`, `jpm publish`
+
 $ jpm add github:me/copy
      Cloning <tmp>/git/me/copy
       Adding extension you/alpha (github:me/copy ^1.0.0) (run it with `jpm alpha`)
@@ -40,19 +48,21 @@ project.jsonc was left unchanged.
 
 $ jpm publish --help
 warning: me/gamma is left out of `jpm publish`: its option --dry-run takes a value and me/beta's does not. This is probably unintended: report it to the author of me/gamma, who can declare "breaks": ["me/beta"]. `jpm gamma` still runs it.
+warning: me/delta is left out of `jpm publish`: its -n means --draft and me/beta's means --dry-run. This is probably unintended: report it to the author of me/delta, who can declare "breaks": ["me/beta"]. `jpm delta` still runs it.
 Usage: jpm publish [options]
 
 Runs, in this order: `jpm beta` (me/beta), `jpm alpha` (me/alpha).
 Leaves out me/gamma: its option --dry-run takes a value and me/beta's does not.
+Leaves out me/delta: its -n means --draft and me/beta's means --dry-run.
 
 Options:
-  --dry-run                   (me/beta, me/alpha)
-  --fail                      (me/beta)
-  --silent                    (me/beta, me/alpha)
-  --target <name>             (me/beta)
-  --module <module>...        (me/alpha)
-  --fail-fast                 Stop at the first action that fails
-  --parallel                  Run the actions at the same time, each one's output printed as a block
+  -n, --dry-run               (me/beta, me/alpha)
+      --fail                  (me/beta)
+      --silent                (me/beta, me/alpha)
+  -t, --target <name>         (me/beta)
+  -m, --module <module>...    (me/alpha)
+      --fail-fast             Stop at the first action that fails
+      --parallel              Run the actions at the same time, each one's output printed as a block
 
 $ jpm publish --dry-run --module app --target central
     Compiled app 1.0.0 (<jdk>, release 21)
@@ -65,6 +75,14 @@ alpha after the build
 beta got [--from-beta --dry-run --target central]
      Running jpm alpha (me/alpha)
 alpha got [--dry-run --module app]
+
+$ jpm publish -n -m=app -t central
+       After build -> me/alpha
+alpha after the build
+     Running jpm beta (me/beta)
+beta got [--from-beta --dry-run --target central]
+     Running jpm alpha (me/alpha)
+alpha got [--dry-run --module=app]
 
 $ jpm publish --silent
        After build -> me/alpha
@@ -109,6 +127,32 @@ $ jpm alpha central --module app
 alpha after the build
 alpha got [central --module app]
 
+$ jpm alpha -m app central
+       After build -> me/alpha
+alpha after the build
+alpha got [--module app central]
+
+$ jpm alpha --help
+Usage: jpm alpha [options] [<target>]
+
+Publish with alpha
+
+From me/alpha (project); also runs as `jpm publish`.
+Runs first: `jpm build --release`.
+
+Arguments:
+  <target>
+
+Options:
+  -n, --dry-run               Show only
+  -m, --module <module>...
+      --silent
+
+$ jpm alpha -mn
+error: Unknown option -mn for jpm alpha
+  hint: `jpm alpha --help` lists its options
+[exit 2]
+
 $ jpm alpha one two
 error: jpm alpha takes at most 1 argument, but got "two"
   hint: `jpm alpha --help` shows how to call it
@@ -124,6 +168,9 @@ From me/gamma (global); also runs as `jpm publish`.
 
 Options:
   --dry-run <level>
+
+$ jpm delta -n
+delta got [--draft]
 
 $ jpm nothing
 error: Unknown command "nothing"
@@ -153,5 +200,15 @@ $ jpm __complete jpm 1 publish --
 --parallel	Run the actions at the same time
 
 $ jpm __complete jpm 2 alpha --module 
+app
+
+$ jpm __complete jpm 1 alpha -
+--dry-run	Show only
+--module
+--silent
+-n	Show only
+-m
+
+$ jpm __complete jpm 2 alpha -m 
 app
 

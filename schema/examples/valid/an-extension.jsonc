@@ -13,7 +13,7 @@
         "arguments": [{ "name": "path", "argument": "file", "repeatable": true }],
         "options": {
           "--fix": { "description": "Fix what can be fixed" },
-          "--module": { "argument": "module", "repeatable": true }
+          "--module": { "argument": "module", "repeatable": true, "short": "-m" }
         }
       },
       "lint report": { "run": ["bin/lint-{os}-{arch}", "report"], "aliases": ["verify"], "parallel": true, "breaks": ["other/verify"] }

@@ -80,7 +80,8 @@ public final class Results {
                 strings(c, "aliases"),
                 list(c, "arguments", a -> new Extension.Argument(str(a, "name"), str(a, "argument"), str(a, "description"),
                         bool(a, "repeatable"), bool(a, "required"))),
-                list(c, "options", o -> new Extension.Option(str(o, "name"), str(o, "argument"), bool(o, "repeatable"), str(o, "description"))),
+                list(c, "options", o -> new Extension.Option(str(o, "name"), str(o, "argument"), bool(o, "repeatable"), str(o, "description"),
+                        str(o, "short"))),
                 strings(c, "requires"), bool(c, "parallel")));
         List<Extension.Check> checks = list(m, "checks", c -> new Extension.Check(str(c, "id"), str(c, "description")));
         return new Extension(str(m, "id"), str(m, "key"), str(m, "version"), str(m, "source"), str(m, "description"), commands,
