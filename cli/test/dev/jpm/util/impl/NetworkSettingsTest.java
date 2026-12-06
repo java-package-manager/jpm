@@ -24,7 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class NetworkSettingsTest {
     private static String hostPort(List<Proxy> l) {
-        Proxy p = l.get(0);
+        Proxy p = l.getFirst();
         if (p.type() == Proxy.Type.DIRECT) return "direct";
         InetSocketAddress a = (InetSocketAddress) p.address();
         return a.getHostString() + ":" + a.getPort();

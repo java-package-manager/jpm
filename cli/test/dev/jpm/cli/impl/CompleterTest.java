@@ -30,8 +30,8 @@ class CompleterTest {
 
     private static List<String> complete(Path cwd, String... words) {
         List<String> args = new ArrayList<>(List.of(words));
-        String program = args.remove(0);
-        String current = args.remove(args.size() - 1);
+        String program = args.removeFirst();
+        String current = args.removeLast();
         List<String> call = new ArrayList<>(List.of(program, Integer.toString(args.size())));
         call.addAll(args);
         call.add(current);
@@ -42,7 +42,7 @@ class CompleterTest {
     void completesCommandsWithTheirSummaries(@TempDir Path dir) {
         List<String> out = complete(dir, "jpm", "bu");
         assertEquals(1, out.size(), out.toString());
-        assertTrue(out.get(0).startsWith("build\tCompile and package"), out.get(0));
+        assertTrue(out.getFirst().startsWith("build\tCompile and package"), out.getFirst());
         assertEquals(List.of("--offline"), complete(dir, "jpm", "--off"));
     }
 

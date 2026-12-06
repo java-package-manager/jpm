@@ -249,12 +249,12 @@ final class ExtensionSet {
 
     void check() {
         List<JpmException> p = problems();
-        if (!p.isEmpty()) throw p.get(0);
+        if (!p.isEmpty()) throw p.getFirst();
     }
 
     Required required(String line) {
         List<String> words = new ArrayList<>(List.of(line.strip().split("\\s+")));
-        String name = words.remove(0);
+        String name = words.removeFirst();
         Command c = Commands.find(cwd, name);
         if (c instanceof ExtensionCommand)
             throw new JpmException("requires \"" + line + "\", but " + name + " is not a built-in jpm command");

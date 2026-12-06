@@ -252,7 +252,7 @@ class EndToEndTest {
         List<Path> jdks = new ArrayList<>(JavaVersionsTest.jdks());
         jdks.add(Path.of(System.getProperty("java.home")));
         jdks.sort(Comparator.comparingInt(JavaVersionsTest::major));
-        Path newer = jdks.get(jdks.size() - 1);
+        Path newer = jdks.getLast();
         Path older = jdks.stream().filter(h -> JavaVersionsTest.major(h) >= 9 && JavaVersionsTest.major(h) < JavaVersionsTest.major(newer))
                 .findFirst().orElse(null);
         Assumptions.assumeTrue(older != null, "needs a JDK 9+ older than " + newer + " in JPM_TEST_JDKS");

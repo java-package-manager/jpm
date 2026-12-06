@@ -58,7 +58,7 @@ public final class NpmRange implements VersionSpec {
             if (set.isEmpty()) set.add(new Cmp(">=", Version.of("0"), null));
             alts.add(set);
         }
-        boolean exact = alts.size() == 1 && alts.get(0).size() == 1 && alts.get(0).get(0).op.equals("=");
+        boolean exact = alts.size() == 1 && alts.getFirst().size() == 1 && alts.getFirst().getFirst().op.equals("=");
         return new NpmRange(text, alts, exact);
     }
 
@@ -221,7 +221,7 @@ public final class NpmRange implements VersionSpec {
 
     @Override
     public Version exactVersion() {
-        return exact ? alternatives.get(0).get(0).v : null;
+        return exact ? alternatives.getFirst().getFirst().v : null;
     }
 
     @Override

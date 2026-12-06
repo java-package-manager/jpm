@@ -50,9 +50,9 @@ public final class Report {
                 .thenComparing(Audit.Finding::id);
         List<List<Audit.Finding>> out = new ArrayList<>();
         for (List<Audit.Finding> g : byPkg.values()) out.add(g.stream().sorted(bySeverity).toList());
-        out.sort(Comparator.comparingInt((List<Audit.Finding> g) -> -Audit.rank(g.get(0).severity()))
+        out.sort(Comparator.comparingInt((List<Audit.Finding> g) -> -Audit.rank(g.getFirst().severity()))
                 .thenComparingInt(g -> -g.size())
-                .thenComparing(g -> g.get(0).pkg()));
+                .thenComparing(g -> g.getFirst().pkg()));
         return out;
     }
 
@@ -78,10 +78,10 @@ public final class Report {
     }
 
     private static void group(List<String> out, List<Audit.Finding> group, int width, boolean color) {
-        Audit.Finding first = group.get(0);
+        Audit.Finding first = group.getFirst();
         out.add(paint("1", first.pkg() + " " + first.version(), color)
                 + paint("2", "  " + plural(group.size(), "vulnerability", "vulnerabilities"), color));
-        String module = first.path().isEmpty() ? "" : first.path().get(0);
+        String module = first.path().isEmpty() ? "" : first.path().getFirst();
         List<String> between = first.path().size() > 2 ? first.path().subList(1, first.path().size() - 1) : List.of();
         String where = between.isEmpty() ? "direct " + first.scope() + " dependency of " + module
                 : first.scope() + " dependency of " + module + ", pulled in by " + String.join(" > ", between);
@@ -104,7 +104,7 @@ public final class Report {
     }
 
     private static String action(List<Audit.Finding> group) {
-        Audit.Finding first = group.get(0);
+        Audit.Finding first = group.getFirst();
         Version target = null;
         for (Audit.Finding f : group) {
             if (f.fixed() == null) continue;

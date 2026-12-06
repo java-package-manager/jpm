@@ -345,7 +345,7 @@ public final class OpenPgp {
                 while ((n = in.read(buf)) > 0) v.update(buf, 0, n);
                 v.update(trailer);
                 int size = (((java.security.interfaces.RSAPublicKey) key.key()).getModulus().bitLength() + 7) / 8;
-                return v.verify(leftPad(sig.values.get(0), size));
+                return v.verify(leftPad(sig.values.getFirst(), size));
             }
             MessageDigest md = MessageDigest.getInstance(hashName);
             if (prefix != null) md.update(prefix);
@@ -358,11 +358,11 @@ public final class OpenPgp {
                 Signature v = Signature.getInstance("NONEwithECDSA");
                 v.initVerify(key.key());
                 v.update(digest);
-                return v.verify(der(sig.values.get(0), sig.values.get(1)));
+                return v.verify(der(sig.values.getFirst(), sig.values.get(1)));
             }
             if (sig.algorithm == 22 || sig.algorithm == 27) {
-                byte[] raw = sig.algorithm == 27 ? sig.values.get(0)
-                        : concat(leftPad(sig.values.get(0), 32), leftPad(sig.values.get(1), 32));
+                byte[] raw = sig.algorithm == 27 ? sig.values.getFirst()
+                        : concat(leftPad(sig.values.getFirst(), 32), leftPad(sig.values.get(1), 32));
                 Signature v = Signature.getInstance("Ed25519");
                 v.initVerify(key.key());
                 v.update(digest);

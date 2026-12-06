@@ -81,7 +81,7 @@ class ReleaseAgeTest {
         Project p = project(dir, "\"g:lib\": \"1.1\"", "");
         List<Problem> problems = ProjectChecks.releaseAge(p, install(p), new MavenRepo(p.root.repositories));
         assertEquals(1, problems.size(), problems.toString());
-        Problem e = problems.get(0);
+        Problem e = problems.getFirst();
         assertEquals(Problem.Severity.ERROR, e.severity());
         assertTrue(e.message().startsWith("g:lib 1.1 was released 1 day ago, less than the minimum release age (7 days)"), e.message());
         assertTrue(e.hint().contains("\"releaseAgeExceptions\": {\"g:lib\": \"1.1\"}"), e.hint());
@@ -99,7 +99,7 @@ class ReleaseAgeTest {
         List<Problem> problems = ProjectChecks.releaseAge(old, install(old), new MavenRepo(old.root.repositories));
         assertEquals(2, problems.size(), problems.toString());
         assertTrue(problems.stream().allMatch(x -> x.severity() == Problem.Severity.WARNING), problems.toString());
-        assertTrue(problems.get(0).message().contains("g:lib 1.0 is not needed: it was released 30 days ago"), problems.toString());
+        assertTrue(problems.getFirst().message().contains("g:lib 1.0 is not needed: it was released 30 days ago"), problems.toString());
         assertTrue(problems.get(1).message().contains("g:gone 2.0 is not needed: it is not a dependency"), problems.toString());
     }
 

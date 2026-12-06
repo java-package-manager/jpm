@@ -191,7 +191,7 @@ public final class Install {
      * (or its POM), else what the lock said for the same version.
      */
     static void origins(Graph graph, Graph locked, MavenRepo repo) {
-        String first = repo.repositories().get(0);
+        String first = repo.repositories().getFirst();
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.MAVEN) continue;
             String from = repo.servedBy(p.group(), p.name(), p.version, p.classifier(), p.hasJar ? "jar" : "pom");

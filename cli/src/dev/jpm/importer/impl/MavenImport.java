@@ -47,7 +47,7 @@ public final class MavenImport {
         Pom rootModel = loader.loadFile(rootPom);
         List<Module> modules = new ArrayList<>();
         collect(root, rootPom, "", loader, modules, new LinkedHashSet<>(), out);
-        boolean workspace = modules.size() != 1 || !modules.get(0).dir.isEmpty();
+        boolean workspace = modules.size() != 1 || !modules.getFirst().dir.isEmpty();
 
         Map<String, String> coordsToModule = new LinkedHashMap<>();
         for (Module m : modules) coordsToModule.put(m.pom.group + ":" + m.pom.artifact, m.pom.artifact);
@@ -94,9 +94,9 @@ public final class MavenImport {
         if (!seen.add(pomFile.toAbsolutePath().normalize())) return;
         Pom pom = loader.loadFile(pomFile);
         List<String> subs = new ArrayList<>();
-        Element modulesEl = childOf(pom.chain.get(0), "modules");
+        Element modulesEl = childOf(pom.chain.getFirst(), "modules");
         if (modulesEl != null) for (Element e : elements(modulesEl, "module")) subs.add(e.getTextContent().trim());
-        Element profiles = childOf(pom.chain.get(0), "profiles");
+        Element profiles = childOf(pom.chain.getFirst(), "profiles");
         if (profiles != null) {
             for (Element pr : elements(profiles, "profile")) {
                 Element act = childOf(pr, "activation");
@@ -203,7 +203,7 @@ public final class MavenImport {
             if (!repos.isEmpty()) man.put("repositories", repos);
         }
 
-        Element build = childOf(pom.chain.get(0), "build");
+        Element build = childOf(pom.chain.getFirst(), "build");
         if (build != null) {
             for (String custom : List.of("sourceDirectory", "testSourceDirectory")) {
                 String v = textOf(build, custom);
@@ -338,7 +338,7 @@ public final class MavenImport {
 
     private static List<String> repositories(Pom pom) {
         List<String> out = new ArrayList<>();
-        Element reps = childOf(pom.chain.get(0), "repositories");
+        Element reps = childOf(pom.chain.getFirst(), "repositories");
         if (reps == null) return out;
         for (Element r : elements(reps, "repository")) {
             String url = interp(pom, textOf(r, "url"));

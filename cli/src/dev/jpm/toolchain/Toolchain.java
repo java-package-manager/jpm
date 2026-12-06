@@ -38,7 +38,7 @@ public final class Toolchain {
         List<Jdk> all = Jdk.discover();
         List<Jdk> matching = all.stream().filter(spec::matches).toList();
         if (matching.isEmpty()) return null;
-        Jdk javaHome = all.get(0).home().equals(javaHomePath()) ? all.get(0) : null;
+        Jdk javaHome = all.getFirst().home().equals(javaHomePath()) ? all.getFirst() : null;
         if (javaHome != null && matching.contains(javaHome) && spec.version() != null) return javaHome;
         if (spec.version() == null && javaHome != null && matching.contains(javaHome)) return javaHome;
         return matching.stream().max(Comparator.comparing((Jdk j) -> Version.of(j.version()))).orElseThrow();
@@ -178,7 +178,7 @@ public final class Toolchain {
     private static Path topDirectory(Path dir) {
         try (Stream<Path> s = Files.list(dir)) {
             List<Path> entries = s.filter(p -> !p.getFileName().toString().startsWith("._")).toList();
-            if (entries.size() == 1 && Files.isDirectory(entries.get(0))) return entries.get(0);
+            if (entries.size() == 1 && Files.isDirectory(entries.getFirst())) return entries.getFirst();
             return dir;
         } catch (IOException e) {
             throw new JpmException("Could not read " + dir + ": " + e.getMessage());

@@ -299,9 +299,9 @@ public final class Compiler {
         if (moduleInfo != null && r.jdk.major() >= 9) {
             Modules.Declaration decl = Modules.declaration(r.jdk, moduleInfo);
             List<List<Path>> split = Modules.split(decl, cp);
-            if (!split.get(0).isEmpty()) {
+            if (!split.getFirst().isEmpty()) {
                 args.add("--module-path");
-                args.add(join(split.get(0)));
+                args.add(join(split.getFirst()));
             }
             if (!split.get(1).isEmpty()) {
                 args.add("-cp");
@@ -372,7 +372,7 @@ public final class Compiler {
             String src = ci.sourceFile() == null ? null : byPath.get(pkg + ci.sourceFile());
             if (src == null && ci.sourceFile() != null) {
                 List<String> cands = byName.get(ci.sourceFile());
-                if (cands != null && !cands.isEmpty()) src = cands.get(0);
+                if (cands != null && !cands.isEmpty()) src = cands.getFirst();
             }
             if (src == null) src = "?generated";
             produced.computeIfAbsent(src, x -> new TreeSet<>()).add(cname);

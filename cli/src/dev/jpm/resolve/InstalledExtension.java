@@ -135,7 +135,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         Project p = Project.load(dir);
         if (p.root.dependencies.size() != 1)
             throw new JpmException(dir + " is not a global extension made by `jpm add -g`");
-        Manifest.Dependency d = p.root.dependencies.get(0);
+        Manifest.Dependency d = p.root.dependencies.getFirst();
         Graph g;
         if (install) {
             g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
@@ -213,7 +213,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
                   Supplier<String> java) {
         List<String> out = new ArrayList<>();
         Map<String, String> env = new LinkedHashMap<>();
-        String first = run.get(0);
+        String first = run.getFirst();
         if (first.startsWith("java:")) {
             String main = first.substring(5);
             Optional<Path> binary = descriptor.nativeImage() ? natives.find(id(), nativeVersion(), main, nativeArgs()) : Optional.empty();
@@ -274,7 +274,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     public List<Path> classpath() {
         MavenRepo repo = new MavenRepo(project.root.repositories);
         Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
-        return b.classpath(project.modules.get(0), Builder.Cp.RUNTIME);
+        return b.classpath(project.modules.getFirst(), Builder.Cp.RUNTIME);
     }
 
     /**

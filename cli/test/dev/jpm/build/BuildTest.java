@@ -69,7 +69,7 @@ class BuildTest {
         Manifest m = lib("{ \"URL\": { \"type\": \"string\", \"env\": \"URL\", \"default\": \"d\" },"
                 + " \"N\": { \"type\": \"int\", \"env\": \"N\" }, \"F\": true }");
         List<Defines.Value> v = Defines.resolve(m, null, null, null, Map.of("N", "7"));
-        assertEquals("d", v.get(0).value());
+        assertEquals("d", v.getFirst().value());
         assertEquals(7, v.get(1).value());
         assertTrue((Boolean) v.get(2).value());
         String src = Defines.source("a.b.BuildConfig", v, "lib", "1.0");

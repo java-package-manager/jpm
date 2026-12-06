@@ -67,14 +67,14 @@ final class CacheCommand extends Command {
     @Override
     Completer.Values completeArgument(List<String> positional, String current) {
         if (positional.isEmpty()) return Completer.Values.words(List.of("size", "clean"));
-        return positional.get(0).equals("clean") ? Completer.Values.words(List.copyOf(FOLDERS.keySet())) : Completer.Values.NONE;
+        return positional.getFirst().equals("clean") ? Completer.Values.words(List.copyOf(FOLDERS.keySet())) : Completer.Values.NONE;
     }
 
     @Override
     int run(List<String> args) {
         noMoreFlags(args);
         if (args.isEmpty()) throw new JpmException("Usage: jpm cache size | jpm cache clean [cache...]", 2);
-        String sub = args.remove(0);
+        String sub = args.removeFirst();
         Path home = Fs.home();
         switch (sub) {
             case "size" -> {

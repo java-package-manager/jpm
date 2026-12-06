@@ -40,7 +40,7 @@ final class WhyCommand extends Command {
         noMoreFlags(args);
         if (args.size() != 1) throw new JpmException("Usage: jpm why <dependency>");
         Ctx c = open(false);
-        String id = DepArgs.parse(args.get(0)).key().toString();
+        String id = DepArgs.parse(args.getFirst()).key().toString();
         Graph.Pkg target = c.graph().get(id);
         if (target == null) {
             Log.info(id + " is not in the dependency graph.");
@@ -56,7 +56,7 @@ final class WhyCommand extends Command {
         List<List<String>> paths = c.graph().paths(roots, id);
         Log.out(Log.bold(id + " " + target.version) + (target.commit != null ? " (" + target.commit.substring(0, 7) + ")" : ""));
         for (List<String> path : paths) {
-            StringBuilder sb = new StringBuilder("  ").append(path.get(0));
+            StringBuilder sb = new StringBuilder("  ").append(path.getFirst());
             for (int i = 1; i < path.size(); i++) {
                 Graph.Pkg p = c.graph().get(path.get(i));
                 sb.append(" > ").append(path.get(i));

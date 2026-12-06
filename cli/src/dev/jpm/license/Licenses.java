@@ -230,7 +230,7 @@ public final class Licenses {
         int first = Integer.MAX_VALUE;
         for (Fingerprint f : FINGERPRINTS) {
             if (!f.phrases().stream().allMatch(t::contains) || f.absent().stream().anyMatch(t::contains)) continue;
-            int at = t.indexOf(f.phrases().get(0));
+            int at = t.indexOf(f.phrases().getFirst());
             if (at < first) {
                 first = at;
                 ids = f.ids();

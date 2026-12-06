@@ -270,7 +270,7 @@ public final class Graph {
             Pkg p = pkgs.get(id);
             if (p != null) for (Edge e : p.deps.values()) walk(e.target, target, path, onPath, out);
         }
-        path.remove(path.size() - 1);
+        path.removeLast();
         onPath.remove(id);
     }
 

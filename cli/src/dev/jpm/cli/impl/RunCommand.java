@@ -71,8 +71,8 @@ final class RunCommand extends Command {
             }
             return 0;
         }
-        String name = args.remove(0);
-        if (!args.isEmpty() && args.get(0).equals("--")) args.remove(0);
+        String name = args.removeFirst();
+        if (!args.isEmpty() && args.getFirst().equals("--")) args.removeFirst();
         Ctx c = open(false);
         Project.Module m = c.project().moduleAt(cwd);
         int colon = name.indexOf(':');
@@ -88,8 +88,8 @@ final class RunCommand extends Command {
 
     private int recursive(List<String> args, List<String> filters) {
         if (args.isEmpty()) throw new JpmException("Usage: jpm run -r [--filter <pattern>] <script> [args]", 2);
-        String name = args.remove(0);
-        if (!args.isEmpty() && args.get(0).equals("--")) args.remove(0);
+        String name = args.removeFirst();
+        if (!args.isEmpty() && args.getFirst().equals("--")) args.removeFirst();
         Ctx c = open(false);
         Project p = c.project();
         List<Project.Module> mods = filters.isEmpty() ? p.buildOrder() : WorkspaceFilter.select(p, cwd, filters);

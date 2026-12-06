@@ -62,26 +62,26 @@ final class LicenseCommand extends Command {
             show(p);
             return 0;
         }
-        set(p.dir, p.root.file, args.get(0), author, force);
+        set(p.dir, p.root.file, args.getFirst(), author, force);
         return 0;
     }
 
     private static void show(Project p) {
-        String license = p.root.license != null ? p.root.license : p.modules.size() == 1 ? p.modules.get(0).manifest.license : null;
+        String license = p.root.license != null ? p.root.license : p.modules.size() == 1 ? p.modules.getFirst().manifest.license : null;
         Path file = Licenses.file(p.dir);
         Log.out("license: " + (license == null ? "(none)" : license));
         if (file == null) {
             Log.out("file:    (none)");
         } else {
             List<String> detected = Licenses.detect(Fs.read(file));
-            Log.out("file:    " + p.dir.relativize(file) + (detected.isEmpty() ? "" : " (" + detected.get(0) + ")"));
+            Log.out("file:    " + p.dir.relativize(file) + (detected.isEmpty() ? "" : " (" + detected.getFirst() + ")"));
         }
     }
 
     static void validate(String expression) {
         List<String> unknown = Licenses.unknown(expression);
         if (!unknown.isEmpty()) {
-            String id = unknown.get(0);
+            String id = unknown.getFirst();
             String suggestion = Licenses.suggest(id);
             throw new JpmException("\"" + id + "\" is not an SPDX license id", 2).withHint(suggestion != null
                     ? "did you mean " + suggestion + "?" : "see https://spdx.org/licenses/ (SPDX license list " + Licenses.listVersion() + ")");
@@ -92,7 +92,7 @@ final class LicenseCommand extends Command {
     static void set(Path dir, Path manifest, String expression, String author, boolean force) {
         validate(expression);
         List<String> ids = Licenses.ids(expression);
-        String value = ids.size() == 1 && ids.get(0).equals(expression.strip()) ? Licenses.find(ids.get(0)).id() : expression.strip();
+        String value = ids.size() == 1 && ids.getFirst().equals(expression.strip()) ? Licenses.find(ids.getFirst()).id() : expression.strip();
         String src = Fs.read(manifest);
         String next = JsoncEdit.set(src, List.of(), "license", Jsonc.quote(value));
         if (!next.equals(src)) {
@@ -107,7 +107,7 @@ final class LicenseCommand extends Command {
         if (existing != null && !force) {
             List<String> detected = Licenses.detect(Fs.read(existing));
             if (!detected.isEmpty() && !Licenses.names(value, detected)) {
-                Log.warn(dir.relativize(existing) + " is " + detected.get(0) + ", not " + value + "; `jpm license " + value
+                Log.warn(dir.relativize(existing) + " is " + detected.getFirst() + ", not " + value + "; `jpm license " + value
                         + " --force` replaces it");
             }
             return;

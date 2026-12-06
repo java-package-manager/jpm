@@ -60,7 +60,7 @@ class ModulesTest {
         assertNull(Modules.declaredName(plain));
         Modules.Declaration d = new Modules.Declaration("app", Set.of("needed"));
         List<List<Path>> split = Modules.split(d, List.of(named, plain, required));
-        assertEquals(List.of(named, required), split.get(0));
+        assertEquals(List.of(named, required), split.getFirst());
         assertEquals(List.of(plain), split.get(1));
     }
 

@@ -60,9 +60,9 @@ public final class Importer {
         for (java.util.Map.Entry<String, Object> e : root.entrySet()) {
             withLicense.put(e.getKey(), e.getValue());
             if (e.getKey().equals("version") || (e.getKey().equals("name") && !root.containsKey("version")))
-                withLicense.put("license", detected.get(0));
+                withLicense.put("license", detected.getFirst());
         }
-        if (!withLicense.containsKey("license")) withLicense.put("license", detected.get(0));
+        if (!withLicense.containsKey("license")) withLicense.put("license", detected.getFirst());
         root.clear();
         root.putAll(withLicense);
     }

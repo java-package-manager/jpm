@@ -165,7 +165,7 @@ public final class JsoncEdit {
 
     private static String nest(List<String> names, String raw, String indent) {
         if (names.isEmpty()) return raw;
-        return "{\n" + indent + "  " + Jsonc.quote(names.get(0)) + ": "
+        return "{\n" + indent + "  " + Jsonc.quote(names.getFirst()) + ": "
                 + nest(names.subList(1, names.size()), raw, indent + "  ") + "\n" + indent + "}";
     }
 }

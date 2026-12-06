@@ -127,7 +127,7 @@ class NativeExtensionsTest {
     void writesTheBinaryInOneStep(@TempDir Path root) throws Exception {
         FakeImage image = new FakeImage();
         Path binary = build(NativeExtensions.of(root, true, image), "1.0.0", MAIN).orElseThrow();
-        Path out = image.seen.get(0);
+        Path out = image.seen.getFirst();
         assertNotEquals(binary.getParent(), out.getParent());
         assertEquals(binary.getParent(), out.getParent().getParent());
         assertFalse(Files.exists(out.getParent()));

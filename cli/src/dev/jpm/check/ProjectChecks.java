@@ -45,7 +45,7 @@ public final class ProjectChecks {
         List<Graph> all = new ArrayList<>(List.of(g));
         all.addAll(g.isolated.values());
         all.addAll(g.extensions.values());
-        String first = repo.repositories().get(0);
+        String first = repo.repositories().getFirst();
         Set<String> used = new HashSet<>();
         for (Graph graph : all) {
             for (Graph.Pkg pkg : graph.pkgs.values()) {
@@ -172,22 +172,22 @@ public final class ProjectChecks {
                         .withHint(suggestion != null ? "did you mean \"" + suggestion + "\"?" : "use an id from https://spdx.org/licenses/, such as MIT or Apache-2.0"));
             }
         }
-        String license = p.root.license != null ? p.root.license : p.modules.size() == 1 ? p.modules.get(0).manifest.license : null;
-        Manifest owner = p.root.license != null || p.modules.size() != 1 ? p.root : p.modules.get(0).manifest;
+        String license = p.root.license != null ? p.root.license : p.modules.size() == 1 ? p.modules.getFirst().manifest.license : null;
+        Manifest owner = p.root.license != null || p.modules.size() != 1 ? p.root : p.modules.getFirst().manifest;
         Path file = Licenses.file(p.dir);
         if (file != null) {
             List<String> detected = Licenses.detect(Fs.read(file));
             if (license == null) {
-                out.add(Problem.warning("license", p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.get(0))
+                out.add(Problem.warning("license", p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.getFirst())
                                 + ", but " + p.dir.relativize(owner.file) + " has no \"license\"", owner.file, null)
                         .withHint(detected.isEmpty() ? "add \"license\" with its SPDX id (https://spdx.org/licenses/)"
-                                : "add \"license\": \"" + detected.get(0) + "\" (or run `jpm license " + detected.get(0) + "`, which keeps the file)"));
+                                : "add \"license\": \"" + detected.getFirst() + "\" (or run `jpm license " + detected.getFirst() + "`, which keeps the file)"));
             } else if (!detected.isEmpty() && !Licenses.names(license, detected)) {
-                out.add(Problem.warning("license", "\"license\" is " + license + ", but " + p.dir.relativize(file) + " is " + detected.get(0),
+                out.add(Problem.warning("license", "\"license\" is " + license + ", but " + p.dir.relativize(file) + " is " + detected.getFirst(),
                         owner.file, line(owner, "license")).withHint("make them agree: the license file is what users read"));
             }
         } else if (license != null && Licenses.unknown(license).isEmpty() && Licenses.ids(license).size() == 1) {
-            String id = Licenses.find(Licenses.ids(license).get(0)).id();
+            String id = Licenses.find(Licenses.ids(license).getFirst()).id();
             out.add(Problem.warning("license", "the project is " + id + " but has no license file", owner.file, line(owner, "license"))
                     .withHint("`jpm license " + id + "` writes LICENSE from SPDX's text"));
         }
@@ -335,7 +335,7 @@ public final class ProjectChecks {
             for (Map.Entry<String, List<String>> e : clashes.entrySet()) {
                 List<String> classes = e.getValue();
                 out.add(Problem.warning("duplicate-classes", m.name() + ": " + e.getKey() + " both have " + classes.size()
-                                + (classes.size() == 1 ? " class" : " classes") + " (" + classes.get(0) + (classes.size() > 1 ? ", ..." : "") + ")",
+                                + (classes.size() == 1 ? " class" : " classes") + " (" + classes.getFirst() + (classes.size() > 1 ? ", ..." : "") + ")",
                         m.manifest.file, null).withHint("exclude one of them, or drop the dependency that brings the second copy"));
             }
         } catch (IOException | JpmException e) {

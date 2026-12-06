@@ -46,7 +46,7 @@ class ChecksTest {
         assertEquals(List.of("the filter *.yml matches no resource", "the filter conf/[a is not a glob"),
                 problems.stream().map(x -> x.message().replaceFirst(": .*", "")).toList(), problems.toString());
         assertEquals(List.of(Problem.Severity.WARNING, Problem.Severity.ERROR), problems.stream().map(Problem::severity).toList());
-        assertEquals(2, problems.get(0).line());
+        assertEquals(2, problems.getFirst().line());
     }
 
     @Test
@@ -66,6 +66,6 @@ class ChecksTest {
         assertTrue(junit.contains("project.jsonc:4: error: the &lt;gen&gt; folder does not exist"), junit);
         assertTrue(junit.contains("<skipped message=\"an earlier check failed\"/>"), junit);
         assertFalse(results.get(1).failed());
-        assertTrue(results.get(0).failed());
+        assertTrue(results.getFirst().failed());
     }
 }

@@ -30,10 +30,10 @@ final class CompletionsCommand extends Command {
 
     @Override
     int run(List<String> args) {
-        if (args.size() != 1 || !Completions.SHELLS.contains(args.get(0))) {
+        if (args.size() != 1 || !Completions.SHELLS.contains(args.getFirst())) {
             throw new JpmException("Usage: jpm completions <shell>", 2).withHint("the shells are " + String.join(", ", Completions.SHELLS));
         }
-        Log.print(Completions.script(args.get(0)));
+        Log.print(Completions.script(args.getFirst()));
         return 0;
     }
 }

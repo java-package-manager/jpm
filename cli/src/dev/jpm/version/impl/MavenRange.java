@@ -69,7 +69,7 @@ public final class MavenRange implements VersionSpec {
             i = close + 1;
             while (i < s.length() && (s.charAt(i) == ',' || s.charAt(i) == ' ')) i++;
         }
-        boolean exact = bounds.size() == 1 && bounds.get(0).lower != null && bounds.get(0).lower.equals(bounds.get(0).upper);
+        boolean exact = bounds.size() == 1 && bounds.getFirst().lower != null && bounds.getFirst().lower.equals(bounds.getFirst().upper);
         return new MavenRange(text, bounds, exact);
     }
 
@@ -96,7 +96,7 @@ public final class MavenRange implements VersionSpec {
 
     @Override
     public Version exactVersion() {
-        return exact ? bounds.get(0).lower : null;
+        return exact ? bounds.getFirst().lower : null;
     }
 
     @Override

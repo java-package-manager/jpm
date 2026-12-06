@@ -108,7 +108,7 @@ class PatchOptionsTest {
         Builder b = new Builder(p, g, r, Env.Mode.PRODUCTION);
         List<Path> runtime = b.classpath(p.modules.get(0), Builder.Cp.RUNTIME);
         assertEquals(1, runtime.size(), "patch dependencies are on no runtime classpath: " + runtime);
-        Path patched = runtime.get(0);
+        Path patched = runtime.getFirst();
         assertTrue(patched.getFileName().toString().endsWith("-patched.jar"), patched.toString());
         assertTrue(entries(patched).contains("base/Pair.class"));
         assertFalse(b.classpath(p.modules.get(0), Builder.Cp.COMPILE).stream().anyMatch(x -> x.toString().contains("extra")));

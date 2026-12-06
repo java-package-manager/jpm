@@ -67,7 +67,7 @@ public final class KotlinCompiler {
             return false;
         }
         if (r.kotlin == null) {
-            throw new JpmException(r.label + " has Kotlin sources (" + kt.get(0) + "), but no \"kotlin\" version in its "
+            throw new JpmException(r.label + " has Kotlin sources (" + kt.getFirst() + "), but no \"kotlin\" version in its "
                     + Manifest.FILE + ". Add one, e.g. \"kotlin\": \"2.2.20\", and the standard library,"
                     + " org.jetbrains.kotlin:kotlin-stdlib, to \"runtime\"");
         }
@@ -352,7 +352,7 @@ public final class KotlinCompiler {
         String prefix = p[1] + "-" + p[2];
         for (Path j : jars) if (j.getFileName().toString().startsWith(prefix)) return j;
         if (jars.isEmpty()) throw new JpmException("Kotlin compiler plugin " + coords + " has no jar");
-        return jars.get(0);
+        return jars.getFirst();
     }
 
     private static String stamp(Path p) {

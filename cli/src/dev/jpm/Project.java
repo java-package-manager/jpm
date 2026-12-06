@@ -61,14 +61,14 @@ public final class Project {
          * The first source folder (the only one unless the manifest lists {@code "sources"}).
          */
         public Path srcDir() {
-            return srcDirs().get(0);
+            return srcDirs().getFirst();
         }
 
         /**
          * The first resource folder (the only one unless the manifest lists {@code "resources"}).
          */
         public Path assetsDir() {
-            return assetsDirs().get(0);
+            return assetsDirs().getFirst();
         }
 
         /**
@@ -295,14 +295,14 @@ public final class Project {
             if (c.startsWith(m.dir) && (best == null || m.dir.getNameCount() > best.dir.getNameCount())) best = m;
         }
         if (best != null && (best.dir != dir || modules.size() == 1)) return best;
-        return modules.size() == 1 ? modules.get(0) : null;
+        return modules.size() == 1 ? modules.getFirst() : null;
     }
 
     /**
      * The root manifest as a module, for scripts and hooks declared on a workspace root.
      */
     public Module rootModule() {
-        if (!root.isWorkspaceRoot()) return modules.get(0);
+        if (!root.isWorkspaceRoot()) return modules.getFirst();
         return new Module(this, dir, root);
     }
 

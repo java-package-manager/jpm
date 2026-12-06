@@ -17,7 +17,7 @@ final class GradleConvert {
     }
 
     static void convert(List<GProject> projects, Imported imp) {
-        GProject root = projects.stream().filter(p -> p.path.equals(":")).findFirst().orElse(projects.get(0));
+        GProject root = projects.stream().filter(p -> p.path.equals(":")).findFirst().orElse(projects.getFirst());
         List<GProject> modules = new ArrayList<>();
         for (GProject p : projects) {
             if (!(p.java || p.kotlin)) continue;
@@ -30,7 +30,7 @@ final class GradleConvert {
         if (modules.isEmpty()) throw new JpmException("The Gradle build has no Java projects to import");
         Map<String, String> byPath = new LinkedHashMap<>();
         for (GProject p : projects) byPath.put(p.path, p.name);
-        boolean workspace = !(modules.size() == 1 && modules.get(0) == root);
+        boolean workspace = !(modules.size() == 1 && modules.getFirst() == root);
 
         if (workspace) {
             Map<String, Object> ws = new LinkedHashMap<>();

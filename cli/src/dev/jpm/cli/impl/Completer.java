@@ -60,7 +60,7 @@ public final class Completer {
 
     static List<String> lines(Path cwd, List<String> args) {
         if (args.size() < 2) return List.of();
-        String program = args.get(0);
+        String program = args.getFirst();
         int n;
         try {
             n = Integer.parseInt(args.get(1));
@@ -95,7 +95,7 @@ public final class Completer {
                 if (current.startsWith("-")) return Values.words(GLOBAL);
                 List<Candidate> out = new ArrayList<>();
                 for (Command c : Commands.all(cwd)) {
-                    String summary = c.usages().isEmpty() ? null : c.usages().get(0).summary();
+                    String summary = c.usages().isEmpty() ? null : c.usages().getFirst().summary();
                     out.add(new Candidate(c.name(), summary));
                     for (String a : c.aliases()) out.add(new Candidate(a, summary));
                 }
@@ -122,7 +122,7 @@ public final class Completer {
         ExtensionSet set = ExtensionSet.locked(cwd);
         java.util.Set<String> names = set.names();
         List<String> rest = new ArrayList<>(words.subList(1, words.size()));
-        String name = ExtensionCommand.longest(names, words.get(0), rest);
+        String name = ExtensionCommand.longest(names, words.getFirst(), rest);
         String typed = name != null ? name : String.join(" ", words);
         List<Candidate> subs = new ArrayList<>();
         if (rest.isEmpty() && !current.startsWith("-")) {
@@ -145,7 +145,7 @@ public final class Completer {
         }
         Map<String, Manifest.ExtensionOption> options = Calls.lookup(declared);
         if (rest.contains("--")) return Values.FILES;
-        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+        String prev = rest.isEmpty() ? null : rest.getLast();
         if (prev != null && options.containsKey(prev) && options.get(prev).argument() != null)
             return kind(cwd, options.get(prev).argument());
         if (current.startsWith("-")) {
@@ -165,7 +165,7 @@ public final class Completer {
         }
         if (arguments.isEmpty()) return Values.of(subs);
         Manifest.ExtensionArgument arg = n < arguments.size() ? arguments.get(n)
-                : arguments.get(arguments.size() - 1).repeatable() ? arguments.get(arguments.size() - 1) : null;
+                : arguments.getLast().repeatable() ? arguments.getLast() : null;
         if (arg == null) return Values.of(subs);
         Values v = kind(cwd, arg.argument());
         List<Candidate> all = new ArrayList<>(subs);

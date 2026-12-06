@@ -70,7 +70,7 @@ class ReportTest {
                 "Guava", "33.7.2-android", List.of("app", "com.google.guava:guava"), "runtime");
         List<String> lines = Report.lines(List.of(jre), 100, false);
         assertEquals("  HIGH      GHSA-xxph-c9ww-hj94  fixed in 33.7.2-jre", lines.get(2));
-        assertEquals("  -> `jpm add com.google.guava:guava@33.7.2-jre`", lines.get(lines.size() - 1));
+        assertEquals("  -> `jpm add com.google.guava:guava@33.7.2-jre`", lines.getLast());
         Audit.Finding android = new Audit.Finding("com.google.guava:guava", "33.6.0-android", "GHSA-x", List.of(), "HIGH",
                 "Guava", "33.7.2-jre", List.of("app", "com.google.guava:guava"), "runtime");
         assertEquals("33.7.2-android", Report.fixedVersion(android));

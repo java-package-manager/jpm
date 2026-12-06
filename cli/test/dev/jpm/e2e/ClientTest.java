@@ -57,12 +57,12 @@ class ClientTest {
             Module app = p.module("app");
             assertEquals(Map.of("main", "shop.app.Main"), app.main());
             assertEquals(21, app.jdk().release());
-            assertEquals("Welcome", app.defines().get(0).value());
-            assertEquals("shop.app.Config", app.defines().get(0).className());
+            assertEquals("Welcome", app.defines().getFirst().value());
+            assertEquals("shop.app.Config", app.defines().getFirst().className());
             Module core = p.module("core");
-            assertEquals("1.2.0", core.dependencies().get(0).resolved());
+            assertEquals("1.2.0", core.dependencies().getFirst().resolved());
             assertEquals(List.of(s.project.resolve("core/src")), core.folders().sources());
-            assertEquals("hello", p.scripts().get(0).name());
+            assertEquals("hello", p.scripts().getFirst().name());
             Map<String, Classpaths> cps = jpm.classpaths(s.project, List.of("app"));
             assertEquals(List.of("workspace:core", "org.example:money"), cps.get("app").runtime().stream().map(x -> x.id()).toList());
             assertEquals("jpm project.jsonc", jpm.manifestSchema().get("title"));
@@ -173,11 +173,11 @@ class ClientTest {
             List<Extension> all = jpm.extensions(s.project);
             assertEquals(List.of("me/lint project 2.0.0", "me/hello global 1.0.0"), all.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList(),
                     "the declared lint takes the place of the global one");
-            Extension l = all.get(0);
+            Extension l = all.getFirst();
             assertEquals("github:me/jpm-lint", l.key());
             assertEquals("Lints the sources", l.description());
             assertEquals(List.of("lint", "lint report"), l.commands().stream().map(Extension.Command::name).toList());
-            Extension.Command c = l.commands().get(0);
+            Extension.Command c = l.commands().getFirst();
             assertEquals(List.of("verify"), c.aliases());
             assertEquals(List.of("build"), c.requires());
             assertEquals(List.of(new Extension.Argument("path", "file", null, true, false)), c.arguments());
@@ -212,7 +212,7 @@ class ClientTest {
             CheckReport r = jpm.check(s.project, List.of(), false);
             assertEquals(List.of("manifest", "dependencies", "repositories", "paths", "license", "compile", "unused-dependencies", "duplicate-classes"), r.ran());
             assertTrue(r.failed());
-            dev.jpm.api.model.Problem p = r.problems().get(0);
+            dev.jpm.api.model.Problem p = r.problems().getFirst();
             assertEquals("paths", p.check());
             assertEquals("error", p.severity());
             assertEquals("the source folder gen does not exist", p.message());

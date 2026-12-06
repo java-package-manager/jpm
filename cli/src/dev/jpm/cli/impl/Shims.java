@@ -151,7 +151,7 @@ public final class Shims {
             Process p = pb.start();
             return p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;

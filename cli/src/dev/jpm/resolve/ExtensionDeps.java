@@ -51,7 +51,7 @@ public final class ExtensionDeps {
         public String sha256() {
             Hash h = new Hash();
             for (Path j : jars) h.add(Hash.sha256(j));
-            return jars.size() == 1 ? Hash.sha256(jars.get(0)) : h.hex();
+            return jars.size() == 1 ? Hash.sha256(jars.getFirst()) : h.hex();
         }
     }
 
@@ -103,7 +103,7 @@ public final class ExtensionDeps {
             }
             code = p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");

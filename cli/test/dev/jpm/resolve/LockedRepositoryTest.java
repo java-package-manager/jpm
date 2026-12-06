@@ -47,7 +47,7 @@ class LockedRepositoryTest {
 
         List<Problem> problems = ProjectChecks.repositories(p, g, repo);
         assertEquals(1, problems.size(), problems.toString());
-        assertTrue(problems.get(0).message().contains(unused.uri()), problems.toString());
+        assertTrue(problems.getFirst().message().contains(unused.uri()), problems.toString());
 
         Project again = Project.find(dir);
         MavenRepo second = new MavenRepo(again.root.repositories);

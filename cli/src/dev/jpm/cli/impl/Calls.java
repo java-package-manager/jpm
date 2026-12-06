@@ -79,7 +79,7 @@ final class Calls {
         String what = "jpm " + c.name();
         Parsed p = parse(what, lookup(c.options()), args);
         List<Manifest.ExtensionArgument> params = c.arguments();
-        boolean repeats = !params.isEmpty() && params.get(params.size() - 1).repeatable();
+        boolean repeats = !params.isEmpty() && params.getLast().repeatable();
         if (p.positional().size() > params.size() && !repeats) {
             String extra = p.positional().get(params.size());
             throw new JpmException(what + (params.isEmpty() ? " takes no arguments" : " takes at most " + params.size()
@@ -98,7 +98,7 @@ final class Calls {
         String what = "jpm " + alias.name();
         Parsed p = parse(what, lookup(union(alias).values()), args);
         if (!p.positional().isEmpty()) {
-            throw new JpmException(what + " runs several extensions, so it takes options only, not \"" + p.positional().get(0) + "\"", 2)
+            throw new JpmException(what + " runs several extensions, so it takes options only, not \"" + p.positional().getFirst() + "\"", 2)
                     .withHint("give arguments to one of its commands: " + String.join(", ", alias.actions().stream()
                             .map(a -> "`jpm " + a.command().name() + "`").toList()));
         }

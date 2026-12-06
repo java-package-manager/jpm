@@ -251,7 +251,7 @@ final class ExtensionCommand extends Command {
                 err.join();
                 exit = p.waitFor();
             } catch (IOException e) {
-                throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+                throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 exit = 130;

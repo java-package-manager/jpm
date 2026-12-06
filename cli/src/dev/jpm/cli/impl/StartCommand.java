@@ -63,7 +63,7 @@ final class StartCommand extends Command {
         boolean restart = development && flag(args, "--restart");
         noMoreFlags(args);
         if (trace && development) throw new JpmException("--trace works with `jpm start`, not `jpm dev`");
-        String entry = args.isEmpty() ? null : args.remove(0);
+        String entry = args.isEmpty() ? null : args.removeFirst();
         appArgs.addAll(0, args);
         Env.Mode mode = development ? Env.Mode.DEVELOPMENT : Env.Mode.PRODUCTION;
         if (!development) {
@@ -125,13 +125,13 @@ final class StartCommand extends Command {
         List<List<Path>> split = dev.jpm.build.Modules.split(decl, b.classpath(m, Builder.Cp.RUNTIME));
         List<Path> modulePath = new ArrayList<>();
         modulePath.add(classes);
-        modulePath.addAll(split.get(0));
+        modulePath.addAll(split.getFirst());
         args.add("--module-path");
         args.add(Compiler.join(modulePath));
         if (!split.get(1).isEmpty()) {
             args.add("-cp");
             args.add(Compiler.join(split.get(1)));
-            for (String reader : classPathReaders(module, split.get(0))) {
+            for (String reader : classPathReaders(module, split.getFirst())) {
                 args.add("--add-reads");
                 args.add(reader + "=ALL-UNNAMED");
             }

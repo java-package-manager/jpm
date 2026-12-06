@@ -330,7 +330,7 @@ public final class Builder {
             String key = inputsKey(cp, proc);
             if (Files.isDirectory(kotlinOut)) {
                 javaCp = new ArrayList<>(cp);
-                javaCp.add(0, kotlinOut);
+                javaCp.addFirst(kotlinOut);
                 key += treeKey(List.of(kotlinOut));
             }
             List<Path> otherOut = new ArrayList<>();
@@ -481,7 +481,7 @@ public final class Builder {
         String key = inputsKey(cp, proc);
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
-            javaCp.add(0, kotlinOut);
+            javaCp.addFirst(kotlinOut);
             key += treeKey(List.of(kotlinOut));
         }
         List<Path> otherOut = new ArrayList<>();
@@ -1017,10 +1017,10 @@ public final class Builder {
                     break;
                 }
             }
-            if (topConsumer == null && !project.modules.isEmpty()) topConsumer = project.modules.get(0).manifest;
+            if (topConsumer == null && !project.modules.isEmpty()) topConsumer = project.modules.getFirst().manifest;
             List<Defines.Value> defs = Defines.resolve(mod.manifest(), p.id, provided, topConsumer, env);
 
-            Manifest consumerManifest = project.modules.get(0).manifest;
+            Manifest consumerManifest = project.modules.getFirst().manifest;
             Jdk jdk = jdk(buildJdkManifest(mod.manifest(), consumerManifest));
             Integer t = mod.manifest().targetMajor();
             int release = t == null ? jdk.major() : t;
@@ -1057,7 +1057,7 @@ public final class Builder {
             List<Path> javaCp = cp;
             if (Files.isDirectory(kotlinOut)) {
                 javaCp = new ArrayList<>(cp);
-                javaCp.add(0, kotlinOut);
+                javaCp.addFirst(kotlinOut);
             }
             Compiler.compile(new Compiler.Request(p.id, jdk, release, roots, javaCp, proc, classes,
                     buildDir.resolve("state.json"), mod.manifest().javacArgs, key,

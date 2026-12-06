@@ -57,7 +57,7 @@ public final class Exec {
             t.join();
             return new Result(code, new String(out, StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
@@ -80,7 +80,7 @@ public final class Exec {
             if (Log.sunk()) p.getInputStream().transferTo(Log.stderr());
             return p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
@@ -99,7 +99,7 @@ public final class Exec {
         try {
             return pb.start();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
         }
     }
 

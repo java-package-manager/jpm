@@ -137,7 +137,7 @@ public final class Upgrade {
         if (args.size() > 1 || (canary && !args.isEmpty())) {
             throw new JpmException("Usage: jpm upgrade [version | --canary] [--check] [--force]");
         }
-        String wanted = args.isEmpty() ? null : args.get(0).replaceFirst("^v", "");
+        String wanted = args.isEmpty() ? null : args.getFirst().replaceFirst("^v", "");
         String current = Main.VERSION;
 
         String base;

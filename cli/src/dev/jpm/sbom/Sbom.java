@@ -74,7 +74,7 @@ public final class Sbom {
         tool.put("name", "jpm");
         tool.put("version", jpmVersion);
         metadata.put("tools", obj("components", List.of(tool)));
-        Map<String, Object> root = workspace ? workspaceComponent(project) : moduleComponent(project.modules.get(0));
+        Map<String, Object> root = workspace ? workspaceComponent(project) : moduleComponent(project.modules.getFirst());
         metadata.put("component", root);
         bom.put("metadata", metadata);
 

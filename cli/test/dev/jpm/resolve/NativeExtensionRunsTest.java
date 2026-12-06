@@ -100,7 +100,7 @@ class NativeExtensionRunsTest {
         Logs.quietly(() -> e.buildNative(natives, counting(classpaths)));
         assertEquals(List.of("fmt.Main " + CLASSPATH, "fmt.Check " + CLASSPATH, "fmt.After " + CLASSPATH, "fmt.Resolve " + CLASSPATH),
                 image.built, "every distinct java: class of its commands, checks, after and resolve, with its classpath");
-        assertEquals(JavaSpec.parse("21"), image.javas.get(0), "with the extension's own Java version");
+        assertEquals(JavaSpec.parse("21"), image.javas.getFirst(), "with the extension's own Java version");
         Logs.quietly(() -> e.buildNative(natives, counting(classpaths)));
         assertEquals(4, image.built.size(), "a binary already built is kept");
         assertTrue(natives.find("me/fmt", COMMIT, "fmt.Resolve", List.of()).isPresent(), "kept by the extension's id and locked commit");
@@ -187,9 +187,9 @@ class NativeExtensionRunsTest {
         Logs.quietly(() -> built.buildNative(natives, counting(classpaths)));
         NativeExtensions off = NativeExtensions.of(dir.resolve("native"), false, new FakeImage());
         List<String> again = built.launch(List.of("java:fmt.Main"), List.of(), off, counting(classpaths), () -> JAVA).command();
-        assertEquals("fmt.Main", again.get(again.size() - 1), "JPM_NATIVE_EXTENSIONS=0 runs the JVM even with a binary built");
+        assertEquals("fmt.Main", again.getLast(), "JPM_NATIVE_EXTENSIONS=0 runs the JVM even with a binary built");
         List<String> plain = ext(dir, false).launch(List.of("java:fmt.Main"), List.of(), natives, counting(classpaths), () -> JAVA).command();
-        assertEquals("fmt.Main", plain.get(plain.size() - 1), "an extension that does not declare native runs the JVM");
+        assertEquals("fmt.Main", plain.getLast(), "an extension that does not declare native runs the JVM");
     }
 
     @Test

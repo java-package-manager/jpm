@@ -2,9 +2,13 @@
   // the end-to-end tests' projects are inputs whose transcripts are compared byte for byte
   "ignore": ["fixtures/**"],
   // Markdown keeps its hand-made line breaks; the schema and the SPDX list are written by schema/spdx.py
-  "files": [
-    { "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"], "steps": [] }
-  ],
+  "files": [{
+    "include": ["**/*.md", "cli/src/assets/dev/jpm/*.json", "schema/examples/**"],
+    "steps": []
+  }],
   // no // or /* */ comments: decisions go into docs/adr (ADR 0001), explanations into Javadoc
-  "linter": { "rules": { "style": { "NonJavadocComment": "error" } } }
+  "linter": {
+    "quickFix": { "style": ["SequencedCollectionMethodCanBeUsed", "MissingOverrideAnnotation"] },
+    "rules": { "style": { "NonJavadocComment": "error" } }
+  }
 }

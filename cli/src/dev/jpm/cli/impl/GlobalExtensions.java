@@ -125,7 +125,7 @@ final class GlobalExtensions {
         runs.addAll(e.descriptor().after().values());
         if (!e.descriptor().resolve().isEmpty()) runs.add(e.descriptor().resolve());
         for (List<String> r : runs) {
-            if (r.get(0).startsWith("java:")) {
+            if (r.getFirst().startsWith("java:")) {
                 e.launch(r, List.of());
                 return;
             }
@@ -148,7 +148,7 @@ final class GlobalExtensions {
                 Log.warn("skipping " + dir + ": it is not a global extension made by `jpm add -g`");
                 continue;
             }
-            Manifest.Dependency d = m.dependencies.get(0);
+            Manifest.Dependency d = m.dependencies.getFirst();
             Lockfile lock = Lockfile.read(dir.resolve(Manifest.LOCK));
             Graph.Pkg before = lock == null ? null : lock.graph.get(d.key().toString());
             String spec = d.spec();
@@ -187,7 +187,7 @@ final class GlobalExtensions {
                 Log.warn("skipping " + dir + ": it is not a global extension made by `jpm add -g`");
                 continue;
             }
-            Manifest.Dependency d = m.dependencies.get(0);
+            Manifest.Dependency d = m.dependencies.getFirst();
             Lockfile lock = Lockfile.read(dir.resolve(Manifest.LOCK));
             Graph.Pkg before = lock == null ? null : lock.graph.get(d.key().toString());
             Available a = available(repo, d.key(), d.spec(), before);
@@ -262,7 +262,7 @@ final class GlobalExtensions {
             try {
                 Manifest m = Manifest.load(dir);
                 if (m.dependencies.size() == 1) {
-                    DepKey k = m.dependencies.get(0).key();
+                    DepKey k = m.dependencies.getFirst().key();
                     if (k.toString().equals(key) || k.toString().equals(KnownExtensions.expand(n)) || k.mavenArtifact().equals(n))
                         return dir;
                 }

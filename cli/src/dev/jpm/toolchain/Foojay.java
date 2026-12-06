@@ -155,7 +155,7 @@ public final class Foojay {
         Map<String, Object> root = (Map<String, Object>) Jsonc.parse(Http.getString(p.infoUri));
         List<Object> result = (List<Object>) root.get("result");
         if (result == null || result.isEmpty()) throw new JpmException("No download information for " + p.filename);
-        Map<String, Object> info = (Map<String, Object>) result.get(0);
+        Map<String, Object> info = (Map<String, Object>) result.getFirst();
         String url = (String) info.get("direct_download_uri");
         String sum = (String) info.get("checksum");
         String type = (String) info.get("checksum_type");

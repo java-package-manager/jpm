@@ -100,7 +100,7 @@ public final class JavaCommand extends Command {
                     : List.of("list", "install", "remove", "use"));
         }
         boolean first = positional.size() == 1;
-        return switch (positional.get(0)) {
+        return switch (positional.getFirst()) {
             case "install", "i", "add" -> Completer.installable(current);
             case "remove", "rm", "uninstall" -> Completer.jdks(true);
             case "use", "home", "env" -> first ? Completer.jdks(false) : Completer.Values.NONE;
@@ -134,7 +134,7 @@ public final class JavaCommand extends Command {
             for (String t : Shims.TOOLS) out.add(new Completer.Candidate(t));
             return new Completer.Values(out, true);
         }
-        String spec = after.get(0);
+        String spec = after.getFirst();
         int command = after.size() > 1 && after.get(1).equals("--") ? 2 : 1;
         if (!looksLikeSpec(spec) || after.size() > command || current.startsWith("-")) return Completer.Values.FILES;
         Jdk j = Completer.quietly(() -> Toolchain.find(JavaSpec.parse(spec)), null);
@@ -153,7 +153,7 @@ public final class JavaCommand extends Command {
 
     @Override
     public int run(List<String> args) {
-        String sub = args.isEmpty() ? "list" : args.remove(0);
+        String sub = args.isEmpty() ? "list" : args.removeFirst();
         return switch (sub) {
             case "list", "ls" -> list(args);
             case "install", "i", "add" -> install(args);
@@ -174,7 +174,7 @@ public final class JavaCommand extends Command {
 
     private int list(List<String> args) {
         if (args.remove("--available")) {
-            String dist = args.isEmpty() ? JavaSpec.DEFAULT_DISTRIBUTION : JavaSpec.parse(args.get(0)).installDistribution();
+            String dist = args.isEmpty() ? JavaSpec.DEFAULT_DISTRIBUTION : JavaSpec.parse(args.getFirst()).installDistribution();
             List<String> versions = Foojay.available(dist);
             Log.out(Log.bold(dist + " for " + Foojay.os() + "/" + Foojay.arch()));
             for (String v : versions) Log.out("  " + v);
@@ -218,7 +218,7 @@ public final class JavaCommand extends Command {
         for (Map.Entry<Path, List<Jdk>> g : groups.entrySet()) {
             String dir = g.getKey().toString();
             if (dir.startsWith(uh + File.separator)) dir = "~" + dir.substring(uh.length());
-            String origin = g.getValue().get(0).origin();
+            String origin = g.getValue().getFirst().origin();
             rows.add(Log.bold(dir) + (origin != null ? Log.dim(" (" + origin + ")") : ""));
             for (int i = 0; i < g.getValue().size(); i++) {
                 Jdk j = g.getValue().get(i);
@@ -285,7 +285,7 @@ public final class JavaCommand extends Command {
             return new JpmException("No JDK on this machine matches " + a)
                     .withHint(near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine");
         }
-        Jdk j = hits.get(0);
+        Jdk j = hits.getFirst();
         String more = hits.size() > 1 ? " (and " + (hits.size() - 1) + " more)" : "";
         String origin = j.origin();
         String from = switch (origin == null ? "" : origin) {
@@ -322,12 +322,12 @@ public final class JavaCommand extends Command {
         if (args.isEmpty()) {
             JavaSpec spec = JavaSpec.any();
             try {
-                spec = JavaSpec.parse(Project.find(cwd).modules.get(0).manifest.java);
+                spec = JavaSpec.parse(Project.find(cwd).modules.getFirst().manifest.java);
             } catch (JpmException ignored) {
             }
             j = Toolchain.require(spec);
         } else {
-            j = Toolchain.require(JavaSpec.parse(args.get(0)));
+            j = Toolchain.require(JavaSpec.parse(args.getFirst()));
         }
         Log.out(j.home().toString());
         return 0;
@@ -349,20 +349,21 @@ public final class JavaCommand extends Command {
             throw new JpmException("Usage: " + self + " exec [java] <command...>, e.g. `jvm exec 21 -jar app.jar` or `jvm exec java -version`");
         }
         JavaSpec spec = null;
-        if (looksLikeSpec(args.get(0))) spec = JavaSpec.parse(args.remove(0));
-        if (!args.isEmpty() && args.get(0).equals("--")) args.remove(0);
+        if (looksLikeSpec(args.getFirst())) spec = JavaSpec.parse(args.removeFirst());
+        if (!args.isEmpty() && args.getFirst().equals("--")) args.removeFirst();
         if (args.isEmpty()) throw new JpmException("No command given. Example: " + self + " exec 21 java -version");
         List<String> cmd = new ArrayList<>(args);
-        String first = cmd.get(0);
-        if (first.startsWith("-")) cmd.add(0, "java");
+        String first = cmd.getFirst();
+        if (first.startsWith("-")) cmd.addFirst("java");
         else if (first.endsWith(".jar") && Files.isRegularFile(cwd.resolve(first))) {
-            cmd.add(0, "-jar");
-            cmd.add(0, "java");
+            cmd.addFirst("-jar");
+            cmd.addFirst("java");
         }
-        Jdk j = spec != null ? Toolchain.require(spec) : Shims.choose(cwd, cmd.get(0)).jdk();
+        Jdk j = spec != null ? Toolchain.require(spec) : Shims.choose(cwd, cmd.getFirst()).jdk();
         if (j == null) j = Toolchain.require(JavaSpec.any());
-        Path tool = j.bin(cmd.get(0));
-        if (!cmd.get(0).contains("/") && !cmd.get(0).contains("\\") && Files.exists(tool)) cmd.set(0, tool.toString());
+        Path tool = j.bin(cmd.getFirst());
+        if (!cmd.getFirst().contains("/") && !cmd.getFirst().contains("\\") && Files.exists(tool))
+            cmd.set(0, tool.toString());
         return Shims.execTransparently(cmd, envFor(j));
     }
 
@@ -378,7 +379,7 @@ public final class JavaCommand extends Command {
     }
 
     private int current(List<String> args) {
-        String tool = args.isEmpty() ? "java" : args.get(0);
+        String tool = args.isEmpty() ? "java" : args.getFirst();
         Shims.Choice c = Shims.choose(cwd, tool);
         if (c.jdk() != null) {
             Log.out(c.jdk().id() + "  " + c.jdk().home());
@@ -437,7 +438,7 @@ public final class JavaCommand extends Command {
 
     private int env(List<String> args) {
         if (args.size() != 1) throw new JpmException("Usage: " + self + " env <java>");
-        Jdk j = Toolchain.require(JavaSpec.parse(args.get(0)));
+        Jdk j = Toolchain.require(JavaSpec.parse(args.getFirst()));
         boolean win = System.getProperty("os.name").toLowerCase().contains("win") && System.getenv("SHELL") == null;
         for (Map.Entry<String, String> e : envFor(j).entrySet()) {
             if (win) Log.out("set \"" + e.getKey() + "=" + e.getValue() + "\"");
@@ -452,7 +453,7 @@ public final class JavaCommand extends Command {
 
     private int use(List<String> args) {
         boolean project = args.remove("--project") || !self.equals("jvm");
-        boolean unset = args.remove("--unset") || (args.size() == 1 && args.get(0).equals("system"));
+        boolean unset = args.remove("--unset") || (args.size() == 1 && args.getFirst().equals("system"));
         if (unset && !project) {
             try {
                 Files.deleteIfExists(Shims.defaultFile());
@@ -463,9 +464,9 @@ public final class JavaCommand extends Command {
             return 0;
         }
         if (args.size() != 1) throw new JpmException("Usage: " + self + " use <java>, e.g. " + self + " use 21");
-        JavaSpec spec = JavaSpec.parse(args.get(0));
+        JavaSpec spec = JavaSpec.parse(args.getFirst());
         if (spec.version() == null) throw new JpmException("Say which version, e.g. " + self + " use 21");
-        String value = args.get(0).trim();
+        String value = args.getFirst().trim();
         Jdk j = Toolchain.require(spec);
         if (project) {
             Project p = Project.find(cwd);

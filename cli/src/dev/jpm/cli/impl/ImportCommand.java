@@ -48,7 +48,7 @@ final class ImportCommand extends Command {
         boolean noInstall = flag(args, "--no-install");
         boolean staticRead = flag(args, "--static");
         noMoreFlags(args);
-        Path dir = args.isEmpty() ? cwd : cwd.resolve(args.get(0)).normalize();
+        Path dir = args.isEmpty() ? cwd : cwd.resolve(args.getFirst()).normalize();
         dev.jpm.importer.Imported imp = dev.jpm.importer.Importer.run(dir, new MavenRepo(List.of()), staticRead);
         if (!dryRun && !force) {
             for (String rel : imp.manifests.keySet()) {

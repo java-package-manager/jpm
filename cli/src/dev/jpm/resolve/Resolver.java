@@ -306,7 +306,7 @@ public final class Resolver {
             }
         }
         if (hard.isEmpty() && soft.isEmpty()) {
-            throw new JpmException(id + " is required by " + reqs.get(0).from + " without a version");
+            throw new JpmException(id + " is required by " + reqs.getFirst().from + " without a version");
         }
         Version pref = locked(id) ? Version.of(previous.get(id).version) : null;
         Version maxSoft = null;
@@ -318,12 +318,12 @@ public final class Resolver {
         if (maxSoft != null) return new Selected(maxSoft.toString(), null, null);
         boolean allExact = hard.stream().allMatch(s -> s.exactVersion() != null);
         if (allExact) {
-            Version v = hard.get(0).exactVersion();
+            Version v = hard.getFirst().exactVersion();
             if (satisfies(v, hard)) return new Selected(v.toString(), null, null);
         } else {
             String[] ga = id.split(":");
             List<Version> all = repo.versions(ga[0], ga[1]);
-            VersionSpec spec = hard.size() == 1 ? hard.get(0) : new AllOf(hard);
+            VersionSpec spec = hard.size() == 1 ? hard.getFirst() : new AllOf(hard);
             Optional<Version> best = age.pick(id, all, spec::best);
             if (best.isPresent()) return new Selected(best.get().toString(), null, null);
         }

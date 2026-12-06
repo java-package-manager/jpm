@@ -58,7 +58,7 @@ final class DepArgs {
         if (key.isMaven()) {
             List<Version> all = repo.versions(key.group(), key.artifact());
             Optional<Version> best = age.pick(key.toString(), all, vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder()));
-            return best.orElse(all.get(all.size() - 1)).toString();
+            return best.orElse(all.getLast()).toString();
         }
         if (key.isGit()) {
             GitRepo git = GitRepo.of(key);

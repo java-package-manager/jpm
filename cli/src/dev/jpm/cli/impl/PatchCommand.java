@@ -43,11 +43,11 @@ final class PatchCommand extends Command {
         if (args.size() != 1)
             throw new JpmException("Usage: jpm patch <dependency>  |  jpm patch --commit <dependency>");
         if (commit) {
-            Patches.commit(Project.find(cwd), args.get(0));
+            Patches.commit(Project.find(cwd), args.getFirst());
             return 0;
         }
         Ctx c = open(false);
-        Patches.start(c.project(), c.graph(), c.repo(), args.get(0));
+        Patches.start(c.project(), c.graph(), c.repo(), args.getFirst());
         return 0;
     }
 }

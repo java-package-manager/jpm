@@ -104,14 +104,14 @@ final class Spotless {
         for (String stmt : statements(body)) {
             List<Step> chain = calls(stmt);
             if (chain.isEmpty()) continue;
-            Step head = chain.get(0);
+            Step head = chain.getFirst();
             if (head.name.equals("target")) {
                 includes.addAll(head.args);
                 continue;
             }
             Map<String, String> options = new LinkedHashMap<>();
             for (Step c : chain.subList(1, chain.size()))
-                options.put(c.name, c.args.isEmpty() ? "true" : c.args.get(0));
+                options.put(c.name, c.args.isEmpty() ? "true" : c.args.getFirst());
             steps.add(new Step(head.name, head.args, options));
         }
         return new Section(lang, includes, steps);
@@ -316,7 +316,7 @@ final class Spotless {
                 String glob = p.isEmpty() ? "*" : p.endsWith(".*") ? p : p + ".*";
                 globs.add(isStatic ? "static " + glob : glob);
             }
-            out.add(globs.size() == 1 ? globs.get(0) : globs);
+            out.add(globs.size() == 1 ? globs.getFirst() : globs);
         }
         if (!out.contains("*")) out.add("*");
         if (!statics) out.add("static *");

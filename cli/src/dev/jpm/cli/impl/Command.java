@@ -69,7 +69,7 @@ abstract class Command {
 
     Completer.Values complete(List<String> rest, String current) {
         if (rest.contains("--")) return Completer.Values.FILES;
-        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+        String prev = rest.isEmpty() ? null : rest.getLast();
         if (prev != null && valueOptions().contains(prev)) return completeOption(prev);
         if (current.startsWith("-"))
             return Completer.Values.words(flags().stream().filter(f -> f.startsWith("-")).toList());
@@ -159,7 +159,7 @@ abstract class Command {
         Project.Module here = p.moduleAt(cwd);
         if (here != null) return here;
         List<Project.Module> withMain = p.modules.stream().filter(m -> !m.manifest.mains.isEmpty()).toList();
-        if (withMain.size() == 1 && what.equals("run")) return withMain.get(0);
+        if (withMain.size() == 1 && what.equals("run")) return withMain.getFirst();
         throw new JpmException("This is a workspace; run `jpm " + what + "` inside a module (" + String.join(", ",
                 p.modules.stream().map(Project.Module::relDir).toList()) + ")");
     }

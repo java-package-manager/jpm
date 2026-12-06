@@ -82,7 +82,7 @@ class LicensesTest {
     void theSchemaListsEveryCurrentId() {
         Map<String, Object> schema = (Map<String, Object>) Jsonc.parse(Fs.read(Checkout.root().resolve("cli/src/assets/dev/jpm/project.schema.json")));
         Map<String, Object> license = (Map<String, Object>) ((Map<String, Object>) schema.get("properties")).get("license");
-        List<Object> enumIds = (List<Object>) ((Map<String, Object>) ((List<Object>) license.get("anyOf")).get(0)).get("enum");
+        List<Object> enumIds = (List<Object>) ((Map<String, Object>) ((List<Object>) license.get("anyOf")).getFirst()).get("enum");
         List<String> current = Licenses.all().values().stream().filter(l -> !l.deprecated()).map(Licenses.License::id).toList();
         assertEquals(current, enumIds, "run python3 schema/spdx.py to bring the schema and spdx-licenses.json back in step");
         assertTrue(Licenses.listVersion().matches("\\d+\\.\\d+(\\.\\d+)?"));

@@ -156,8 +156,8 @@ public final class DebugSymbols {
             } catch (IOException e) {
                 throw new JpmException("Could not read " + d + ": " + e.getMessage());
             }
-            if (subs.size() != 1 || !Files.isDirectory(subs.get(0))) break;
-            d = subs.get(0);
+            if (subs.size() != 1 || !Files.isDirectory(subs.getFirst())) break;
+            d = subs.getFirst();
         }
         throw new JpmException("The debug symbols archive has no bin or lib folder to put into the JDK");
     }

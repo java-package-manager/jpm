@@ -143,7 +143,7 @@ public final class Audit {
             }
             while (!queue.isEmpty()) {
                 Route route = queue.poll();
-                String id = route.path().get(route.path().size() - 1);
+                String id = route.path().getLast();
                 if (out.containsKey(id)) continue;
                 out.put(id, route);
                 Graph.Pkg p = graph.get(id);

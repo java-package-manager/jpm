@@ -251,12 +251,12 @@ final class ProjectModel {
         List<List<Path>> split = Modules.split(decl, compileClasspath);
         Map<String, Object> out = new LinkedHashMap<>();
         if (decl.name() != null) out.put("name", decl.name());
-        out.put("modulePath", paths(split.get(0)));
+        out.put("modulePath", paths(split.getFirst()));
         out.put("classPath", paths(split.get(1)));
         List<String> options = new ArrayList<>();
-        if (!split.get(0).isEmpty()) {
+        if (!split.getFirst().isEmpty()) {
             options.add("--module-path");
-            options.add(Compiler.join(split.get(0)));
+            options.add(Compiler.join(split.getFirst()));
         }
         if (!split.get(1).isEmpty()) {
             options.add("-cp");

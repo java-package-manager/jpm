@@ -146,10 +146,10 @@ class ApiTest {
                 p.get("scripts"));
         List<Map<String, Object>> modules = (List<Map<String, Object>>) p.get("modules");
         assertEquals(List.of("core", "app"), modules.stream().map(m -> m.get("name")).toList());
-        Map<String, Object> core = modules.get(0), app = modules.get(1);
+        Map<String, Object> core = modules.getFirst(), app = modules.get(1);
         assertEquals(21, ((Number) ((Map<String, Object>) core.get("jdk")).get("release")).intValue());
         assertEquals(List.of(s.project.resolve("core/src").toString()), ((Map<String, Object>) core.get("folders")).get("sources"));
-        Map<String, Object> money = ((List<Map<String, Object>>) core.get("dependencies")).get(0);
+        Map<String, Object> money = ((List<Map<String, Object>>) core.get("dependencies")).getFirst();
         assertEquals("org.example:money", money.get("key"));
         assertEquals("maven", money.get("kind"));
         assertEquals("runtime", money.get("scope"));

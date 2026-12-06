@@ -141,26 +141,26 @@ public final class Main {
         boolean nativeImage = System.getProperty("org.graalvm.nativeimage.imagecode") != null;
         String invoked = invokedName();
         if (nativeImage && Shims.isTool(invoked)) return Shims.run(invoked, args);
-        if (!args.isEmpty() && args.get(0).equals(Completer.COMMAND)) {
+        if (!args.isEmpty() && args.getFirst().equals(Completer.COMMAND)) {
             return Completer.run(Path.of("").toAbsolutePath(), new ArrayList<>(args.subList(1, args.size())));
         }
         if (invokedAsJvm()) {
-            if (args.isEmpty() || args.get(0).equals("-h") || args.get(0).equals("--help")) {
+            if (args.isEmpty() || args.getFirst().equals("-h") || args.getFirst().equals("--help")) {
                 Log.print(JavaCommand.JVM_HELP);
                 return 0;
             }
-            if (args.get(0).equals("--version")) {
+            if (args.getFirst().equals("--version")) {
                 Log.out("jvm (jpm " + VERSION + ")");
                 return 0;
             }
             logOptions(args, false);
             return Commands.run(Path.of("").toAbsolutePath(), "jvm", args);
         }
-        while (!args.isEmpty() && args.get(0).startsWith("-")) {
-            String a = args.get(0);
+        while (!args.isEmpty() && args.getFirst().startsWith("-")) {
+            String a = args.getFirst();
             if (a.equals("--offline")) {
                 System.setProperty("jpm.offline", "true");
-                args.remove(0);
+                args.removeFirst();
             } else if (a.equals("-h") || a.equals("--help")) {
                 Log.print(Commands.help());
                 return 0;
@@ -172,7 +172,7 @@ public final class Main {
             Log.print(Commands.help());
             return 0;
         }
-        String cmd = args.remove(0);
+        String cmd = args.removeFirst();
         Path cwd = Path.of("").toAbsolutePath();
         Integer pinned = PinnedJpm.delegate(cwd, cmd, args, argv);
         if (pinned != null) return pinned;

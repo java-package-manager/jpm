@@ -331,7 +331,7 @@ public final class Manifest {
             runs.add(resolve);
             Set<String> out = new LinkedHashSet<>();
             for (List<String> r : runs) {
-                if (!r.isEmpty() && r.get(0).startsWith("java:")) out.add(r.get(0).substring(5));
+                if (!r.isEmpty() && r.getFirst().startsWith("java:")) out.add(r.getFirst().substring(5));
             }
             return List.copyOf(out);
         }
@@ -753,7 +753,7 @@ public final class Manifest {
                 }
                 if (!c.value.isObject()) throw err(c.value, "extension.commands." + c.key + " must be an object");
                 commands.add(command(c));
-                aliases.addAll(commands.get(commands.size() - 1).aliases());
+                aliases.addAll(commands.getLast().aliases());
             }
             for (ExtensionCommand c : commands) {
                 if (aliases.contains(c.name()))
@@ -789,7 +789,7 @@ public final class Manifest {
                 if (r != null) {
                     run = run(r, "extension.checks." + k.key + ".run");
                 } else if (!commands.isEmpty()) {
-                    List<String> all = new ArrayList<>(commands.get(0).run());
+                    List<String> all = new ArrayList<>(commands.getFirst().run());
                     all.add("check");
                     all.add(k.key);
                     run = List.copyOf(all);
@@ -884,10 +884,10 @@ public final class Manifest {
                 fields(a, "an argument of " + what, "name", "argument", "description", "repeatable", "required");
                 String name = text(a, "name");
                 if (name == null || name.isBlank()) throw err(a, "an argument of " + what + " needs a \"name\"");
-                if (!arguments.isEmpty() && arguments.get(arguments.size() - 1).repeatable())
+                if (!arguments.isEmpty() && arguments.getLast().repeatable())
                     throw err(a, "the argument " + name + " follows a repeatable one; only the last argument can repeat");
                 boolean required = bool(a, "required");
-                if (required && !arguments.isEmpty() && !arguments.get(arguments.size() - 1).required())
+                if (required && !arguments.isEmpty() && !arguments.getLast().required())
                     throw err(a, "the argument " + name + " is required but follows an optional one");
                 arguments.add(new ExtensionArgument(name, text(a, "argument"), text(a, "description"), bool(a, "repeatable"), required));
             }
@@ -944,7 +944,7 @@ public final class Manifest {
         if (!(r.value instanceof List<?> l) || l.isEmpty() || l.stream().anyMatch(x -> !(x instanceof String))) {
             throw err(r, what + " must be a list of strings: what jpm runs, such as [\"java:com.example.Main\"] or [\"bin/tool-{os}-{arch}\"]");
         }
-        String first = (String) l.get(0);
+        String first = (String) l.getFirst();
         if (first.isBlank() || first.startsWith("java:") && !first.substring(5).matches("[\\w$]+(\\.[\\w$]+)*"))
             throw err(r, what + " starts with \"" + first + "\"; java: takes a fully qualified class name, such as java:com.example.Main");
         return l.stream().map(String::valueOf).toList();

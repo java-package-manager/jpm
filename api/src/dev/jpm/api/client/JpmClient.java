@@ -82,7 +82,7 @@ public final class JpmClient implements AutoCloseable {
         try {
             p = pb.start();
         } catch (IOException e) {
-            throw new JpmNotInstalled("Could not start " + command.get(0) + ": " + e.getMessage());
+            throw new JpmNotInstalled("Could not start " + command.getFirst() + ": " + e.getMessage());
         }
         JpmClient c = new JpmClient(p);
         try {

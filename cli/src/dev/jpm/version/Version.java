@@ -76,8 +76,8 @@ public final class Version implements Comparable<Version> {
                 if (!cur.isEmpty()) {
                     Object it = item(cur.toString(), digit);
                     if (it instanceof String) {
-                        while (!out.isEmpty() && out.get(out.size() - 1) instanceof Long l && l == 0L) {
-                            out.remove(out.size() - 1);
+                        while (!out.isEmpty() && out.getLast() instanceof Long l && l == 0L) {
+                            out.removeLast();
                         }
                     }
                     out.add(it);
@@ -90,9 +90,9 @@ public final class Version implements Comparable<Version> {
             digit = isDigit;
         }
         while (!out.isEmpty()) {
-            Object last = out.get(out.size() - 1);
+            Object last = out.getLast();
             if ((last instanceof Long l && l == 0L) || (last instanceof String s && qualifierRank(s) == 5)) {
-                out.remove(out.size() - 1);
+                out.removeLast();
             } else break;
         }
         return out;

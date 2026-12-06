@@ -56,7 +56,7 @@ final class InitCommand extends Command {
         String author = option(args, "--author");
         noMoreFlags(args);
         if (license != null) LicenseCommand.validate(license);
-        String folder = args.isEmpty() ? null : args.get(0).replace('\\', '/').replaceAll("/+$", "");
+        String folder = args.isEmpty() ? null : args.getFirst().replace('\\', '/').replaceAll("/+$", "");
         Path dir = folder == null || folder.isEmpty() ? cwd : cwd.resolve(folder).normalize();
         if (dir.equals(cwd)) folder = null;
         if (folder == null) {

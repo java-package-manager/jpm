@@ -57,7 +57,7 @@ public final class JvmLanguages {
             return false;
         }
         if (r.version == null) {
-            throw new JpmException(r.label + " has " + r.lang.title + " sources (" + own.get(0) + "), but no \"" + r.lang.key + "\" version in its "
+            throw new JpmException(r.label + " has " + r.lang.title + " sources (" + own.getFirst() + "), but no \"" + r.lang.key + "\" version in its "
                     + Manifest.FILE + ". Add one, e.g. \"" + r.lang.key + "\": \"" + example(r.lang) + "\", and its runtime library, "
                     + runtimeLibrary(r.lang, example(r.lang)) + ", to \"runtime\"");
         }
