@@ -7,8 +7,10 @@ target (so an API added later is a compile error, not a runtime crash). On a JDK
 with `--release`. Per module, a hash of the classpath, define values, JDK and
 flags decides whether to reuse output. Per file, changed sources are recompiled; when a class's public
 signature changes, every source that refers to it is recompiled too, and a change to a compile-time
-constant rebuilds the module (javac inlines constants without leaving a reference). Dev dependencies are
-the annotation processor path. Jars are [reproducible](#reproducible-builds).
+constant rebuilds the module (javac inlines constants without leaving a reference). A workspace module
+that depends on another is compiled against that module's classes, which count by what it can see:
+a changed public signature or constant there recompiles the dependent, a changed method body, private
+member or resource does not. Dev dependencies are the annotation processor path. Jars are [reproducible](#reproducible-builds).
 
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env

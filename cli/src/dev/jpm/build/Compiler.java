@@ -28,7 +28,9 @@ import java.util.TreeSet;
  * Incremental javac driver.
  *
  * <ul>
- *   <li>Per module: if the inputs key (classpath, defines, JDK, flags) changes, everything is rebuilt.</li>
+ *   <li>Per module: if the inputs key (classpath, defines, JDK, flags) changes, everything is rebuilt. A class
+ *       directory on the classpath, another workspace module's classes, counts by {@link #abiKey}, so a change to a
+ *       constant or signature there rebuilds the module and a change to a method body does not.</li>
  *   <li>Per file: changed sources are recompiled; when their public signature changes, every source
  *       that refers to them is recompiled too, repeatedly. A change to a compile-time constant
  *       rebuilds the module, since javac inlines constants without leaving a reference.</li>
@@ -184,6 +186,32 @@ public final class Compiler {
         }
         writeState(r.stateFile, st);
         return true;
+    }
+
+    /**
+     * What code compiled against a class directory sees: per class its signature and constants, taken from the
+     * {@code <dir>.state.json} this compiler wrote for it, or read from the class file (Kotlin, Groovy and Scala
+     * classes copied in, or a directory without a state), and {@code module-info.class} whole. Resources, private
+     * members and method bodies leave it unchanged.
+     */
+    public static String abiKey(Path dir) {
+        State st = readState(dir.resolveSibling(dir.getFileName() + ".state.json"));
+        Hash h = new Hash();
+        for (Path f : Fs.files(dir, ".class")) {
+            String c = Fs.slash(dir.relativize(f));
+            c = c.substring(0, c.length() - ".class".length());
+            ClassInfo ci = st == null || c.endsWith("module-info") ? null : st.info.get(c);
+            if (ci == null && !c.endsWith("module-info")) {
+                try {
+                    ci = ClassInfo.read(Files.readAllBytes(f));
+                } catch (IOException | RuntimeException e) {
+                    ci = null;
+                }
+            }
+            if (ci == null) h.add(c).add(Hash.sha256(f));
+            else h.add(c).add(ci.abi()).add(ci.constants());
+        }
+        return h.hex();
     }
 
     /**

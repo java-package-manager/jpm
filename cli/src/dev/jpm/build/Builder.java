@@ -448,7 +448,7 @@ public final class Builder {
                 m.manifest.kotlin, jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
                 m.cacheDir().resolve("test-kotlin-classes.key")));
         List<Path> javaCp = cp;
-        String key = inputsKey(cp, proc) + treeKey(List.of(classesDir(m)));
+        String key = inputsKey(cp, proc);
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
             javaCp.add(0, kotlinOut);
@@ -576,18 +576,20 @@ public final class Builder {
     }
 
     /**
-     * Cache key part for a classpath: jar checksums by path, directories by their content stamp.
+     * Cache key part for a classpath: jars by size and time; a class directory (a workspace module's classes) by what
+     * code compiled against it sees, its classes' signatures and constants, so a change to a method body there does
+     * not recompile its dependents; a directory on the processor path by its content, since its code runs in javac.
      */
     private String inputsKey(List<Path> cp, List<Path> proc) {
         Hash h = new Hash();
-        for (Path p : cp) h.add("cp " + p + " " + stamp(p));
-        for (Path p : proc) h.add("proc " + p + " " + stamp(p));
+        for (Path p : cp) h.add("cp " + p + " " + (Files.isDirectory(p) ? Compiler.abiKey(p) : stamp(p)));
+        for (Path p : proc) h.add("proc " + p + " " + (Files.isDirectory(p) ? treeKey(List.of(p)) : stamp(p)));
         return h.hex();
     }
 
     private static String stamp(Path p) {
         try {
-            if (Files.isDirectory(p)) return "dir";
+            if (Files.isDirectory(p)) return Compiler.abiKey(p);
             return Files.size(p) + ":" + Files.getLastModifiedTime(p).toMillis();
         } catch (IOException e) {
             return "missing";
