@@ -1,8 +1,12 @@
 package dev.jpm.build;
 
 import dev.jpm.Manifest;
+import dev.jpm.Project;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.ClassInfo;
+import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.Graph;
+import dev.jpm.resolve.Install;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
@@ -17,6 +21,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -149,6 +154,55 @@ class BuildTest {
         }
         dev.jpm.testing.Logs.quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req)));
         assertFalse(Files.exists(dir.resolve("classes/p/A.class")));
+    }
+
+    /**
+     * A workspace module compiled against a sibling's classes is recompiled when the sibling's constants or
+     * signatures change (javac inlines constants, and a call links to the exact signature), and not when only a
+     * method body or a private member does.
+     */
+    @Test
+    void siblingModuleChangesRecompileDependents(@TempDir Path tmp) throws Exception {
+        System.setProperty("jpm.home", tmp.resolve("home").toString());
+        Path ws = tmp.resolve("ws");
+        Fs.write(ws.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"a\", \"b\"] }");
+        Fs.write(ws.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
+        Fs.write(ws.resolve("b/project.jsonc"), "{ \"name\": \"b\", \"runtime\": { \"workspace:a\": \"*\" } }");
+        Path a = ws.resolve("a/src/a/A.java");
+        String source = "package a; public class A { public static final String V = \"v1\";"
+                + " public static int twice(int x) { return helper(x); } private static int helper(int x) { return 2 * x; } }";
+        Fs.write(a, source);
+        Fs.write(ws.resolve("b/src/b/B.java"), "package b; public class B { public static String v() { return a.A.V + a.A.twice(2); } }");
+        Project p = Project.load(ws);
+        Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, Set.of(), true));
+        Path bClass = Builder.classesDir(p.module("b")).resolve("b/B.class");
+        assertTrue(compileB(p, g));
+        assertTrue(bytes(bClass).contains("v1"));
+        assertFalse(compileB(p, g), "nothing changed");
+
+        source = source.replace("\"v1\"", "\"v2\"");
+        Fs.write(a, source);
+        assertTrue(compileB(p, g), "a constant b inlines changed");
+        assertTrue(bytes(bClass).contains("v2") && !bytes(bClass).contains("v1"), "b has the new constant");
+
+        source = source.replace("2 * x", "x + x").replace("helper", "doubled");
+        Fs.write(a, source);
+        assertFalse(compileB(p, g), "only a method body and a private method of a changed");
+
+        source = source.replace("int x", "long x").replace("return x + x", "return (int) (x + x)");
+        Fs.write(a, source);
+        assertTrue(compileB(p, g), "a signature b calls changed");
+        assertTrue(bytes(bClass).contains("(J)I"), "b links to the new signature");
+    }
+
+    private static String bytes(Path classFile) throws java.io.IOException {
+        return new String(Files.readAllBytes(classFile), java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static boolean compileB(Project p, Graph g) {
+        boolean[] ran = new boolean[1];
+        quietly(() -> ran[0] = new Builder(p, g, new MavenRepo(p.root.repositories), Env.Mode.DEVELOPMENT).compileMain(p.module("b")));
+        return ran[0];
     }
 
     /**
