@@ -42,10 +42,11 @@ public final class Audit {
      * @param summary  a one-line summary
      * @param fixed    the lowest version that fixes it for this version, or null when OSV names none
      * @param path     how the project gets the package: the module, then each package down to it
+     * @param scope    the module's scope that the path starts from: {@code runtime}, {@code dev} or {@code test}
      */
     public record Finding(String pkg, String version, String id, List<String> aliases, String severity, String summary,
                           String fixed,
-                          List<String> path) {
+                          List<String> path, String scope) {
     }
 
     /**
@@ -68,7 +69,7 @@ public final class Audit {
         if (queries.isEmpty()) return List.of();
         Osv osv = new Osv(osvUrl);
         List<List<String>> ids = osv.ids(queries);
-        Map<String, List<String>> paths = paths(project, graph);
+        Map<String, Route> routes = routes(project, graph);
         List<Finding> out = new ArrayList<>();
         for (int i = 0; i < pkgs.size() && i < ids.size(); i++) {
             Graph.Pkg p = pkgs.get(i);
@@ -79,14 +80,18 @@ public final class Audit {
                 if (ignore.contains(id) || aliases.stream().anyMatch(ignore::contains)) continue;
                 String severity = v.get("database_specific") instanceof Map<?, ?> d && d.get("severity") instanceof String s ? s : null;
                 String summary = v.get("summary") instanceof String s ? s : v.get("details") instanceof String d ? d.lines().findFirst().orElse("") : "";
-                out.add(new Finding(p.id, p.version, id, List.copyOf(aliases), severity, summary, fixed(v, p), paths.getOrDefault(p.id, List.of(p.id))));
+                Route route = routes.getOrDefault(p.id, new Route(List.of(p.id), Manifest.Scope.RUNTIME));
+                out.add(new Finding(p.id, p.version, id, List.copyOf(aliases), severity, summary, fixed(v, p), route.path(), route.scope().key));
             }
         }
         out.sort((a, b) -> Integer.compare(rank(b.severity()), rank(a.severity())));
         return out;
     }
 
-    private static int rank(String severity) {
+    /**
+     * How severe a severity is, for sorting: 4 for {@code CRITICAL} down to 1 for {@code LOW}, 0 for none.
+     */
+    public static int rank(String severity) {
         if (severity == null) return 0;
         return switch (severity.toUpperCase(java.util.Locale.ROOT)) {
             case "CRITICAL" -> 4;
@@ -125,25 +130,29 @@ public final class Audit {
         return best;
     }
 
-    private static Map<String, List<String>> paths(Project project, Graph graph) {
-        Map<String, List<String>> out = new LinkedHashMap<>();
+    private record Route(List<String> path, Manifest.Scope scope) {
+    }
+
+    private static Map<String, Route> routes(Project project, Graph graph) {
+        Map<String, Route> out = new LinkedHashMap<>();
         for (Project.Module m : project.modules) {
-            Deque<List<String>> queue = new ArrayDeque<>();
+            Deque<Route> queue = new ArrayDeque<>();
             for (Manifest.Scope s : Manifest.Scope.values()) {
-                for (Graph.Edge e : ResolveInputs.rootEdges(m, s)) queue.add(List.of(m.name(), e.target()));
+                for (Graph.Edge e : ResolveInputs.rootEdges(m, s))
+                    queue.add(new Route(List.of(m.name(), e.target()), s));
             }
             while (!queue.isEmpty()) {
-                List<String> path = queue.poll();
-                String id = path.get(path.size() - 1);
+                Route route = queue.poll();
+                String id = route.path().get(route.path().size() - 1);
                 if (out.containsKey(id)) continue;
-                out.put(id, path);
+                out.put(id, route);
                 Graph.Pkg p = graph.get(id);
                 if (p == null) continue;
                 for (String d : p.deps.keySet()) {
                     if (out.containsKey(d)) continue;
-                    List<String> next = new ArrayList<>(path);
+                    List<String> next = new ArrayList<>(route.path());
                     next.add(d);
-                    queue.add(next);
+                    queue.add(new Route(next, route.scope()));
                 }
             }
         }

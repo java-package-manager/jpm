@@ -620,11 +620,13 @@ class EndToEndTest {
         });
         osv.start();
         try {
-            s.env("JPM_OSV_URL", "http://127.0.0.1:" + osv.getAddress().getPort());
+            s.env("JPM_OSV_URL", "http://127.0.0.1:" + osv.getAddress().getPort()).env("COLUMNS", "80");
             Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:shop\": \"1.0.0\" } }");
             s.jpm("audit");
             s.jpm("audit", "--ignore", "CVE-2026-0001", "--ignore", "GHSA-3333-4444-5555");
             s.jpm("audit", "--json", "--ignore", "GHSA-3333-4444-5555");
+            Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"test\": { \"org.example:money\": \"1.0.0\" } }");
+            s.jpm("audit", "--ignore", "GHSA-3333-4444-5555");
             Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"2.0.0\" } }");
             s.jpm("audit");
         } finally {

@@ -36,7 +36,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 
 | Command | |
 |---|---|
-| `jpm audit` | Report the locked dependencies with known vulnerabilities, from the OSV database: id, severity, the version that fixes it and how the project gets it; exits 1 when there are any. `--ignore <id>` (repeatable) accepts one, `--json` prints them as JSON, `--frozen` |
+| `jpm audit` | Report the locked dependencies with known vulnerabilities, from the OSV database, by package: how the project gets it, each vulnerability's severity, id and the version that fixes it, and the command that fixes them; exits 1 when there are any. `--ignore <id>` (repeatable) accepts one, `--json` prints them as JSON, `--frozen` |
 | `jpm sbom` | Write a CycloneDX 1.6 software bill of materials (JSON) for the locked dependencies: package URLs, SHA-256 hashes, licenses and the dependency graph; the same lock gives the same file. `-o <file>` writes it to a file instead of stdout, `--frozen` |
 | `jpm patch <dep>` | Unpack a dependency's source for editing |
 | `jpm patch --commit <dep>` | Save your edits to `patches/` and record them in the manifest |

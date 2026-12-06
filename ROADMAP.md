@@ -4,10 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Improvements
-
-- [ ] `jpm audit` should print a more readable output
-
 ## Fixes
 
 - [ ] Extensions installed in both global and project scopes collide

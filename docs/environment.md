@@ -10,7 +10,7 @@
 | `JPM_SPDX_BASE` | Where `jpm license` downloads license texts (default `https://spdx.org/licenses`) |
 | `JPM_VERBOSE`, `-v` | Show what jpm runs and downloads; `JPM_VERBOSE=2` or `-vv` shows trace messages too |
 | `-q`, `--quiet` | Show only errors and warnings |
-| `COLUMNS` | The terminal's width for progress bars (otherwise `stty size`, else 80). Progress bars for resolving, downloads, builds and tests show only on a terminal (not `TERM=dumb`), not with `--quiet`, and not in logs or CI |
+| `COLUMNS` | The terminal's width for progress bars and for wrapping `jpm audit`'s report (otherwise `stty size`, else 80). Progress bars for resolving, downloads, builds and tests show only on a terminal (not `TERM=dumb`), not with `--quiet`, and not in logs or CI |
 | `--color=auto\|always\|never`, `JPM_COLOR`, `NO_COLOR`, `FORCE_COLOR` | Colored output. The first that is set decides: `--color`, `JPM_COLOR` (`1`/`always`, `0`/`never`, `auto`), `NO_COLOR` (never), `FORCE_COLOR` (always, unless `0`); otherwise jpm colors when stderr is a terminal (not `TERM=dumb`), and in the logs of CI services that show colors (GitHub and Gitea Actions, GitLab, Buildkite, CircleCI, Azure Pipelines, Drone, Travis, TeamCity). Errors are red, warnings orange (yellow where only 16 colors are known to work), debug messages yellow. Scripts and extensions get `JPM_COLOR` from jpm |
 | `JPM_ANNOTATIONS` | `0` turns off GitHub annotations: in GitHub Actions (`GITHUB_ACTIONS=true`) jpm prints errors and warnings as workflow commands (`::error file=…,line=…::…`, paths relative to `GITHUB_WORKSPACE`), so they show on the run and on the pull request's lines |
 | `JPM_NO_INSTALL` | Never install JDKs automatically |

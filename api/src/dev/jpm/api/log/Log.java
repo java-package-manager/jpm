@@ -586,6 +586,17 @@ public final class Log {
         return columns == 0 ? 80 : columns;
     }
 
+    /**
+     * The terminal's width in columns, for output that wraps its lines: {@code COLUMNS}, else what the terminal
+     * reports, else 80.
+     *
+     * @return the width
+     */
+    public static int width() {
+        if (columns == 0) columns = terminalColumns(System::getenv);
+        return columns;
+    }
+
     static int terminalColumns(UnaryOperator<String> env) {
         String c = env.apply("COLUMNS");
         if (c != null && c.strip().matches("[1-9]\\d{0,4}")) return Integer.parseInt(c.strip());
