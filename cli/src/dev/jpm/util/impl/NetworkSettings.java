@@ -7,6 +7,7 @@ import javax.net.ssl.SSLContext;
 import javax.net.ssl.TrustManager;
 import javax.net.ssl.TrustManagerFactory;
 import javax.net.ssl.X509TrustManager;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.net.InetSocketAddress;
@@ -150,7 +151,7 @@ public final class NetworkSettings {
         if (file != null && !file.isBlank()) files.add(Path.of(file));
         String dir = env.get("SSL_CERT_DIR");
         if (dir != null && !dir.isBlank()) {
-            for (String d : dir.split(java.io.File.pathSeparator)) {
+            for (String d : dir.split(File.pathSeparator)) {
                 for (Path f : Fs.files(Path.of(d), null)) {
                     String n = f.getFileName().toString();
                     if (n.endsWith(".pem") || n.endsWith(".crt") || n.matches("[0-9a-f]{8}\\.\\d+")) files.add(f);

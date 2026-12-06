@@ -1,5 +1,6 @@
 package dev.jpm.sbom;
 
+import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
@@ -186,7 +187,7 @@ public final class Sbom {
                 if (!licenses.isEmpty()) c.put("licenses", licenses);
             }
             case GIT -> {
-                dev.jpm.DepKey k = dev.jpm.DepKey.parse(p.id);
+                DepKey k = DepKey.parse(p.id);
                 String purl = gitPurl(k, p);
                 c.put("bom-ref", purl);
                 c.put("group", k.group());
@@ -218,7 +219,7 @@ public final class Sbom {
                 + (classifier == null ? "" : "?classifier=" + enc(classifier));
     }
 
-    private static String gitPurl(dev.jpm.DepKey k, Graph.Pkg p) {
+    private static String gitPurl(DepKey k, Graph.Pkg p) {
         String version = p.commit != null ? p.commit : p.version;
         String sub = k.module() == null ? "" : "#" + enc(k.module());
         if (k.host().equals("github") || k.host().equals("gitlab")) {

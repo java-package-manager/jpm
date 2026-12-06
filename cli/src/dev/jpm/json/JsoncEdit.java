@@ -2,6 +2,7 @@ package dev.jpm.json;
 
 import dev.jpm.api.json.Jsonc;
 
+import java.util.ArrayList;
 import java.util.List;
 
 /**
@@ -22,7 +23,7 @@ public final class JsoncEdit {
         for (String p : path) {
             Jsonc.Node next = obj.get(p);
             if (next == null) {
-                List<String> names = new java.util.ArrayList<>(path.subList(depth + 1, path.size()));
+                List<String> names = new ArrayList<>(path.subList(depth + 1, path.size()));
                 names.add(key);
                 return insertMember(src, obj, p, nest(names, rawValue, memberIndent(src, obj)));
             }

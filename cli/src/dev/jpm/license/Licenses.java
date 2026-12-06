@@ -7,6 +7,7 @@ import dev.jpm.util.JpmException;
 
 import java.io.IOException;
 import java.io.InputStream;
+import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -271,7 +272,7 @@ public final class Licenses {
         if (l == null) throw new JpmException("\"" + id + "\" is not an SPDX license id");
         String base = System.getenv("JPM_SPDX_BASE");
         String url = (base == null || base.isBlank() ? "https://spdx.org/licenses" : base.replaceAll("/+$", "")) + "/" + l.id() + ".json";
-        String json = url.startsWith("file:") ? Fs.read(Path.of(java.net.URI.create(url))) : Http.getString(url);
+        String json = url.startsWith("file:") ? Fs.read(Path.of(URI.create(url))) : Http.getString(url);
         Object text = ((Map<String, Object>) Jsonc.parse(json)).get("licenseText");
         if (!(text instanceof String s)) throw new JpmException(url + " has no license text");
         return fill(s, year, holder);

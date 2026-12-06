@@ -1,0 +1,4 @@
+---
+---
+
+Apply formatting quick-fixes

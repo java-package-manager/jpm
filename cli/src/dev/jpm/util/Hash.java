@@ -104,14 +104,14 @@ public final class Hash {
             default -> throw new IllegalArgumentException("no hash named " + algorithm);
         };
         try (InputStream in = Files.newInputStream(file)) {
-            java.security.MessageDigest md = java.security.MessageDigest.getInstance(name);
+            MessageDigest md = MessageDigest.getInstance(name);
             byte[] buf = new byte[65536];
             int n;
             while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
             return HexFormat.of().formatHex(md.digest());
         } catch (IOException e) {
             throw new JpmException("Could not read " + file + ": " + e.getMessage());
-        } catch (java.security.NoSuchAlgorithmException e) {
+        } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }
     }

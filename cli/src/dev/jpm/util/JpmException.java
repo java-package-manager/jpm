@@ -71,10 +71,10 @@ public class JpmException extends RuntimeException {
     /**
      * The file of {@link #location()}, or null when there is none.
      */
-    public java.nio.file.Path file() {
+    public Path file() {
         if (location == null) return null;
         int colon = location.lastIndexOf(':');
-        return java.nio.file.Path.of(colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location);
+        return Path.of(colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location);
     }
 
     /**

@@ -8,7 +8,10 @@
   }],
   // no // or /* */ comments: decisions go into docs/adr (ADR 0001), explanations into Javadoc
   "linter": {
-    "quickFix": { "style": ["SequencedCollectionMethodCanBeUsed", "MissingOverrideAnnotation"] },
+    "quickFix": {
+      "style": ["SequencedCollectionMethodCanBeUsed", "MissingOverrideAnnotation", "FullyQualifiedNameCanBeImported"],
+      "complexity": ["RedundantSuppression"]
+    },
     "rules": { "style": { "NonJavadocComment": "error" } }
   }
 }

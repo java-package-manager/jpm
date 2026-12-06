@@ -13,6 +13,7 @@ import java.security.KeyFactory;
 import java.security.MessageDigest;
 import java.security.PublicKey;
 import java.security.Signature;
+import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECGenParameterSpec;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.ECPoint;
@@ -344,7 +345,7 @@ public final class OpenPgp {
                 int n;
                 while ((n = in.read(buf)) > 0) v.update(buf, 0, n);
                 v.update(trailer);
-                int size = (((java.security.interfaces.RSAPublicKey) key.key()).getModulus().bitLength() + 7) / 8;
+                int size = (((RSAPublicKey) key.key()).getModulus().bitLength() + 7) / 8;
                 return v.verify(leftPad(sig.values.getFirst(), size));
             }
             MessageDigest md = MessageDigest.getInstance(hashName);

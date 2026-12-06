@@ -1,7 +1,15 @@
 package dev.jpm.api.log;
 
+import java.io.BufferedOutputStream;
+import java.io.File;
+import java.io.FileDescriptor;
+import java.io.FileOutputStream;
+import java.io.IOException;
+import java.io.OutputStream;
 import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
+import java.util.ArrayDeque;
 import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
@@ -9,6 +17,10 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Executors;
+import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ScheduledFuture;
+import java.util.concurrent.TimeUnit;
 import java.util.function.UnaryOperator;
 
 /**
@@ -297,8 +309,8 @@ public final class Log {
      * @return the process's stdout
      */
     @SuppressWarnings("IOStreamConstructor")
-    public static java.io.OutputStream claimStdout() {
-        java.io.OutputStream stdout = new java.io.BufferedOutputStream(new java.io.FileOutputStream(java.io.FileDescriptor.out));
+    public static OutputStream claimStdout() {
+        OutputStream stdout = new BufferedOutputStream(new FileOutputStream(FileDescriptor.out));
         System.setOut(System.err);
         return stdout;
     }
@@ -409,7 +421,7 @@ public final class Log {
     private static Path real(Path p) {
         try {
             return p.toRealPath();
-        } catch (java.io.IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             Path parent = p.getParent();
             return parent == null ? p : real(parent).resolve(p.getFileName());
         }
@@ -541,13 +553,13 @@ public final class Log {
     }
 
     private static final Object LOCK = new Object();
-    private static final java.util.ArrayDeque<Progress> BARS = new java.util.ArrayDeque<>();
+    private static final ArrayDeque<Progress> BARS = new ArrayDeque<>();
     private static final long BAR_DELAY_NANOS = 150_000_000L;
     private static int paused;
     private static String shownBar;
     private static volatile int columns;
-    private static java.util.concurrent.ScheduledExecutorService ticker;
-    private static java.util.concurrent.ScheduledFuture<?> ticking;
+    private static ScheduledExecutorService ticker;
+    private static ScheduledFuture<?> ticking;
 
     private static void line(PrintStream stream, String text) {
         synchronized (LOCK) {
@@ -600,15 +612,15 @@ public final class Log {
     static int terminalColumns(UnaryOperator<String> env) {
         String c = env.apply("COLUMNS");
         if (c != null && c.strip().matches("[1-9]\\d{0,4}")) return Integer.parseInt(c.strip());
-        java.io.File tty = new java.io.File("/dev/tty");
+        File tty = new File("/dev/tty");
         if (!tty.exists()) return 80;
         try {
             Process p = new ProcessBuilder("stty", "size").redirectInput(tty).redirectError(ProcessBuilder.Redirect.DISCARD).start();
-            String out = new String(p.getInputStream().readAllBytes(), java.nio.charset.StandardCharsets.UTF_8).strip();
+            String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             if (p.waitFor() == 0 && out.matches("\\d+ [1-9]\\d{0,4}"))
                 return Integer.parseInt(out.substring(out.indexOf(' ') + 1));
             return 80;
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             return 80;
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
@@ -618,7 +630,7 @@ public final class Log {
 
     private static void startTicker() {
         if (ticker == null) {
-            ticker = java.util.concurrent.Executors.newSingleThreadScheduledExecutor(r -> {
+            ticker = Executors.newSingleThreadScheduledExecutor(r -> {
                 Thread t = new Thread(r, "jpm-progress");
                 t.setDaemon(true);
                 return t;
@@ -629,7 +641,7 @@ public final class Log {
                 synchronized (LOCK) {
                     drawBar();
                 }
-            }, 50, 100, java.util.concurrent.TimeUnit.MILLISECONDS);
+            }, 50, 100, TimeUnit.MILLISECONDS);
         }
     }
 

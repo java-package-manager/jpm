@@ -2,6 +2,8 @@ package dev.jpm.maven;
 
 import dev.jpm.api.log.Log;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
+import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Version;
 
@@ -22,8 +24,11 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Optional;
+import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -55,10 +60,10 @@ public final class MavenRepo {
     MavenRepo(List<String> repositories, boolean exact) {
         List<String> r = new ArrayList<>();
         for (String e : repositories) r.add(slash(e));
-        this.repos = new java.util.concurrent.CopyOnWriteArrayList<>(r);
+        this.repos = new CopyOnWriteArrayList<>(r);
         this.cache = Fs.home().resolve("repository");
         this.offline = Fs.offline();
-        this.http = dev.jpm.util.Http.client();
+        this.http = Http.client();
     }
 
     /**
@@ -177,13 +182,13 @@ public final class MavenRepo {
         return cache.resolve(path(group, artifact, version, classifier, ext));
     }
 
-    private static final java.util.regex.Pattern TIMESTAMPED = java.util.regex.Pattern.compile("(.+)-\\d{8}\\.\\d{6}-\\d+");
+    private static final Pattern TIMESTAMPED = Pattern.compile("(.+)-\\d{8}\\.\\d{6}-\\d+");
 
     /**
      * 0.1-SNAPSHOT for the timestamped snapshot 0.1-20240720.200737-2; null for other versions.
      */
     static String snapshotBase(String version) {
-        java.util.regex.Matcher m = TIMESTAMPED.matcher(version);
+        Matcher m = TIMESTAMPED.matcher(version);
         return m.matches() ? m.group(1) + "-SNAPSHOT" : null;
     }
 
@@ -262,12 +267,12 @@ public final class MavenRepo {
      */
     private Path verified(String url, Path local) {
         for (String algorithm : CHECKSUMS) {
-            Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + "." + java.util.UUID.randomUUID() + ".download");
+            Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + "." + UUID.randomUUID() + ".download");
             Result r = download(url + "." + algorithm, sum);
             if (!r.found()) continue;
             String published;
             try {
-                published = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(java.util.Locale.ROOT);
+                published = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
             } finally {
                 try {
                     Files.deleteIfExists(sum);
@@ -278,7 +283,7 @@ public final class MavenRepo {
                 Log.debug(url + "." + algorithm + " is not a checksum; ignoring it");
                 continue;
             }
-            String actual = dev.jpm.util.Hash.of(algorithm, local);
+            String actual = Hash.of(algorithm, local);
             if (!actual.equals(published)) {
                 try {
                     Files.deleteIfExists(local);
@@ -482,7 +487,7 @@ public final class MavenRepo {
 
     private HttpResponse<InputStream> send(String url, String auth) throws IOException, InterruptedException {
         if (auth == null) return http.send(request(url, null), HttpResponse.BodyHandlers.ofInputStream());
-        HttpClient manual = dev.jpm.util.Http.clientWithoutRedirects();
+        HttpClient manual = Http.clientWithoutRedirects();
         String at = url;
         for (int hops = 0; ; hops++) {
             HttpResponse<InputStream> resp = manual.send(request(at, auth), HttpResponse.BodyHandlers.ofInputStream());

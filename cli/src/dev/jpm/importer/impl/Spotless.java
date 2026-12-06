@@ -2,6 +2,7 @@ package dev.jpm.importer.impl;
 
 import dev.jpm.importer.Imported;
 import org.w3c.dom.Element;
+import org.w3c.dom.Node;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -138,7 +139,7 @@ final class Spotless {
 
     private static List<Element> children(Element parent) {
         List<Element> out = new ArrayList<>();
-        for (org.w3c.dom.Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
+        for (Node n = parent.getFirstChild(); n != null; n = n.getNextSibling())
             if (n instanceof Element c) out.add(c);
         return out;
     }

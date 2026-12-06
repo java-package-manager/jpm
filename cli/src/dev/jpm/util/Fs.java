@@ -3,16 +3,23 @@ package dev.jpm.util;
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.AccessDeniedException;
 import java.nio.file.FileSystemException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
 import java.nio.file.SimpleFileVisitor;
 import java.nio.file.StandardCopyOption;
 import java.nio.file.attribute.BasicFileAttributes;
+import java.nio.file.attribute.DosFileAttributeView;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
+import java.util.UUID;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.stream.Stream;
 
 /**
@@ -65,7 +72,7 @@ public final class Fs {
     public static void write(Path p, String content) {
         try {
             if (p.getParent() != null) Files.createDirectories(p.getParent());
-            Path tmp = p.resolveSibling(p.getFileName() + "." + java.util.UUID.randomUUID() + ".tmp");
+            Path tmp = p.resolveSibling(p.getFileName() + "." + UUID.randomUUID() + ".tmp");
             try {
                 Files.writeString(tmp, content, StandardCharsets.UTF_8);
                 replace(tmp, p);
@@ -83,7 +90,7 @@ public final class Fs {
      */
     @SuppressWarnings("BusyWait")
     public static void replace(Path tmp, Path target) throws IOException {
-        boolean windows = System.getProperty("os.name").toLowerCase(java.util.Locale.ROOT).startsWith("windows");
+        boolean windows = System.getProperty("os.name").toLowerCase(Locale.ROOT).startsWith("windows");
         long deadline = System.nanoTime() + 5_000_000_000L;
         while (true) {
             try {
@@ -94,7 +101,7 @@ public final class Fs {
             } catch (FileSystemException e) {
                 if (!windows || Files.isDirectory(target) || System.nanoTime() > deadline) throw e;
                 try {
-                    Thread.sleep(java.util.concurrent.ThreadLocalRandom.current().nextLong(5, 30));
+                    Thread.sleep(ThreadLocalRandom.current().nextLong(5, 30));
                 } catch (InterruptedException interrupted) {
                     Thread.currentThread().interrupt();
                     throw e;
@@ -108,7 +115,7 @@ public final class Fs {
      */
     public static boolean writeIfChanged(Path p, String content) {
         try {
-            if (Files.exists(p) && java.util.Arrays.equals(Files.readAllBytes(p), content.getBytes(StandardCharsets.UTF_8)))
+            if (Files.exists(p) && Arrays.equals(Files.readAllBytes(p), content.getBytes(StandardCharsets.UTF_8)))
                 return false;
         } catch (IOException e) {
             throw new JpmException("Could not read " + p + ": " + e.getMessage());
@@ -140,9 +147,9 @@ public final class Fs {
                 public FileVisitResult visitFile(Path file, BasicFileAttributes attrs) throws IOException {
                     try {
                         Files.delete(file);
-                    } catch (java.nio.file.AccessDeniedException e) {
-                        java.nio.file.attribute.DosFileAttributeView dos = Files.getFileAttributeView(file,
-                                java.nio.file.attribute.DosFileAttributeView.class, java.nio.file.LinkOption.NOFOLLOW_LINKS);
+                    } catch (AccessDeniedException e) {
+                        DosFileAttributeView dos = Files.getFileAttributeView(file,
+                                DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
                         if (dos == null || !dos.readAttributes().isReadOnly()) throw e;
                         dos.setReadOnly(false);
                         Files.delete(file);

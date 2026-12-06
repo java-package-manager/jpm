@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -52,7 +53,6 @@ public final class Audit {
     /**
      * Every finding for the project's graph (its modules' packages, not tools), without the ignored ids.
      */
-    @SuppressWarnings("unchecked")
     public static List<Finding> run(Project project, Graph graph, String osvUrl, Set<String> ignore) {
         List<Graph.Pkg> pkgs = new ArrayList<>();
         List<Osv.Query> queries = new ArrayList<>();
@@ -93,7 +93,7 @@ public final class Audit {
      */
     public static int rank(String severity) {
         if (severity == null) return 0;
-        return switch (severity.toUpperCase(java.util.Locale.ROOT)) {
+        return switch (severity.toUpperCase(Locale.ROOT)) {
             case "CRITICAL" -> 4;
             case "HIGH" -> 3;
             case "MODERATE", "MEDIUM" -> 2;
@@ -102,7 +102,6 @@ public final class Audit {
         };
     }
 
-    @SuppressWarnings("unchecked")
     private static String fixed(Map<String, Object> v, Graph.Pkg p) {
         if (p.kind != Graph.Kind.MAVEN || !(v.get("affected") instanceof List<?> affected)) return null;
         String[] gac = p.id.split(":");

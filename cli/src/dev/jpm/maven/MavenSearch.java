@@ -102,7 +102,6 @@ public final class MavenSearch {
         }
     }
 
-    @SuppressWarnings("unchecked")
     private static List<Hit> remote(String q, int limit) {
         int colon = q.indexOf(':');
         String solr = colon > 0 ? "g:\"" + q.substring(0, colon) + "\"" + (colon + 1 < q.length() ? " AND a:" + q.substring(colon + 1) + "*" : "") : q;

@@ -7,6 +7,7 @@ import dev.jpm.util.JpmException;
 import java.io.IOException;
 import java.io.Reader;
 import java.io.UncheckedIOException;
+import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
@@ -102,7 +103,7 @@ public final class Resources {
         } else if (node.isArray()) {
             for (int i = 0; i < node.items.size(); i++) flatten(node.items.get(i), prefix + "." + i, out);
         } else if (node.value != null && !prefix.isEmpty()) {
-            out.put(prefix, node.value instanceof java.math.BigDecimal bd ? bd.toPlainString() : node.value.toString());
+            out.put(prefix, node.value instanceof BigDecimal bd ? bd.toPlainString() : node.value.toString());
         }
     }
 

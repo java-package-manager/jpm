@@ -200,7 +200,7 @@ public final class Project {
                     throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
                 }
                 if (!target.name().equals(d.key().artifact())) {
-                    it.set(new Manifest.Dependency(dev.jpm.DepKey.parse("workspace:" + target.name()), d.spec(), d.scope(), d.line(),
+                    it.set(new Manifest.Dependency(DepKey.parse("workspace:" + target.name()), d.spec(), d.scope(), d.line(),
                             d.exclusions(), d.runtimeOnly(), d.api(), d.tests()));
                 }
                 if (m.manifest.isolated) {

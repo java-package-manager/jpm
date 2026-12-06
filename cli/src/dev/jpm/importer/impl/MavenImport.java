@@ -1,6 +1,8 @@
 package dev.jpm.importer.impl;
 
+import dev.jpm.Manifest;
 import dev.jpm.importer.Imported;
+import dev.jpm.license.Licenses;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Pom;
 import dev.jpm.util.JpmException;
@@ -11,12 +13,15 @@ import org.w3c.dom.NodeList;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 public final class MavenImport {
     private MavenImport() {
@@ -54,7 +59,7 @@ public final class MavenImport {
 
         if (workspace) {
             Map<String, Object> ws = new LinkedHashMap<>();
-            ws.put("$schema", dev.jpm.Manifest.SCHEMA_URL);
+            ws.put("$schema", Manifest.SCHEMA_URL);
             ws.put("name", rootModel.artifact);
             if (rootModel.version != null) ws.put("version", rootModel.version);
             String license = license(rootModel, out, "");
@@ -128,13 +133,13 @@ public final class MavenImport {
         Pom pom = m.pom;
         String where = m.dir;
         Map<String, Object> man = new LinkedHashMap<>();
-        man.put("$schema", dev.jpm.Manifest.SCHEMA_URL);
+        man.put("$schema", Manifest.SCHEMA_URL);
         man.put("name", pom.artifact);
         if (pom.group != null) man.put("group", pom.group);
-        if (!workspace || !java.util.Objects.equals(pom.version, rootModel.version)) {
+        if (!workspace || !Objects.equals(pom.version, rootModel.version)) {
             if (pom.version != null) man.put("version", pom.version);
         }
-        if (workspace && !java.util.Objects.equals(pom.version, rootModel.version)) {
+        if (workspace && !Objects.equals(pom.version, rootModel.version)) {
             imp.warn(where, "version " + pom.version + " differs from the workspace version " + rootModel.version + "; jpm versions workspaces in lockstep by default");
         }
         String license = license(pom, imp, where);
@@ -220,16 +225,16 @@ public final class MavenImport {
         return man;
     }
 
-    static Object depValue(String version, java.util.Collection<String> exclusions, boolean runtimeOnly) {
+    static Object depValue(String version, Collection<String> exclusions, boolean runtimeOnly) {
         return depValue(version, exclusions, runtimeOnly, false);
     }
 
-    static Object depValue(String version, java.util.Collection<String> exclusions, boolean runtimeOnly, boolean api) {
-        java.util.List<String> ex = new ArrayList<>(exclusions);
+    static Object depValue(String version, Collection<String> exclusions, boolean runtimeOnly, boolean api) {
+        List<String> ex = new ArrayList<>(exclusions);
         if (ex.isEmpty() && !runtimeOnly && !api) return version;
         Map<String, Object> o = new LinkedHashMap<>();
         o.put("version", version);
-        if (!ex.isEmpty()) o.put("exclude", new ArrayList<>(new java.util.TreeSet<>(ex)));
+        if (!ex.isEmpty()) o.put("exclude", new ArrayList<>(new TreeSet<>(ex)));
         if (runtimeOnly) o.put("runtimeOnly", Boolean.TRUE);
         if (api) o.put("api", Boolean.TRUE);
         return o;
@@ -323,7 +328,7 @@ public final class MavenImport {
             List<String> ids = new ArrayList<>();
             for (Element l : elements(ls, "license")) {
                 String name = interp(pom, textOf(l, "name")), url = interp(pom, textOf(l, "url"));
-                String id = dev.jpm.license.Licenses.forNameOrUrl(name, url);
+                String id = Licenses.forNameOrUrl(name, url);
                 if (id == null) {
                     if (imp != null)
                         imp.warn(where, "the license \"" + (name != null ? name : url) + "\" is not on the SPDX license list; set \"license\" by hand");

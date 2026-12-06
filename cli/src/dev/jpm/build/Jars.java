@@ -7,20 +7,27 @@ import dev.jpm.util.JpmException;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.Enumeration;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
 import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
 import java.util.jar.JarOutputStream;
+import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -36,7 +43,7 @@ public final class Jars {
      * which zip stores as it is: a time in milliseconds would be converted with the machine's time zone, so
      * the same build would give other bytes in another time zone.
      */
-    private static final java.time.LocalDateTime TIME = java.time.LocalDateTime.of(1980, 2, 1, 0, 0);
+    private static final LocalDateTime TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
 
     /**
      * Changes when the bytes jpm writes for the same entries change, so that jars jpm keeps between builds
@@ -67,7 +74,7 @@ public final class Jars {
         Fs.mkdirs(jar.getParent());
         Path tmp = jar.resolveSibling(jar.getFileName() + ".tmp");
         try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream out = new JarOutputStream(os)) {
-            java.util.jar.Manifest mf = new java.util.jar.Manifest();
+            Manifest mf = new Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             mf.getMainAttributes().putValue("Created-By", "jpm");
             for (Map.Entry<String, String> e : attrs.entrySet())
@@ -76,7 +83,7 @@ public final class Jars {
             out.putNextEntry(me);
             mf.write(out);
             out.closeEntry();
-            Set<String> dirsWritten = new java.util.HashSet<>();
+            Set<String> dirsWritten = new HashSet<>();
             dirsWritten.add("META-INF/");
             for (Map.Entry<String, Path> e : entries.entrySet()) {
                 String name = e.getKey();
@@ -123,7 +130,7 @@ public final class Jars {
      */
     public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator) {
         Map<String, byte[]> entries = new TreeMap<>();
-        Map<String, java.util.LinkedHashSet<String>> services = new TreeMap<>();
+        Map<String, LinkedHashSet<String>> services = new TreeMap<>();
         boolean first = true;
         for (Path in : inputs) {
             boolean own = first;
@@ -132,14 +139,14 @@ public final class Jars {
                 if (original.endsWith("/") || original.equals("META-INF/MANIFEST.MF")) return;
                 String name = relocator.isEmpty() ? original : relocator.entryName(original);
                 byte[] bytes = relocator.entry(original, raw);
-                String upper = name.toUpperCase(java.util.Locale.ROOT);
+                String upper = name.toUpperCase(Locale.ROOT);
                 if (upper.startsWith("META-INF/") && !upper.substring(9).contains("/")
                         && (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC")))
                     return;
                 if (!own && (name.equals("module-info.class") || name.endsWith("/module-info.class"))) return;
                 if (name.startsWith("META-INF/services/") && name.indexOf('/', 18) < 0) {
-                    java.util.LinkedHashSet<String> lines = services.computeIfAbsent(name, k -> new java.util.LinkedHashSet<>());
-                    for (String line : new String(bytes, java.nio.charset.StandardCharsets.UTF_8).split("\r?\n")) {
+                    LinkedHashSet<String> lines = services.computeIfAbsent(name, k -> new LinkedHashSet<>());
+                    for (String line : new String(bytes, StandardCharsets.UTF_8).split("\r?\n")) {
                         String t = line.strip();
                         if (!t.isEmpty() && !t.startsWith("#")) lines.add(t);
                     }
@@ -148,13 +155,13 @@ public final class Jars {
                 entries.putIfAbsent(name, bytes);
             });
         }
-        for (Map.Entry<String, java.util.LinkedHashSet<String>> e : services.entrySet()) {
-            entries.put(e.getKey(), (String.join("\n", e.getValue()) + "\n").getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        for (Map.Entry<String, LinkedHashSet<String>> e : services.entrySet()) {
+            entries.put(e.getKey(), (String.join("\n", e.getValue()) + "\n").getBytes(StandardCharsets.UTF_8));
         }
         Fs.mkdirs(jar.getParent());
         Path tmp = jar.resolveSibling(jar.getFileName() + ".tmp");
         try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream out = new JarOutputStream(os)) {
-            java.util.jar.Manifest mf = new java.util.jar.Manifest();
+            Manifest mf = new Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             mf.getMainAttributes().putValue("Created-By", "jpm");
             for (Map.Entry<String, String> e : attrs.entrySet())
@@ -163,7 +170,7 @@ public final class Jars {
             out.putNextEntry(me);
             mf.write(out);
             out.closeEntry();
-            Set<String> dirsWritten = new java.util.HashSet<>();
+            Set<String> dirsWritten = new HashSet<>();
             dirsWritten.add("META-INF/");
             for (Map.Entry<String, byte[]> e : entries.entrySet()) {
                 String name = e.getKey();
@@ -191,18 +198,18 @@ public final class Jars {
         return entries.size();
     }
 
-    private static void forEachEntry(Path in, java.util.function.BiConsumer<String, byte[]> each) {
+    private static void forEachEntry(Path in, BiConsumer<String, byte[]> each) {
         try {
             if (Files.isDirectory(in)) {
                 for (Path f : Fs.files(in, null)) each.accept(Fs.slash(in.relativize(f)), Files.readAllBytes(f));
                 return;
             }
-            try (java.util.zip.ZipFile zf = new java.util.zip.ZipFile(in.toFile())) {
+            try (ZipFile zf = new ZipFile(in.toFile())) {
                 var en = zf.entries();
                 while (en.hasMoreElements()) {
-                    java.util.zip.ZipEntry ze = en.nextElement();
+                    ZipEntry ze = en.nextElement();
                     if (ze.isDirectory()) continue;
-                    try (java.io.InputStream is = zf.getInputStream(ze)) {
+                    try (InputStream is = zf.getInputStream(ze)) {
                         each.accept(ze.getName(), is.readAllBytes());
                     }
                 }
@@ -284,7 +291,7 @@ public final class Jars {
      */
     public static String mainClass(Path jar) {
         try (JarFile jf = new JarFile(jar.toFile())) {
-            java.util.jar.Manifest mf = jf.getManifest();
+            Manifest mf = jf.getManifest();
             return mf == null ? null : mf.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS);
         } catch (IOException e) {
             return null;

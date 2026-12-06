@@ -3,13 +3,16 @@ package dev.jpm.util;
 import dev.jpm.api.log.Log;
 
 import java.io.ByteArrayOutputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Predicate;
 
 /**
  * Runs external processes.
@@ -145,17 +148,17 @@ public final class Exec {
     /**
      * Like {@link #which(String, Path)}, also skipping every candidate for which {@code skipFile} is true.
      */
-    public static Path which(String name, Path skip, java.util.function.Predicate<Path> skipFile) {
+    public static Path which(String name, Path skip, Predicate<Path> skipFile) {
         String path = System.getenv("PATH");
         if (path == null) return null;
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
         Path skipNorm = skip == null ? null : skip.toAbsolutePath().normalize();
-        for (String dir : path.split(java.io.File.pathSeparator)) {
+        for (String dir : path.split(File.pathSeparator)) {
             if (dir.isEmpty()) continue;
             if (skipNorm != null && Path.of(dir).toAbsolutePath().normalize().equals(skipNorm)) continue;
             for (String ext : win ? new String[]{".exe", ".cmd", ".bat", ""} : new String[]{""}) {
                 Path p = Path.of(dir, name + ext);
-                if (java.nio.file.Files.isExecutable(p) && !java.nio.file.Files.isDirectory(p) && !skipFile.test(p))
+                if (Files.isExecutable(p) && !Files.isDirectory(p) && !skipFile.test(p))
                     return p;
             }
         }

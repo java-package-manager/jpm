@@ -5,8 +5,12 @@ import dev.jpm.impl.ManifestReader;
 import dev.jpm.impl.ScopeChecks;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Strings;
+import dev.jpm.version.Version;
 
 import java.math.BigDecimal;
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -18,6 +22,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -456,7 +461,7 @@ public final class Manifest {
         for (Jsonc.Member m : root.members.values()) {
             if (!known.contains(m.key)) {
                 JpmException e = JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\"");
-                String near = dev.jpm.util.Strings.closest(m.key, known);
+                String near = Strings.closest(m.key, known);
                 throw near == null ? e : e.withHint("did you mean \"" + near + "\"?");
             }
         }
@@ -489,7 +494,7 @@ public final class Manifest {
         }
         this.mains = m;
 
-        Set<String> moduleExcludes = new java.util.TreeSet<>();
+        Set<String> moduleExcludes = new TreeSet<>();
         Jsonc.Node exNode = root.get("exclude");
         if (exNode != null) moduleExcludes.addAll(reader.exclusions(exNode));
         if (parent != null) moduleExcludes.addAll(parent.exclude);
@@ -742,7 +747,7 @@ public final class Manifest {
         if (!id.matches(EXTENSION_ID))
             throw err(idNode, "extension.id must be \"<owner>/<name>\" in lowercase letters, digits, '.', '_' and '-', such as \"me/lint\"");
         List<ExtensionCommand> commands = new ArrayList<>();
-        Set<String> aliases = new java.util.TreeSet<>();
+        Set<String> aliases = new TreeSet<>();
         Jsonc.Node cs = n.get("commands");
         if (cs != null) {
             if (!cs.isObject()) throw err(cs, "extension.commands must be an object of command to its description");
@@ -833,8 +838,8 @@ public final class Manifest {
         if (ref.startsWith("https://")) {
             String host;
             try {
-                host = new java.net.URI(ref).getHost();
-            } catch (java.net.URISyntaxException e) {
+                host = new URI(ref).getHost();
+            } catch (URISyntaxException e) {
                 host = null;
             }
             if (host == null || host.isEmpty()) throw err(s, what + " is not a valid URL: " + ref);
@@ -997,7 +1002,7 @@ public final class Manifest {
      */
     public static boolean pinnable(String version) {
         try {
-            return dev.jpm.version.Version.of(version).compareTo(dev.jpm.version.Version.of(FIRST_PINNABLE)) >= 0;
+            return Version.of(version).compareTo(Version.of(FIRST_PINNABLE)) >= 0;
         } catch (RuntimeException e) {
             return false;
         }
@@ -1106,7 +1111,7 @@ public final class Manifest {
      */
     public List<Path> sourceDirs(Path moduleDir) {
         if (!sources.isEmpty()) return sources.stream().map(moduleDir::resolve).toList();
-        List<Path> out = new java.util.ArrayList<>(List.of(layout.sources(moduleDir)));
+        List<Path> out = new ArrayList<>(List.of(layout.sources(moduleDir)));
         if (layout == Layout.MAVEN) {
             if (kotlin != null) out.add(moduleDir.resolve("src/main/kotlin"));
             if (groovy != null) out.add(moduleDir.resolve("src/main/groovy"));
@@ -1119,7 +1124,7 @@ public final class Manifest {
      * The module's test source folders: the layout's, and {@code src/test/kotlin}, {@code groovy} or {@code scala} for those languages in the Maven layout.
      */
     public List<Path> testSourceDirs(Path moduleDir) {
-        List<Path> out = new java.util.ArrayList<>(List.of(layout.tests(moduleDir)));
+        List<Path> out = new ArrayList<>(List.of(layout.tests(moduleDir)));
         if (layout == Layout.MAVEN) {
             if (kotlin != null) out.add(moduleDir.resolve("src/test/kotlin"));
             if (groovy != null) out.add(moduleDir.resolve("src/test/groovy"));

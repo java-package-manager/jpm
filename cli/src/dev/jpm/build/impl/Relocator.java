@@ -8,6 +8,8 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class Relocator {
     private final Map<String, String> internal = new LinkedHashMap<>();
@@ -26,7 +28,7 @@ public final class Relocator {
         if (name.startsWith("META-INF/services/") && name.indexOf('/', 18) < 0) {
             return "META-INF/services/" + dotted(name.substring(18));
         }
-        java.util.regex.Matcher mr = java.util.regex.Pattern.compile("^(META-INF/versions/\\d+/)(.+)$").matcher(name);
+        Matcher mr = Pattern.compile("^(META-INF/versions/\\d+/)(.+)$").matcher(name);
         if (mr.matches()) return mr.group(1) + entryName(mr.group(2));
         for (Map.Entry<String, String> e : internal.entrySet()) {
             if (name.startsWith(e.getKey() + "/")) return e.getValue() + name.substring(e.getKey().length());

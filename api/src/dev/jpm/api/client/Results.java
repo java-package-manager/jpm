@@ -13,11 +13,13 @@ import dev.jpm.api.model.Problem;
 import dev.jpm.api.model.Project;
 import dev.jpm.api.model.Script;
 
+import java.math.BigDecimal;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 /**
  * Protocol results, as JSON values ({@link dev.jpm.api.json.Jsonc#parse(String)}), turned into the model records:
@@ -65,7 +67,7 @@ public final class Results {
 
     static Define define(Map<String, Object> m) {
         Object v = m.get("value");
-        if (v instanceof java.math.BigDecimal bd) v = bd.intValueExact();
+        if (v instanceof BigDecimal bd) v = bd.intValueExact();
         return new Define(str(m, "name"), str(m, "type"), v, str(m, "class"));
     }
 
@@ -159,7 +161,7 @@ public final class Results {
         return strings(m, k).stream().map(Path::of).toList();
     }
 
-    private static <T> List<T> list(Map<String, Object> m, String k, java.util.function.Function<Map<String, Object>, T> f) {
+    private static <T> List<T> list(Map<String, Object> m, String k, Function<Map<String, Object>, T> f) {
         List<T> out = new ArrayList<>();
         if (m.get(k) instanceof List<?> l)
             for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));

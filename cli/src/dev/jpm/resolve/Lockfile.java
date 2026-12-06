@@ -3,13 +3,17 @@ package dev.jpm.resolve;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.version.Version;
 
 import java.math.BigDecimal;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * {@code project.lock}: text-based JSONC, sorted, one line per package so diffs stay clean.
@@ -113,8 +117,8 @@ public final class Lockfile {
         return new Lockfile(null, g, true);
     }
 
-    private static java.util.Set<String> union(java.util.Set<String> a, java.util.Set<String> b) {
-        java.util.Set<String> out = new java.util.TreeSet<>(a);
+    private static Set<String> union(Set<String> a, Set<String> b) {
+        Set<String> out = new TreeSet<>(a);
         out.addAll(b);
         return out;
     }
@@ -125,7 +129,7 @@ public final class Lockfile {
      * where a side's last entry is followed by another entry, since each side ends its entries as if it were alone.
      */
     static String side(String text, boolean ours) {
-        List<String> out = new java.util.ArrayList<>();
+        List<String> out = new ArrayList<>();
         int state = 0;
         for (String line : text.split("\n", -1)) {
             if (line.startsWith("<<<<<<<")) {
@@ -169,7 +173,7 @@ public final class Lockfile {
     private static boolean newer(Graph.Pkg p, Graph.Pkg than) {
         if (p.version == null || than.version == null) return than.version == null;
         try {
-            return dev.jpm.version.Version.of(p.version).compareTo(dev.jpm.version.Version.of(than.version)) > 0;
+            return Version.of(p.version).compareTo(Version.of(than.version)) > 0;
         } catch (RuntimeException e) {
             return false;
         }

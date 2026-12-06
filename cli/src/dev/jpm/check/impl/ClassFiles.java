@@ -1,5 +1,6 @@
 package dev.jpm.check.impl;
 
+import java.io.BufferedInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -74,7 +75,7 @@ public final class ClassFiles {
     }
 
     static void references(InputStream raw, Set<String> out) throws IOException {
-        DataInputStream in = new DataInputStream(new java.io.BufferedInputStream(raw));
+        DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
         if (in.readInt() != 0xCAFEBABE) return;
         in.readUnsignedShort();
         in.readUnsignedShort();

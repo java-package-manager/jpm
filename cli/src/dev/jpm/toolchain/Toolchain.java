@@ -10,6 +10,7 @@ import dev.jpm.version.Version;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
@@ -199,7 +200,7 @@ public final class Toolchain {
             try {
                 path = Path.of(a).toAbsolutePath().normalize();
                 if (Files.exists(path)) path = path.toRealPath();
-            } catch (IOException | java.nio.file.InvalidPathException e) {
+            } catch (IOException | InvalidPathException e) {
                 path = null;
             }
         }

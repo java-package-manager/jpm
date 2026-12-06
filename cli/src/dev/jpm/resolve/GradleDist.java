@@ -1,5 +1,6 @@
 package dev.jpm.resolve;
 
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Jars;
 import dev.jpm.util.Fs;
@@ -12,6 +13,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 import java.util.stream.Stream;
 
 /**
@@ -45,8 +47,8 @@ public final class GradleDist {
     public static String latest() {
         String url = System.getenv("JPM_GRADLE_VERSIONS");
         if (url == null || url.isBlank()) url = "https://services.gradle.org/versions/current";
-        Object v = dev.jpm.api.json.Jsonc.parse(Http.getString(url));
-        if (v instanceof java.util.Map<?, ?> m && m.get("version") instanceof String s && validVersion(s)) return s;
+        Object v = Jsonc.parse(Http.getString(url));
+        if (v instanceof Map<?, ?> m && m.get("version") instanceof String s && validVersion(s)) return s;
         throw new JpmException("Could not read the current Gradle version from " + url);
     }
 

@@ -1,5 +1,6 @@
 package dev.jpm.maven;
 
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import org.w3c.dom.Document;
 import org.w3c.dom.Element;
@@ -8,6 +9,7 @@ import org.w3c.dom.NodeList;
 
 import javax.xml.parsers.DocumentBuilder;
 import javax.xml.parsers.DocumentBuilderFactory;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -113,7 +115,7 @@ public final class Pom {
         private Pom build(String group, String artifact, String version, Set<String> stack) {
             Path file = repo.require(group, artifact, version, null, "pom");
             Pom p = buildFrom(parseXml(file), null, group, artifact, version, stack);
-            p.gradleMetadata = dev.jpm.util.Fs.read(file).contains("published-with-gradle-metadata");
+            p.gradleMetadata = Fs.read(file).contains("published-with-gradle-metadata");
             return p;
         }
 
@@ -124,8 +126,8 @@ public final class Pom {
                 String rel = rp == null ? "../pom.xml" : rp.getTextContent().trim();
                 if (!rel.isEmpty()) {
                     Path cand = localFile.getParent().resolve(rel).normalize();
-                    if (java.nio.file.Files.isDirectory(cand)) cand = cand.resolve("pom.xml");
-                    if (java.nio.file.Files.isRegularFile(cand)) {
+                    if (Files.isDirectory(cand)) cand = cand.resolve("pom.xml");
+                    if (Files.isRegularFile(cand)) {
                         Element pe = parseXml(cand);
                         Element pp = child(pe, "parent");
                         String g = or(text(pe, "groupId"), pp == null ? null : text(pp, "groupId"));

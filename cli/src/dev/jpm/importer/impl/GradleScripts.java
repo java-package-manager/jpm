@@ -3,6 +3,8 @@ package dev.jpm.importer.impl;
 import dev.jpm.importer.Imported;
 import dev.jpm.importer.impl.GradleImport.GDep;
 import dev.jpm.importer.impl.GradleImport.GProject;
+import dev.jpm.maven.MavenRepo;
+import dev.jpm.maven.Pom;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -47,7 +49,7 @@ public final class GradleScripts {
         return runStatic(dir, null);
     }
 
-    public static Imported runStatic(Path dir, dev.jpm.maven.MavenRepo repo) {
+    public static Imported runStatic(Path dir, MavenRepo repo) {
         Imported imp = new Imported("Gradle");
         Map<String, String> props = gradleProperties(dir.resolve("gradle.properties"));
         String settings = firstExisting(dir, "settings.gradle.kts", "settings.gradle");
@@ -146,9 +148,9 @@ public final class GradleScripts {
         Spotless.place(imp, byDir);
     }
 
-    static void applyPlatforms(List<GProject> projects, dev.jpm.maven.MavenRepo repo, Imported imp) {
+    static void applyPlatforms(List<GProject> projects, MavenRepo repo, Imported imp) {
         if (repo == null) return;
-        dev.jpm.maven.Pom.Loader loader = new dev.jpm.maven.Pom.Loader(repo);
+        Pom.Loader loader = new Pom.Loader(repo);
         for (GProject p : projects) {
             Map<String, String> managed = new LinkedHashMap<>();
             for (List<GDep> list : p.deps.values()) {
@@ -157,7 +159,7 @@ public final class GradleScripts {
                     String[] coords = platformCoords(d);
                     if (coords == null) continue;
                     try {
-                        for (dev.jpm.maven.Pom.Dep m : loader.load(coords[0], coords[1], coords[2]).management.values()) {
+                        for (Pom.Dep m : loader.load(coords[0], coords[1], coords[2]).management.values()) {
                             if (m.version() != null) managed.putIfAbsent(m.key(), m.version());
                         }
                     } catch (JpmException e) {

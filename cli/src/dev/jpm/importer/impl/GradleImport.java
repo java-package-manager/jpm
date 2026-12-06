@@ -3,6 +3,7 @@ package dev.jpm.importer.impl;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.importer.Imported;
+import dev.jpm.maven.MavenRepo;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
@@ -14,6 +15,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -47,7 +49,7 @@ public final class GradleImport {
         }
     }
 
-    public static Imported run(Path dir, dev.jpm.maven.MavenRepo repo) {
+    public static Imported run(Path dir, MavenRepo repo) {
         Path launcher = launcher(dir);
         if (launcher == null) {
             Imported imp = GradleScripts.runStatic(dir, repo);
@@ -66,7 +68,7 @@ public final class GradleImport {
     }
 
     @SuppressWarnings("unchecked")
-    public static Imported runModel(Path dir, Path launcher, dev.jpm.maven.MavenRepo repo) {
+    public static Imported runModel(Path dir, Path launcher, MavenRepo repo) {
         Path tmp;
         try {
             tmp = Files.createTempDirectory("jpm-gradle");
@@ -96,7 +98,7 @@ public final class GradleImport {
             }
             List<Map<String, Object>> models = new ArrayList<>();
             for (Path f : reports) models.add((Map<String, Object>) Jsonc.parse(Fs.read(f)));
-            models.sort(java.util.Comparator.comparing((Map<String, Object> m) -> !":".equals(m.get("path")))
+            models.sort(Comparator.comparing((Map<String, Object> m) -> !":".equals(m.get("path")))
                     .thenComparing(m -> String.valueOf(m.get("path"))));
             List<GProject> projects = new ArrayList<>();
             Imported imp = new Imported("Gradle");

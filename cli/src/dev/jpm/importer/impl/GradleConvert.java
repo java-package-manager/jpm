@@ -1,5 +1,6 @@
 package dev.jpm.importer.impl;
 
+import dev.jpm.Manifest;
 import dev.jpm.importer.Imported;
 import dev.jpm.importer.impl.GradleImport.GDep;
 import dev.jpm.importer.impl.GradleImport.GProject;
@@ -34,7 +35,7 @@ final class GradleConvert {
 
         if (workspace) {
             Map<String, Object> ws = new LinkedHashMap<>();
-            ws.put("$schema", dev.jpm.Manifest.SCHEMA_URL);
+            ws.put("$schema", Manifest.SCHEMA_URL);
             ws.put("name", root.name);
             if (root.version != null) ws.put("version", root.version);
             ws.put("workspace", modules.stream().map(p -> p.dir).toList());
@@ -45,7 +46,7 @@ final class GradleConvert {
         for (GProject p : modules) {
             String where = p.dir;
             Map<String, Object> man = new LinkedHashMap<>();
-            man.put("$schema", dev.jpm.Manifest.SCHEMA_URL);
+            man.put("$schema", Manifest.SCHEMA_URL);
             man.put("name", p.name);
             if (p.group != null) man.put("group", p.group);
             if (p.version != null && (!workspace || !p.version.equals(root.version))) man.put("version", p.version);

@@ -10,6 +10,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.function.Predicate;
 
 final class Watch {
     private Watch() {
@@ -45,7 +46,7 @@ final class Watch {
         return Integer.toHexString(Objects.hash(sb.toString())) + sb.length();
     }
 
-    static String snapshot(Project p, boolean tests, java.util.function.Predicate<Path> skip) {
+    static String snapshot(Project p, boolean tests, Predicate<Path> skip) {
         List<Path> roots = new ArrayList<>();
         roots.add(p.dir.resolve(Manifest.FILE));
         for (String f : List.of(".env", ".env.development", ".env.local")) roots.add(p.dir.resolve(f));

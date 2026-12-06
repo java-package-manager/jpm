@@ -3,11 +3,16 @@ package dev.jpm.importer;
 import dev.jpm.importer.impl.GradleImport;
 import dev.jpm.importer.impl.GradleScripts;
 import dev.jpm.importer.impl.MavenImport;
+import dev.jpm.license.Licenses;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
 
 /**
  * Detects the build tool of a directory and imports it.
@@ -46,18 +51,18 @@ public final class Importer {
      * A build that names no license gets the one its license file is, when jpm recognises the file.
      */
     static void licenseFromFile(Path dir, Imported imported) {
-        java.util.Map<String, Object> root = imported.manifests.get("");
+        Map<String, Object> root = imported.manifests.get("");
         if (root == null || root.containsKey("license")) return;
         if (imported.manifests.values().stream().anyMatch(m -> m.containsKey("license"))) return;
-        Path file = dev.jpm.license.Licenses.file(dir);
+        Path file = Licenses.file(dir);
         if (file == null) return;
-        java.util.List<String> detected = dev.jpm.license.Licenses.detect(dev.jpm.util.Fs.read(file));
+        List<String> detected = Licenses.detect(Fs.read(file));
         if (detected.isEmpty()) {
             imported.warn("", file.getFileName() + " is a license jpm does not recognise; set \"license\" by hand");
             return;
         }
-        java.util.Map<String, Object> withLicense = new java.util.LinkedHashMap<>();
-        for (java.util.Map.Entry<String, Object> e : root.entrySet()) {
+        Map<String, Object> withLicense = new LinkedHashMap<>();
+        for (Map.Entry<String, Object> e : root.entrySet()) {
             withLicense.put(e.getKey(), e.getValue());
             if (e.getKey().equals("version") || (e.getKey().equals("name") && !root.containsKey("version")))
                 withLicense.put("license", detected.getFirst());

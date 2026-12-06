@@ -6,6 +6,8 @@ import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.signing.impl.OpenPgp;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
+import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 
 import java.io.IOException;
@@ -71,7 +73,7 @@ public final class Signatures {
             if (e.getValue().stream().anyMatch(pattern -> matches(pattern, p.group(), p.name())))
                 candidates.add(e.getKey());
         }
-        String sha = p.sha256 != null ? p.sha256 : dev.jpm.util.Hash.sha256(jar);
+        String sha = p.sha256 != null ? p.sha256 : Hash.sha256(jar);
         for (String fpr : candidates) {
             OpenPgp.KeyRing ring = keys(fpr);
             for (OpenPgp.Key k : ring.all()) {
@@ -140,7 +142,7 @@ public final class Signatures {
                 text = Fs.read(src);
             } else {
                 try {
-                    text = dev.jpm.util.Http.getString(url);
+                    text = Http.getString(url);
                 } catch (JpmException e) {
                     throw new JpmException("Could not fetch the trusted key " + fpr + " from " + base + ": " + e.getMessage())
                             .withHint("check the fingerprint in \"trustedKeys\", or put the key, exported with `gpg --armor --export "

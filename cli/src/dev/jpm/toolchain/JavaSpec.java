@@ -4,6 +4,9 @@ import dev.jpm.util.JpmException;
 
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * A requested Java toolchain as written in the manifest's {@code java} field or on the command line:
@@ -36,7 +39,7 @@ public record JavaSpec(String distribution, String version) {
     /**
      * Distribution names Foojay knows, plus "openjdk" for JDKs from unrecognized vendors.
      */
-    public static final java.util.Set<String> KNOWN = java.util.Set.of("aoj", "aoj_openj9", "bisheng", "corretto",
+    public static final Set<String> KNOWN = Set.of("aoj", "aoj_openj9", "bisheng", "corretto",
             "dragonwell", "gluon_graalvm", "graalvm", "graalvm_community", "jetbrains", "kona", "liberica",
             "liberica_native", "mandrel", "microsoft", "ojdk_build", "openlogic", "oracle", "oracle_open_jdk", "redhat",
             "sap_machine", "semeru", "semeru_certified", "temurin", "trava", "zulu", "openjdk");
@@ -44,7 +47,7 @@ public record JavaSpec(String distribution, String version) {
     /**
      * Distributions whose JDKs include native-image.
      */
-    private static final java.util.Set<String> GRAAL = java.util.Set.of("graalvm_community", "graalvm", "mandrel",
+    private static final Set<String> GRAAL = Set.of("graalvm_community", "graalvm", "mandrel",
             "liberica_native", "gluon_graalvm");
 
     /**
@@ -146,7 +149,7 @@ public record JavaSpec(String distribution, String version) {
      * way ("1.8.0_512"), which also matches as "8.0.512".
      */
     static boolean versionMatches(String actual, String wanted) {
-        java.util.regex.Matcher legacy = java.util.regex.Pattern.compile("1\\.(\\d+)\\.(\\d+)_(\\d+)(.*)").matcher(actual);
+        Matcher legacy = Pattern.compile("1\\.(\\d+)\\.(\\d+)_(\\d+)(.*)").matcher(actual);
         if (legacy.matches() && !wanted.startsWith("1.")) {
             actual = legacy.group(1) + "." + legacy.group(2) + "." + legacy.group(3) + legacy.group(4);
         }

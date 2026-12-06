@@ -11,6 +11,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.function.Predicate;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Which {@code <profile>}s of a POM are active, as Maven decides it: by {@code <activation>} with {@code jdk}, {@code os},
@@ -50,7 +53,7 @@ public final class Profiles {
         public static Context forJava(String spec) {
             Context c = current();
             if (System.getenv("JPM_POM_JDK") != null || spec == null) return c;
-            java.util.regex.Matcher m = java.util.regex.Pattern.compile("(\\d+(\\.\\d+)*)").matcher(spec);
+            Matcher m = Pattern.compile("(\\d+(\\.\\d+)*)").matcher(spec);
             return m.find() ? new Context(m.group(1), c.osName(), c.osArch(), c.osVersion(), c.properties()) : c;
         }
     }
@@ -156,7 +159,7 @@ public final class Profiles {
                 && test(Pom.text(os, "version"), v -> version.equals(v));
     }
 
-    private static boolean test(String value, java.util.function.Predicate<String> holds) {
+    private static boolean test(String value, Predicate<String> holds) {
         if (value == null) return true;
         String v = value.strip().toLowerCase(Locale.ROOT);
         boolean negate = v.startsWith("!");

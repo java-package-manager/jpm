@@ -50,7 +50,7 @@ public final class ManifestReader {
             boolean coords = p.matches("[^:\\s]+:[^:\\s]+(:[^:\\s]+)?");
             if (!coords && !Manifest.Kotlin.BUILT_IN.contains(p)) {
                 throw err(n.get("plugins"), "kotlin.plugins: \"" + p + "\" is neither group:artifact[:version] nor one of Kotlin's own: "
-                        + String.join(", ", new java.util.TreeSet<>(Manifest.Kotlin.BUILT_IN)));
+                        + String.join(", ", new TreeSet<>(Manifest.Kotlin.BUILT_IN)));
             }
         }
         return new Manifest.Kotlin(checkKotlinVersion(v, (String) v.value), plugins, strings(n.get("args"), "kotlin.args"));
@@ -97,7 +97,7 @@ public final class ManifestReader {
         }
         Jsonc.Node ver = v.get("version");
         if (ver == null || !ver.isString()) throw err(v, "dependency " + e.key + " needs a \"version\" string");
-        Set<String> excl = new java.util.TreeSet<>();
+        Set<String> excl = new TreeSet<>();
         excl.addAll(moduleExcludes);
         Jsonc.Node ex = v.get("exclude");
         if (ex != null) excl.addAll(exclusions(ex));
@@ -124,7 +124,7 @@ public final class ManifestReader {
     }
 
     public Set<String> exclusions(Jsonc.Node ex) {
-        Set<String> excl = new java.util.TreeSet<>();
+        Set<String> excl = new TreeSet<>();
         if (!ex.isArray()) throw err(ex, "exclude must be an array of \"group:artifact\" (artifact may be *)");
         for (Jsonc.Node i : ex.items) {
             if (!i.isString() || !((String) i.value).matches("[^:\\s]+(:[^:\\s]+)?")) {

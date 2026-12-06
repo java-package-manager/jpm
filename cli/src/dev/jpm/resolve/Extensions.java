@@ -6,6 +6,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.util.Fs;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * The extensions a project declares in its root {@code "extensions"}. Each is resolved as a project of its own, with the
@@ -33,7 +34,7 @@ public final class Extensions {
     /**
      * Writes the manifest of an extension's own project into {@code dir} (only when it changed) and returns {@code dir}.
      */
-    public static Path write(Path dir, String key, String spec, java.util.List<String> repositories) {
+    public static Path write(Path dir, String key, String spec, List<String> repositories) {
         StringBuilder sb = new StringBuilder("{\n  \"name\": ").append(Jsonc.quote("jpm-extension-" + dir.getFileName())).append(",\n");
         sb.append("  \"version\": \"0.0.0\",\n");
         if (!repositories.isEmpty()) {

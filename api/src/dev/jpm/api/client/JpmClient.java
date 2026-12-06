@@ -9,6 +9,7 @@ import dev.jpm.api.model.Project;
 import dev.jpm.api.protocol.Frames;
 import dev.jpm.api.protocol.Protocol;
 
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
@@ -22,6 +23,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 
@@ -120,7 +122,7 @@ public final class JpmClient implements AutoCloseable {
         candidates.add(Path.of(System.getProperty("user.home"), ".jpm", "bin", exe));
         String path = System.getenv("PATH");
         if (path != null)
-            for (String d : path.split(java.io.File.pathSeparator)) if (!d.isBlank()) candidates.add(Path.of(d, exe));
+            for (String d : path.split(File.pathSeparator)) if (!d.isBlank()) candidates.add(Path.of(d, exe));
         for (Path c : candidates) if (Files.isRegularFile(c) && Files.isExecutable(c)) return c;
         throw new JpmNotInstalled("jpm is not installed: looked for " + exe + " in JPM_EXE, $JPM_HOME/bin, ~/.jpm/bin and on PATH");
     }
@@ -224,7 +226,6 @@ public final class JpmClient implements AutoCloseable {
      * @return the problems and the checks that ran
      * @throws JpmError when jpm cannot run the checks at all
      */
-    @SuppressWarnings("unchecked")
     public CheckReport check(Path dir, List<String> checks, boolean tests) {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("dir", dir.toAbsolutePath().toString());
@@ -272,7 +273,6 @@ public final class JpmClient implements AutoCloseable {
      * @return the jars of the dependencies and of everything they need at run time
      * @throws JpmError when jpm cannot resolve them, for example a version that does not exist
      */
-    @SuppressWarnings("unchecked")
     public List<Path> resolve(Path dir, Map<String, String> dependencies) {
         Map<String, Object> params = new LinkedHashMap<>();
         if (dir != null) params.put("dir", dir.toAbsolutePath().toString());
@@ -388,7 +388,7 @@ public final class JpmClient implements AutoCloseable {
             exit.put("method", "exit");
             Frames.write(out, Jsonc.write(exit));
             out.close();
-            if (!process.waitFor(10, java.util.concurrent.TimeUnit.SECONDS)) process.destroyForcibly();
+            if (!process.waitFor(10, TimeUnit.SECONDS)) process.destroyForcibly();
         } catch (IOException | RuntimeException e) {
             process.destroyForcibly();
         } catch (InterruptedException e) {

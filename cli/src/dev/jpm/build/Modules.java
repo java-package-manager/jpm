@@ -3,8 +3,11 @@ package dev.jpm.build;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 
+import java.io.ByteArrayInputStream;
+import java.io.DataInputStream;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -14,6 +17,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Set;
 import java.util.jar.JarFile;
+import java.util.jar.Manifest;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.zip.ZipEntry;
@@ -56,14 +60,14 @@ public final class Modules {
      * Java sources itself. The result is cached by the file's content, so the parser runs only when it changes.
      */
     public static Declaration declaration(Jdk jdk, Path moduleInfo) {
-        String key = new dev.jpm.util.Hash().add(READER).addFile(moduleInfo).hex();
+        String key = new Hash().add(READER).addFile(moduleInfo).hex();
         Path cached = Fs.home().resolve("cache").resolve("module-info").resolve(key + ".txt");
         if (!Files.exists(cached)) {
             if (jdk.major() < 11) {
                 throw JpmException.at(moduleInfo, 0, "jpm reads module-info.java with JDK 11 or newer; " + jdk.id() + " is older")
                         .withHint("set \"java\" to 11 or newer and \"target\" to the release you build for");
             }
-            Path reader = Fs.home().resolve("cache").resolve("module-info").resolve("reader-" + dev.jpm.util.Hash.sha256(READER).substring(0, 12))
+            Path reader = Fs.home().resolve("cache").resolve("module-info").resolve("reader-" + Hash.sha256(READER).substring(0, 12))
                     .resolve("ModuleInfoReader.java");
             if (!Files.exists(reader)) Fs.write(reader, READER);
             Exec.Result r = Exec.capture(moduleInfo.getParent(), List.of(jdk.java(), reader.toString(), moduleInfo.toString()));
@@ -141,7 +145,7 @@ public final class Modules {
                     if (n != null) return n;
                 }
             }
-            java.util.jar.Manifest mf = jf.getManifest();
+            Manifest mf = jf.getManifest();
             if (mf != null) {
                 String auto = mf.getMainAttributes().getValue("Automatic-Module-Name");
                 if (auto != null && !auto.isBlank()) return auto.trim();
@@ -195,7 +199,7 @@ public final class Modules {
      */
     static String moduleNameFromBytes(byte[] b) {
         try {
-            java.io.DataInputStream in = new java.io.DataInputStream(new java.io.ByteArrayInputStream(b));
+            DataInputStream in = new DataInputStream(new ByteArrayInputStream(b));
             if (in.readInt() != 0xCAFEBABE) return null;
             in.readUnsignedShort();
             if (in.readUnsignedShort() < 53) return null;
@@ -246,7 +250,7 @@ public final class Modules {
                 in.skipNBytes(length);
             }
             return null;
-        } catch (java.io.IOException | RuntimeException e) {
+        } catch (IOException | RuntimeException e) {
             return null;
         }
     }
