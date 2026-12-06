@@ -95,6 +95,16 @@ class ApiTest {
     }
 
     @Test
+    void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
+        assertEquals("1.5", Protocol.VERSION, "extensions/list gives settings since 1.5 (ADR 0026)");
+        start(workspace(tmp));
+        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));
+        assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
+        assertTrue(((List<?>) ok.get("methods")).contains("extensions/list"));
+        assertNull(call("shutdown", Map.of()).get("result"));
+    }
+
+    @Test
     void handshake(@TempDir Path tmp) throws Exception {
         start(workspace(tmp));
         assertEquals(Protocol.NOT_INITIALIZED, ((Number) error(call("project/load", Map.of("dir", "."))).get("code")).intValue());

@@ -14,9 +14,47 @@ import java.util.List;
  * @param commands    its commands
  * @param after       the built-in commands it runs after, as hooks name them ({@code test}, {@code build:release})
  * @param checks      the checks it adds to {@code jpm check}
+ * @param settings    the settings file it reads and that file's JSON Schema, or null when it declares none (since
+ *                    protocol 1.5)
  */
 public record Extension(String id, String key, String version, String source, String description,
-                        List<Command> commands, List<String> after, List<Check> checks) {
+                        List<Command> commands, List<String> after, List<Check> checks, Settings settings) {
+    /**
+     * An extension without settings, as protocol 1.4 described it.
+     *
+     * @param id          its unique id
+     * @param key         its dependency key
+     * @param version     the installed or locked version, or null
+     * @param source      {@code project} or {@code global}
+     * @param description what it does, or null
+     * @param commands    its commands
+     * @param after       the built-in commands it runs after
+     * @param checks      the checks it adds to {@code jpm check}
+     */
+    public Extension(String id, String key, String version, String source, String description,
+                     List<Command> commands, List<String> after, List<Check> checks) {
+        this(id, key, version, source, description, commands, after, checks, null);
+    }
+
+    /**
+     * The settings file an extension reads in a project or module folder, and its JSON Schema (since protocol 1.5):
+     * an editor maps every file named {@code file} in the project's folders to {@code schema}, without a
+     * {@code "$schema"} line in the file.
+     *
+     * @param file   the file's name, such as {@code jpm-format.jsonc}; never a path
+     * @param schema the schema: an absolute path of a file in the installed extension, or an {@code https://} URL
+     */
+    public record Settings(String file, String schema) {
+        /**
+         * Whether {@code schema} is an {@code https://} URL rather than a local file.
+         *
+         * @return true for a URL
+         */
+        public boolean schemaIsUrl() {
+            return schema.startsWith("https://");
+        }
+    }
+
     /**
      * A command an extension adds.
      *

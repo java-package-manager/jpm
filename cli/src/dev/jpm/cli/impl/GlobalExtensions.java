@@ -106,6 +106,7 @@ final class GlobalExtensions {
             new ExtensionSet(cwd, here, others).check();
             build(e);
             Fs.write(stamp, added + "\n");
+            ExtensionSet.warnMissingSchema(e);
             e.buildNative(NativeExtensions.standard());
             return e;
         } catch (RuntimeException ex) {

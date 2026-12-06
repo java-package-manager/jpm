@@ -8,6 +8,7 @@ import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Env;
 import dev.jpm.build.NativeExtensions;
+import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Toolchain;
@@ -242,6 +243,29 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         out.addAll(run.subList(1, run.size()));
         out.addAll(args);
         return new Launch(out, env);
+    }
+
+    /**
+     * The schema of the settings file it declares (ADR 0026), as editors get it: its {@code https://} URL, or the
+     * absolute path of the file in the extension's checkout, which is checked out when it is not yet; null when it
+     * declares no settings.
+     */
+    public String settingsSchema() {
+        Manifest.ExtensionSettings s = descriptor.settings();
+        if (s == null) return null;
+        if (s.schemaIsUrl()) return s.schema();
+        return module.checkout().resolve(s.schema()).toString();
+    }
+
+    /**
+     * The schema path it declares when its repository has no such file at the locked commit, else null: read from Git,
+     * without checking it out.
+     */
+    public String missingSettingsSchema() {
+        Manifest.ExtensionSettings s = descriptor.settings();
+        if (s == null || s.schemaIsUrl()) return null;
+        String path = module.subdir().isEmpty() ? s.schema() : module.subdir() + "/" + s.schema();
+        return GitRepo.of(key).show(pkg.commit, path) == null ? s.schema() : null;
     }
 
     /**

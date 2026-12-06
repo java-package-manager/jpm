@@ -31,5 +31,6 @@ API types.
 | [0023](0023-extension-manifest.md) | Extensions declare what they run |
 | [0024](0024-native-extensions.md) | Extensions built natively on install |
 | [0025](0025-short-options.md) | Short options |
+| [0026](0026-extension-settings.md) | Extensions declare their settings file and its schema |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

@@ -20,6 +20,7 @@
     },
     "after": { "test": ["java:com.example.lint.AfterTests"], "build:release": ["lint-release"] },
     "resolve": ["java:com.example.lint.Resolve"],
-    "checks": { "style": { "description": "The code follows the style" } }
+    "checks": { "style": { "description": "The code follows the style" } },
+    "settings": { "file": "lint.jsonc", "schema": "schema/lint.schema.json" }
   }
 }

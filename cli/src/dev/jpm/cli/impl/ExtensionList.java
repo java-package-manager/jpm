@@ -75,6 +75,12 @@ final class ExtensionList {
             checks.add(cm);
         }
         out.put("checks", checks);
+        if (d.settings() != null) {
+            Map<String, Object> sm = new LinkedHashMap<>();
+            sm.put("file", d.settings().file());
+            sm.put("schema", e.settingsSchema());
+            out.put("settings", sm);
+        }
         return out;
     }
 }

@@ -146,6 +146,7 @@ final class AddCommand extends Command {
             String msg = e instanceof JpmException ? e.getMessage() : "unexpected failure: " + e;
             throw new JpmException(msg + "\n" + Manifest.FILE + " was left unchanged.", e);
         }
+        ExtensionSet.warnMissingSchemas(installed, installedGraph);
         ExtensionSet.buildNative(installed, installedGraph, NativeExtensions.standard());
         return 0;
     }
