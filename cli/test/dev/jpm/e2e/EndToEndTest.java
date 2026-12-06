@@ -1017,15 +1017,16 @@ class EndToEndTest {
     @Test
     void jdkDebugSymbols(@TempDir Path tmp) throws Exception {
         Session s = new Session(tmp);
+        String javac = OS.WINDOWS.isCurrentOs() ? "bin/javac.exe" : "bin/javac";
         Map<String, byte[]> files = new java.util.HashMap<>();
         files.put("/dl/OpenJDK21U-jdk_x64_linux_hotspot_21.0.99_1.zip", zip(Map.of(
-                "jdk-21.0.99+1/bin/javac", "", "jdk-21.0.99+1/bin/javac.exe", "",
+                "jdk-21.0.99+1/" + javac, "",
                 "jdk-21.0.99+1/release", "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.99\"\n")));
         files.put("/dl/OpenJDK21U-debugimage_x64_linux_hotspot_21.0.99_1.zip", zip(Map.of(
                 "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/lib/server/libjvm.debuginfo", "symbols",
                 "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/bin/java.debuginfo", "symbols")));
         files.put("/dl/zulu21.99-ca-jdk21.0.99-linux_x64.zip", zip(Map.of(
-                "zulu21/bin/javac", "", "zulu21/bin/javac.exe", "",
+                "zulu21/" + javac, "",
                 "zulu21/release", "IMPLEMENTOR=\"Azul Systems, Inc.\"\nJAVA_VERSION=\"21.0.99\"\n")));
         for (String f : List.copyOf(files.keySet())) {
             files.put(f + ".sha256.txt", (java.util.HexFormat.of().formatHex(java.security.MessageDigest.getInstance("SHA-256")
