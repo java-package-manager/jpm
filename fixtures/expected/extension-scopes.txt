@@ -1,0 +1,65 @@
+$ jpm add -g github:me/twice@1.0.0
+   Resolving dependencies
+     Cloning <tmp>/git/me/twice
+  + github:me/twice 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Building github:me/twice 1.0.0 (<commit>)
+   Installed me/twice (github:me/twice 1.0.0 (<commit>)); run it with `jpm twice`, `jpm publish`
+
+$ jpm add github:me/twice@1.1.0
+    Fetching <tmp>/git/me/twice
+      Adding extension me/twice (github:me/twice 1.1.0) (run it with `jpm twice`, `jpm publish`)
+   Resolving dependencies
+      Locked 0 packages
+  extension twice:
+  + github:me/twice 1.1.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm add -g github:me/other
+     Cloning <tmp>/git/me/other
+   Resolving dependencies
+  + github:me/other 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Building github:me/other 1.0.0 (<commit>)
+   Installed me/other (github:me/other 1.0.0 (<commit>)); run it with `jpm other`, `jpm publish`
+
+$ jpm update -g other
+    Fetching <tmp>/git/me/other
+      Locked 1 package
+  Up to date me/other 1.0.0 (<commit>)
+
+$ jpm install
+  Up to date 0 packages and 1 extension in project.lock
+
+$ jpm twice here
+    Building github:me/twice 1.1.0 (<commit>)
+twice 1.1.0 got [here]
+
+$ (cd ..) jpm twice outside
+twice 1.0.0 got [outside]
+
+$ jpm publish --help
+Usage: jpm publish [options]
+
+Runs, in this order: `jpm twice` (me/twice), `jpm other` (me/other).
+
+Options:
+  --dry-run                   (me/twice, me/other)
+  --fail-fast                 Stop at the first action that fails
+  --parallel                  Run the actions at the same time, each one's output printed as a block
+
+$ jpm publish --dry-run
+     Running jpm twice (me/twice)
+twice 1.1.0 got [--dry-run]
+     Running jpm other (me/other)
+other got [--dry-run]
+
+$ jpm build
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+       After build -> me/twice
+twice 1.1.0 after the build
+
+$ jpm __complete jpm 0 tw
+twice
+

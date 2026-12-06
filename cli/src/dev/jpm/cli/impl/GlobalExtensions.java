@@ -94,16 +94,15 @@ final class GlobalExtensions {
         try {
             Graph g = Install.run(p, repo, Install.Options.normal());
             InstalledExtension e = InstalledExtension.load(p, g, key, spec, "global", Long.parseLong(added));
-            List<InstalledExtension> others = new ArrayList<>();
+            List<InstalledExtension> globals = new ArrayList<>();
+            for (InstalledExtension x : InstalledExtension.global(true)) if (!x.id().equals(id)) globals.add(x);
+            globals.add(e);
+            new ExtensionSet(cwd, null, globals).check();
             Project here = ExtensionCommand.project(cwd);
             if (here != null && !here.root.declaredExtensions.isEmpty()) {
                 Graph hg = Install.run(here, new MavenRepo(here.root.repositories), Install.Options.normal());
-                for (InstalledExtension x : InstalledExtension.ofProject(here, hg))
-                    if (!x.id().equals(id)) others.add(x);
+                new ExtensionSet(cwd, here, InstalledExtension.merge(InstalledExtension.ofProject(here, hg), globals)).check();
             }
-            for (InstalledExtension x : InstalledExtension.global(true)) if (!x.id().equals(id)) others.add(x);
-            others.add(e);
-            new ExtensionSet(cwd, here, others).check();
             build(e);
             Fs.write(stamp, added + "\n");
             ExtensionSet.warnAboutSettings(e);

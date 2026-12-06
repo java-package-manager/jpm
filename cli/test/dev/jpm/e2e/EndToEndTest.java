@@ -435,6 +435,48 @@ class EndToEndTest {
     }
 
     /**
+     * One extension installed globally and declared by the project too: inside the project it is one extension and the
+     * project's version wins, for its command, its alias, its after-run and completion, while the global one runs
+     * outside; adding or updating another global extension in the project does not take the two for a clash.
+     */
+    @Test
+    void anExtensionInBothScopes(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path ext = tmp.resolve("git/me/twice");
+        for (String v : List.of("1.0.0", "1.1.0")) {
+            Fs.write(ext.resolve("src/twice/Main.java"), "package twice; public class Main { public static void main(String[] a) {"
+                    + " System.out.println(\"twice " + v + " got [\" + String.join(\" \", a) + \"]\"); } }");
+            Fs.write(ext.resolve("src/twice/After.java"), "package twice; public class After { public static void main(String[] a) {"
+                    + " System.out.println(\"twice " + v + " after the build\"); } }");
+            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"twice\", \"version\": \"" + v + "\", \"extension\": { \"id\": \"me/twice\","
+                    + " \"commands\": { \"twice\": { \"run\": [\"java:twice.Main\"], \"aliases\": [\"publish\"],"
+                    + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }], \"options\": { \"--dry-run\": {} } } },"
+                    + " \"after\": { \"build\": [\"java:twice.After\"] } } }");
+            if (v.equals("1.0.0")) git(ext, "init", "-q", "-b", "main");
+            git(ext, "add", "-A");
+            git(ext, "commit", "-qm", v);
+            git(ext, "tag", v);
+        }
+        extension(tmp, "other", """
+                { "id": "me/other", "commands": { "other": { "run": ["java:other.Main"], "aliases": ["publish"], "options": { "--dry-run": {} } } } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
+        s.jpm("add", "-g", "github:me/twice@1.0.0");
+        s.jpm("add", "github:me/twice@1.1.0");
+        s.jpm("add", "-g", "github:me/other");
+        s.jpm("update", "-g", "other");
+        s.jpm("install");
+        s.jpm("twice", "here");
+        s.jpmIn("..", "twice", "outside");
+        s.jpm("publish", "--help");
+        s.jpm("publish", "--dry-run");
+        s.jpm("build");
+        s.jpm("__complete", "jpm", "0", "tw");
+        s.verify("extension-scopes");
+    }
+
+    /**
      * A Git extension in {@code tmp/git/me/<name>}, tagged 1.0.0: a class {@code <name>.Main} that prints what it got
      * (and fails when it got --fail), a class {@code <name>.After}, and {@code extension} as its manifest.
      */

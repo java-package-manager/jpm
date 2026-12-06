@@ -90,20 +90,17 @@ final class ExtensionSet {
             Lockfile lock = Completer.quietly(() -> Lockfile.read(p.lockFile()), null);
             if (lock != null) g = lock.graph;
         }
-        List<InstalledExtension> out = new ArrayList<>();
-        Set<String> ids = new LinkedHashSet<>();
+        List<InstalledExtension> own = new ArrayList<>();
         if (p != null && g != null) {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
                 Graph eg = g.extensions.get(d.name());
                 InstalledExtension e = eg == null ? null : Completer.quietly(() -> InstalledExtension.load(
                         dev.jpm.resolve.Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0), null);
-                if (e != null && ids.add(e.id())) out.add(e);
+                if (e != null) own.add(e);
             }
         }
-        for (InstalledExtension e : Completer.quietly(() -> InstalledExtension.global(false), List.<InstalledExtension>of())) {
-            if (ids.add(e.id())) out.add(e);
-        }
-        return new ExtensionSet(cwd, p, out);
+        List<InstalledExtension> global = Completer.quietly(() -> InstalledExtension.global(false), List.of());
+        return new ExtensionSet(cwd, p, InstalledExtension.merge(own, global));
     }
 
     Action command(String name) {

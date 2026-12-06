@@ -95,6 +95,26 @@ class ExtensionSetTest {
     }
 
     @Test
+    void anExtensionInBothScopesIsOneAndTheProjectsWins() {
+        InstalledExtension global = ext("jpm/maven-publish", """
+                { "maven-publish": { "run": ["java:old.Main"], "aliases": ["publish", "release"] } }
+                """);
+        global = new InstalledExtension(global.descriptor(), "global", global.key(), "0.9.0", null, null, null, null, 1);
+        List<InstalledExtension> merged = InstalledExtension.merge(List.of(MAVEN), List.of(global, MC));
+        assertEquals(List.of("project jpm/maven-publish", "project jpm/mc-publish"),
+                merged.stream().map(e -> e.source() + " " + e.id()).toList());
+        ExtensionSet s = new ExtensionSet(CWD, null, merged);
+        assertTrue(s.problems().isEmpty(), s.problems().toString());
+        assertEquals(List.of("java:m.Main"), s.command("maven-publish").command().run());
+        assertEquals(List.of("jpm/maven-publish", "jpm/mc-publish"), s.alias("publish").actions().stream().map(ExtensionSet.Action::id).toList());
+        assertFalse(s.names().contains("release"), "the global version's aliases do not apply in the project");
+        assertEquals(List.of("global jpm/maven-publish"), InstalledExtension.merge(List.of(), List.of(global)).stream()
+                .map(e -> e.source() + " " + e.id()).toList());
+        String unmerged = set(MAVEN, global).problems().get(0).getMessage();
+        assertTrue(unmerged.contains("is a command of both jpm/maven-publish and jpm/maven-publish"), unmerged);
+    }
+
+    @Test
     void anExtensionThatBreaksAnotherIsLeftOutOfTheirAlias() {
         InstalledExtension breaking = ext("me/strict", "{ \"strict\": { \"run\": [\"x\"], \"aliases\": [\"publish\"], \"breaks\": [\"jpm/mc-publish\"] } }");
         ExtensionSet.Alias a = set(MAVEN, breaking, MC).alias("publish");
