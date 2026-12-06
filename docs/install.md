@@ -19,8 +19,8 @@ The scripts:
   jpm itself, so arguments complete from where you are, not just commands and options: script names for
   `jpm run`, entry points for `jpm start`, dependencies for `jpm remove`, `update` and `why`, modules for
   `--filter` and `--module`, profiles for `--profile`, license ids for `jpm license` and `init --license`,
-  check names for `jpm check`, and installed JDKs for `jvm use`, `jvm remove`, `jvm home` and `jvm exec`
-  (zsh and fish show a description next to each). `jpm upgrade` rewrites the scripts. `JPM_NO_COMPLETIONS=1` skips this (and removes them on the
+  check names for `jpm check`, installed JDKs for `jvm use`, `jvm remove`, `jvm home` and `jvm exec`, and
+  after `jvm exec <java>` the programs in that JDK's `bin` (zsh and fish show a description next to each). `jpm upgrade` rewrites the scripts. `JPM_NO_COMPLETIONS=1` skips this (and removes them on the
   next `jvm setup`); on Windows, add `jpm completions powershell | Out-String | Invoke-Expression` to your
   `$PROFILE`;
 - create `java`, `javac`, ... shims there, so `java` runs your project's JDK (see

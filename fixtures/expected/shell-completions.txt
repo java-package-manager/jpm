@@ -11,6 +11,7 @@ _jpm
 jpm.bash
 jpm.fish
 jpm.zsh
+jvm.fish
 
 $ bash -c . "$JPM_HOME/completions/jpm.bash"; COMP_WORDS=(jpm bu); COMP_CWORD=1; _jpm; printf '%s\n' "${COMPREPLY[@]}"
 build

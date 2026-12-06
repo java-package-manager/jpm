@@ -186,6 +186,7 @@ final class ShellSetup {
         files.put("_jpm", Completions.script("zsh"));
         files.put("jpm.zsh", zshLoader());
         files.put("jpm.fish", Completions.script("fish"));
+        files.put("jvm.fish", Completions.script("fish"));
         return files;
     }
 
