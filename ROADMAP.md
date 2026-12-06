@@ -4,19 +4,12 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Improvements
-
-- [ ] `jpm audit` should print a more readable output
-
 ## Fixes
 
-- [ ] Extensions installed in both global and project scopes collide
-      > error: `jpm maven-publish` is a command of both java-package-manager/maven-publish and java-package-manager/maven-publish, so they cannot be installed together
-- [ ] **`jpm init <name>` creates a folder:** with a name, `jpm init` always creates the project in a new
-      folder of that name (`jpm init hello-world` in `~` creates `~/hello-world`), instead of a project named
-      `hello-world` in the current folder.
-- [ ] **Debug headers with `jvm install`:** `jvm install` also downloads the JDK's debug headers (debug
-      symbols), so native debuggers and profilers can resolve the JDK's own frames.
+- [ ] **`bin/jvm` runs as `jpm` behind jpm's java shim:** the development launcher sets `JPM_AS=jvm` and
+      starts `java`; when that `java` is jpm's shim (`~/.jpm/bin/java`), the installed jpm handles the call
+      itself and `bin/jvm --version` prints `jpm …`. The installed native `jvm` is not affected; setting
+      `JAVA_HOME` to a real JDK works around it.
 
 ## Extensions
 

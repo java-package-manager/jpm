@@ -46,16 +46,21 @@ class EndToEndTest {
     void initBuildStartTest(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.jpm("init", "hello");
-        s.tree(".").show("project.jsonc").show(".gitignore");
-        s.jpm("add", "--test", "org.junit.jupiter:junit-jupiter@*");
-        s.jpm("build");
-        s.tree("dist");
-        s.jpm("start");
-        s.jpm("test");
-        s.jpm("info");
-        s.jpm("clean");
-        s.tree("dist");
-        s.jpm("init");
+        s.tree(".").show("hello/project.jsonc").show("hello/.gitignore");
+        s.jpmIn("hello", "add", "--test", "org.junit.jupiter:junit-jupiter@*");
+        s.jpmIn("hello", "build");
+        s.tree("hello/dist");
+        s.jpmIn("hello", "start");
+        s.jpmIn("hello", "test");
+        s.jpmIn("hello", "info");
+        s.jpmIn("hello", "clean");
+        s.tree("hello/dist");
+        s.jpmIn("hello", "init");
+        s.jpm("init", "hello");
+        Fs.write(s.project.resolve("notes/todo.txt"), "");
+        s.jpm("init", "notes");
+        s.jpm("init", "apps/greeter");
+        s.tree("apps");
         s.verify("init");
     }
 
