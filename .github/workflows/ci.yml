@@ -145,8 +145,8 @@ jobs:
           "$JPM" --version
           "$JPM" java list
           work="$RUNNER_TEMP/smoke"
-          rm -rf "$work" && mkdir -p "$work" && cd "$work"
-          "$JPM" init smoke
+          rm -rf "$work" && cd "$RUNNER_TEMP"
+          "$JPM" init smoke && cd smoke
           "$JPM" add org.apache.commons:commons-lang3@3.14.0
           "$JPM" add --dev org.projectlombok:lombok@1.18.34
           cat > src/smoke/App.java <<'EOF'
