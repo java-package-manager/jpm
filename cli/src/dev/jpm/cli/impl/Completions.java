@@ -73,7 +73,8 @@ final class Completions {
             """;
 
     private static final String FISH = """
-            # jpm completions for fish: `jpm completions fish > ~/.config/fish/completions/jpm.fish`
+            # jpm completions for fish: `jpm completions fish | tee ~/.config/fish/completions/{jpm,jvm}.fish >/dev/null`
+            # (fish loads a command's completions from the file of its name, so jvm needs a copy of its own)
             # Each Tab asks `jpm __complete <program> <count> <words...> <current>`, which answers one candidate a line,
             # a tab before its description, and `:files` when file names fit too.
             function __jpm_complete
@@ -88,6 +89,8 @@ final class Completions {
                     end
                 end
             end
+            complete -c jpm -e
+            complete -c jvm -e
             complete -c jpm -f -a '(__jpm_complete)'
             complete -c jvm -f -a '(__jpm_complete)'
             """;

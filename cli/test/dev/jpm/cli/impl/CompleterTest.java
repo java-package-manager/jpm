@@ -1,5 +1,6 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -72,6 +73,35 @@ class CompleterTest {
         assertEquals(List.of("zulu-25", "zulu-21", "zulu-17", "zulu-11", "zulu-8"), complete(dir, "jvm", "install", "zulu-"));
         assertEquals(List.of("remove"), complete(dir, "jpm", "java", "rem"));
         assertTrue(complete(dir, "jvm", "current", "jav").contains("javac"));
+        assertEquals(List.of("--project", "--unset"), complete(dir, "jvm", "use", "--"));
+        assertEquals(List.of("--available"), complete(dir, "jvm", "list", "-"));
+        assertEquals(List.of("--remove", "--no-shims"), complete(dir, "jvm", "setup", "--"));
+    }
+
+    @Test
+    void completesTheCommandThatJvmExecRuns(@TempDir Path dir) {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        Path jdk = dir.resolve("home").resolve("jdks").resolve("zulu-99");
+        boolean win = System.getProperty("os.name").toLowerCase().contains("win");
+        for (String tool : List.of("javac", "jwebserver")) {
+            Path f = jdk.resolve("bin").resolve(win ? tool + ".exe" : tool);
+            Fs.write(f, "");
+            assertTrue(f.toFile().setExecutable(true));
+        }
+        Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Azul Systems, Inc.\"\nJAVA_VERSION=\"99.0.1\"\n");
+        Jdk.reset();
+        try {
+            List<String> first = complete(dir, "jvm", "exec", "zulu-");
+            assertTrue(first.stream().anyMatch(l -> l.startsWith("zulu-99.0.1\t")), "the JDK to run with: " + first);
+            assertTrue(complete(dir, "jvm", "exec", "").containsAll(List.of(":files", "java")), "or a tool, with the default JDK");
+            assertEquals(List.of(":files", "jwebserver"), complete(dir, "jvm", "exec", "zulu-99", "jw"), "then what is in its bin");
+            assertEquals(List.of(":files", "jwebserver"), complete(dir, "jpm", "java", "exec", "zulu-99", "--", "jw"));
+            assertEquals(List.of(":files"), complete(dir, "jvm", "exec", "zulu-99", "jwebserver", ""), "then the command's arguments");
+            assertEquals(List.of(":files"), complete(dir, "jvm", "exec", "zulu-99", "-"), "java is implied for its options");
+            assertEquals(List.of(":files"), complete(dir, "jvm", "exec", "java", ""));
+        } finally {
+            Jdk.reset();
+        }
     }
 
     @Test
