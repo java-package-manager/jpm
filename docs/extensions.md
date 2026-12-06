@@ -58,7 +58,7 @@ extension: inside the project, the project's version wins.
   },
   "after": { "test": ["java:dev.example.Verify"] },     // runs after a built-in command succeeded
   "resolve": ["java:dev.example.Resolve"],              // makes its ext: dependencies
-  "checks": { "pom": { "description": "The POM has what Maven Central requires", "run": ["java:dev.jpm.mavenpublish.Main", "--check-pom"] } },
+  "checks": { "config": { "description": "maven-publish.jsonc and the POMs are valid", "run": ["java:dev.jpm.mavenpublish.Main", "--check-config"] } },
   "native": false,                                      // build its java: runs natively on install (below)
   "settings": { "file": "maven-publish.jsonc", "schema": "maven-publish.schema.json" }  // its settings file (below)
 }
@@ -98,7 +98,10 @@ extension: inside the project, the project's version wins.
   a path: the extension reads it in the project's root or a module's folder. `schema` is a path in the extension,
   relative to its `project.jsonc` and inside it (with `/` between folders, no `..`), or an `https://` URL. jpm gives
   editors the absolute path of the schema in the installed extension (`extensions/list`), so it always matches the
-  extension's version, and `jpm install`, `jpm add` and `jpm add -g` warn when the extension has no such file.
+  extension's version, and `jpm install`, `jpm add` and `jpm add -g` warn when the extension has no such file. An
+  extension with a settings file must also declare a check that validates it (a dry run of the settings), so that
+  `jpm check`, and CI with it, finds a bad file before a command that reads it runs; those commands warn when an
+  extension with `"settings"` declares no `"checks"` at all.
 - **`checks`** add to `jpm check`, under the id `<last part of the extension's id>:<check>`. A check runs its `run`
   (by default the first command's `run` followed by `check <id>`) with `JPM_CHECK_PROBLEMS` naming a file for the
   problems it finds (a JSON array of `{severity, message, file?, line?, hint?}`, paths relative to the project); a

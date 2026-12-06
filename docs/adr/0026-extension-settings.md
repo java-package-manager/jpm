@@ -35,3 +35,12 @@ project's extensions, or where their schemas are.
 - jpm does not read the settings file, validate it or give its schema to anything but the protocol. `jpm install`,
   `jpm add` and `jpm add -g` warn when an extension declares a schema path its repository does not have at the locked
   commit, read from Git without checking it out, since otherwise only an editor would notice, silently.
+
+## Settings need a check
+
+An extension that declares `"settings"` must also declare a check (`"checks"`) that validates its settings file: a
+dry run of the configuration, as maven-publish's `config` check (`--check-config`) is. Otherwise a bad file is found
+only when a command reads it, at publish or run time, often after the build; with a check, `jpm check` finds it, and
+CI with it. `jpm install`, `jpm add` and `jpm add -g` warn, next to the warning about a missing schema, when an
+extension declares `"settings"` but no check at all. It is a warning, not a manifest error: jpm cannot know which check
+reads the file, and an extension that has none yet still works.
