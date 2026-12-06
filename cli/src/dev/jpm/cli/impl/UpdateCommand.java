@@ -5,6 +5,7 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
@@ -109,6 +110,10 @@ final class UpdateCommand extends Command {
         }
         List<Install.Change> changes = Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
         summarize(ranges, changes);
+        if (!p.root.declaredExtensions.isEmpty()) {
+            ExtensionSet.buildNative(p, Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()),
+                    NativeExtensions.standard());
+        }
         return 0;
     }
 

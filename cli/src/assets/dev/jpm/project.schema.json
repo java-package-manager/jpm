@@ -1396,6 +1396,11 @@
               }
             }
           }
+        },
+        "native": {
+          "type": "boolean",
+          "default": false,
+          "description": "Build its java:<class> runs into native binaries when it is installed or updated, so its commands start without a JVM (ADR 0024). Only its author sets it: the extension must ship native-image's reachability metadata in its jar (META-INF/native-image, which `jpm start --trace` records). A failed build leaves it on the JVM with one warning; JPM_NATIVE_EXTENSIONS=0 turns native builds off."
         }
       }
     }

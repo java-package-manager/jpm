@@ -3,6 +3,7 @@ package dev.jpm.cli.impl;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
@@ -55,6 +56,7 @@ final class InstallCommand extends Command {
                     + " in " + Manifest.LOCK);
         }
         ExtensionSet.load(cwd, p, g).check();
+        ExtensionSet.buildNative(p, g, NativeExtensions.standard());
         AfterRuns.run(cwd, p, g, "install", null);
         return 0;
     }

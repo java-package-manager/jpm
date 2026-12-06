@@ -13,6 +13,7 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
@@ -294,12 +295,13 @@ public final class Manifest {
      * @param after       what it runs after a built-in command, by the command's name as hooks take it ({@code build:release})
      * @param resolve     what makes its {@code ext:} dependencies (jpm appends {@code <name> <version>}), or an empty list
      * @param checks      the checks it adds to {@code jpm check}
+     * @param nativeImage whether jpm builds its {@code java:} runs natively when it installs it ({@code "native"}, ADR 0024)
      * @param file        the manifest it was read from, for messages
      * @param line        the line of {@code "extension"}, for messages
      */
     public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
                                       Map<String, List<String>> after, List<String> resolve,
-                                      List<ExtensionCheck> checks,
+                                      List<ExtensionCheck> checks, boolean nativeImage,
                                       Path file, int line) {
         /**
          * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
@@ -314,6 +316,23 @@ public final class Manifest {
         public ExtensionCommand command(String name) {
             for (ExtensionCommand c : commands) if (c.name().equals(name)) return c;
             return null;
+        }
+
+        /**
+         * The distinct classes its {@code java:<class>} runs name, among its commands, checks, {@code "after"} and
+         * {@code "resolve"}, in that order: what jpm builds natively when the extension declares {@code "native"}.
+         */
+        public List<String> javaMains() {
+            List<List<String>> runs = new ArrayList<>();
+            for (ExtensionCommand c : commands) runs.add(c.run());
+            for (ExtensionCheck k : checks) runs.add(k.run());
+            runs.addAll(after.values());
+            runs.add(resolve);
+            Set<String> out = new LinkedHashSet<>();
+            for (List<String> r : runs) {
+                if (!r.isEmpty() && r.get(0).startsWith("java:")) out.add(r.get(0).substring(5));
+            }
+            return List.copyOf(out);
         }
     }
 
@@ -696,7 +715,7 @@ public final class Manifest {
     public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
 
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks");
+        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native");
         Jsonc.Node idNode = n.get("id");
         if (idNode == null)
             throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
@@ -762,7 +781,7 @@ public final class Manifest {
             }
         }
         return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
-                resolve, List.copyOf(checks), file, line(n.start));
+                resolve, List.copyOf(checks), bool(n, "native"), file, line(n.start));
     }
 
     private ExtensionCommand command(Jsonc.Member c) {

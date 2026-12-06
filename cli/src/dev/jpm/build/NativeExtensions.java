@@ -41,6 +41,11 @@ public interface NativeExtensions {
     Optional<Path> build(String extension, String version, List<Path> classpath, String mainClass, JavaSpec java);
 
     /**
+     * Whether native builds are on: {@link #build} and {@link #find} return nothing when they are off.
+     */
+    boolean enabled();
+
+    /**
      * The cached binary for {@code mainClass} of an extension on this platform, without building anything or
      * looking for a GraalVM: what a call runs. Empty when native builds are off or none was built.
      *

@@ -1,6 +1,6 @@
 # 0024. Extensions built natively on install
 
-Status: proposed (after 0023 is released)
+Status: accepted
 
 ## Context
 
@@ -14,12 +14,13 @@ an extension author should not need: jpm already builds extensions from source w
 - An extension declares `"native": true` in its `"extension"` block (0023). Only its author can: the extension must
   ship native-image's configuration (reflection, resources, proxies) in its jar, which `jpm start --trace` records.
   jpm never builds an extension natively that does not declare it.
-- When it installs such an extension, from Git or as a jar from Maven, jpm builds one native binary for every
+- When it installs or updates such an extension (since 0023 always from Git), jpm builds one native binary for every
   distinct `java:<class>` among its commands, checks, `after` and `resolve`, with a GraalVM of the extension's Java
   version, installed when missing, as `jpm build --native` does. A `java:<class>` run then starts that binary with
   the same arguments and environment; nothing else in the manifest changes.
 - The binaries are a cache, not part of `project.lock`: native-image is not reproducible. jpm keeps them in `~/.jpm`
-  by extension version (or commit), GraalVM version, OS and architecture, and builds again when any of those changes.
+  by extension id and locked commit, GraalVM version, OS and architecture, and builds again, on the next install or
+  update, when any of those changes.
 - A native build that fails, or a platform without a GraalVM, falls back to the JVM with one warning; a command never
   fails because its extension could not be built natively.
 - `JPM_NATIVE_EXTENSIONS=0` turns it off, for machines where building costs more than it saves, such as CI without a

@@ -5,6 +5,7 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.NativeExtensions;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Extensions;
@@ -82,6 +83,8 @@ final class AddCommand extends Command {
         String moduleOriginal = Fs.read(moduleFile);
         Path lockFile = p.lockFile();
         String lockOriginal = java.nio.file.Files.isRegularFile(lockFile) ? Fs.read(lockFile) : null;
+        Project installed = null;
+        Graph installedGraph = null;
         try {
             if (!repoUrls.isEmpty()) {
                 String rootSrc = withRepositories(rootOriginal, p.root, repoUrls);
@@ -133,6 +136,8 @@ final class AddCommand extends Command {
             Project fresh = Project.find(cwd);
             Graph g = Install.run(fresh, repo, new Install.Options(false, false, Set.of(), false));
             if (!fresh.root.declaredExtensions.isEmpty()) ExtensionSet.load(cwd, fresh, g).check();
+            installed = fresh;
+            installedGraph = g;
         } catch (RuntimeException e) {
             Fs.write(moduleFile, moduleOriginal);
             if (!rootFile.equals(moduleFile)) Fs.write(rootFile, rootOriginal);
@@ -141,6 +146,7 @@ final class AddCommand extends Command {
             String msg = e instanceof JpmException ? e.getMessage() : "unexpected failure: " + e;
             throw new JpmException(msg + "\n" + Manifest.FILE + " was left unchanged.", e);
         }
+        ExtensionSet.buildNative(installed, installedGraph, NativeExtensions.standard());
         return 0;
     }
 

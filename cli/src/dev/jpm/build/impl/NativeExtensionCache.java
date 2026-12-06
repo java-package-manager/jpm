@@ -33,6 +33,11 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     @Override
+    public boolean enabled() {
+        return enabled;
+    }
+
+    @Override
     public Optional<Path> build(String extension, String version, List<Path> classpath, String mainClass, JavaSpec java) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
