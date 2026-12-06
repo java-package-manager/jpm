@@ -162,9 +162,11 @@ class ClientTest {
                 + " \"after\": { \"test\": [\"java:x.Main\"] }, \"checks\": { \"style\": { \"description\": \"The style\" } } }");
         extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{ \"id\": \"me/hello\","
                 + " \"settings\": { \"file\": \"hello.jsonc\", \"schema\": \"hello.schema.json\" } }");
-        s.jpm("add", "-g", "github:me/jpm-lint@1.0.0");
+        String lintAdded = s.jpm("add", "-g", "github:me/jpm-lint@1.0.0");
+        assertFalse(lintAdded.contains("but no check"), "lint 1.0.0 declares no settings: " + lintAdded);
         String added = s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
         assertTrue(added.contains("me/hello declares the schema hello.schema.json for hello.jsonc, which is not a file of the extension"), added);
+        assertTrue(added.contains("me/hello declares the settings file hello.jsonc but no check; jpm check cannot verify it (ADR 0026"), added);
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-lint\": \"^2.0\" } }");
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("extensions/list"));
@@ -197,6 +199,7 @@ class ClientTest {
         }
         String installed = s.jpm("install");
         assertFalse(installed.contains("declares the schema"), "the project's lint has its schema: " + installed);
+        assertFalse(installed.contains("but no check"), "the project's lint has a check: " + installed);
     }
 
     @Test

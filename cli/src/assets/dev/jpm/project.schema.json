@@ -1420,7 +1420,7 @@
             "file",
             "schema"
           ],
-          "description": "The settings file the extension reads in a project or module folder, and that file's JSON Schema (ADR 0026). Editors that ask jpm (extensions/list) give every file of that name the schema, without a \"$schema\" line in it.",
+          "description": "The settings file the extension reads in a project or module folder, and that file's JSON Schema (ADR 0026). Editors that ask jpm (extensions/list) give every file of that name the schema, without a \"$schema\" line in it. Declare a check in \"checks\" that validates the file too, so jpm check finds a bad one; jpm install, jpm add and jpm add -g warn when there is no check.",
           "properties": {
             "file": {
               "type": "string",
