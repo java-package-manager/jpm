@@ -10,6 +10,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -91,7 +92,7 @@ class ProjectExtensionsTest {
         JpmException settings = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"tool\": \"1.0\" }")));
         assertTrue(settings.getMessage().contains("\"tool\" in extensions is not an extension"), settings.getMessage());
         JpmException twice = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"g:jpm-tool\": \"1\", \"h:tool\": \"1\" }")));
-        assertTrue(twice.getMessage().contains("are both the extension tool"), twice.getMessage());
+        assertTrue(twice.getMessage().contains("would both be locked as tool"), twice.getMessage());
         JpmException workspace = assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"workspace:a\": \"*\" }")));
         assertTrue(workspace.getMessage().contains("cannot be an extension"), workspace.getMessage());
     }
@@ -106,32 +107,94 @@ class ProjectExtensionsTest {
     }
 
     @Test
-    void theMarkerMakesAManifestAnExtension(@TempDir Path dir) {
-        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"jpm-x\", \"version\": \"1.0.0\", \"extension\": {} }");
-        assertTrue(Manifest.load(dir.resolve("e")).isExtension);
-        Fs.write(dir.resolve("f/project.jsonc"), "{ \"name\": \"jpm-x\", \"version\": \"1.0.0\", \"extension\": true }");
+    void theManifestMakesAProjectAnExtension(@TempDir Path dir) {
+        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+        Manifest m = Manifest.load(dir.resolve("e"));
+        assertTrue(m.isExtension);
+        assertEquals("me/x", m.extension.id());
+        assertEquals("x", m.extension.shortName());
+        Fs.write(dir.resolve("f/project.jsonc"), "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": true }");
         assertThrows(JpmException.class, () -> Manifest.load(dir.resolve("f")));
     }
 
     private static JpmException descriptorError(Path dir, String descriptor) {
-        Fs.write(dir.resolve("d/project.jsonc"), "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"extension\": " + descriptor + " }");
+        Fs.write(dir.resolve("d/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\",\n\"extension\": " + descriptor + " }");
         return assertThrows(JpmException.class, () -> Manifest.load(dir.resolve("d")));
     }
 
+    private static String error(Path dir, String descriptor) {
+        return descriptorError(dir, descriptor).getMessage();
+    }
+
     @Test
-    void readsTheDescriptor(@TempDir Path dir) {
-        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"extension\": {"
-                + " \"description\": \"Lints\", \"commands\": { \"lint\": { \"options\": { \"--module\": { \"argument\": \"name\" } } } },"
-                + " \"checks\": { \"style\": {} } } }");
+    void readsTheManifest(@TempDir Path dir) {
+        Fs.write(dir.resolve("e/project.jsonc"), """
+                { "name": "lint", "version": "1.0.0", "extension": {
+                  "id": "me/lint",
+                  "description": "Lints",
+                  "commands": {
+                    "lint": {
+                      "run": ["java:lint.Main"],
+                      "requires": ["build --bundle"],
+                      "aliases": ["verify"],
+                      "parallel": true,
+                      "breaks": ["you/verify"],
+                      "arguments": [{ "name": "path", "argument": "file", "repeatable": true }],
+                      "options": { "--module": { "argument": "module", "repeatable": true, "breaks": ["them/x"] }, "--fix": {} }
+                    },
+                    "lint report": { "run": ["bin/lint-{os}-{arch}", "report"] }
+                  },
+                  "after": { "test": ["java:lint.After"], "build:release": ["lint"] },
+                  "resolve": ["java:lint.Resolve"],
+                  "checks": { "style": {}, "own": { "description": "Own", "run": ["lint", "--own"] } }
+                } }
+                """);
         Manifest.ExtensionDescriptor d = Manifest.load(dir.resolve("e")).extension;
+        assertEquals("me/lint", d.id());
         assertEquals("Lints", d.description());
-        assertEquals(new Manifest.ExtensionOption("--module", "name", null), d.commands().get(0).options().get(0));
-        assertEquals("style", d.checks().get(0).id());
-        assertTrue(descriptorError(dir, "{ \"commands\": { \"format\": {} } }").getMessage().contains("must start with \"lint\""));
-        assertTrue(descriptorError(dir, "{ \"commands\": { \"lint\": { \"options\": { \"fix\": {} } } } }").getMessage().contains("must start with -"));
-        assertTrue(descriptorError(dir, "{ \"checks\": { \"Style\": {} } }").getMessage().contains("a check id is lowercase"));
-        assertTrue(descriptorError(dir, "{ \"command\": {} }").getMessage().contains("unknown field \"command\" in extension"));
-        assertTrue(descriptorError(dir, "{ \"description\": 1 }").getMessage().contains("description must be a string"));
+        Manifest.ExtensionCommand lint = d.command("lint");
+        assertEquals(List.of("java:lint.Main"), lint.run());
+        assertEquals(List.of("build --bundle"), lint.requires());
+        assertEquals(List.of("verify"), lint.aliases());
+        assertTrue(lint.parallel());
+        assertEquals(List.of("you/verify"), lint.breaks());
+        assertEquals(new Manifest.ExtensionArgument("path", "file", null, true, false), lint.arguments().get(0));
+        assertEquals(new Manifest.ExtensionOption("--module", "module", true, null, List.of("them/x")), lint.option("--module"));
+        assertEquals(new Manifest.ExtensionOption("--fix", null, false, null, List.of()), lint.option("--fix"));
+        assertEquals(List.of("bin/lint-{os}-{arch}", "report"), d.command("lint report").run());
+        assertEquals(List.of("test", "build:release"), List.copyOf(d.after().keySet()));
+        assertEquals(List.of("java:lint.Resolve"), d.resolve());
+        assertEquals(List.of("java:lint.Main", "check", "style"), d.checks().get(0).run(), "a check runs the first command by default");
+        assertEquals(List.of("lint", "--own"), d.checks().get(1).run());
+    }
+
+    @Test
+    void checksTheManifest(@TempDir Path dir) {
+        JpmException noId = descriptorError(dir, "{ \"commands\": {} }");
+        assertTrue(noId.getMessage().contains("needs an \"id\""), noId.getMessage());
+        assertEquals(dir.resolve("d/project.jsonc") + ":2", noId.location());
+        assertTrue(error(dir, "{ \"id\": \"lint\" }").contains("extension.id must be \"<owner>/<name>\""));
+        String cmd = "{ \"id\": \"me/lint\", \"commands\": { ";
+        assertTrue(error(dir, cmd + "\"lint\": {} } }").contains("needs a \"run\""));
+        assertTrue(error(dir, cmd + "\"Lint\": { \"run\": [\"x\"] } } }").contains("must be lowercase"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [] } } }").contains("must be a list of strings"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"java:not a class\"] } } }").contains("java: takes a fully qualified class name"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"fix\": {} } } } }").contains("must start with -"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"--parallel\": {} } } } }").contains("is jpm's own"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"--x\": { \"value\": 1 } } } } }")
+                .contains("unknown field \"value\" in the option --x"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"breaks\": [\"nobody\"] } } }").contains("breaks takes extension ids"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"arguments\": [{ \"name\": \"a\", \"repeatable\": true }, { \"name\": \"b\" }] } } }")
+                .contains("only the last argument can repeat"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"arguments\": [{ \"name\": \"a\" }, { \"name\": \"b\", \"required\": true }] } } }")
+                .contains("is required but follows an optional one"));
+        assertTrue(error(dir, cmd + "\"lint\": { \"run\": [\"x\"] }, \"check\": { \"run\": [\"x\"], \"aliases\": [\"lint\"] } } }")
+                .contains("is also an alias"));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"after\": { \"deploy\": [\"x\"] } }").contains("extension.after takes a built-in command"));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"Style\": {} } }").contains("a check id is lowercase"));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"style\": {} } }").contains("needs a \"run\""));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"command\": {} }").contains("unknown field \"command\" in extension"));
+        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"description\": 1 }").contains("description must be a string"));
     }
 
     @Test

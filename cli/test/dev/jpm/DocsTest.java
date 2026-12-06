@@ -42,10 +42,11 @@ class DocsTest {
         String text = Fs.read(doc).replace("\r\n", "\n");
         int a = text.indexOf(KNOWN_START), b = text.indexOf(KNOWN_END);
         assertTrue(a >= 0 && b > a, "docs/extensions.md has no known-extensions markers");
-        StringBuilder table = new StringBuilder("\n| Command | Extension | |\n|---|---|---|\n");
+        StringBuilder table = new StringBuilder("\n| Name | Extension | Aliases | |\n|---|---|---|---|\n");
         for (KnownExtensions.Known k : KnownExtensions.ALL) {
             String repo = k.dependency().replaceFirst("^github:", "https://github.com/");
             table.append("| `jpm ").append(k.name()).append("` | [").append(k.dependency()).append("](").append(repo).append(") | ")
+                    .append(String.join(", ", k.aliases().stream().map(x -> "`jpm " + x + "`").toList())).append(" | ")
                     .append(k.description()).append(" |\n");
         }
         String want = text.substring(0, a + KNOWN_START.length()) + table + "\n" + text.substring(b);

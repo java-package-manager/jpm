@@ -238,8 +238,8 @@ class BuildTest {
     void extensionsBuildWithTheirOwnJava() {
         Manifest consumer = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1\", \"java\": \"25\" }");
         Manifest extension = Manifest.parse(Path.of("project.jsonc"),
-                "{ \"name\": \"ext\", \"version\": \"1\", \"java\": \"21\", \"extension\": {} }");
-        Manifest anyJava = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"ext\", \"version\": \"1\", \"extension\": {} }");
+                "{ \"name\": \"ext\", \"version\": \"1\", \"java\": \"21\", \"extension\": { \"id\": \"me/ext\" } }");
+        Manifest anyJava = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"ext\", \"version\": \"1\", \"extension\": { \"id\": \"me/ext\" } }");
         Manifest library = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"1\", \"java\": \"21\" }");
         assertEquals(extension, Builder.buildJdkManifest(extension, consumer));
         assertEquals(consumer, Builder.buildJdkManifest(anyJava, consumer));

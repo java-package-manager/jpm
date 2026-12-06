@@ -28,5 +28,6 @@ API types.
 | [0020](0020-pinned-jpm-version.md) | A pinned jpm version per project |
 | [0021](0021-console-output.md) | Console output |
 | [0022](0022-reproducible-builds.md) | Reproducible builds |
+| [0023](0023-extension-manifest.md) | Extensions declare what they run |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

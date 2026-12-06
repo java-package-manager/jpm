@@ -151,28 +151,36 @@ class ClientTest {
         Session s = new Session(tmp);
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Path lint = tmp.resolve("git/me/jpm-lint");
-        extension(lint, "jpm-lint", "1.0.0", "{}");
-        extension(lint, "jpm-lint", "2.0.0", "{ \"description\": \"Lints the sources\", \"commands\": { \"lint\": { \"description\": \"Lint\","
-                + " \"options\": { \"--fix\": { \"description\": \"Fix it\" }, \"--module\": { \"argument\": \"name\" } } },"
-                + " \"lint report\": {} }, \"checks\": { \"style\": { \"description\": \"The style\" } } }");
-        extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{}");
+        extension(lint, "jpm-lint", "1.0.0", "{ \"id\": \"me/lint\", \"commands\": { \"lint\": { \"run\": [\"java:x.Main\"] } } }");
+        extension(lint, "jpm-lint", "2.0.0", "{ \"id\": \"me/lint\", \"description\": \"Lints the sources\", \"commands\": {"
+                + " \"lint\": { \"description\": \"Lint\", \"run\": [\"java:x.Main\"], \"requires\": [\"build\"], \"aliases\": [\"verify\"],"
+                + " \"arguments\": [{ \"name\": \"path\", \"argument\": \"file\", \"repeatable\": true }],"
+                + " \"options\": { \"--fix\": { \"description\": \"Fix it\" }, \"--module\": { \"argument\": \"module\", \"repeatable\": true } } },"
+                + " \"lint report\": { \"run\": [\"java:x.Main\", \"report\"], \"parallel\": true } },"
+                + " \"after\": { \"test\": [\"java:x.Main\"] }, \"checks\": { \"style\": { \"description\": \"The style\" } } }");
+        extension(tmp.resolve("git/me/jpm-hello"), "jpm-hello", "1.0.0", "{ \"id\": \"me/hello\" }");
         s.jpm("add", "-g", "github:me/jpm-lint@1.0.0");
         s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-lint\": \"^2.0\" } }");
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("extensions/list"));
             List<Extension> all = jpm.extensions(s.project);
-            assertEquals(List.of("lint project 2.0.0", "hello global 1.0.0"), all.stream().map(e -> e.name() + " " + e.source() + " " + e.version()).toList(),
+            assertEquals(List.of("me/lint project 2.0.0", "me/hello global 1.0.0"), all.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList(),
                     "the declared lint takes the place of the global one");
             Extension l = all.get(0);
             assertEquals("github:me/jpm-lint", l.key());
             assertEquals("Lints the sources", l.description());
             assertEquals(List.of("lint", "lint report"), l.commands().stream().map(Extension.Command::name).toList());
-            assertEquals(List.of(new Extension.Option("--fix", null, "Fix it"), new Extension.Option("--module", "name", null)), l.commands().get(0).options());
+            Extension.Command c = l.commands().get(0);
+            assertEquals(List.of("verify"), c.aliases());
+            assertEquals(List.of("build"), c.requires());
+            assertEquals(List.of(new Extension.Argument("path", "file", null, true, false)), c.arguments());
+            assertEquals(List.of(new Extension.Option("--fix", null, false, "Fix it"), new Extension.Option("--module", "module", true, null)), c.options());
+            assertTrue(l.commands().get(1).parallel());
+            assertEquals(List.of("test"), l.after());
             assertEquals(List.of(new Extension.Check("style", "The style")), l.checks());
-            Extension hello = all.get(1);
-            assertEquals(List.of(new Extension.Command("hello", null, List.of())), hello.commands(), "no commands listed: one named after it");
-            assertEquals(List.of("hello", "lint"), jpm.extensions(null).stream().map(Extension::name).sorted().toList());
+            assertEquals(List.of(), all.get(1).commands(), "an extension may have no commands");
+            assertEquals(List.of("me/hello", "me/lint"), jpm.extensions(null).stream().map(Extension::id).sorted().toList());
         }
     }
 

@@ -134,7 +134,7 @@ are ordinary resources. Plugins written in Kotlin with the `kotlin-dsl` conventi
 "exclude": ["org.jetbrains.kotlin", "org.slf4j"]   // Gradle provides them: keep them out of the plugin's bundle
 ```
 
-A shaded plugin jar is a flat bundle with `"relocate"` (see below). jpm-publish does not write Gradle plugin
+A shaded plugin jar is a flat bundle with `"relocate"` (see below). maven-publish does not write Gradle plugin
 marker artifacts or publish to the Gradle Plugin Portal.
 
 ## Bundles (jar-in-jar isolation)

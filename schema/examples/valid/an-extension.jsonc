@@ -1,15 +1,24 @@
 {
-  "name": "jpm-lint",
+  "name": "lint",
   "version": "1.4.0",
-  "main": "com.example.lint.Main",
   "extension": {
+    "id": "example/lint",
     "description": "Lints the sources",
     "commands": {
       "lint": {
         "description": "Lint every module",
-        "options": { "--fix": { "description": "Fix what can be fixed" }, "--module": { "argument": "name" } }
-      }
+        "run": ["java:com.example.lint.Main"],
+        "requires": ["build"],
+        "arguments": [{ "name": "path", "argument": "file", "repeatable": true }],
+        "options": {
+          "--fix": { "description": "Fix what can be fixed" },
+          "--module": { "argument": "module", "repeatable": true }
+        }
+      },
+      "lint report": { "run": ["bin/lint-{os}-{arch}", "report"], "aliases": ["verify"], "parallel": true, "breaks": ["other/verify"] }
     },
+    "after": { "test": ["java:com.example.lint.AfterTests"], "build:release": ["lint-release"] },
+    "resolve": ["java:com.example.lint.Resolve"],
     "checks": { "style": { "description": "The code follows the style" } }
   }
 }

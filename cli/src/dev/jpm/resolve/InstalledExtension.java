@@ -1,0 +1,255 @@
+package dev.jpm.resolve;
+
+import dev.jpm.DepKey;
+import dev.jpm.Manifest;
+import dev.jpm.Project;
+import dev.jpm.api.log.Log;
+import dev.jpm.build.Builder;
+import dev.jpm.build.Compiler;
+import dev.jpm.build.Env;
+import dev.jpm.maven.MavenRepo;
+import dev.jpm.toolchain.JavaSpec;
+import dev.jpm.toolchain.Toolchain;
+import dev.jpm.util.Exec;
+import dev.jpm.util.Fs;
+import dev.jpm.util.JpmException;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+
+/**
+ * An installed extension: declared in a project's {@code "extensions"} or installed for every project with
+ * {@code jpm add -g}, with the manifest it describes itself in (ADR 0023).
+ *
+ * @param descriptor the {@code "extension"} block of its manifest
+ * @param source     {@code project} or {@code global}
+ * @param key        its dependency key
+ * @param spec       the version it was declared or installed with
+ * @param pkg        its locked package
+ * @param project    the one-dependency project it is resolved and built as
+ * @param graph      that project's resolved graph
+ * @param module     its Git module, whose checkout is its source root
+ * @param added      for a global extension, when it was added (milliseconds), else 0
+ */
+public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String source, DepKey key, String spec,
+                                 Graph.Pkg pkg,
+                                 Project project, Graph graph, GitModule module, long added) {
+    /**
+     * The extension's id, such as {@code java-package-manager/maven-publish}.
+     */
+    public String id() {
+        return descriptor.id();
+    }
+
+    /**
+     * True for an extension installed with {@code jpm add -g}.
+     */
+    public boolean global() {
+        return source.equals("global");
+    }
+
+    /**
+     * Where {@code jpm add -g} installs extensions: one folder per id, {@code <owner>/<name>}.
+     */
+    public static Path globalRoot() {
+        return Fs.home().resolve("global");
+    }
+
+    /**
+     * The extensions a project declares, in the order of its {@code "extensions"}; {@code g} is the project's graph,
+     * with an {@code "extensions"} section for each.
+     */
+    public static List<InstalledExtension> ofProject(Project p, Graph g) {
+        List<InstalledExtension> out = new ArrayList<>();
+        for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
+            Graph eg = g.extensions.get(d.name());
+            if (eg == null) {
+                throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.key() + ". Run `jpm install`.");
+            }
+            InstalledExtension e = load(Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0);
+            for (InstalledExtension o : out) {
+                if (o.id().equals(e.id()))
+                    throw JpmException.at(p.root.file, d.line(), o.key() + " and " + d.key() + " are both the extension " + e.id());
+            }
+            out.add(e);
+        }
+        return out;
+    }
+
+    /**
+     * The extensions installed with {@code jpm add -g}, in the order they were added. With {@code install}, each is
+     * brought up to date with its own lockfile (as running it needs); without, only what is locked is read, and an
+     * extension that cannot be read is left out.
+     */
+    public static List<InstalledExtension> global(boolean install) {
+        List<InstalledExtension> out = new ArrayList<>();
+        for (Path dir : globalDirs()) {
+            try {
+                out.add(loadGlobal(dir, install));
+            } catch (JpmException e) {
+                if (install) Log.warn("skipping the global extension in " + dir + ": " + e.getMessage());
+                else Log.debug("skipping the global extension in " + dir + ": " + e.getMessage());
+            }
+        }
+        out.sort(Comparator.comparingLong(InstalledExtension::added).thenComparing(InstalledExtension::id));
+        return out;
+    }
+
+    /**
+     * The folders of the global extensions, {@code ~/.jpm/global/<owner>/<name>}.
+     */
+    public static List<Path> globalDirs() {
+        List<Path> dirs = new ArrayList<>();
+        Path root = globalRoot();
+        if (!Files.isDirectory(root)) return dirs;
+        try (var owners = Files.list(root)) {
+            for (Path owner : owners.sorted().toList()) {
+                if (!Files.isDirectory(owner) || owner.getFileName().toString().startsWith(".")) continue;
+                try (var names = Files.list(owner)) {
+                    names.filter(d -> Files.isRegularFile(d.resolve(Manifest.FILE))).sorted().forEach(dirs::add);
+                }
+            }
+        } catch (IOException e) {
+            throw new JpmException("Could not read " + root + ": " + e.getMessage());
+        }
+        return dirs;
+    }
+
+    /**
+     * The global extension installed in {@code dir}, a project with the extension as its one dependency.
+     */
+    public static InstalledExtension loadGlobal(Path dir, boolean install) {
+        Project p = Project.load(dir);
+        if (p.root.dependencies.size() != 1)
+            throw new JpmException(dir + " is not a global extension made by `jpm add -g`");
+        Manifest.Dependency d = p.root.dependencies.get(0);
+        Graph g;
+        if (install) {
+            g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
+        } else {
+            Lockfile lock = Lockfile.read(p.lockFile());
+            if (lock == null) throw new JpmException(dir + " has no " + Manifest.LOCK);
+            g = lock.graph;
+        }
+        long added = 0;
+        Path stamp = dir.resolve("added");
+        if (Files.isRegularFile(stamp)) {
+            try {
+                added = Long.parseLong(Fs.read(stamp).strip());
+            } catch (NumberFormatException ignored) {
+                added = 0;
+            }
+        }
+        return load(p, g, d.key(), d.spec(), "global", added);
+    }
+
+    /**
+     * Reads the manifest of the extension {@code key}, resolved in {@code g} as the one dependency of {@code project}.
+     */
+    public static InstalledExtension load(Project project, Graph g, DepKey key, String spec, String source, long added) {
+        Graph.Pkg pkg = g.get(key.toString());
+        if (pkg == null) throw new JpmException(key + " is not resolved. Run `jpm install`.");
+        if (pkg.kind != Graph.Kind.GIT || pkg.commit == null) {
+            throw new JpmException(key + " is not an extension: jpm reads an extension's manifest from its Git repository")
+                    .withHint("declare extensions by their Git key, such as github:owner/repo");
+        }
+        GitModule module = GitModule.locate(key, pkg.commit);
+        Manifest.ExtensionDescriptor d = module.manifest().extension;
+        if (d == null) {
+            throw new JpmException(key + " is not an extension: its " + Manifest.FILE + " has no \"extension\"");
+        }
+        return new InstalledExtension(d, source, key, spec, pkg, project, g, module, added);
+    }
+
+    /**
+     * The command line that runs {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by
+     * {@code args}: {@code java:<class>} runs the class with a JDK and the extension's classpath, a path is a file of
+     * the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows), anything else a
+     * program on PATH.
+     */
+    public List<String> command(List<String> run, List<String> args) {
+        List<String> out = new ArrayList<>();
+        String first = run.get(0);
+        if (first.startsWith("java:")) {
+            MavenRepo repo = new MavenRepo(project.root.repositories);
+            Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
+            List<Path> cp = b.classpath(project.modules.get(0), Builder.Cp.RUNTIME);
+            out.add(Toolchain.require(JavaSpec.any()).java());
+            out.add("-cp");
+            out.add(Compiler.join(cp));
+            out.add(first.substring(5));
+        } else {
+            out.add(program(first).toString());
+        }
+        out.addAll(run.subList(1, run.size()));
+        out.addAll(args);
+        return out;
+    }
+
+    private Path program(String first) {
+        String name = first.replace("{os}", os()).replace("{arch}", arch());
+        boolean win = os().equals("windows");
+        boolean path = name.contains("/") || name.contains("\\") || !first.equals(name);
+        Path root = module.checkout();
+        for (String candidate : win && !name.endsWith(".exe") ? List.of(name, name + ".exe") : List.of(name)) {
+            Path f = root.resolve(candidate).normalize();
+            if (f.startsWith(root) && Files.isRegularFile(f)) {
+                if (!win && !Files.isExecutable(f)) {
+                    try {
+                        f.toFile().setExecutable(true);
+                    } catch (SecurityException ignored) {
+                        Log.debug("could not make " + f + " executable");
+                    }
+                }
+                return f;
+            }
+        }
+        if (!path) {
+            Path onPath = Exec.which(name);
+            if (onPath != null) return onPath;
+        }
+        throw new JpmException(id() + " runs \"" + name + "\", which is " + (path ? "not a file of the extension" : "neither a file of the extension nor a program on PATH"));
+    }
+
+    /**
+     * The operating system as {@code {os}} in a {@code "run"} names it: {@code linux}, {@code macos} or {@code windows}.
+     */
+    public static String os() {
+        String os = System.getProperty("os.name", "").toLowerCase(Locale.ROOT);
+        return os.contains("win") ? "windows" : os.contains("mac") || os.contains("darwin") ? "macos" : "linux";
+    }
+
+    /**
+     * The architecture as {@code {arch}} in a {@code "run"} names it: {@code x64} or {@code arm64}.
+     */
+    public static String arch() {
+        String a = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
+        return a.equals("aarch64") || a.equals("arm64") ? "arm64" : "x64";
+    }
+
+    /**
+     * Every installed extension for a call in {@code p} (null outside a project): the project's, in the order of its
+     * {@code "extensions"}, then the global ones in the order they were added, without those the project also
+     * declares (by id; the project's wins).
+     */
+    public static List<InstalledExtension> all(Project p, Graph g, boolean install) {
+        List<InstalledExtension> out = new ArrayList<>();
+        Set<String> ids = new LinkedHashSet<>();
+        if (p != null && g != null) {
+            for (InstalledExtension e : ofProject(p, g)) {
+                if (ids.add(e.id())) out.add(e);
+            }
+        }
+        for (InstalledExtension e : global(install)) {
+            if (ids.add(e.id())) out.add(e);
+        }
+        return out;
+    }
+}

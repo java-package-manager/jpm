@@ -1170,10 +1170,10 @@
     },
     "extensions": {
       "type": "object",
-      "description": "The extensions this project uses, by dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. An extension reads its settings from its own files, never from project.jsonc.",
+      "description": "The extensions this project uses, by Git dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs the commands its manifest declares (its \"extension\"). An extension reads its settings from its own files, never from project.jsonc.",
       "examples": [
         {
-          "github:java-package-manager/jpm-publish": "^0.4"
+          "github:java-package-manager/maven-publish": "^0.7"
         }
       ],
       "patternProperties": {
@@ -1186,47 +1186,213 @@
     },
     "extension": {
       "type": "object",
-      "description": "Marks this project as a jpm extension, so `jpm add` declares it in \"extensions\" instead of adding it as a dependency, and describes what it adds; jpm serves the description to IDEs (extensions/list) without running the extension.",
+      "description": "Makes this project a jpm extension and describes what it runs (ADR 0023): `jpm add` declares it in \"extensions\" instead of adding it as a dependency, and jpm reads this to dispatch its commands, run it after built-in commands, provide ext: dependencies and add checks, and serves it to IDEs (extensions/list) without running it.",
       "additionalProperties": false,
+      "required": [
+        "id"
+      ],
       "properties": {
-        "description": { "type": "string", "description": "What the extension does." },
+        "id": {
+          "type": "string",
+          "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$",
+          "description": "Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in \"breaks\"; ext:<name>/... dependencies and check ids use its last part. A global and a project extension with the same id are one extension: the project's wins.",
+          "examples": [
+            "java-package-manager/maven-publish"
+          ]
+        },
+        "description": {
+          "type": "string",
+          "description": "What the extension does."
+        },
         "commands": {
           "type": "object",
-          "description": "Its commands, by what follows `jpm` (\"publish\", or \"format check\" for a subcommand); each starts with the extension's name without the jpm- prefix.",
+          "description": "Its commands, by what follows `jpm` (\"maven-publish\", or \"format check\" for a subcommand). A command's name is unique among every installed extension and is never a built-in command or an alias.",
+          "propertyNames": {
+            "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$"
+          },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
+            "required": [
+              "run"
+            ],
             "properties": {
-              "description": { "type": "string", "description": "What the command does, shown in IDEs and in `jpm help`." },
+              "description": {
+                "type": "string",
+                "description": "What the command does, shown in `jpm <command> --help` and in IDEs."
+              },
+              "run": {
+                "type": "array",
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
+              },
+              "requires": {
+                "type": "array",
+                "items": {
+                  "type": "string"
+                },
+                "description": "Built-in commands that run first, with options only, such as \"build\" or \"build --bundle\". jpm runs each once per call, with the options of every action combined.",
+                "examples": [
+                  [
+                    "build --bundle"
+                  ]
+                ]
+              },
+              "aliases": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*$"
+                },
+                "description": "Other names for the command, which other extensions may also take: `jpm publish` runs every extension's command that has the alias \"publish\". An alias takes options only.",
+                "examples": [
+                  [
+                    "publish"
+                  ]
+                ]
+              },
+              "parallel": {
+                "type": "boolean",
+                "description": "Whether it may run at the same time as the other actions on an alias (`--parallel`)."
+              },
+              "breaks": {
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+                },
+                "description": "Ids of extensions this one must not share an alias with: when one of them is on the same alias, this one is left out of it."
+              },
+              "arguments": {
+                "type": "array",
+                "description": "Its arguments without a flag, in order; only through the command, never through an alias.",
+                "items": {
+                  "type": "object",
+                  "additionalProperties": false,
+                  "required": [
+                    "name"
+                  ],
+                  "properties": {
+                    "name": {
+                      "type": "string",
+                      "description": "Its name in help."
+                    },
+                    "argument": {
+                      "type": "string",
+                      "description": "The kind of value: module (jpm completes workspace modules), file, dir, or any other word (free text, shown as the value's name)."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "What it is."
+                    },
+                    "repeatable": {
+                      "type": "boolean",
+                      "description": "Whether it may be given more than once (only the last argument)."
+                    },
+                    "required": {
+                      "type": "boolean",
+                      "description": "Whether it must be given."
+                    }
+                  }
+                }
+              },
               "options": {
                 "type": "object",
-                "description": "Options by name (\"--dry-run\").",
-                "propertyNames": { "pattern": "^-" },
+                "description": "Options by name (\"--dry-run\"). jpm checks every call against them and passes the command only what it declared. --fail-fast, --parallel and --help are jpm's own.",
+                "propertyNames": {
+                  "pattern": "^-",
+                  "not": {
+                    "enum": [
+                      "--fail-fast",
+                      "--parallel",
+                      "--help"
+                    ]
+                  }
+                },
                 "additionalProperties": {
                   "type": "object",
                   "additionalProperties": false,
                   "properties": {
-                    "argument": { "type": "string", "description": "The name of the option's value; leave it out for a flag." },
-                    "description": { "type": "string", "description": "What the option does." }
+                    "argument": {
+                      "type": "string",
+                      "description": "The kind of the option's value (leave it out for a flag): The kind of value: module (jpm completes workspace modules), file, dir, or any other word (free text, shown as the value's name)."
+                    },
+                    "repeatable": {
+                      "type": "boolean",
+                      "description": "Whether it may be given more than once."
+                    },
+                    "description": {
+                      "type": "string",
+                      "description": "What the option does."
+                    },
+                    "breaks": {
+                      "type": "array",
+                      "items": {
+                        "type": "string",
+                        "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$"
+                      },
+                      "description": "Ids of extensions this one must not share an alias with: when one of them is on the same alias, this one is left out of it."
+                    }
                   }
                 }
               }
             }
           }
         },
+        "after": {
+          "type": "object",
+          "description": "What it runs after a built-in command succeeded, by the command's name as hooks take it (build, test, install, start, or build:release with a profile); the value has the form of a command's \"run\". Its failure fails the command.",
+          "propertyNames": {
+            "pattern": "^(build|test|install|start)(:[A-Za-z0-9_-]+)?$"
+          },
+          "additionalProperties": {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string"
+            },
+            "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
+          },
+          "examples": [
+            {
+              "test": [
+                "java:dev.example.Verify"
+              ]
+            }
+          ]
+        },
+        "resolve": {
+          "type": "array",
+          "minItems": 1,
+          "items": {
+            "type": "string"
+          },
+          "description": "What makes its ext:<name>/... dependencies, in the form of a command's \"run\": jpm appends <name> <version> and reads the JSON object it prints ({version, jars, sources?, dependencies?})."
+        },
         "checks": {
           "type": "object",
           "description": "Checks it adds to `jpm check`, by id.",
-          "propertyNames": { "pattern": "^[a-z][a-z0-9-]*$" },
+          "propertyNames": {
+            "pattern": "^[a-z][a-z0-9-]*$"
+          },
           "additionalProperties": {
             "type": "object",
             "additionalProperties": false,
             "properties": {
-              "description": { "type": "string", "description": "What the check checks, shown in `jpm check`'s output." },
+              "description": {
+                "type": "string",
+                "description": "What the check checks, shown in `jpm check`'s output."
+              },
               "run": {
                 "type": "array",
-                "items": { "type": "string" },
-                "description": "The arguments `jpm check` runs the extension with (default: check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations."
+                "minItems": 1,
+                "items": {
+                  "type": "string"
+                },
+                "description": "What `jpm check` runs, in the form of a command's \"run\" (default: the first command's run followed by check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations."
               }
             }
           }
@@ -1245,7 +1411,7 @@
     },
     "dependencyKey": {
       "type": "string",
-      "description": "group:artifact (Maven), group:artifact:classifier, github:user/repo[/module] (also gitlab: and codeberg:), workspace:<module>, ext:<extension>/<name> (provided by the extension jpm-<extension>, e.g. ext:paperweight/server), or gradle:api (the Gradle API of a Gradle distribution; the version is the Gradle version, e.g. 9.8.0).",
+      "description": "group:artifact (Maven), group:artifact:classifier, github:user/repo[/module] (also gitlab: and codeberg:), workspace:<module>, ext:<extension>/<name> (provided by the global extension whose id ends in /<extension>, e.g. ext:paperweight/server), or gradle:api (the Gradle API of a Gradle distribution; the version is the Gradle version, e.g. 9.8.0).",
       "anyOf": [
         {
           "pattern": "^[^:/\\s]+:[^:/\\s]+(:[^:/\\s]+)?$"

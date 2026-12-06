@@ -72,7 +72,7 @@ syntax: see [Dependencies](docs/dependencies.md).
   (Java modules, Kotlin, Groovy, Scala, defines, patches, bundles, native builds);
   [Running and testing](docs/running-and-testing.md); [Workspaces](docs/workspaces.md)
 - [jpm check](docs/checks.md) for CI; [Extensions](docs/extensions.md), such as
-  [jpm-publish](https://github.com/java-package-manager/jpm-publish) and
+  [maven-publish](https://github.com/java-package-manager/maven-publish) and
   [jpm-changeset](https://github.com/java-package-manager/jpm-changeset); [JDKs and GraalVM](docs/jdks.md)
 - [Editor support](docs/editor-support.md): a JSON Schema for every editor, and the
   [IntelliJ plugin](https://github.com/java-package-manager/jpm-intellij);

@@ -2,7 +2,7 @@
 
 Status: **accepted**; `jpm api` serves the methods in `ApiServer.METHODS`. Section 8 records the decisions.
 
-The protocol is how other programs (jpm-intellij, jpm-publish, extensions, editors) ask jpm about a project.
+The protocol is how other programs (jpm-intellij, maven-publish, extensions, editors) ask jpm about a project.
 The client `dev.jpm:jpm-api` starts the jpm on `PATH`
 and talks to it; in a project that pins another version (`"jpm"`), that jpm hands `jpm api` to the pinned one.
 No program bundles its own jpm.
@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.0", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.2", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.3", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.3", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -41,7 +41,7 @@ client                                  jpm api
 - On a different major, `initialize` fails with `ProtocolMismatch`, and the error names both sides, for
   example: `jpm 0.12.0 speaks protocol 2.1, this client (jpm-intellij 0.8.0) speaks protocol 1.3: upgrade
   jpm-intellij`. The client jar turns this into an exception with the same text.
-- jpm-publish and jpm-intellij keep working with a newer jpm of the same major, so they do not have to be
+- maven-publish and jpm-intellij keep working with a newer jpm of the same major, so they do not have to be
   released with every jpm release, only with every major.
 - `methods` lists the methods this jpm serves, so a client can tell, for example, whether checks are
   available without calling them.
@@ -58,7 +58,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
 | `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
 | `schema/manifest` | none | `{schema, version}` |
-| `extensions/list` | `dir?` | `{extensions: [ExtensionDescriptor]}` |
+| `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3) |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
 | `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
@@ -74,7 +74,7 @@ returns its model.
   which case an out-of-date lock is a `ProjectError`. The result's `lockfileChanged` says whether it wrote
   the lock, so a client that watches files can tell its own reload from a user's edit.
 - `sources: true` downloads the sources jars of Maven dependencies and fills `Package.sources`; without it
-  `sources` is set only where the jar is already cached. jpm-intellij asks for sources; jpm-publish does not.
+  `sources` is set only where the jar is already cached. jpm-intellij asks for sources; maven-publish does not.
 - It does not build anything. Folders that a build fills (generated sources, classes) are reported even
   when they do not exist yet.
 
@@ -92,16 +92,16 @@ that want a file write it themselves; the protocol does not write `~/.jpm/schema
 
 ### `extensions/list`
 
-The commands and checks of every extension: the ones installed globally and, when `dir` is given, the ones
-the project declares, which come first and take the place of global ones of the same name. jpm reads each
-extension's descriptor from its manifest at the locked commit; it never runs an extension to list it. An
-extension without a descriptor (a Maven jar, or a manifest that lists no commands) gets one command named
-after it.
+What every extension declares in its manifest (Extension, section 5): the ones installed globally and, when `dir`
+is given, the ones the project declares, which come first and take the place of global ones with the same id. jpm
+reads each manifest at the locked commit; it never runs an extension to list it. Protocol 1.3 changed the records to
+the manifest of [ADR 0023](adr/0023-extension-manifest.md): an extension is named by its `id`, and its commands carry
+their aliases, arguments, requires and `parallel`.
 
 ### `check/run`
 
 Runs `jpm check` and returns its problems instead of printing them. `checks` limits it to some checks by id
-(`paths`, `format:format`); `tests: false` leaves out the tests. Every check runs even when one fails, so
+(`paths`, `jpm-format:format`); `tests: false` leaves out the tests. Every check runs even when one fails, so
 `problems` holds all of them and `ran` lists the checks that ran (one skipped because an earlier check failed
 is not in it). Problem locations are absolute paths. What jpm prints while it runs (compiler and test output)
 comes as `log` notifications.
@@ -157,7 +157,6 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | `version` | string? | `version` |
 | `workspace` | boolean | `workspace` |
 | `repositories` | [string] | `repositories` |
-| `extensions` | object | always `{}`: extensions read their settings from their own files; removed in protocol 2 |
 | `scripts` | [Script] | `scripts` (the root's) |
 | `modules` | [Module] | `modules` |
 | `lockfileChanged` | boolean | new |
@@ -167,7 +166,7 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | Field | Type | From `jpm info` |
 |---|---|---|
 | `name`, `group?`, `version` | string | same |
-| `description?`, `license?`, `url?` | string | same (jpm-publish reads them) |
+| `description?`, `license?`, `url?` | string | same (maven-publish reads them) |
 | `dir`, `relativeDir` | path, string | same |
 | `visibility` | `public` or `internal` | same |
 | `package` | `jar` or `bundle` | same |
@@ -180,7 +179,6 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | `packages` | [Package] | `ideDependencies` (resolved, with the narrowest scope each is needed in) |
 | `defines` | [Define] | `defines` |
 | `scripts` | [Script] | `scripts` |
-| `extensions` | object | always `{}`, as on Project; removed in protocol 2 |
 | `modulePath?` | ModuleSplit | `compileModule` (a named module's split of the compile classpath and its javac options) |
 
 ### Folders
@@ -216,7 +214,7 @@ in Module.
 ### ModuleSplit
 
 `name` (the module's name, from javac's reading of `module-info.java`), `modulePath` ([path]),
-`classPath` ([path]), `options` ([string]: the javac options jpm compiles the module with, as jpm-publish
+`classPath` ([path]), `options` ([string]: the javac options jpm compiles the module with, as maven-publish
 needs them for javadoc).
 
 ### Define
@@ -228,37 +226,33 @@ name, the same for every define of a module).
 
 `name`, `run` (the command or file), `kind` (`java`, `sh`, `command`), `dependencies` ({key: spec}).
 
-### ExtensionDescriptor
+### Extension
 
-`name` (`publish` for `jpm publish`), `key` (its dependency key), `version?` (absent before it is installed),
-`source` (`global` or `project`), `description?`, `commands`: [{`name`, `description?`, `options`: [{`name`,
-`argument?`, `description?`}]}], `checks`: [{`id`, `description?`}].
+Since protocol 1.3 (before, `ExtensionDescriptor`, named after the command it added). Only `extensions/list`
+changed shape, and only jpm-intellij calls it, so this stays within major 1: extensions that load projects keep
+working with an older jpm-api.
 
-An extension describes itself in its own `project.jsonc`, under `"extension"`:
+| Field | Type | |
+|---|---|---|
+| `id` | string | the extension's id, such as `java-package-manager/maven-publish` |
+| `key` | string | its dependency key |
+| `version?` | string | the locked or installed version |
+| `source` | `project` or `global` | declared in the root `project.jsonc`, or installed with `jpm add -g` |
+| `description?` | string | |
+| `commands` | [Command] | |
+| `after` | [string] | the built-in commands it runs after, as hooks name them (`test`, `build:release`) |
+| `checks` | [{`id`, `description?`}] | the checks it adds to `jpm check` |
 
-```jsonc
-"extension": {
-  "description": "Publish jpm projects to Maven repositories and Maven Central",
-  "commands": {
-    "publish": {
-      "description": "Publish the modules to a Maven repository",
-      "options": {
-        "--dry-run": { "description": "Show what would be uploaded" },
-        "--module": { "argument": "name", "description": "Publish only this module" }
-      }
-    }
-  },
-  "checks": { "pom": { "description": "The POM has what Maven Central requires", "run": ["--check-pom"] } }
-}
-```
+A Command is `name` (what follows `jpm`: `maven-publish`, `format check`), `description?`, `aliases` ([string]),
+`arguments` ([{`name`, `argument?`, `description?`, `repeatable`, `required`}]), `options` ([{`name`, `argument?`,
+`repeatable`, `description?`}]), `requires` ([string], such as `build --bundle`) and `parallel` (boolean).
+`argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions,
+in the order of its `"extensions"`, then the global ones in the order they were added, without a global one the
+project also declares (by id).
 
-`jpm check` runs a check as the extension with its `run` arguments (`check <id>` when there are none), with
-`JPM_CHECK_PROBLEMS` naming a file for the problems it finds (a JSON array of `{severity, message, file?,
-line?, hint?}`, paths relative to the project); a non-zero exit fails the check.
-
-A command's name is what follows `jpm` and starts with the extension's name (`publish`, `format check`);
-options start with `-`; check ids are lowercase letters, digits and `-`. jpm rejects a descriptor that
-breaks these rules when it reads the manifest.
+An extension describes itself in its own `project.jsonc`, under `"extension"`; [Extensions](extensions.md#the-manifest)
+has the format, which jpm checks when it reads the manifest (`run`, `requires`, `breaks` and `resolve` are not part
+of this record: they are for jpm, not for IDEs).
 
 ### Problem
 
@@ -321,7 +315,7 @@ try (JpmClient jpm = JpmClient.start()) {            // finds the global jpm, st
 Reviewed and accepted:
 
 1. **One `jpm api` process per client**, not a shared daemon: jpm-intellij keeps one per IDE window,
-   jpm-publish starts one per run. A daemon would bring locking and lifetime questions.
+   maven-publish starts one per run. A daemon would bring locking and lifetime questions.
 2. **No push notifications on change** in the first release: clients watch files and call `project/load`
    again; `lockfileChanged` tells a client's own reload from a user's edit.
 3. **`<major>.<minor>` versions** (section 2): the same major is compatible, a minor only adds or fixes.

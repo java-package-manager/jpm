@@ -110,10 +110,11 @@ public final class Builder {
             g = Toolchain.find(spec);
         } else {
             int major = spec.major();
-            for (Jdk j : Jdk.discover()) if (j.major() == major && j.hasNativeImage()) {
-                g = j;
-                break;
-            }
+            for (Jdk j : Jdk.discover())
+                if (j.major() == major && j.hasNativeImage()) {
+                    g = j;
+                    break;
+                }
         }
         if (g == null) g = Toolchain.require(spec.asGraal());
         if (!g.hasNativeImage()) {

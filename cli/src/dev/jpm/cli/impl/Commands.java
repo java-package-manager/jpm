@@ -47,7 +47,7 @@ public final class Commands {
                 }
             }
         }
-        out.append("\nAny other command runs an extension: `jpm format` runs `jpm-format`.\n");
+        out.append("\nAny other command runs an installed extension's command or alias (`jpm format`, `jpm publish`).\n");
         out.append("Global options: -v/--verbose (-vv for more), -q/--quiet, --color=auto|always|never, --offline\n");
         return out.toString();
     }
@@ -89,7 +89,7 @@ public final class Commands {
                 }
             }
             if (g == Command.Group.MAINTENANCE) {
-                rows.add("| `jpm <anything else>` | Runs the extension `<name>`: the one the project declares, else `jpm-<name>` from `~/.jpm/bin` or `PATH` (see [Extensions](extensions.md)) |");
+                rows.add("| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `\"extensions\"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127 (see [Extensions](extensions.md)) |");
             }
             rows.add("");
         }

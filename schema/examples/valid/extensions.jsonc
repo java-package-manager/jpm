@@ -2,7 +2,7 @@
   "name": "app",
   "version": "1.0.0",
   "extensions": {
-    "github:java-package-manager/jpm-publish": "^0.4",
-    "com.example:jpm-lint": "1.4.0"
+    "github:java-package-manager/maven-publish": "^0.7",
+    "github:example/lint": "^1.4.0"
   }
 }

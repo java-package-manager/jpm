@@ -5,33 +5,25 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
-import dev.jpm.build.Builder;
-import dev.jpm.build.Compiler;
-import dev.jpm.build.Env;
-import dev.jpm.build.Jars;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
-import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.InstalledExtension;
+import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.Lockfile;
-import dev.jpm.toolchain.JavaSpec;
-import dev.jpm.toolchain.Jdk;
-import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Tags;
 import dev.jpm.version.Version;
 import dev.jpm.version.VersionSpecs;
 
-import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -40,24 +32,24 @@ final class GlobalExtensions {
     }
 
 
-    static Path globalBin() {
-        return Fs.home().resolve("bin");
-    }
-
-    static int add(List<String> args) {
+    static int add(Path cwd, List<String> args) {
         for (String a : args) {
             DepArgs.DepArg d = DepArgs.parse(a);
             if (d.key().isWorkspace()) throw new JpmException("Workspace modules cannot be installed globally");
             String spec = d.spec() != null ? d.spec() : DepArgs.latestSpec(new MavenRepo(List.of()), d.key());
-            Graph.Pkg pkg = install(d.key(), spec);
-            String name = globalName(d.key());
-            Log.step("Installed", "jpm-" + name + " (" + d.key() + " " + describe(pkg) + "); run it with `jpm " + name + "`");
+            InstalledExtension e = install(cwd, d.key(), spec);
+            Log.step("Installed", e.id() + " (" + d.key() + " " + describe(e.pkg()) + ")" + commands(e));
         }
         return 0;
     }
 
-    private static String globalName(DepKey key) {
-        return Manifest.nameOf(key);
+    static String commands(InstalledExtension e) {
+        List<String> names = new ArrayList<>();
+        for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
+            names.add("`jpm " + c.name() + "`");
+            for (String a : c.aliases()) names.add("`jpm " + a + "`");
+        }
+        return names.isEmpty() ? "" : "; run it with " + String.join(", ", new LinkedHashSet<>(names));
     }
 
     static String describe(Graph.Pkg pkg) {
@@ -65,60 +57,90 @@ final class GlobalExtensions {
         return pkg.version + (pkg.commit != null && !pkg.version.startsWith(pkg.commit.substring(0, 7)) ? " (" + pkg.commit.substring(0, 7) + ")" : "");
     }
 
-    static Graph.Pkg install(DepKey key, String spec) {
-        String name = globalName(key);
-        Path dir = Fs.home().resolve("global").resolve(name);
+    private static Project write(Path dir, DepKey key, String spec) {
+        Fs.mkdirs(dir);
+        Fs.write(dir.resolve(Manifest.FILE), "{\n  \"name\": \"jpm-global-extension\",\n  \"version\": \"0.0.0\",\n"
+                + "  \"runtime\": { " + Jsonc.quote(key.toString()) + ": " + Jsonc.quote(spec) + " }\n}\n");
+        return Project.load(dir);
+    }
+
+    static InstalledExtension install(Path cwd, DepKey key, String spec) {
         MavenRepo repo = new MavenRepo(List.of());
         repo.setRefreshMetadata(true);
-        Fs.mkdirs(dir);
-        Fs.write(dir.resolve(Manifest.FILE), "{\n  \"name\": " + Jsonc.quote("jpm-global-" + name) + ",\n  \"version\": \"0.0.0\",\n"
-                + "  \"runtime\": { " + Jsonc.quote(key.toString()) + ": " + Jsonc.quote(spec) + " }\n}\n");
-        Project p = Project.load(dir);
-        Graph g = Install.run(p, repo, new Install.Options(false, true, Set.of(), true));
-        Launch l = launch(p, g, key, repo);
-        Graph.Pkg pkg = g.get(key.toString());
-        Fs.mkdirs(globalBin());
-        boolean win = System.getProperty("os.name").toLowerCase().contains("win");
-        Path launcher = globalBin().resolve("jpm-" + name + (win ? ".cmd" : ""));
-        String classpath = Compiler.join(l.classpath());
-        if (win) {
-            Fs.write(launcher, "@echo off\r\n\"" + l.java() + "\" -cp \"" + classpath + "\" " + l.main() + " %*\r\n");
-        } else {
-            Fs.write(launcher, "#!/bin/sh\nexec \"" + l.java() + "\" -cp \"" + classpath + "\" " + l.main() + " \"$@\"\n");
-            try {
-                launcher.toFile().setExecutable(true);
-            } catch (SecurityException ignored) {
+        Path staging = InstalledExtension.globalRoot().resolve(".staging").resolve(key.mavenArtifact());
+        Fs.deleteTree(staging);
+        String id, lock;
+        try {
+            Project sp = write(staging, key, spec);
+            for (Path existing : InstalledExtension.globalDirs()) {
+                Path lockFile = existing.resolve(Manifest.LOCK);
+                if (Files.isRegularFile(lockFile) && Manifest.load(existing).dependencies.stream().anyMatch(d -> d.key().equals(key)))
+                    Fs.write(sp.lockFile(), Fs.read(lockFile));
+            }
+            Graph sg = Install.run(sp, repo, new Install.Options(false, true, Set.of(), true));
+            id = InstalledExtension.load(sp, sg, key, spec, "global", 0).id();
+            lock = Fs.read(sp.lockFile());
+        } finally {
+            Fs.deleteTree(staging);
+        }
+        Path dir = InstalledExtension.globalRoot().resolve(id);
+        Path stamp = dir.resolve("added");
+        String added = Files.isRegularFile(stamp) ? Fs.read(stamp).strip() : String.valueOf(System.currentTimeMillis());
+        String before = Files.isRegularFile(dir.resolve(Manifest.FILE)) ? Fs.read(dir.resolve(Manifest.FILE)) : null;
+        String lockBefore = Files.isRegularFile(dir.resolve(Manifest.LOCK)) ? Fs.read(dir.resolve(Manifest.LOCK)) : null;
+        Project p = write(dir, key, spec);
+        Fs.write(p.lockFile(), lock);
+        try {
+            Graph g = Install.run(p, repo, Install.Options.normal());
+            InstalledExtension e = InstalledExtension.load(p, g, key, spec, "global", Long.parseLong(added));
+            List<InstalledExtension> others = new ArrayList<>();
+            Project here = ExtensionCommand.project(cwd);
+            if (here != null && !here.root.declaredExtensions.isEmpty()) {
+                Graph hg = Install.run(here, new MavenRepo(here.root.repositories), Install.Options.normal());
+                for (InstalledExtension x : InstalledExtension.ofProject(here, hg))
+                    if (!x.id().equals(id)) others.add(x);
+            }
+            for (InstalledExtension x : InstalledExtension.global(true)) if (!x.id().equals(id)) others.add(x);
+            others.add(e);
+            new ExtensionSet(cwd, here, others).check();
+            build(e);
+            Fs.write(stamp, added + "\n");
+            return e;
+        } catch (RuntimeException ex) {
+            if (before == null) {
+                Fs.deleteTree(dir);
+            } else {
+                Fs.write(dir.resolve(Manifest.FILE), before);
+                if (lockBefore != null) Fs.write(dir.resolve(Manifest.LOCK), lockBefore);
+            }
+            throw ex;
+        }
+    }
+
+    private static void build(InstalledExtension e) {
+        List<List<String>> runs = new ArrayList<>();
+        for (Manifest.ExtensionCommand c : e.descriptor().commands()) runs.add(c.run());
+        runs.addAll(e.descriptor().after().values());
+        if (!e.descriptor().resolve().isEmpty()) runs.add(e.descriptor().resolve());
+        for (List<String> r : runs) {
+            if (r.get(0).startsWith("java:")) {
+                e.command(r, List.of());
+                return;
             }
         }
-        return pkg;
     }
 
-    record Launch(String java, List<Path> classpath, String main) {
+    private static String label(Path dir) {
+        return InstalledExtension.globalRoot().relativize(dir).toString().replace('\\', '/');
     }
 
-    static Launch launch(Project p, Graph g, DepKey key, MavenRepo repo) {
-        Builder b = new Builder(p, g, repo, Env.Mode.PRODUCTION);
-        List<Path> cp = b.classpath(p.modules.get(0), Builder.Cp.RUNTIME);
-        Graph.Pkg pkg = g.get(key.toString());
-        String main = null;
-        if (pkg.kind == Graph.Kind.GIT) {
-            Map<String, String> mains = GitModule.locate(key, pkg.commit).manifest().mains;
-            if (!mains.isEmpty()) main = mains.getOrDefault("main", mains.values().iterator().next());
-        } else if (!b.paths(pkg.id, null).isEmpty()) {
-            main = Jars.mainClass(b.paths(pkg.id, null).get(0));
-        }
-        if (main == null) throw new JpmException(key + " has no main class, so it cannot run as an extension");
-        Jdk jdk = Toolchain.require(JavaSpec.any());
-        return new Launch(jdk.java(), cp, main);
-    }
-
-    static int update(List<String> names, boolean latest) {
+    static int update(Path cwd, List<String> names, boolean latest) {
         List<Path> dirs = selected(names);
         if (dirs.isEmpty()) return 0;
         MavenRepo repo = new MavenRepo(List.of());
         repo.setRefreshMetadata(true);
         for (Path dir : dirs) {
-            String name = dir.getFileName().toString();
+            String name = label(dir);
             Manifest m = Manifest.load(dir);
             if (m.dependencies.size() != 1) {
                 Log.warn("skipping " + dir + ": it is not a global extension made by `jpm add -g`");
@@ -131,18 +153,18 @@ final class GlobalExtensions {
             boolean pinned = d.key().isGit() && spec.matches("[0-9a-f]{7,40}");
             String newest = pinned ? spec : DepArgs.latestSpec(repo, d.key());
             if (latest && !pinned) spec = newest;
-            Graph.Pkg after = install(d.key(), spec);
+            Graph.Pkg after = install(cwd, d.key(), spec).pkg();
             boolean changed = before == null || !Objects.equals(before.version, after.version) || !Objects.equals(before.commit, after.commit);
             if (changed) {
-                Log.step("Updated", "jpm-" + name + " " + (before == null ? "" : describe(before) + " -> ") + describe(after)
+                Log.step("Updated", name + " " + (before == null ? "" : describe(before) + " -> ") + describe(after)
                         + (spec.equals(d.spec()) ? "" : Log.dim(" (" + d.spec() + " -> " + spec + ")")));
             } else {
-                Log.step("Up to date", "jpm-" + name + " " + describe(after)
+                Log.step("Up to date", name + " " + describe(after)
                         + (spec.equals(d.spec()) ? "" : Log.dim(" (now follows " + spec + " instead of " + d.spec() + ")")));
             }
             if (!latest && !pinned && !newest.equals(spec)) {
                 Log.info(spec.startsWith("#")
-                        ? "  jpm-" + name + " has releases now (" + newest + "). Run `jpm update -g --latest " + name + "` to follow them instead of the "
+                        ? "  " + name + " has releases now (" + newest + "). Run `jpm update -g --latest " + name + "` to follow them instead of the "
                         + spec.substring(1) + " branch."
                         : "  newer outside " + spec + ": " + newest + ". Run `jpm update -g --latest " + name + "` to move to it.");
             }
@@ -157,7 +179,7 @@ final class GlobalExtensions {
         repo.setRefreshMetadata(true);
         int outdated = 0;
         for (Path dir : dirs) {
-            String name = dir.getFileName().toString();
+            String name = label(dir);
             Manifest m = Manifest.load(dir);
             if (m.dependencies.size() != 1) {
                 Log.warn("skipping " + dir + ": it is not a global extension made by `jpm add -g`");
@@ -170,9 +192,9 @@ final class GlobalExtensions {
             String current = before == null ? "?" : describe(before);
             if (a.update() != null) {
                 outdated++;
-                Log.step("Outdated", "jpm-" + name + " " + current + " -> " + a.update());
+                Log.step("Outdated", name + " " + current + " -> " + a.update());
             } else {
-                Log.step("Up to date", "jpm-" + name + " " + current);
+                Log.step("Up to date", name + " " + current);
             }
             if (a.outside() != null) {
                 Log.info("  newer outside " + d.spec() + ": " + a.outside() + ". Run `jpm update -g --latest " + name + "` to move to it.");
@@ -217,42 +239,45 @@ final class GlobalExtensions {
     }
 
     private static List<Path> selected(List<String> names) {
-        Path root = Fs.home().resolve("global");
-        List<Path> dirs = new ArrayList<>();
-        if (Files.isDirectory(root)) {
-            try (var s = Files.list(root)) {
-                s.filter(d -> Files.isRegularFile(d.resolve(Manifest.FILE))).sorted().forEach(dirs::add);
-            } catch (IOException e) {
-                throw new JpmException("Could not read " + root + ": " + e.getMessage());
-            }
-        }
-        Set<String> wanted = new LinkedHashSet<>();
-        for (String n : names)
-            wanted.add(n.contains(":") ? globalName(DepArgs.parse(n).key()) : n.replaceFirst("^jpm-", ""));
-        for (String n : wanted) {
-            if (dirs.stream().noneMatch(d -> d.getFileName().toString().equals(n))) {
+        List<Path> dirs = InstalledExtension.globalDirs();
+        List<Path> wanted = new ArrayList<>();
+        for (String n : names) {
+            Path dir = find(dirs, n);
+            if (dir == null)
                 throw new JpmException("No global extension named " + n + ". Install it with `jpm add -g <dependency>`.");
-            }
+            if (!wanted.contains(dir)) wanted.add(dir);
         }
         if (dirs.isEmpty()) Log.info("No global extensions are installed. Install one with `jpm add -g <dependency>`.");
-        if (!wanted.isEmpty()) dirs.removeIf(d -> !wanted.contains(d.getFileName().toString()));
-        return dirs;
+        return names.isEmpty() ? dirs : wanted;
+    }
+
+    private static Path find(List<Path> dirs, String n) {
+        String key = n.contains(":") ? DepArgs.parse(KnownExtensions.expand(n)).key().toString() : null;
+        for (Path dir : dirs) {
+            String id = label(dir);
+            if (n.equals(id) || n.equals(dir.getFileName().toString()) || n.equals("jpm-" + dir.getFileName()))
+                return dir;
+            try {
+                Manifest m = Manifest.load(dir);
+                if (m.dependencies.size() == 1) {
+                    DepKey k = m.dependencies.get(0).key();
+                    if (k.toString().equals(key) || k.toString().equals(KnownExtensions.expand(n)) || k.mavenArtifact().equals(n))
+                        return dir;
+                }
+            } catch (JpmException e) {
+                Log.debug("skipping " + dir + ": " + e.getMessage());
+            }
+        }
+        return null;
     }
 
     static int remove(List<String> args) {
+        List<Path> dirs = InstalledExtension.globalDirs();
         for (String a : args) {
-            String name = a.contains(":") ? DepArgs.parse(a).key().mavenArtifact().replaceFirst("^jpm-", "") : a.replaceFirst("^jpm-", "");
-            Path dir = Fs.home().resolve("global").resolve(name);
-            boolean any = Files.exists(dir);
+            Path dir = find(dirs, a);
+            if (dir == null) throw new JpmException("No global extension named " + a);
             Fs.deleteTree(dir);
-            for (String ext : new String[]{"", ".cmd"}) {
-                try {
-                    any |= Files.deleteIfExists(globalBin().resolve("jpm-" + name + ext));
-                } catch (IOException ignored) {
-                }
-            }
-            if (!any) throw new JpmException("No global extension named " + name);
-            Log.step("Removed", "jpm-" + name);
+            Log.step("Removed", label(dir));
         }
         return 0;
     }

@@ -138,7 +138,7 @@ resolved into the exact versions they stood for, so the build is reproducible wi
 | `mvn dependency:tree` | `jpm why <dependency>`, `jpm info` |
 | `mvn versions:display-dependency-updates` | `jpm update --check` |
 | `mvn versions:use-latest-versions` | `jpm update --latest` |
-| `mvn install` | `jpm publish --local` (with [jpm-publish](#publishing)) |
+| `mvn install` | `jpm publish --local` (with [maven-publish](#publishing)) |
 | `mvn deploy` | `jpm publish <repository>` |
 | `mvn clean` | `jpm clean` |
 
@@ -197,7 +197,7 @@ resolved into the exact versions they stood for, so the build is reproducible wi
   list them in `"kotlin": { "plugins": [...] }` with their options in `"args"`.
 - **Source templates** (blossom and similar): use defines, which generate a class of constants that Kotlin
   and Java read.
-- **Gradle plugin publishing**: jpm-publish publishes Maven artifacts, but not plugin marker artifacts or to the
+- **Gradle plugin publishing**: maven-publish publishes Maven artifacts, but not plugin marker artifacts or to the
   Gradle Plugin Portal.
 - **Custom source directories** (`sourceDirectory`, extra Gradle source sets). jpm uses one source,
   one resource and one test directory per module. Split extra source sets into their own workspace
@@ -267,15 +267,15 @@ No `setup-java` step is needed: jpm installs the project's JDK. Cache `~/.jpm/re
 ## Publishing
 
 Publishing to Maven repositories and Maven Central lives in the
-[jpm-publish](https://github.com/java-package-manager/jpm-publish) extension:
+[maven-publish](https://github.com/java-package-manager/maven-publish) extension:
 
 ```sh
-jpm add publish
+jpm add maven-publish
 ```
 
 The POM's metadata comes from `project.jsonc` (`"description": "…", "license": "MIT", "url": "https://github.com/me/lib"`).
 Move what `distributionManagement`, `maven-deploy-plugin`, `maven-gpg-plugin` or the Gradle
-`maven-publish` and `signing` plugins did into `jpm-publish.jsonc`, next to it:
+`maven-publish` and `signing` plugins did into `maven-publish.jsonc`, next to it:
 
 ```jsonc
 {
@@ -288,7 +288,7 @@ Move what `distributionManagement`, `maven-deploy-plugin`, `maven-gpg-plugin` or
 ```
 
 Credentials move from `settings.xml` or `gradle.properties` to environment variables:
-`JPM_PUBLISH_RELEASES_USERNAME` and `JPM_PUBLISH_RELEASES_PASSWORD` (the repository name upper-cased),
+`MAVEN_PUBLISH_RELEASES_USERNAME` and `MAVEN_PUBLISH_RELEASES_PASSWORD` (the repository name upper-cased),
 plus `JPM_SIGNING_KEY_FILE` and `JPM_SIGNING_PASSWORD` for signing. `jpm publish --dry-run` shows what
 would be uploaded, and the published POM lists your runtime dependencies with the versions jpm resolved.
 

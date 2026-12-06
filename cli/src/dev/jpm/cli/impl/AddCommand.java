@@ -72,7 +72,7 @@ final class AddCommand extends Command {
             throw new JpmException("Usage: jpm add [-r <repository url>] <dependency>[@version] [--dev | --test]");
         if (dev && test) throw new JpmException("Choose one of --dev and --test");
         args = new ArrayList<>(args.stream().map(KnownExtensions::expand).toList());
-        if (global) return GlobalExtensions.add(args);
+        if (global) return GlobalExtensions.add(cwd, args);
         Manifest.Scope scope = dev ? Manifest.Scope.DEV : test ? Manifest.Scope.TEST : Manifest.Scope.RUNTIME;
         Project p = Project.find(cwd);
         Project.Module m = scope == Manifest.Scope.RUNTIME && p.root.isWorkspaceRoot() && p.moduleAt(cwd) == null && allExtensions(p, args)
@@ -80,6 +80,8 @@ final class AddCommand extends Command {
         Path rootFile = p.root.file, moduleFile = m.manifest.file;
         String rootOriginal = Fs.read(rootFile);
         String moduleOriginal = Fs.read(moduleFile);
+        Path lockFile = p.lockFile();
+        String lockOriginal = java.nio.file.Files.isRegularFile(lockFile) ? Fs.read(lockFile) : null;
         try {
             if (!repoUrls.isEmpty()) {
                 String rootSrc = withRepositories(rootOriginal, p.root, repoUrls);
@@ -106,11 +108,12 @@ final class AddCommand extends Command {
                         throw new JpmException(e.getMessage());
                     }
                 }
-                if (scope == Manifest.Scope.RUNTIME && isExtension(p, d.key(), spec, repo)) {
+                Manifest.ExtensionDescriptor ext = scope == Manifest.Scope.RUNTIME ? extension(p, d.key(), spec, repo) : null;
+                if (ext != null) {
                     if (rootSrc == null)
                         src = JsoncEdit.set(src, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                     else rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
-                    Log.step("Adding", "extension " + d.key() + " " + spec + Log.dim(" (run it with `jpm " + Manifest.nameOf(d.key()) + "`)"));
+                    Log.step("Adding", "extension " + ext.id() + " (" + d.key() + " " + spec + ")" + Log.dim(runs(ext)));
                     continue;
                 }
                 Manifest.Scope pair = scope == Manifest.Scope.DEV ? Manifest.Scope.TEST : scope == Manifest.Scope.TEST ? Manifest.Scope.DEV : null;
@@ -127,10 +130,14 @@ final class AddCommand extends Command {
             }
             Fs.write(moduleFile, src);
             if (rootSrc != null) Fs.write(rootFile, rootSrc);
-            Install.run(Project.find(cwd), repo, new Install.Options(false, false, Set.of(), false));
+            Project fresh = Project.find(cwd);
+            Graph g = Install.run(fresh, repo, new Install.Options(false, false, Set.of(), false));
+            if (!fresh.root.declaredExtensions.isEmpty()) ExtensionSet.load(cwd, fresh, g).check();
         } catch (RuntimeException e) {
             Fs.write(moduleFile, moduleOriginal);
             if (!rootFile.equals(moduleFile)) Fs.write(rootFile, rootOriginal);
+            if (lockOriginal != null) Fs.write(lockFile, lockOriginal);
+            else Fs.deleteTree(lockFile);
             String msg = e instanceof JpmException ? e.getMessage() : "unexpected failure: " + e;
             throw new JpmException(msg + "\n" + Manifest.FILE + " was left unchanged.", e);
         }
@@ -142,18 +149,27 @@ final class AddCommand extends Command {
         for (String a : args) {
             DepArgs.DepArg d = DepArgs.parse(a);
             if (!d.key().isGit()) return false;
-            if (!isExtension(p, d.key(), d.spec() != null ? d.spec() : DepArgs.latestSpec(repo, d.key()), repo))
+            if (extension(p, d.key(), d.spec() != null ? d.spec() : DepArgs.latestSpec(repo, d.key()), repo) == null)
                 return false;
         }
         return true;
     }
 
-    private static boolean isExtension(Project p, DepKey key, String spec, MavenRepo repo) {
-        if (!key.isGit()) return false;
+    static String runs(Manifest.ExtensionDescriptor d) {
+        List<String> names = new ArrayList<>();
+        for (Manifest.ExtensionCommand c : d.commands()) {
+            names.add("`jpm " + c.name() + "`");
+            for (String a : c.aliases()) if (!names.contains("`jpm " + a + "`")) names.add("`jpm " + a + "`");
+        }
+        return names.isEmpty() ? "" : " (run it with " + String.join(", ", names) + ")";
+    }
+
+    private static Manifest.ExtensionDescriptor extension(Project p, DepKey key, String spec, MavenRepo repo) {
+        if (!key.isGit()) return null;
         Manifest.ExtensionDecl d = new Manifest.ExtensionDecl(key, spec, 0);
         Graph g = new Resolver(Extensions.project(p, d), repo, null, Set.of(), false).resolve();
         Graph.Pkg pkg = g.get(key.toString());
-        return pkg != null && pkg.commit != null && GitModule.locate(key, pkg.commit).manifest().isExtension;
+        return pkg != null && pkg.commit != null ? GitModule.locate(key, pkg.commit).manifest().extension : null;
     }
 
     static String withRepositories(String src, Manifest m, List<String> urls) {

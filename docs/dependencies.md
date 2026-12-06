@@ -52,7 +52,7 @@ What reaches the projects and modules that depend on this one, like Gradle's con
 | `dev` with `"api": true` | `compileOnlyApi` | compile | yes | no |
 
 `"api": true` is for APIs a platform provides, such as a server API that consumers' code uses too. Published
-with jpm-publish, it is in the Gradle Module Metadata (compile only) and `provided` in the POM.
+with maven-publish, it is in the Gradle Module Metadata (compile only) and `provided` in the POM.
 
 A dependency can be in both `dev` and `test`, with the same version: compiled against, run with in tests,
 not shipped. Use this for a platform API that tests run against, like Gradle's `compileOnly` plus
@@ -208,11 +208,13 @@ An extension can provide dependencies that no repository has, because they are m
 server jar patched from Mojang's, code generated from a schema. `ext:<extension>/<name>` names one:
 
 ```jsonc
-"dev": { "ext:paperweight/server": "26.3.build.257-stable" }   // from jpm-paperweight
+"dev": { "ext:paperweight/server": "26.3.build.257-stable" }   // from the extension whose id is <owner>/paperweight
 ```
 
-To resolve it, jpm runs `jpm-<extension> resolve <name> <version>` (the extension installed with `jpm add -g`, or
-`jpm-<extension>` on PATH). The extension prepares what it provides, logs to stderr, and prints one JSON object:
+`<extension>` is the last part of the id of an extension installed with `jpm add -g`. To resolve the dependency,
+jpm runs the extension's `"resolve"` (in the form of a command's `"run"`, see [Extensions](extensions.md#the-manifest))
+with `<name> <version>` appended, such as `"resolve": ["java:dev.example.paperweight.Resolve"]`. The extension
+prepares what it provides, logs to stderr, and prints one JSON object:
 
 ```jsonc
 {

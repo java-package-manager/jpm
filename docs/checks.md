@@ -14,7 +14,7 @@ tests, and reports every problem before it exits, so failing tests never hide an
 | `compile` | the sources or tests do not compile |
 | `unused-dependencies` | a declared dependency none of the module's classes refer to, read from the compiled classes (warning) |
 | `duplicate-classes` | two entries of a runtime classpath have the same class (warning) |
-| `<extension>:<check>` | the checks of the extensions the project declares (see below) |
+| `<extension>:<check>` | the checks of the extensions the project declares, by the last part of the extension's id (see below) |
 | `tests` | failed tests, each at its line in the test source |
 
 Errors fail `jpm check`; warnings do only with `--fail-on-warning`. `jpm check paths license` runs just those
@@ -30,7 +30,8 @@ checks; `--no-test` leaves out the tests, `--exclude-tag <tag>` some of them. `-
 ```
 
 Only extensions declared in the project add checks, so CI and every developer run the same ones. An extension
-lists them in its descriptor; jpm runs the extension with the check's `"run"` arguments (default
-`check <id>`). A non-zero exit fails the check, and the extension can write its problems, with locations, to the
+lists them in its manifest (see [Extensions](extensions.md#the-manifest)), and their ids start with the last part of
+the extension's id (`jpm-format:format`); jpm runs the check's `"run"` (default: the extension's first command's
+`run` followed by `check <id>`). A non-zero exit fails the check, and the extension can write its problems, with locations, to the
 file named by `JPM_CHECK_PROBLEMS` as a JSON array of `{"severity": "error" | "warning", "message", "file",
 "line", "hint"}` (paths relative to the project).

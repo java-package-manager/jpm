@@ -64,7 +64,7 @@ final class UpdateCommand extends Command {
                     + String.join(" ", args) + "`.");
         if (check && latest)
             throw new JpmException("`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the ranges too.");
-        if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(args, latest);
+        if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(cwd, args, latest);
         Project p = Project.find(cwd);
         Set<String> only = new LinkedHashSet<>();
         for (String a : args) only.add(keyOf(p, a));

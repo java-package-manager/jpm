@@ -19,9 +19,10 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Dependencies an extension provides: {@code ext:<extension>/<name>}, such as {@code ext:paperweight/server}. jpm runs
- * {@code jpm-<extension> resolve <name> <version>} (the extension installed with {@code jpm add -g}, or on PATH), which
- * prepares whatever it provides and prints one JSON object on stdout (its log goes to stderr):
+ * Dependencies an extension provides: {@code ext:<extension>/<name>}, such as {@code ext:paperweight/server}, where
+ * {@code <extension>} is the last part of the id of an extension installed with {@code jpm add -g}. jpm runs its
+ * {@code "resolve"} with {@code <name> <version>} appended, which prepares whatever it provides and prints one JSON
+ * object on stdout (its log goes to stderr):
  *
  * <pre>{@code
  * {
@@ -57,18 +58,6 @@ public final class ExtensionDeps {
     private static final Map<String, Result> MEMO = new ConcurrentHashMap<>();
 
     /**
-     * {@code ~/.jpm/bin/jpm-<name>} (as {@code jpm add -g} installs it), else {@code jpm-<name>} on PATH; null if neither.
-     */
-    public static Path executable(String name) {
-        boolean win = System.getProperty("os.name").toLowerCase().contains("win");
-        for (String ext : win ? new String[]{".cmd", ".exe", ".bat"} : new String[]{""}) {
-            Path p = Fs.home().resolve("bin").resolve("jpm-" + name + ext);
-            if (Files.isRegularFile(p)) return p;
-        }
-        return dev.jpm.util.Exec.which("jpm-" + name);
-    }
-
-    /**
      * What {@code key} is at {@code spec}: runs the extension once per key and spec in this process.
      */
     public static Result resolve(DepKey key, String spec) {
@@ -83,12 +72,18 @@ public final class ExtensionDeps {
 
     private static Result run(DepKey key, String spec) {
         String ext = key.group(), name = key.artifact();
-        Path exe = executable(ext);
-        if (exe == null) {
-            throw new JpmException(key + " is provided by the extension jpm-" + ext + ", which is not installed. Install it with"
-                    + " `jpm add -g <its dependency>` (it runs as jpm-" + ext + ")");
+        InstalledExtension provider = null;
+        for (InstalledExtension e : InstalledExtension.global(true)) {
+            if (e.descriptor().shortName().equals(ext)) provider = e;
         }
-        List<String> cmd = new ArrayList<>(List.of(exe.toString(), "resolve", name, spec == null ? "" : spec.strip()));
+        if (provider == null) {
+            throw new JpmException(key + " is provided by the extension " + ext + ", which is not installed")
+                    .withHint("install it with `jpm add -g <its dependency>`; its id must end in /" + ext);
+        }
+        if (provider.descriptor().resolve().isEmpty()) {
+            throw new JpmException(key + ": the extension " + provider.id() + " provides no dependencies (its manifest has no \"resolve\")");
+        }
+        List<String> cmd = provider.command(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
         Log.debug("extension dependency: " + String.join(" ", cmd));
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.environment().put("JPM_EXE", dev.jpm.util.Self.exe());
@@ -106,13 +101,13 @@ public final class ExtensionDeps {
             }
             code = p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + exe + ": " + e.getMessage());
+            throw new JpmException("Could not run " + cmd.get(0) + ": " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
         }
         if (code != 0)
-            throw new JpmException("jpm-" + ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
+            throw new JpmException(ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
         return parse(key, out);
     }
 
@@ -122,16 +117,16 @@ public final class ExtensionDeps {
         try {
             v = Jsonc.parse(out.strip());
         } catch (RuntimeException e) {
-            throw new JpmException("jpm-" + key.group() + " resolve printed no JSON object for " + key + ": " + e.getMessage());
+            throw new JpmException("the extension " + key.group() + " resolve printed no JSON object for " + key + ": " + e.getMessage());
         }
         if (!(v instanceof Map<?, ?> m) || !(m.get("version") instanceof String version) || !(m.get("jars") instanceof List<?> jarList)) {
-            throw new JpmException("jpm-" + key.group() + " resolve must print {\"version\": ..., \"jars\": [...]} for " + key);
+            throw new JpmException("the extension " + key.group() + " resolve must print {\"version\": ..., \"jars\": [...]} for " + key);
         }
         List<Path> jars = new ArrayList<>();
         for (Object j : jarList) {
             Path p = Path.of(String.valueOf(j));
             if (!Files.isRegularFile(p))
-                throw new JpmException("jpm-" + key.group() + " gave " + p + " for " + key + ", which does not exist");
+                throw new JpmException("the extension " + key.group() + " gave " + p + " for " + key + ", which does not exist");
             jars.add(p);
         }
         Path sources = m.get("sources") instanceof String s && Files.isRegularFile(Path.of(s)) ? Path.of(s) : null;
@@ -140,7 +135,7 @@ public final class ExtensionDeps {
             for (Map.Entry<?, ?> e : dm.entrySet()) {
                 DepKey dk = DepKey.parse(String.valueOf(e.getKey()));
                 if (!dk.isMaven())
-                    throw new JpmException("jpm-" + key.group() + ": dependencies of " + key + " must be Maven packages, not " + dk);
+                    throw new JpmException("the extension " + key.group() + ": dependencies of " + key + " must be Maven packages, not " + dk);
                 deps.put(dk.toString(), String.valueOf(e.getValue()));
             }
         }

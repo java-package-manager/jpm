@@ -62,7 +62,7 @@ class CompleterTest {
         project(dir);
         assertEquals(List.of(":files"), complete(dir, "jpm", "run", "format", ""));
         assertEquals(List.of(":files"), complete(dir, "jpm", "test", "--reports", ""));
-        assertEquals(List.of(":files"), complete(dir, "jpm", "format", ""));
+        assertEquals(List.of(), complete(dir, "jpm", "format", ""), "an extension that is not installed completes nothing");
         assertEquals(List.of(), complete(dir, "jpm", "test", "--tag", ""));
     }
 

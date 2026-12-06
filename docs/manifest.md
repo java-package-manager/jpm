@@ -303,24 +303,33 @@ Type: one of `"jar"`, `"bundle"`.
 
 ### `extensions`
 
-The extensions this project uses, by dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs it as `jpm <name>`, where <name> is its artifact without the jpm- prefix. An extension reads its settings from its own files, never from project.jsonc.
+The extensions this project uses, by Git dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs the commands its manifest declares (its "extension"). An extension reads its settings from its own files, never from project.jsonc.
 
 Type: an object.
 
 ### `extension`
 
-Marks this project as a jpm extension, so `jpm add` declares it in "extensions" instead of adding it as a dependency, and describes what it adds; jpm serves the description to IDEs (extensions/list) without running the extension.
+Makes this project a jpm extension and describes what it runs (ADR 0023): `jpm add` declares it in "extensions" instead of adding it as a dependency, and jpm reads this to dispatch its commands, run it after built-in commands, provide ext: dependencies and add checks, and serves it to IDEs (extensions/list) without running it.
 
 Type: an object.
 
+- `id` (a string): Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in "breaks"; ext:<name>/... dependencies and check ids use its last part. A global and a project extension with the same id are one extension: the project's wins.
 - `description` (a string): What the extension does.
-- `commands` (an object): Its commands, by what follows `jpm` ("publish", or "format check" for a subcommand); each starts with the extension's name without the jpm- prefix.
+- `commands` (an object): Its commands, by what follows `jpm` ("maven-publish", or "format check" for a subcommand). A command's name is unique among every installed extension and is never a built-in command or an alias.
   - each entry is an object; an object has:
-    - `description` (a string): What the command does, shown in IDEs and in `jpm help`.
-    - `options` (an object): Options by name ("--dry-run").
+    - `description` (a string): What the command does, shown in `jpm <command> --help` and in IDEs.
+    - `run` (a list of strings): What jpm runs, followed by the call's own arguments and options: ["java:<class>", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH.
+    - `requires` (a list of strings): Built-in commands that run first, with options only, such as "build" or "build --bundle". jpm runs each once per call, with the options of every action combined.
+    - `aliases` (a list of strings): Other names for the command, which other extensions may also take: `jpm publish` runs every extension's command that has the alias "publish". An alias takes options only.
+    - `parallel` (`true` or `false`): Whether it may run at the same time as the other actions on an alias (`--parallel`).
+    - `breaks` (a list of strings): Ids of extensions this one must not share an alias with: when one of them is on the same alias, this one is left out of it.
+    - `arguments` (a list of objects): Its arguments without a flag, in order; only through the command, never through an alias.
+    - `options` (an object): Options by name ("--dry-run"). jpm checks every call against them and passes the command only what it declared. --fail-fast, --parallel and --help are jpm's own.
+- `after` (an object): What it runs after a built-in command succeeded, by the command's name as hooks take it (build, test, install, start, or build:release with a profile); the value has the form of a command's "run". Its failure fails the command.
+- `resolve` (a list of strings): What makes its ext:<name>/... dependencies, in the form of a command's "run": jpm appends <name> <version> and reads the JSON object it prints ({version, jars, sources?, dependencies?}).
 - `checks` (an object): Checks it adds to `jpm check`, by id.
   - each entry is an object; an object has:
     - `description` (a string): What the check checks, shown in `jpm check`'s output.
-    - `run` (a list of strings): The arguments `jpm check` runs the extension with (default: check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations.
+    - `run` (a list of strings): What `jpm check` runs, in the form of a command's "run" (default: the first command's run followed by check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations.
 
 <!-- /fields -->

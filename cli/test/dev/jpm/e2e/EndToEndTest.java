@@ -259,8 +259,8 @@ class EndToEndTest {
         Fs.write(ext.resolve("src/hello/Main.java"), "package hello; public class Main {"
                 + " static com.sun.tools.javac.tree.JCTree unused() { return null; }"
                 + " public static void main(String[] a) { System.out.println(\"hello on \" + Runtime.version().feature()); } }");
-        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"main\": \"hello.Main\","
-                + " \"java\": \"" + JavaVersionsTest.major(older) + "\", \"extension\": {},"
+        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\","
+                + " \"java\": \"" + JavaVersionsTest.major(older) + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } },"
                 + " \"javacArgs\": [\"--add-exports\", \"jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED\"] }");
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
@@ -333,7 +333,7 @@ class EndToEndTest {
         git(tmp, "init", "-q", "-b", "main", ext.toString());
         for (String v : List.of("1.0.0", "1.1.0", "2.0.0")) {
             Fs.write(ext.resolve("src/hello/Main.java"), main.replace("VERSION", v));
-            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + v + "\", \"main\": \"hello.Main\", \"extension\": {} }");
+            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + v + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", v);
             git(ext, "tag", v);
@@ -371,7 +371,7 @@ class EndToEndTest {
         git(tmp, "init", "-q", "-b", "main", ext.toString());
         for (String v : List.of("1.0.0", "1.1.0", "2.0.0")) {
             Fs.write(ext.resolve("src/hello/Main.java"), main.replace("VERSION", v));
-            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + v + "\", \"main\": \"hello.Main\", \"extension\": {} }");
+            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + v + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", v);
             git(ext, "tag", v);
@@ -397,18 +397,18 @@ class EndToEndTest {
         String main = "package hello; public class Main { public static void main(String[] a) {"
                 + " System.out.println(\"hello %s from VERSION, manifest: \" + String.valueOf(System.getenv(\"JPM_CONFIG\")).contains(\"\\\"app\\\"\")); } }";
         Fs.write(ext.resolve("src/hello/Main.java"), main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.0.0"));
-        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"main\": \"hello.Main\", \"extension\": {} }");
+        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
         git(ext, "commit", "-qm", "1.0.0");
         git(ext, "tag", "1.0.0");
         Fs.write(ext.resolve("src/hello/Main.java"), main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.1.0"));
-        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.1.0\", \"main\": \"hello.Main\", \"extension\": {} }");
+        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.1.0\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
         git(ext, "commit", "-qam", "1.1.0");
         git(ext, "tag", "1.1.0");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
-        s.jpm("publish");
+        s.jpm("maven-publish");
         s.jpm("install");
         s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
         s.jpm("hello", "world");
@@ -427,13 +427,134 @@ class EndToEndTest {
         s.verify("project-extensions");
     }
 
+    /**
+     * A Git extension in {@code tmp/git/me/<name>}, tagged 1.0.0: a class {@code <name>.Main} that prints what it got
+     * (and fails when it got --fail), a class {@code <name>.After}, and {@code extension} as its manifest.
+     */
+    private static void extension(Path tmp, String name, String extension) {
+        Path dir = tmp.resolve("git/me/" + name);
+        Fs.write(dir.resolve("src/" + name + "/Main.java"), "package " + name + "; public class Main { public static void main(String[] a) {"
+                + " if (java.util.List.of(a).contains(\"--silent\")) return;"
+                + " System.out.println(\"" + name + " got [\" + String.join(\" \", a) + \"]\");"
+                + " if (java.util.List.of(a).contains(\"--fail\")) System.exit(3); } }");
+        Fs.write(dir.resolve("src/" + name + "/After.java"), "package " + name + "; public class After { public static void main(String[] a) {"
+                + " System.out.println(\"" + name + " after the build\"); } }");
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\", \"extension\": " + extension + " }");
+        git(dir, "init", "-q", "-b", "main");
+        git(dir, "add", "-A");
+        git(dir, "commit", "-qm", "1.0.0");
+        git(dir, "tag", "1.0.0");
+    }
+
+    /**
+     * Two project extensions and a global one on the alias publish (ADR 0023): each gets only the options it declares,
+     * the requires run once before them, the global one that declares --dry-run with a value is left out with one
+     * warning, failures and --fail-fast, calls checked before anything runs, after-runs, and unknown commands.
+     */
+    @Test
+    void extensionAliases(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        extension(tmp, "beta", """
+                { "id": "me/beta", "commands": { "beta": { "run": ["java:beta.Main", "--from-beta"], "requires": ["build"], "aliases": ["publish"],
+                  "options": { "--dry-run": {}, "--fail": {}, "--silent": {}, "--target": { "argument": "name" } } } } }""");
+        extension(tmp, "alpha", """
+                { "id": "me/alpha", "description": "Alpha",
+                  "commands": { "alpha": { "description": "Publish with alpha", "run": ["java:alpha.Main"], "requires": ["build --release"],
+                    "aliases": ["publish"], "arguments": [{ "name": "target", "argument": "name" }],
+                    "options": { "--dry-run": { "description": "Show only" }, "--module": { "argument": "module", "repeatable": true },
+                      "--silent": {} } } },
+                  "after": { "build": ["java:alpha.After"] } }""");
+        extension(tmp, "gamma", """
+                { "id": "me/gamma", "commands": { "gamma": { "run": ["java:gamma.Main"], "aliases": ["publish"],
+                  "options": { "--dry-run": { "argument": "level" } } } } }""");
+        extension(tmp, "copy", """
+                { "id": "you/alpha", "commands": { "alpha": { "run": ["java:copy.Main"] } } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
+        s.jpm("add", "github:me/beta", "github:me/alpha");
+        s.jpm("add", "-g", "github:me/gamma");
+        s.jpm("add", "github:me/copy");
+        s.jpm("publish", "--help");
+        s.jpm("publish", "--dry-run", "--module", "app", "--target", "central");
+        s.jpm("publish", "--silent");
+        s.jpm("publish", "--fail");
+        s.jpm("publish", "--fail", "--fail-fast");
+        s.jpm("publish", "--parallel");
+        s.jpm("publish", "central");
+        s.jpm("publish", "--nope");
+        s.jpm("alpha", "central", "--module", "app");
+        s.jpm("alpha", "one", "two");
+        s.jpm("gamma", "--dry-run", "full");
+        s.jpm("gamma", "--help");
+        s.jpm("nothing");
+        s.jpm("nothing", "--help");
+        s.jpm("mc-publish");
+        s.jpm("__complete", "jpm", "0", "al");
+        s.jpm("__complete", "jpm", "1", "publish", "--");
+        s.jpm("__complete", "jpm", "2", "alpha", "--module", "");
+        s.verify("extension-aliases");
+    }
+
+    /**
+     * A global extension whose "run" is a file of its own picked by {os} and {arch}, and whose "resolve" provides an
+     * ext: dependency (a jar it makes, and a Maven dependency).
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the extension's tool is a shell script")
+    void extensionFilesAndDependencies(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        Path ext = tmp.resolve("git/me/fakeserver");
+        Fs.write(ext.resolve("src/fake/Resolve.java"), """
+                package fake;
+                public class Resolve {
+                    public static void main(String[] a) throws Exception {
+                        java.nio.file.Path jar = java.nio.file.Path.of(System.getenv("JPM_HOME"), "fake", a[0] + ".jar");
+                        java.nio.file.Files.createDirectories(jar.getParent());
+                        try (var out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(jar))) {
+                            out.putNextEntry(new java.util.jar.JarEntry("fake/server.txt"));
+                        }
+                        System.err.println("resolving " + a[0] + " " + a[1]);
+                        String v = a[1].equals("latest") ? "2.0" : a[1];
+                        System.out.println("{\\"version\\": \\"" + v + "\\", \\"jars\\": [\\"" + jar + "\\"],"
+                                + " \\"dependencies\\": { \\"org.example:money\\": \\"1.0.0\\" }}");
+                    }
+                }
+                """);
+        String os = dev.jpm.resolve.InstalledExtension.os(), arch = dev.jpm.resolve.InstalledExtension.arch();
+        Path tool = ext.resolve("bin/tool-" + os + "-" + arch);
+        Fs.write(tool, "#!/bin/sh\necho \"tool on " + os + " got $*\"\n");
+        assertTrue(tool.toFile().setExecutable(true));
+        Fs.write(ext.resolve("project.jsonc"), """
+                { "name": "fakeserver", "version": "1.0.0", "extension": { "id": "me/fakeserver",
+                  "commands": { "fake-tool": { "run": ["bin/tool-{os}-{arch}", "--first"], "options": { "--x": {} } } },
+                  "resolve": ["java:fake.Resolve"] } }
+                """);
+        git(ext, "init", "-q", "-b", "main");
+        git(ext, "add", "-A");
+        git(ext, "commit", "-qm", "1.0.0");
+        git(ext, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        s.jpm("add", "-g", "github:me/fakeserver");
+        String out = s.jpm("fake-tool", "--x");
+        assertTrue(out.contains("tool on " + os + " got --first --x"), out);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"plugin\", \"version\": \"1.0.0\", \"java\": \"21\","
+                + " \"dev\": { \"ext:fakeserver/server\": \"latest\" } }");
+        Fs.write(s.project.resolve("src/plugin/P.java"), "package plugin; public class P { org.example.money.Money m; }");
+        String build = s.jpm("build");
+        assertTrue(build.contains("resolving server latest") && build.contains("Compiled plugin") && !build.contains("error"), build);
+        String lock = Fs.read(s.project.resolve("project.lock"));
+        assertTrue(lock.contains("\"ext:fakeserver/server\": { \"version\": \"2.0\""), lock);
+    }
+
     @Test
     void addsAnExtensionInAWorkspaceRoot(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
         Path ext = tmp.resolve("git/me/jpm-hello");
         Fs.write(ext.resolve("src/hello/Main.java"), "package hello; public class Main { public static void main(String[] a) {} }");
-        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"main\": \"hello.Main\", \"extension\": {} }");
+        Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
         git(ext, "commit", "-qm", "1.0.0");
@@ -940,8 +1061,8 @@ class EndToEndTest {
                 + " java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv(\"JPM_CHECK_PROBLEMS\")),"
                 + " \"[{\\\"severity\\\": \\\"warning\\\", \\\"message\\\": \\\"Main is too long\\\", \\\"file\\\": \\\"src/app/Main.java\\\", \\\"line\\\": 1}]\");"
                 + " System.out.println(\"jpm-lint ran with \" + String.join(\" \", a)); } }");
-        Fs.write(lint.resolve("project.jsonc"), "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"main\": \"lint.Main\", \"extension\": {"
-                + " \"checks\": { \"style\": { \"description\": \"the code has style\", \"run\": [\"--style\"] } } } }");
+        Fs.write(lint.resolve("project.jsonc"), "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
+                + " \"checks\": { \"style\": { \"description\": \"the code has style\", \"run\": [\"java:lint.Main\", \"--style\"] } } } }");
         git(lint, "init", "-q", "-b", "main");
         git(lint, "add", "-A");
         git(lint, "commit", "-qm", "1.0.0");
