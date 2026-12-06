@@ -77,6 +77,7 @@ final class StartCommand extends Command {
                 Log.step("Traced", "native-image configuration merged into "
                         + m.dir.relativize(traceDir(m)) + "; `jpm build --native` uses it");
             }
+            if (code == 0) AfterRuns.run(cwd, c.project(), c.graph(), "start", null);
             return code;
         }
         return new DevLoop(this, entry, appArgs, !restart).run();

@@ -1,1 +1,1 @@
-{ "name": "jpm-lint", "version": "1.0.0", "extension": { "checks": { "Style": {} } } }
+{ "name": "lint", "version": "1.0.0", "extension": { "id": "me/lint", "checks": { "Style": { "run": ["lint"] } } } }

@@ -1,0 +1,189 @@
+package dev.jpm.cli.impl;
+
+import dev.jpm.DepKey;
+import dev.jpm.Manifest;
+import dev.jpm.Project;
+import dev.jpm.resolve.InstalledExtension;
+import dev.jpm.testing.Logs;
+import dev.jpm.util.Fs;
+import dev.jpm.util.JpmException;
+import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+
+import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
+
+/**
+ * Dispatch of extension commands and aliases from their manifests (ADR 0023): conflicts, the actions on an alias and the
+ * ones left out, requires combined, calls checked before anything runs, and the memory that warns once.
+ */
+class ExtensionSetTest {
+    private static final Path CWD = Path.of("").toAbsolutePath();
+
+    private static InstalledExtension ext(String id, String commands) {
+        String name = id.substring(id.indexOf('/') + 1);
+        Manifest m = Manifest.parse(Path.of(name, "project.jsonc"), "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\", \"extension\": {"
+                + " \"id\": \"" + id + "\", \"commands\": " + commands + " } }");
+        return new InstalledExtension(m.extension, "project", DepKey.parse("github:" + id), "1.0.0", null, null, null, null, 0);
+    }
+
+    private static ExtensionSet set(InstalledExtension... all) {
+        return new ExtensionSet(CWD, null, List.of(all));
+    }
+
+    private static final InstalledExtension MAVEN = ext("jpm/maven-publish", """
+            { "maven-publish": { "run": ["java:m.Main"], "requires": ["build"], "aliases": ["publish"], "parallel": true,
+              "arguments": [{ "name": "repository" }],
+              "options": { "--module": { "argument": "module", "repeatable": true }, "--dry-run": {}, "--local": {} } } }
+            """);
+    private static final InstalledExtension MC = ext("jpm/mc-publish", """
+            { "mc-publish": { "run": ["java:mc.Main"], "requires": ["build --bundle"], "aliases": ["publish"], "parallel": true,
+              "options": { "--module": { "argument": "module", "repeatable": true }, "--dry-run": {}, "--store": { "argument": "name" } } } }
+            """);
+
+    @Test
+    void anAliasRunsEveryExtensionOnItInOrder() {
+        ExtensionSet s = set(MAVEN, MC);
+        ExtensionSet.Alias publish = s.alias("publish");
+        assertEquals(List.of("jpm/maven-publish", "jpm/mc-publish"), publish.actions().stream().map(ExtensionSet.Action::id).toList());
+        assertTrue(publish.excluded().isEmpty());
+        assertEquals("maven-publish", s.command("maven-publish").command().name());
+        assertNull(s.command("publish"), "an alias is not a command");
+        assertEquals(Set.of("maven-publish", "mc-publish", "publish"), s.names());
+        assertTrue(s.problems().isEmpty(), s.problems().toString());
+    }
+
+    @Test
+    void requiresAreCombinedAndRunOnce() {
+        ExtensionSet s = set(MAVEN, MC);
+        assertEquals(List.of("build --bundle"), s.combine(s.alias("publish").actions()).stream().map(ExtensionSet.Required::line).toList());
+        InstalledExtension release = ext("me/release", "{ \"rel\": { \"run\": [\"x\"], \"requires\": [\"build --profile a\"], \"aliases\": [\"ship\"] } }");
+        InstalledExtension other = ext("me/other", "{ \"oth\": { \"run\": [\"x\"], \"requires\": [\"build --profile b\", \"test\"], \"aliases\": [\"ship\"] } }");
+        ExtensionSet clash = set(release, other);
+        JpmException e = assertThrows(JpmException.class, () -> clash.combine(clash.alias("ship").actions()));
+        assertTrue(e.getMessage().contains("me/release requires `jpm build --profile a` and me/other `jpm build --profile b`"), e.getMessage());
+        assertEquals(1, clash.problems().size(), "an error in the manifests, reported by add and install");
+        InstalledExtension notBuiltIn = ext("me/bad", "{ \"bad\": { \"run\": [\"x\"], \"requires\": [\"lint\"] } }");
+        assertTrue(set(notBuiltIn).problems().get(0).getMessage().contains("lint is not a built-in jpm command"));
+        InstalledExtension positional = ext("me/bad", "{ \"bad\": { \"run\": [\"x\"], \"requires\": [\"build api\"] } }");
+        assertTrue(set(positional).problems().get(0).getMessage().contains("takes options only"));
+    }
+
+    @Test
+    void conflictsNameBothExtensions() {
+        InstalledExtension lintA = ext("a/lint", "{ \"lint\": { \"run\": [\"x\"] } }");
+        InstalledExtension lintB = ext("b/lint", "{ \"lint\": { \"run\": [\"y\"] } }");
+        String twice = set(lintA, lintB).problems().get(0).getMessage();
+        assertTrue(twice.contains("`jpm lint` is a command of both a/lint and b/lint"), twice);
+        String builtIn = set(ext("a/build", "{ \"build\": { \"run\": [\"x\"] } }")).problems().get(0).getMessage();
+        assertTrue(builtIn.contains("\"build\" is a built-in jpm command"), builtIn);
+        String sub = set(ext("a/build", "{ \"build extra\": { \"run\": [\"x\"] } }")).problems().get(0).getMessage();
+        assertTrue(sub.contains("is a built-in jpm command"), sub);
+        String alias = set(ext("a/x", "{ \"x\": { \"run\": [\"x\"], \"aliases\": [\"install\"] } }")).problems().get(0).getMessage();
+        assertTrue(alias.contains("the alias \"install\" is a built-in jpm command"), alias);
+        String commandIsAlias = set(MAVEN, ext("a/publish", "{ \"publish\": { \"run\": [\"x\"] } }")).problems().get(0).getMessage();
+        assertTrue(commandIsAlias.contains("`jpm publish` is a command of a/publish and an alias of jpm/maven-publish"), commandIsAlias);
+    }
+
+    @Test
+    void anExtensionThatBreaksAnotherIsLeftOutOfTheirAlias() {
+        InstalledExtension breaking = ext("me/strict", "{ \"strict\": { \"run\": [\"x\"], \"aliases\": [\"publish\"], \"breaks\": [\"jpm/mc-publish\"] } }");
+        ExtensionSet.Alias a = set(MAVEN, breaking, MC).alias("publish");
+        assertEquals(List.of("jpm/maven-publish", "jpm/mc-publish"), a.actions().stream().map(ExtensionSet.Action::id).toList());
+        assertEquals("me/strict", a.excluded().get(0).action().id());
+        assertFalse(a.excluded().get(0).unintended());
+        InstalledExtension byOption = ext("me/opt", "{ \"opt\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"--fast\": { \"breaks\": [\"jpm/maven-publish\"] } } } }");
+        assertEquals(List.of("me/opt"), set(MAVEN, byOption).alias("publish").excluded().stream().map(x -> x.action().id()).toList());
+        assertTrue(set(byOption).alias("publish").excluded().isEmpty(), "alone on the alias it breaks nothing");
+    }
+
+    @Test
+    void anUndeclaredClashLeavesOutTheOneAddedLater() {
+        InstalledExtension local = ext("me/local", "{ \"local\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"--local\": { \"argument\": \"dir\" } } } }");
+        ExtensionSet.Alias a = set(MAVEN, local).alias("publish");
+        assertEquals(List.of("jpm/maven-publish"), a.actions().stream().map(ExtensionSet.Action::id).toList());
+        ExtensionSet.Excluded x = a.excluded().get(0);
+        assertEquals("me/local", x.action().id());
+        assertTrue(x.unintended());
+        assertEquals("jpm/maven-publish", x.other());
+        assertEquals(List.of("me/local"), set(local, MAVEN).alias("publish").actions().stream().map(ExtensionSet.Action::id).toList(),
+                "the one added first stays");
+    }
+
+    @Test
+    void theWarningComesOnceForEachSet(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\" }");
+        Project p = Project.load(dir);
+        InstalledExtension local = ext("me/local", "{ \"local\": { \"run\": [\"x\"], \"aliases\": [\"publish\"],"
+                + " \"options\": { \"--local\": { \"argument\": \"dir\" } } } }");
+        ExtensionSet.Alias a = set(MAVEN, local).alias("publish");
+        String first = Logs.capture(() -> AliasMemory.warn(dir, p, a));
+        assertTrue(first.contains("me/local is left out of `jpm publish`: its option --local takes a value and jpm/maven-publish's does not"), first);
+        assertTrue(first.contains("probably unintended") && first.contains("\"breaks\": [\"jpm/maven-publish\"]"), first);
+        assertEquals("", Logs.capture(() -> AliasMemory.warn(dir, p, a)), "the same set again: no warning");
+        assertTrue(Fs.read(dir.resolve(".cache/aliases.json")).contains("jpm/maven-publish"));
+        AliasMemory.warn(dir, p, set(MAVEN, MC).alias("publish"));
+        assertTrue(Logs.capture(() -> AliasMemory.warn(dir, p, a)).contains("left out"), "the set changed back: warned again");
+    }
+
+    @Test
+    void callsAreCheckedBeforeAnythingRuns() {
+        Manifest.ExtensionCommand c = MAVEN.descriptor().command("maven-publish");
+        assertEquals(List.of("--module", "a", "--module=b", "central", "--dry-run"),
+                Calls.validate(c, new ArrayList<>(List.of("--module", "a", "--module=b", "central", "--dry-run"))));
+        assertEquals(2, assertThrows(JpmException.class, () -> Calls.validate(c, List.of("--nope"))).exitCode());
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("--module"))).getMessage().contains("needs a value"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("a", "b"))).getMessage().contains("takes at most 1 argument"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("--dry-run", "--dry-run"))).getMessage().contains("only once"));
+        assertTrue(assertThrows(JpmException.class, () -> Calls.validate(c, List.of("--dry-run=1"))).getMessage().contains("takes no value"));
+        assertEquals(List.of("--", "a", "b"), Calls.validate(c, List.of("--", "a", "b")), "after -- everything is passed on");
+    }
+
+    @Test
+    void eachActionOnAnAliasGetsOnlyItsOwnOptions() {
+        ExtensionSet.Alias a = set(MAVEN, MC).alias("publish");
+        Map<ExtensionSet.Action, List<String>> passed = Calls.validateAlias(a, List.of("--module", "x", "--store", "modrinth", "--local", "--dry-run"));
+        assertEquals(List.of("--module", "x", "--local", "--dry-run"), passed.get(a.actions().get(0)));
+        assertEquals(List.of("--module", "x", "--store", "modrinth", "--dry-run"), passed.get(a.actions().get(1)));
+        JpmException positional = assertThrows(JpmException.class, () -> Calls.validateAlias(a, List.of("central")));
+        assertEquals(2, positional.exitCode());
+        assertTrue(positional.getMessage().contains("takes options only"), positional.getMessage());
+        assertEquals(2, assertThrows(JpmException.class, () -> Calls.validateAlias(a, List.of("--other"))).exitCode());
+    }
+
+    @Test
+    void aSubcommandWinsOverAnArgument() {
+        Set<String> names = Set.of("format", "format check", "format test");
+        List<String> rest = new ArrayList<>(List.of("test", "src"));
+        assertEquals("format test", ExtensionCommand.longest(names, "format", rest));
+        assertEquals(List.of("src"), rest);
+        List<String> path = new ArrayList<>(List.of("./test"));
+        assertEquals("format", ExtensionCommand.longest(names, "format", path));
+        assertEquals(List.of("./test"), path);
+        List<String> option = new ArrayList<>(List.of("--check", "test"));
+        assertEquals("format", ExtensionCommand.longest(names, "format", option));
+        assertNull(ExtensionCommand.longest(Set.of("changeset add"), "changeset", new ArrayList<>()));
+    }
+
+    @Test
+    void helpListsWhatAnAliasRuns() {
+        ExtensionSet s = set(MAVEN, MC);
+        String help = ExtensionCommand.help(s.alias("publish"));
+        assertTrue(help.contains("Runs, in this order: `jpm maven-publish` (jpm/maven-publish), `jpm mc-publish` (jpm/mc-publish)"), help);
+        assertTrue(help.contains("--store <name>") && help.contains("--fail-fast") && help.contains("--parallel"), help);
+        String one = ExtensionCommand.help(s.command("maven-publish"));
+        assertTrue(one.startsWith("Usage: jpm maven-publish [options] [<repository>]"), one);
+        assertTrue(one.contains("also runs as `jpm publish`") && one.contains("Runs first: `jpm build`"), one);
+    }
+}

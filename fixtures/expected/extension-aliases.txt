@@ -1,0 +1,157 @@
+$ jpm add github:me/beta github:me/alpha
+     Cloning <tmp>/git/me/beta
+      Adding extension me/beta (github:me/beta ^1.0.0) (run it with `jpm beta`, `jpm publish`)
+     Cloning <tmp>/git/me/alpha
+      Adding extension me/alpha (github:me/alpha ^1.0.0) (run it with `jpm alpha`, `jpm publish`)
+   Resolving dependencies
+      Locked 0 packages
+  extension alpha:
+  + github:me/alpha 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  extension beta:
+  + github:me/beta 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm add -g github:me/gamma
+     Cloning <tmp>/git/me/gamma
+   Resolving dependencies
+  + github:me/gamma 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Building github:me/gamma 1.0.0 (<commit>)
+   Installed me/gamma (github:me/gamma 1.0.0 (<commit>)); run it with `jpm gamma`, `jpm publish`
+
+$ jpm add github:me/copy
+     Cloning <tmp>/git/me/copy
+      Adding extension you/alpha (github:me/copy ^1.0.0) (run it with `jpm alpha`)
+   Resolving dependencies
+    Fetching <tmp>/git/me/beta
+    Fetching <tmp>/git/me/alpha
+      Locked 0 packages
+  extension alpha:
+      Locked 1 package
+  extension beta:
+      Locked 1 package
+  extension copy:
+  + github:me/copy 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+error: `jpm alpha` is a command of both me/alpha and you/alpha, so they cannot be installed together
+project.jsonc was left unchanged.
+[exit 1]
+
+$ jpm publish --help
+warning: me/gamma is left out of `jpm publish`: its option --dry-run takes a value and me/beta's does not. This is probably unintended: report it to the author of me/gamma, who can declare "breaks": ["me/beta"]. `jpm gamma` still runs it.
+Usage: jpm publish [options]
+
+Runs, in this order: `jpm beta` (me/beta), `jpm alpha` (me/alpha).
+Leaves out me/gamma: its option --dry-run takes a value and me/beta's does not.
+
+Options:
+  --dry-run                   (me/beta, me/alpha)
+  --fail                      (me/beta)
+  --silent                    (me/beta, me/alpha)
+  --target <name>             (me/beta)
+  --module <module>...        (me/alpha)
+  --fail-fast                 Stop at the first action that fails
+  --parallel                  Run the actions at the same time, each one's output printed as a block
+
+$ jpm publish --dry-run --module app --target central
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+       After build -> me/alpha
+    Building github:me/alpha 1.0.0 (<commit>)
+alpha after the build
+    Building github:me/beta 1.0.0 (<commit>)
+     Running jpm beta (me/beta)
+beta got [--from-beta --dry-run --target central]
+     Running jpm alpha (me/alpha)
+alpha got [--dry-run --module app]
+
+$ jpm publish --silent
+       After build -> me/alpha
+alpha after the build
+Nothing to do: no extension on `jpm publish` had anything to do for this call (me/beta, me/alpha)
+
+$ jpm publish --fail
+       After build -> me/alpha
+alpha after the build
+     Running jpm beta (me/beta)
+beta got [--from-beta --fail]
+     Running jpm alpha (me/alpha)
+alpha got []
+error: jpm publish: me/beta (exit 3) failed
+[exit 1]
+
+$ jpm publish --fail --fail-fast
+       After build -> me/alpha
+alpha after the build
+     Running jpm beta (me/beta)
+beta got [--from-beta --fail]
+--fail-fast: me/alpha did not run
+error: jpm publish: me/beta (exit 3) failed
+[exit 1]
+
+$ jpm publish --parallel
+error: --parallel needs every action on `jpm publish` to declare "parallel": true, and me/beta, me/alpha do not
+[exit 2]
+
+$ jpm publish central
+error: jpm publish runs several extensions, so it takes options only, not "central"
+  hint: give arguments to one of its commands: `jpm beta`, `jpm alpha`
+[exit 2]
+
+$ jpm publish --nope
+error: Unknown option --nope for jpm publish
+  hint: `jpm publish --help` lists its options
+[exit 2]
+
+$ jpm alpha central --module app
+       After build -> me/alpha
+alpha after the build
+alpha got [central --module app]
+
+$ jpm alpha one two
+error: jpm alpha takes at most 1 argument, but got "two"
+  hint: `jpm alpha --help` shows how to call it
+[exit 2]
+
+$ jpm gamma --dry-run full
+gamma got [--dry-run full]
+
+$ jpm gamma --help
+Usage: jpm gamma [options]
+
+From me/gamma (global); also runs as `jpm publish`.
+
+Options:
+  --dry-run <level>
+
+$ jpm nothing
+error: Unknown command "nothing"
+  hint: run `jpm help`, or add an extension that provides it with `jpm add <dependency>` (for this project) or `jpm add -g <dependency>` (for every project)
+[exit 127]
+
+$ jpm nothing --help
+error: Unknown command "nothing"
+  hint: run `jpm help`, or add an extension that provides it with `jpm add <dependency>` (for this project) or `jpm add -g <dependency>` (for every project)
+[exit 127]
+
+$ jpm mc-publish
+error: Unknown command "mc-publish": it is the extension github:java-package-manager/mc-publish, which is not installed
+  hint: add it with `jpm add mc-publish` (for this project) or `jpm add -g mc-publish` (for every project)
+[exit 127]
+
+$ jpm __complete jpm 0 al
+alpha	Publish with alpha
+
+$ jpm __complete jpm 1 publish --
+--dry-run
+--fail
+--silent
+--target
+--module
+--fail-fast	Stop at the first action that fails
+--parallel	Run the actions at the same time
+
+$ jpm __complete jpm 2 alpha --module 
+app
+

@@ -5,6 +5,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.license.Licenses;
 import dev.jpm.resolve.Graph;
+import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.resolve.Lockfile;
 import dev.jpm.toolchain.Jdk;
 
@@ -98,13 +99,20 @@ public final class Completer {
                     out.add(new Candidate(c.name(), summary));
                     for (String a : c.aliases()) out.add(new Candidate(a, summary));
                 }
+                ExtensionSet set = ExtensionSet.locked(cwd);
+                for (InstalledExtension e : set.all) {
+                    for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
+                        if (!c.name().contains(" ")) out.add(new Candidate(c.name(), c.description()));
+                        for (String a : c.aliases()) out.add(new Candidate(a, "runs every extension on it"));
+                    }
+                }
                 return Values.of(out);
             }
             int i = 0;
             while (i < before.size() && before.get(i).startsWith("-")) i++;
             if (i == before.size()) return complete(cwd, program, List.of(), current);
             cmd = Commands.find(cwd, before.get(i));
-            if (cmd instanceof ExtensionCommand) return Values.FILES;
+            if (cmd instanceof ExtensionCommand) return extension(cwd, before.subList(i, before.size()), current);
             rest = before.subList(i + 1, before.size());
         }
         if (rest.contains("--")) return Values.FILES;
@@ -112,6 +120,64 @@ public final class Completer {
         if (prev != null && cmd.valueOptions().contains(prev)) return cmd.completeOption(prev);
         if (current.startsWith("-")) return Values.words(cmd.flags().stream().filter(f -> f.startsWith("-")).toList());
         return cmd.completeArgument(positional(cmd, rest), current);
+    }
+
+    static Values extension(Path cwd, List<String> words, String current) {
+        ExtensionSet set = ExtensionSet.locked(cwd);
+        java.util.Set<String> names = set.names();
+        List<String> rest = new ArrayList<>(words.subList(1, words.size()));
+        String name = ExtensionCommand.longest(names, words.get(0), rest);
+        String typed = name != null ? name : String.join(" ", words);
+        List<Candidate> subs = new ArrayList<>();
+        if (rest.isEmpty() && !current.startsWith("-")) {
+            for (String n : names) {
+                if (n.startsWith(typed + " ") && !n.substring(typed.length() + 1).contains(" "))
+                    subs.add(new Candidate(n.substring(typed.length() + 1)));
+            }
+        }
+        if (name == null) return Values.of(subs);
+        Map<String, Manifest.ExtensionOption> options = new LinkedHashMap<>();
+        List<Manifest.ExtensionArgument> arguments = List.of();
+        ExtensionSet.Action action = set.command(name);
+        if (action != null) {
+            for (Manifest.ExtensionOption o : action.command().options()) options.put(o.name(), o);
+            arguments = action.command().arguments();
+        } else {
+            for (ExtensionSet.Action a : set.alias(name).actions())
+                for (Manifest.ExtensionOption o : a.command().options()) options.putIfAbsent(o.name(), o);
+            options.put("--fail-fast", new Manifest.ExtensionOption("--fail-fast", null, false, "Stop at the first action that fails", List.of()));
+            options.put("--parallel", new Manifest.ExtensionOption("--parallel", null, false, "Run the actions at the same time", List.of()));
+        }
+        if (rest.contains("--")) return Values.FILES;
+        String prev = rest.isEmpty() ? null : rest.get(rest.size() - 1);
+        if (prev != null && options.containsKey(prev) && options.get(prev).argument() != null)
+            return kind(cwd, options.get(prev).argument());
+        if (current.startsWith("-")) {
+            return Values.of(options.values().stream().map(o -> new Candidate(o.name(), o.description())).toList());
+        }
+        int n = 0;
+        for (int k = 0; k < rest.size(); k++) {
+            String a = rest.get(k);
+            if (options.containsKey(a) && options.get(a).argument() != null) k++;
+            else if (!a.startsWith("-")) n++;
+        }
+        if (arguments.isEmpty()) return Values.of(subs);
+        Manifest.ExtensionArgument arg = n < arguments.size() ? arguments.get(n)
+                : arguments.get(arguments.size() - 1).repeatable() ? arguments.get(arguments.size() - 1) : null;
+        if (arg == null) return Values.of(subs);
+        Values v = kind(cwd, arg.argument());
+        List<Candidate> all = new ArrayList<>(subs);
+        all.addAll(v.candidates());
+        return new Values(all, v.files());
+    }
+
+    private static Values kind(Path cwd, String kind) {
+        if (kind == null) return Values.NONE;
+        return switch (kind) {
+            case "module" -> modules(cwd);
+            case "file", "dir" -> Values.FILES;
+            default -> Values.NONE;
+        };
     }
 
     private static List<String> positional(Command cmd, List<String> rest) {

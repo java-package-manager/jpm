@@ -68,7 +68,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm help` | Show this list of commands (also -h, --help) |
 | `jpm completions <shell>` | Print shell completions. `jvm setup` (run by the installer and `jpm upgrade`) sets them up for bash, zsh and fish; elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile |
 | `jpm api` | Serve the jpm protocol (JSON-RPC on stdin and stdout, see [protocol.md](protocol.md)) for IDEs, extensions and tools; the client `dev.jpm:jpm-api` starts it |
-| `jpm <anything else>` | Runs the extension `<name>`: the one the project declares, else `jpm-<name>` from `~/.jpm/bin` or `PATH` (see [Extensions](extensions.md)) |
+| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `"extensions"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127 (see [Extensions](extensions.md)) |
 
 <!-- /commands -->
 

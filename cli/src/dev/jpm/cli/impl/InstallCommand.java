@@ -54,6 +54,8 @@ final class InstallCommand extends Command {
             Log.step("Up to date", n + " package" + (n == 1 ? "" : "s") + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s"))
                     + " in " + Manifest.LOCK);
         }
+        ExtensionSet.load(cwd, p, g).check();
+        AfterRuns.run(cwd, p, g, "install", null);
         return 0;
     }
 }

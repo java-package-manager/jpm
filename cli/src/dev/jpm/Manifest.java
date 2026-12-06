@@ -285,27 +285,93 @@ public final class Manifest {
     public final ExtensionDescriptor extension;
 
     /**
-     * An extension's description of itself: its commands with their options, and the checks it adds to {@code jpm check}.
+     * An extension's description of itself ({@code "extension"} in its own manifest): its id, its commands, what it
+     * runs after built-in commands, what makes its {@code ext:} dependencies, and the checks it adds to {@code jpm check}.
+     *
+     * @param id          unique, {@code <owner>/<name>}, such as {@code java-package-manager/maven-publish}
+     * @param description what it does, or null
+     * @param commands    its commands, in the manifest's order
+     * @param after       what it runs after a built-in command, by the command's name as hooks take it ({@code build:release})
+     * @param resolve     what makes its {@code ext:} dependencies (jpm appends {@code <name> <version>}), or an empty list
+     * @param checks      the checks it adds to {@code jpm check}
+     * @param file        the manifest it was read from, for messages
+     * @param line        the line of {@code "extension"}, for messages
      */
-    public record ExtensionDescriptor(String description, List<ExtensionCommand> commands,
-                                      List<ExtensionCheck> checks) {
+    public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
+                                      Map<String, List<String>> after, List<String> resolve,
+                                      List<ExtensionCheck> checks,
+                                      Path file, int line) {
+        /**
+         * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
+         */
+        public String shortName() {
+            return id.substring(id.indexOf('/') + 1);
+        }
+
+        /**
+         * The command named {@code name}, or null.
+         */
+        public ExtensionCommand command(String name) {
+            for (ExtensionCommand c : commands) if (c.name().equals(name)) return c;
+            return null;
+        }
     }
 
     /**
-     * A command an extension adds: {@code name} is what follows {@code jpm} ({@code publish}, {@code format check}).
+     * A command an extension adds: {@code name} is what follows {@code jpm} ({@code maven-publish}, {@code format check}).
+     *
+     * @param name        the command
+     * @param description what it does, or null
+     * @param run         what jpm runs: {@code java:<class>}, a file of the extension or a program on PATH, then arguments
+     * @param requires    built-in commands that run first, such as {@code build --bundle}
+     * @param aliases     other names, which other extensions may share
+     * @param parallel    whether it may run at the same time as other actions on an alias
+     * @param breaks      ids of extensions it must not share an alias with
+     * @param arguments   its arguments without a flag, in order
+     * @param options     its options
+     * @param line        its line in the manifest
      */
-    public record ExtensionCommand(String name, String description, List<ExtensionOption> options) {
+    public record ExtensionCommand(String name, String description, List<String> run, List<String> requires,
+                                   List<String> aliases, boolean parallel, List<String> breaks,
+                                   List<ExtensionArgument> arguments, List<ExtensionOption> options, int line) {
+        /**
+         * The option named {@code name}, or null.
+         */
+        public ExtensionOption option(String name) {
+            for (ExtensionOption o : options) if (o.name().equals(name)) return o;
+            return null;
+        }
     }
 
     /**
-     * An option of an extension's command; {@code argument} names its value, null for a flag.
+     * An argument of an extension's command, without a flag.
+     *
+     * @param name        what it is called in help
+     * @param argument    its kind ({@code module}, {@code file}, {@code dir} or another word), or null
+     * @param description what it is, or null
+     * @param repeatable  whether it may be given more than once (only the last argument)
+     * @param required    whether it must be given
      */
-    public record ExtensionOption(String name, String argument, String description) {
+    public record ExtensionArgument(String name, String argument, String description, boolean repeatable,
+                                    boolean required) {
     }
 
     /**
-     * A check an extension adds to {@code jpm check}, by id; {@code jpm check} runs the extension with {@code run} as its
-     * arguments ({@code check <id>} when the descriptor gives none).
+     * An option of an extension's command; {@code argument} names the kind of its value, null for a flag.
+     *
+     * @param name        such as {@code --module}
+     * @param argument    the kind of its value ({@code module}, {@code file}, {@code dir} or another word), or null for a flag
+     * @param repeatable  whether it may be given more than once
+     * @param description what it does, or null
+     * @param breaks      ids of extensions whose actions on an alias this one must not share it with
+     */
+    public record ExtensionOption(String name, String argument, boolean repeatable, String description,
+                                  List<String> breaks) {
+    }
+
+    /**
+     * A check an extension adds to {@code jpm check}, by id; {@code jpm check} runs {@code run} (in the form of a
+     * command's {@code "run"}).
      */
     public record ExtensionCheck(String id, String description, List<String> run) {
     }
@@ -315,18 +381,12 @@ public final class Manifest {
      */
     public record ExtensionDecl(DepKey key, String spec, int line) {
         /**
-         * The command it adds: its artifact without the {@code jpm-} prefix ({@code jpm-publish} gives {@code publish}).
+         * The name of its section in {@code project.lock} and of its folder in {@code .cache/extensions}: its artifact
+         * without a {@code jpm-} prefix. Not a command: an extension's commands come from its manifest.
          */
         public String name() {
-            return nameOf(key);
+            return key.mavenArtifact().replaceFirst("^jpm-", "");
         }
-    }
-
-    /**
-     * The command an extension adds, from its dependency key.
-     */
-    public static String nameOf(DepKey key) {
-        return key.mavenArtifact().replaceFirst("^jpm-", "");
     }
 
     /**
@@ -540,7 +600,8 @@ public final class Manifest {
                 ExtensionDecl d = new ExtensionDecl(key, spec, line(e.keyStart));
                 for (ExtensionDecl o : decls) {
                     if (o.name().equals(d.name()))
-                        throw JpmException.at(file, d.line(), o.key() + " and " + key + " are both the extension " + d.name());
+                        throw JpmException.at(file, d.line(), o.key() + " and " + key + " would both be locked as " + d.name()
+                                + "; declare only one of them");
                 }
                 decls.add(d);
             }
@@ -548,7 +609,7 @@ public final class Manifest {
         this.declaredExtensions = List.copyOf(decls);
         Jsonc.Node marker = root.get("extension");
         if (marker != null && !marker.isObject())
-            throw err(marker, "extension must be an object describing the extension, such as {}");
+            throw err(marker, "extension must be an object describing the extension, such as {\"id\": \"me/lint\", \"commands\": {...}}");
         this.isExtension = marker != null;
         this.extension = marker == null ? null : descriptor(marker);
         if (!packaging.equals("jar") && !packaging.equals("bundle"))
@@ -627,37 +688,55 @@ public final class Manifest {
         return !workspace.isEmpty();
     }
 
+    static final String EXTENSION_ID = "[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*";
+    static final String COMMAND_NAME = "[a-z0-9][a-z0-9-]*( [a-z0-9][a-z0-9-]*)*";
+    /**
+     * Options jpm itself takes on every extension command and alias, which an extension may not declare.
+     */
+    public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
+
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        for (Jsonc.Member m : n.members.values()) {
-            if (!Set.of("description", "commands", "checks").contains(m.key)) {
-                throw JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\" in extension; it has description, commands and checks");
-            }
-        }
-        String prefix = name.replaceFirst("^jpm-", "");
+        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks");
+        Jsonc.Node idNode = n.get("id");
+        if (idNode == null)
+            throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
+        String id = idNode.value instanceof String text ? text : "";
+        if (!id.matches(EXTENSION_ID))
+            throw err(idNode, "extension.id must be \"<owner>/<name>\" in lowercase letters, digits, '.', '_' and '-', such as \"me/lint\"");
         List<ExtensionCommand> commands = new ArrayList<>();
+        Set<String> aliases = new java.util.TreeSet<>();
         Jsonc.Node cs = n.get("commands");
         if (cs != null) {
             if (!cs.isObject()) throw err(cs, "extension.commands must be an object of command to its description");
             for (Jsonc.Member c : cs.members.values()) {
+                if (!c.key.matches(COMMAND_NAME)) {
+                    throw JpmException.at(file, line(c.keyStart), "the command \"" + c.key + "\" must be lowercase letters, digits and -,"
+                            + " with one space before a subcommand (\"format check\")");
+                }
                 if (!c.value.isObject()) throw err(c.value, "extension.commands." + c.key + " must be an object");
-                if (!c.key.equals(prefix) && !c.key.startsWith(prefix + " ")) {
-                    throw JpmException.at(file, line(c.keyStart), "the command \"" + c.key + "\" must start with \"" + prefix
-                            + "\": jpm runs this extension as `jpm " + prefix + "`");
-                }
-                List<ExtensionOption> options = new ArrayList<>();
-                Jsonc.Node os = c.value.get("options");
-                if (os != null) {
-                    if (!os.isObject()) throw err(os, "options must be an object of option to its description");
-                    for (Jsonc.Member o : os.members.values()) {
-                        if (!o.key.startsWith("-"))
-                            throw JpmException.at(file, line(o.keyStart), "the option \"" + o.key + "\" must start with -");
-                        if (!o.value.isObject()) throw err(o.value, "the option " + o.key + " must be an object");
-                        options.add(new ExtensionOption(o.key, text(o.value, "argument"), text(o.value, "description")));
-                    }
-                }
-                commands.add(new ExtensionCommand(c.key, text(c.value, "description"), List.copyOf(options)));
+                commands.add(command(c));
+                aliases.addAll(commands.get(commands.size() - 1).aliases());
+            }
+            for (ExtensionCommand c : commands) {
+                if (aliases.contains(c.name()))
+                    throw JpmException.at(file, c.line(), "the command \"" + c.name() + "\" is also an alias; a command is never an alias");
             }
         }
+        Map<String, List<String>> after = new LinkedHashMap<>();
+        Jsonc.Node an = n.get("after");
+        if (an != null) {
+            if (!an.isObject())
+                throw err(an, "extension.after must be an object of built-in command to what runs after it");
+            for (Jsonc.Member a : an.members.values()) {
+                if (!a.key.matches("(build|test|install|start)(:[A-Za-z0-9_-]+)?")) {
+                    throw JpmException.at(file, line(a.keyStart), "extension.after takes a built-in command as hooks name it"
+                            + " (build, test, install, start, or with a profile: build:release), not \"" + a.key + "\"");
+                }
+                after.put(a.key, run(a.value, "extension.after." + a.key));
+            }
+        }
+        Jsonc.Node rn = n.get("resolve");
+        List<String> resolve = rn == null ? List.of() : run(rn, "extension.resolve");
         List<ExtensionCheck> checks = new ArrayList<>();
         Jsonc.Node ks = n.get("checks");
         if (ks != null) {
@@ -666,18 +745,123 @@ public final class Manifest {
                 if (!k.key.matches("[a-z][a-z0-9-]*"))
                     throw JpmException.at(file, line(k.keyStart), "a check id is lowercase letters, digits and -, not \"" + k.key + "\"");
                 if (!k.value.isObject()) throw err(k.value, "the check " + k.key + " must be an object");
-                List<String> run = List.of("check", k.key);
+                fields(k.value, "the check " + k.key, "description", "run");
                 Jsonc.Node r = k.value.get("run");
+                List<String> run;
                 if (r != null) {
-                    if (!(r.value instanceof List<?> l) || l.stream().anyMatch(x -> !(x instanceof String))) {
-                        throw err(r, "run must be a list of the arguments jpm passes to the extension, such as [\"--check\"]");
-                    }
-                    run = l.stream().map(String::valueOf).toList();
+                    run = run(r, "extension.checks." + k.key + ".run");
+                } else if (!commands.isEmpty()) {
+                    List<String> all = new ArrayList<>(commands.get(0).run());
+                    all.add("check");
+                    all.add(k.key);
+                    run = List.copyOf(all);
+                } else {
+                    throw err(k.value, "the check " + k.key + " needs a \"run\", since the extension has no command to run it with");
                 }
                 checks.add(new ExtensionCheck(k.key, text(k.value, "description"), run));
             }
         }
-        return new ExtensionDescriptor(text(n, "description"), List.copyOf(commands), List.copyOf(checks));
+        return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
+                resolve, List.copyOf(checks), file, line(n.start));
+    }
+
+    private ExtensionCommand command(Jsonc.Member c) {
+        Jsonc.Node v = c.value;
+        String what = "the command \"" + c.key + "\"";
+        fields(v, what, "description", "run", "requires", "aliases", "parallel", "breaks", "arguments", "options");
+        Jsonc.Node rn = v.get("run");
+        if (rn == null) throw err(v, what + " needs a \"run\", such as [\"java:com.example.Main\"]");
+        List<String> run = run(rn, "extension.commands." + c.key + ".run");
+        List<String> requires = strings(v, "requires", what + ".requires must be a list of built-in commands, such as [\"build --bundle\"]");
+        for (String r : requires) {
+            if (r.isBlank()) throw err(v.get("requires"), what + ".requires has an empty command");
+        }
+        List<String> aliases = strings(v, "aliases", what + ".aliases must be a list of names");
+        for (String a : aliases) {
+            if (!a.matches(COMMAND_NAME))
+                throw err(v.get("aliases"), "the alias \"" + a + "\" must be lowercase letters, digits and -");
+            if (a.equals(c.key)) throw err(v.get("aliases"), what + " cannot be its own alias");
+        }
+        Jsonc.Node pn = v.get("parallel");
+        if (pn != null && !(pn.value instanceof Boolean)) throw err(pn, what + ".parallel must be true or false");
+        List<String> breaks = breaks(v, what);
+        List<ExtensionArgument> arguments = new ArrayList<>();
+        Jsonc.Node as = v.get("arguments");
+        if (as != null) {
+            if (as.items == null) throw err(as, what + ".arguments must be a list of {\"name\": ...}");
+            for (Jsonc.Node a : as.items) {
+                if (!a.isObject()) throw err(a, "an argument of " + what + " must be an object with a \"name\"");
+                fields(a, "an argument of " + what, "name", "argument", "description", "repeatable", "required");
+                String name = text(a, "name");
+                if (name == null || name.isBlank()) throw err(a, "an argument of " + what + " needs a \"name\"");
+                if (!arguments.isEmpty() && arguments.get(arguments.size() - 1).repeatable())
+                    throw err(a, "the argument " + name + " follows a repeatable one; only the last argument can repeat");
+                boolean required = bool(a, "required");
+                if (required && !arguments.isEmpty() && !arguments.get(arguments.size() - 1).required())
+                    throw err(a, "the argument " + name + " is required but follows an optional one");
+                arguments.add(new ExtensionArgument(name, text(a, "argument"), text(a, "description"), bool(a, "repeatable"), required));
+            }
+        }
+        List<ExtensionOption> options = new ArrayList<>();
+        Jsonc.Node os = v.get("options");
+        if (os != null) {
+            if (!os.isObject()) throw err(os, "options must be an object of option to its description");
+            for (Jsonc.Member o : os.members.values()) {
+                if (!o.key.matches("--?[A-Za-z0-9][A-Za-z0-9-]*"))
+                    throw JpmException.at(file, line(o.keyStart), "the option \"" + o.key + "\" must start with -, such as --dry-run");
+                if (RESERVED_OPTIONS.contains(o.key)) {
+                    throw JpmException.at(file, line(o.keyStart), "the option " + o.key + " is jpm's own; an extension cannot declare it");
+                }
+                if (!o.value.isObject()) throw err(o.value, "the option " + o.key + " must be an object");
+                fields(o.value, "the option " + o.key, "argument", "repeatable", "description", "breaks");
+                options.add(new ExtensionOption(o.key, text(o.value, "argument"), bool(o.value, "repeatable"), text(o.value, "description"),
+                        breaks(o.value, "the option " + o.key)));
+            }
+        }
+        return new ExtensionCommand(c.key, text(v, "description"), run, requires, aliases, pn != null && (Boolean) pn.value, breaks,
+                List.copyOf(arguments), List.copyOf(options), line(c.keyStart));
+    }
+
+    private void fields(Jsonc.Node n, String what, String... known) {
+        List<String> all = List.of(known);
+        for (Jsonc.Member m : n.members.values()) {
+            if (!all.contains(m.key)) {
+                throw JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\" in " + what + "; it has " + String.join(", ", all));
+            }
+        }
+    }
+
+    private List<String> run(Jsonc.Node r, String what) {
+        if (!(r.value instanceof List<?> l) || l.isEmpty() || l.stream().anyMatch(x -> !(x instanceof String))) {
+            throw err(r, what + " must be a list of strings: what jpm runs, such as [\"java:com.example.Main\"] or [\"bin/tool-{os}-{arch}\"]");
+        }
+        String first = (String) l.get(0);
+        if (first.isBlank() || first.startsWith("java:") && !first.substring(5).matches("[\\w$]+(\\.[\\w$]+)*"))
+            throw err(r, what + " starts with \"" + first + "\"; java: takes a fully qualified class name, such as java:com.example.Main");
+        return l.stream().map(String::valueOf).toList();
+    }
+
+    private List<String> strings(Jsonc.Node obj, String key, String message) {
+        Jsonc.Node v = obj.get(key);
+        if (v == null) return List.of();
+        if (!(v.value instanceof List<?> l) || l.stream().anyMatch(x -> !(x instanceof String))) throw err(v, message);
+        return l.stream().map(String::valueOf).toList();
+    }
+
+    private List<String> breaks(Jsonc.Node obj, String what) {
+        List<String> out = strings(obj, "breaks", what + ".breaks must be a list of extension ids");
+        for (String id : out) {
+            if (!id.matches(EXTENSION_ID))
+                throw err(obj.get("breaks"), what + ".breaks takes extension ids such as \"me/lint\", not \"" + id + "\"");
+        }
+        return out;
+    }
+
+    private boolean bool(Jsonc.Node obj, String key) {
+        Jsonc.Node v = obj.get(key);
+        if (v == null) return false;
+        if (!(v.value instanceof Boolean b)) throw err(v, key + " must be true or false");
+        return b;
     }
 
     private String text(Jsonc.Node obj, String key) {

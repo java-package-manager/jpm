@@ -77,9 +77,14 @@ public final class Results {
      */
     public static Extension extension(Map<String, Object> m) {
         List<Extension.Command> commands = list(m, "commands", c -> new Extension.Command(str(c, "name"), str(c, "description"),
-                list(c, "options", o -> new Extension.Option(str(o, "name"), str(o, "argument"), str(o, "description")))));
+                strings(c, "aliases"),
+                list(c, "arguments", a -> new Extension.Argument(str(a, "name"), str(a, "argument"), str(a, "description"),
+                        bool(a, "repeatable"), bool(a, "required"))),
+                list(c, "options", o -> new Extension.Option(str(o, "name"), str(o, "argument"), bool(o, "repeatable"), str(o, "description"))),
+                strings(c, "requires"), bool(c, "parallel")));
         List<Extension.Check> checks = list(m, "checks", c -> new Extension.Check(str(c, "id"), str(c, "description")));
-        return new Extension(str(m, "name"), str(m, "key"), str(m, "version"), str(m, "source"), str(m, "description"), commands, checks);
+        return new Extension(str(m, "id"), str(m, "key"), str(m, "version"), str(m, "source"), str(m, "description"), commands,
+                strings(m, "after"), checks);
     }
 
     static Script script(Map<String, Object> m) {

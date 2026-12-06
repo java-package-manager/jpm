@@ -47,6 +47,6 @@
   "package": "bundle",
   "jpm": "0.20.0",
   "extensions": {
-    "github:java-package-manager/jpm-publish": "^0.4"
+    "github:java-package-manager/maven-publish": "^0.7"
   }
 }

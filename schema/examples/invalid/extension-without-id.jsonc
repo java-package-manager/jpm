@@ -1,0 +1,1 @@
+{ "name": "lint", "version": "1.0.0", "extension": { "commands": { "lint": { "run": ["lint"] } } } }

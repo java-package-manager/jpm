@@ -1,1 +1,1 @@
-{ "name": "a", "extensions": { "github:java-package-manager/jpm-publish": "^0.4", "publish": { "javadoc": true } } }
+{ "name": "a", "extensions": { "github:java-package-manager/maven-publish": "^0.7", "maven-publish": { "javadoc": true } } }

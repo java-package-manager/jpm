@@ -12,9 +12,9 @@ import dev.jpm.check.Problem;
 import dev.jpm.check.ProjectChecks;
 import dev.jpm.check.Reports;
 import dev.jpm.maven.MavenRepo;
-import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -108,38 +108,41 @@ final class Checker {
     }
 
     private void extensionChecks(Project p, Graph g) {
-        for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
-            Graph eg = g.extensions.get(d.name());
-            Graph.Pkg pkg = eg == null ? null : eg.get(d.key().toString());
-            Manifest.ExtensionDescriptor desc = pkg == null || pkg.kind != Graph.Kind.GIT || pkg.commit == null ? null
-                    : GitModule.locate(d.key(), pkg.commit).manifest().extension;
-            if (desc == null) continue;
-            for (Manifest.ExtensionCheck c : desc.checks()) {
-                String id = d.name() + ":" + c.id();
-                String title = c.description() != null ? c.description() : "jpm " + d.name() + " " + String.join(" ", c.run());
-                list(id, title, () -> extensionCheck(p, d, c, id));
+        List<InstalledExtension> all;
+        try {
+            all = InstalledExtension.ofProject(p, g);
+        } catch (JpmException e) {
+            list("extensions", "the extensions' manifests load", () -> List.of(problem("extensions", e)));
+            return;
+        }
+        for (InstalledExtension e : all) {
+            String name = e.descriptor().shortName();
+            for (Manifest.ExtensionCheck c : e.descriptor().checks()) {
+                String id = name + ":" + c.id();
+                String title = c.description() != null ? c.description() : e.id() + " " + c.id();
+                list(id, title, () -> extensionCheck(p, e, c, id));
             }
         }
     }
 
     @SuppressWarnings("unchecked")
-    private List<Problem> extensionCheck(Project p, Manifest.ExtensionDecl d, Manifest.ExtensionCheck c, String id) {
+    private List<Problem> extensionCheck(Project p, InstalledExtension e, Manifest.ExtensionCheck c, String id) {
         Path file = p.dir.resolve(".cache").resolve("check").resolve(id.replace(':', '-') + ".json");
         Fs.mkdirs(file.getParent());
         try {
             Files.deleteIfExists(file);
-        } catch (java.io.IOException e) {
-            throw new JpmException("Could not remove " + file + ": " + e.getMessage());
+        } catch (java.io.IOException ex) {
+            throw new JpmException("Could not remove " + file + ": " + ex.getMessage());
         }
-        int exit = ExtensionCommand.launch(p.dir, p, d, c.run(), Map.of("JPM_CHECK_PROBLEMS", file.toString()));
+        int exit = ExtensionCommand.launch(p.dir, p, e, c.run(), Map.of("JPM_CHECK_PROBLEMS", file.toString()));
         List<Problem> out = new ArrayList<>();
         if (Files.isRegularFile(file)) {
             Object parsed;
             try {
                 parsed = Jsonc.parse(Fs.read(file));
-            } catch (Jsonc.ParseException e) {
+            } catch (Jsonc.ParseException ex) {
                 parsed = null;
-                out.add(Problem.error(id, "jpm-" + d.name() + " wrote problems that are not JSON: " + e.getMessage(), file, null));
+                out.add(Problem.error(id, e.id() + " wrote problems that are not JSON: " + ex.getMessage(), file, null));
             }
             if (parsed instanceof List<?> list) {
                 for (Object x : list) {
@@ -154,7 +157,7 @@ final class Checker {
             }
         }
         if (exit != 0 && out.stream().noneMatch(x -> x.severity() == Problem.Severity.ERROR)) {
-            out.add(Problem.error(id, "`jpm " + d.name() + " " + String.join(" ", c.run()) + "` failed (exit " + exit + ")", null, null));
+            out.add(Problem.error(id, e.id() + " " + String.join(" ", c.run()) + " failed (exit " + exit + ")", null, null));
         }
         return out;
     }
