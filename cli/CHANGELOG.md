@@ -1,5 +1,18 @@
 # jpm
 
+## 0.28.0
+
+### Minor Changes
+
+- `jpm init <name>` creates the project in a new folder `<name>` (a path like `apps/hello` creates the folders; the project is named after the last) instead of in the current folder; the folder may exist only if it is empty. `jpm init` without a name still creates the project in the current folder.
+- jvm install <java> --debug-symbols (and jpm java install) also installs the JDK's native debug symbols next to its libraries, so gdb, lldb, perf and async-profiler can resolve the JDK's own frames; on an installed JDK it adds just them. Temurin, Semeru, SapMachine, Microsoft, Corretto and the JetBrains Runtime publish them; for other vendors jpm says so and installs the JDK alone. jvm list marks such JDKs with debug-symbols.
+- `jpm audit` prints a more readable report: the vulnerable packages grouped, the most severe first, each with how the project gets it (a direct dependency of a module, or which dependency pulls it in), its vulnerabilities from the most severe down (severity, OSV id and CVE, the version that fixes it, the summary) and the command that fixes them (`jpm add <package>@<version>` with the version that fixes them all, or updating the dependency that pulls it in; a fix that OSV names for the other of Guava-style `-jre` and `-android` builds is shown for the build the project has), then a one-line summary with the counts by severity and how many have a fix. Lines wrap at the terminal's width (at most 100 columns); severities are colored unless colors are off. `--json` and the exit codes are unchanged. jpm-api's `Log.width()` gives the terminal's width.
+
+### Patch Changes
+
+- Tab completion works for `jvm` in fish too: `jvm setup` also writes `jvm.fish`, since fish loads completions per command and only found jvm's after a Tab on `jpm`. `jvm exec <java>` completes the programs in that JDK's `bin`, and `jvm use`, `list` and `setup` complete their own options.
+- A global extension that the project also declares no longer clashes with it: `jpm add -g` and `jpm update -g` in such a project failed with "`jpm <command>` is a command of both <id> and <id>". Inside the project its own version wins.
+
 ## 0.27.0
 
 ### Minor Changes
