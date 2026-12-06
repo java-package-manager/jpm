@@ -1,5 +1,12 @@
 # jpm
 
+## 0.24.0
+
+### Minor Changes
+
+- An extension's option may declare a short form, `"short": "-m"` (ADR 0025): jpm accepts `-m value` and `-m=value`, passes the extension the long form, shows `-m, --module <module>` in help and completes short forms after `-`. On an alias, an extension whose short form means another option than an earlier extension's is left out, with the warning that recommends `"breaks"`. The protocol is 1.4: options in `extensions/list` carry `short`, which jpm-api's `Extension.Option` has as `shortName` (its constructor without it stays)
+- Extensions can run natively (ADR 0024): an extension that declares `"native": true` in its `"extension"` block is built with native-image, from a GraalVM of its own Java version (installed when missing), when `jpm install`, `jpm add`, `jpm update`, `jpm add -g` or `jpm update -g` installs or updates it, one binary for every `java:<class>` it runs. Its commands, checks, `after` and `resolve` then start that binary instead of a JVM. A build that fails leaves it on the JVM with one warning, the binaries are kept in `~/.jpm/native` (`jpm cache clean native`), and `JPM_NATIVE_EXTENSIONS=0` turns native builds off
+
 ## 0.23.0
 
 ### Minor Changes
