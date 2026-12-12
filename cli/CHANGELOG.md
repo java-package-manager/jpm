@@ -1,5 +1,22 @@
 # jpm
 
+## 0.29.0
+
+### Minor Changes
+
+- Native extensions run the binaries their GitHub release publishes for the platform (<name>-<os>-<arch>, checked against the release's SHA256SUMS) instead of building them with native-image on every machine; a binary that does not match fails the install, a release without one is built from source as before, and JPM_EXTENSION_BINARIES=0 always builds from source. A java: run of an extension also gets JPM_JAVA_HOME, its own JDK.
+- A build fails with a clear error when a dependency is compiled for a newer Java than the module's target (runtimeOnly dependencies included), or an annotation processor for a newer Java than the JDK that builds, naming the dependency, how it comes in, and what to change
+- `jpm java` is now an alias of `jvm` and behaves exactly like it. Breaking: `jpm java use <java>` sets the default JDK outside projects, as `jvm use` does; use `jvm use --project <java>` to set "java" in the manifest. `jpm java` without a command prints the help instead of listing JDKs (`jvm list` lists them)
+- "minify" removes the dependency classes nothing in a flat bundle refers to; "include" limits it to some dependencies or packages, "exclude" keeps some (with both, include is ignored and jpm warns)
+
+### Patch Changes
+
+- `jpm check` no longer reports a dependency as unused when another dependency needs it and nothing else brings it in, and names the package to depend on when an unused dependency is the only one bringing in something that is needed (such as slf4j-api through slf4j-simple)
+- `jpm jvm` without a command prints its help, as `jvm` does, and `jpm jvm --version` works; the development launcher `bin/jvm` runs `jpm jvm`, so jpm's java shim no longer answers in its place
+- `jpm why` no longer shows paths that a dependency's `exclude` leaves out
+- The unused-dependency hint says "runtime" instead of "run time"
+- A workspace module's "repositories" are used: they add to the root's for the whole workspace, instead of being ignored
+
 ## 0.28.0
 
 ### Minor Changes
