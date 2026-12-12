@@ -197,4 +197,17 @@ class NativeExtensionsTest {
         assertTrue(odd.normalize().startsWith(root), odd.toString());
         assertNotEquals(odd, plain);
     }
+
+    @Test
+    void noFallbackOnlyForGraalVmsThatStillHaveFallbackImages() {
+        for (int major : new int[]{21, 23, 24, 25}) {
+            Jdk graal = new Jdk(Path.of("/graalvm-" + major), major, major + ".0.1", true, "graalvm_community", true);
+            List<String> cmd = Builder.nativeImageCommand(
+                    graal, List.of("--add-modules=jdk.compiler"), List.of(Path.of("/a.jar")), Path.of("/out"), "a.Main");
+            assertEquals(major < 24, cmd.contains("--no-fallback"), "GraalVM " + major + ": " + cmd);
+            assertEquals(List.of("--add-modules=jdk.compiler", "-cp", Path.of("/a.jar").toString(), "-o",
+                            Path.of("/out").toString(), "a.Main"),
+                    cmd.subList(cmd.size() - 6, cmd.size()), cmd.toString());
+        }
+    }
 }

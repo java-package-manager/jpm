@@ -147,13 +147,14 @@ public final class Builder {
     /**
      * The native-image command that builds {@code main} from {@code classpath} into {@code out} ({@code .exe} is
      * appended on Windows), with extra native-image options. Configuration under {@code META-INF/native-image} in
-     * the jars is read by native-image itself.
+     * the jars is read by native-image itself. {@code --no-fallback} only before GraalVM for JDK 24, which has no
+     * fallback images and warns that the option is deprecated.
      */
     public static List<String> nativeImageCommand(Jdk graal, List<String> options, List<Path> classpath, Path out,
                                                   String main) {
         List<String> cmd = new ArrayList<>();
         cmd.add(graal.bin("native-image").toString());
-        cmd.add("--no-fallback");
+        if (graal.major() < 24) cmd.add("--no-fallback");
         cmd.addAll(options);
         cmd.add("-cp");
         cmd.add(Compiler.join(Compiler.distinct(classpath)));
