@@ -119,6 +119,51 @@ class EndToEndTest {
     }
 
     @Test
+    void dependencyWithNewerTarget(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app;\npublic class Main { public static void main(String[] a) {} }\n");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:money": "1.2.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:lib": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "11",
+                  "runtime": {
+                    "org.example:lib": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        s.verify("newer-target");
+    }
+
+    @Test
     void workspace(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);

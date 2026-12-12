@@ -316,6 +316,7 @@ public final class Builder {
             List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
             Jdk jdk = jdk(m.manifest);
             int release = release(m.manifest, jdk);
+            checkTargets(m, Cp.COMPILE, cp, release);
             List<Path> roots = new ArrayList<>();
             roots.addAll(m.srcDirs());
             Path gen = generateSources(m);
@@ -473,6 +474,7 @@ public final class Builder {
         List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
         Jdk jdk = jdk(m.manifest);
         int release = release(m.manifest, jdk);
+        checkTargets(m, Cp.TEST_COMPILE, cp, release);
         Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
         boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name() + " tests", m.name() + "_test",
                 m.manifest.kotlin, jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
@@ -953,6 +955,67 @@ public final class Builder {
     /**
      * Bytecode level of the first class in a jar (e.g. 52 gives 8).
      */
+    private void checkTargets(Project.Module m, Cp kind, List<Path> cp, int release) {
+        Path stampFile = m.cacheDir().resolve(kind == Cp.COMPILE ? "targets.key" : "test-targets.key");
+        String stamp = release + " " + inputsKey(cp, List.of());
+        if (Files.isRegularFile(stampFile) && Fs.read(stampFile).equals(stamp)) return;
+        for (String id : classpathIds(m, kind)) {
+            Graph.Pkg p = graph.get(id);
+            if (p == null) continue;
+            int needs = 0;
+            if (p.kind == Graph.Kind.LOCAL) {
+                Manifest other = project.module(id.substring("workspace:".length())).manifest;
+                Integer t = other.targetMajor();
+                needs = t == null ? 0 : t;
+            } else {
+                for (Path jar : paths(id, m))
+                    if (Files.isRegularFile(jar)) needs = Math.max(needs, highestRelease(jar));
+            }
+            if (needs > release) throw newerTarget(m, kind, id, p, needs, release);
+        }
+        Fs.write(stampFile, stamp);
+    }
+
+    private JpmException newerTarget(Project.Module m, Cp kind, String id, Graph.Pkg p, int needs, int release) {
+        String name = p.kind == Graph.Kind.LOCAL ? id : id + (p.version == null ? "" : " " + p.version);
+        String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
+        String msg = name + " is compiled for Java " + needs + ", but " + m.name()
+                + (kind == Cp.COMPILE ? " is" : "'s tests are") + " compiled for Java " + release;
+        String raise = "set " + field + " to " + needs + " or newer";
+        for (Manifest.Dependency d : m.manifest.dependencies) {
+            if (ResolveInputs.idOf(d.key()).equals(id) && d.line() > 0)
+                return JpmException.at(m.manifest.file, d.line(), msg)
+                        .withHint(raise + ", or use a version of " + id + " that runs on Java " + release);
+        }
+        Map<String, java.util.Collection<Graph.Edge>> roots = new LinkedHashMap<>();
+        for (Manifest.Scope s : Manifest.Scope.values())
+            roots.put(m.name() + " (" + s.key + ")", ResolveInputs.rootEdges(m, s));
+        List<List<String>> paths = graph.paths(roots, id);
+        if (paths.isEmpty()) return new JpmException(msg).withHint(raise);
+        List<String> path = paths.getFirst();
+        return new JpmException(msg + "; it comes in through " + String.join(" > ", path))
+                .withHint(raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + release);
+    }
+
+    static int highestRelease(Path jar) {
+        int highest = 0;
+        try (ZipFile zf = new ZipFile(jar.toFile())) {
+            var en = zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
+                try (InputStream in = zf.getInputStream(e)) {
+                    byte[] h = in.readNBytes(8);
+                    if (h.length == 8 && (h[0] & 0xff) == 0xCA && (h[1] & 0xff) == 0xFE)
+                        highest = Math.max(highest, ((h[6] & 0xff) << 8 | (h[7] & 0xff)) - 44);
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return highest;
+    }
+
     private static int classRelease(Path jar) {
         try (ZipFile zf = new ZipFile(jar.toFile())) {
             var en = zf.entries();

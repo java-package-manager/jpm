@@ -7,7 +7,6 @@ their own (*Other projects*).
 - [ ] Minify with exclude mode and include mode
       include: only minify a list of defined packages or dependencies
       exclude: minify everything possible except for defined packages or deps (default)
-- [ ] Fail with a clear error when consuming deps with newer targets
 
 ## Fixes
 
