@@ -316,7 +316,7 @@ public final class Builder {
             List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
             Jdk jdk = jdk(m.manifest);
             int release = release(m.manifest, jdk);
-            checkTargets(m, Cp.COMPILE, cp, release);
+            checkTargets(m, false, jdk, release);
             List<Path> roots = new ArrayList<>();
             roots.addAll(m.srcDirs());
             Path gen = generateSources(m);
@@ -474,7 +474,7 @@ public final class Builder {
         List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
         Jdk jdk = jdk(m.manifest);
         int release = release(m.manifest, jdk);
-        checkTargets(m, Cp.TEST_COMPILE, cp, release);
+        checkTargets(m, true, jdk, release);
         Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
         boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name() + " tests", m.name() + "_test",
                 m.manifest.kotlin, jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
@@ -952,40 +952,87 @@ public final class Builder {
         return out;
     }
 
-    /**
-     * Bytecode level of the first class in a jar (e.g. 52 gives 8).
-     */
-    private void checkTargets(Project.Module m, Cp kind, List<Path> cp, int release) {
-        Path stampFile = m.cacheDir().resolve(kind == Cp.COMPILE ? "targets.key" : "test-targets.key");
-        String stamp = release + " " + inputsKey(cp, List.of());
+    private void checkTargets(Project.Module m, boolean tests, Jdk jdk, int release) {
+        Set<String> targeted = new LinkedHashSet<>();
+        Set<String> onJdk = new LinkedHashSet<>();
+        if (tests) {
+            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.TEST), Graph.Walk.ALL));
+        } else {
+            List<Graph.Edge> processors = new ArrayList<>();
+            List<Graph.Edge> devApis = new ArrayList<>();
+            for (Graph.Edge e : ResolveInputs.rootEdges(m, Manifest.Scope.DEV))
+                (isProcessor(e.target(), m) ? processors : devApis).add(e);
+            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.ALL));
+            targeted.addAll(graph.closure(devApis, Graph.Walk.ALL));
+            onJdk.addAll(graph.closure(processors, Graph.Walk.ALL));
+            onJdk.removeAll(targeted);
+        }
+        Hash h = new Hash().add(release + " " + jdk.major());
+        for (String id : targeted) h.add("t " + id + " " + packageStamp(id, m));
+        for (String id : onJdk) h.add("p " + id + " " + packageStamp(id, m));
+        Path stampFile = m.cacheDir().resolve(tests ? "test-targets.key" : "targets.key");
+        String stamp = h.hex();
         if (Files.isRegularFile(stampFile) && Fs.read(stampFile).equals(stamp)) return;
-        for (String id : classpathIds(m, kind)) {
-            Graph.Pkg p = graph.get(id);
-            if (p == null) continue;
-            int needs = 0;
-            if (p.kind == Graph.Kind.LOCAL) {
-                Manifest other = project.module(id.substring("workspace:".length())).manifest;
-                Integer t = other.targetMajor();
-                needs = t == null ? 0 : t;
-            } else {
-                for (Path jar : paths(id, m))
-                    if (Files.isRegularFile(jar)) needs = Math.max(needs, highestRelease(jar));
+        for (String id : targeted) {
+            int needs = packageRelease(id, m);
+            if (needs > release) {
+                String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
+                throw newerTarget(m, id, needs, release, m.name() + (tests ? "'s tests target" : " targets") + " Java " + release, field);
             }
-            if (needs > release) throw newerTarget(m, kind, id, p, needs, release);
+        }
+        for (String id : onJdk) {
+            int needs = packageRelease(id, m);
+            if (needs > jdk.major()) {
+                throw newerTarget(m, id, needs, jdk.major(), m.name() + " runs its annotation processors on JDK " + jdk.major(), "\"java\"");
+            }
         }
         Fs.write(stampFile, stamp);
     }
 
-    private JpmException newerTarget(Project.Module m, Cp kind, String id, Graph.Pkg p, int needs, int release) {
-        String name = p.kind == Graph.Kind.LOCAL ? id : id + (p.version == null ? "" : " " + p.version);
-        String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
-        String msg = name + " is compiled for Java " + needs + ", but " + m.name()
-                + (kind == Cp.COMPILE ? " is" : "'s tests are") + " compiled for Java " + release;
+    private boolean isProcessor(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null || p.kind == Graph.Kind.LOCAL) return false;
+        for (Path jar : paths(id, m)) {
+            if (!Files.isRegularFile(jar)) continue;
+            try (ZipFile zf = new ZipFile(jar.toFile())) {
+                if (zf.getEntry("META-INF/services/javax.annotation.processing.Processor") != null) return true;
+            } catch (IOException ignored) {
+            }
+        }
+        return false;
+    }
+
+    private String packageStamp(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null) return "-";
+        if (p.kind == Graph.Kind.LOCAL)
+            return "target " + project.module(id.substring("workspace:".length())).manifest.targetMajor();
+        StringBuilder b = new StringBuilder();
+        for (Path jar : paths(id, m)) b.append(jar).append(' ').append(stamp(jar)).append(' ');
+        return b.toString();
+    }
+
+    private int packageRelease(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null) return 0;
+        if (p.kind == Graph.Kind.LOCAL) {
+            Integer t = project.module(id.substring("workspace:".length())).manifest.targetMajor();
+            return t == null ? 0 : t;
+        }
+        int needs = 0;
+        for (Path jar : paths(id, m)) if (Files.isRegularFile(jar)) needs = Math.max(needs, highestRelease(jar));
+        return needs;
+    }
+
+    private JpmException newerTarget(Project.Module m, String id, int needs, int level, String what, String field) {
+        Graph.Pkg p = graph.get(id);
+        String name = p.kind == Graph.Kind.LOCAL || p.version == null ? id : id + " " + p.version;
+        String msg = name + " is compiled for Java " + needs + ", but " + what;
         String raise = "set " + field + " to " + needs + " or newer";
         for (Manifest.Dependency d : m.manifest.dependencies) {
             if (ResolveInputs.idOf(d.key()).equals(id) && d.line() > 0)
                 return JpmException.at(m.manifest.file, d.line(), msg)
-                        .withHint(raise + ", or use a version of " + id + " that runs on Java " + release);
+                        .withHint(raise + ", or use a version of " + id + " that runs on Java " + level);
         }
         Map<String, java.util.Collection<Graph.Edge>> roots = new LinkedHashMap<>();
         for (Manifest.Scope s : Manifest.Scope.values())
@@ -994,7 +1041,7 @@ public final class Builder {
         if (paths.isEmpty()) return new JpmException(msg).withHint(raise);
         List<String> path = paths.getFirst();
         return new JpmException(msg + "; it comes in through " + String.join(" > ", path))
-                .withHint(raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + release);
+                .withHint(raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + level);
     }
 
     static int highestRelease(Path jar) {
@@ -1016,6 +1063,9 @@ public final class Builder {
         return highest;
     }
 
+    /**
+     * Bytecode level of the first class in a jar (e.g. 52 gives 8).
+     */
     private static int classRelease(Path jar) {
         try (ZipFile zf = new ZipFile(jar.toFile())) {
             var en = zf.entries();

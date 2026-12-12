@@ -160,6 +160,62 @@ class EndToEndTest {
                 }
                 """);
         s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:money": { "version": "1.2.0", "runtimeOnly": true }
+                  }
+                }
+                """);
+        s.jpm("build");
+        s.repo.artifact("org.example:proc:1.0.0").javaClass("org.example.proc.Proc", """
+                package org.example.proc;
+                import java.util.Set;
+                import javax.annotation.processing.*;
+                import javax.lang.model.element.TypeElement;
+                @SupportedAnnotationTypes("*")
+                public class Proc extends AbstractProcessor {
+                    public boolean process(Set<? extends TypeElement> a, RoundEnvironment r) { return false; }
+                    public javax.lang.model.SourceVersion getSupportedSourceVersion() { return javax.lang.model.SourceVersion.latestSupported(); }
+                }
+                """).entry("META-INF/services/javax.annotation.processing.Processor", "org.example.proc.Proc\n").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:proc": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Path future = tmp.resolve("future-classes");
+        Fs.mkdirs(future.resolve("org/example/future"));
+        try {
+            java.nio.file.Files.write(future.resolve("org/example/future/Proc.class"), new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)});
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        s.repo.artifact("org.example:future-proc:1.0.0").entries(future)
+                .entry("META-INF/services/javax.annotation.processing.Processor", "org.example.future.Proc\n").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:future-proc": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
         s.verify("newer-target");
     }
 
