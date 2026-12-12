@@ -136,6 +136,7 @@ class EndToEndTest {
                 }
                 """);
         s.jpm("build");
+        s.jpm("build");
         Fs.write(s.project.resolve("project.jsonc"), """
                 {
                   "name": "app",
@@ -168,6 +169,38 @@ class EndToEndTest {
                   "target": "8",
                   "runtime": {
                     "org.example:money": { "version": "1.2.0", "runtimeOnly": true }
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:money": "1.2.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Path futureLib = tmp.resolve("future-lib-classes");
+        Fs.mkdirs(futureLib.resolve("org/example/future"));
+        try {
+            java.nio.file.Files.write(futureLib.resolve("org/example/future/Lib.class"), new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)});
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        s.repo.artifact("org.example:future-lib:1.0.0").entries(futureLib).publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:future-lib": "1.0.0"
                   }
                 }
                 """);

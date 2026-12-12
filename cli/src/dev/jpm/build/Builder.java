@@ -994,40 +994,64 @@ public final class Builder {
     }
 
     private void checkTargets(Project.Module m, boolean tests, Jdk jdk, int release) {
-        Set<String> targeted = new LinkedHashSet<>();
-        Set<String> onJdk = new LinkedHashSet<>();
+        Set<String> compiled = new LinkedHashSet<>();
+        Set<String> shipped = new LinkedHashSet<>();
+        Set<String> processors = new LinkedHashSet<>();
         if (tests) {
-            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.TEST), Graph.Walk.ALL));
+            compiled.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.TEST), Graph.Walk.COMPILE));
         } else {
-            List<Graph.Edge> processors = new ArrayList<>();
+            List<Graph.Edge> procEdges = new ArrayList<>();
             List<Graph.Edge> devApis = new ArrayList<>();
             for (Graph.Edge e : ResolveInputs.rootEdges(m, Manifest.Scope.DEV))
-                (isProcessor(e.target(), m) ? processors : devApis).add(e);
-            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.ALL));
-            targeted.addAll(graph.closure(devApis, Graph.Walk.ALL));
-            onJdk.addAll(graph.closure(processors, Graph.Walk.ALL));
-            onJdk.removeAll(targeted);
+                (isProcessor(e.target(), m) ? procEdges : devApis).add(e);
+            List<Graph.Edge> runtime = ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME);
+            compiled.addAll(graph.closure(runtime, Graph.Walk.COMPILE));
+            compiled.addAll(graph.closure(devApis, Graph.Walk.COMPILE));
+            shipped.addAll(graph.closure(runtime, Graph.Walk.RUNTIME));
+            processors.addAll(graph.closure(procEdges, Graph.Walk.ALL));
         }
+        Set<String> all = new LinkedHashSet<>(compiled);
+        all.addAll(shipped);
+        all.addAll(processors);
         Hash h = new Hash().add(release + " " + jdk.major());
-        for (String id : targeted) h.add("t " + id + " " + packageStamp(id, m));
-        for (String id : onJdk) h.add("p " + id + " " + packageStamp(id, m));
+        for (String id : compiled) h.add("c " + id);
+        for (String id : shipped) h.add("s " + id);
+        for (String id : processors) h.add("p " + id);
+        for (String id : all) h.add(id + " " + packageStamp(id, m));
         Path stampFile = m.cacheDir().resolve(tests ? "test-targets.key" : "targets.key");
         String stamp = h.hex();
-        if (Files.isRegularFile(stampFile) && Fs.read(stampFile).equals(stamp)) return;
-        for (String id : targeted) {
-            int needs = packageRelease(id, m);
-            if (needs > release) {
-                String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
-                throw newerTarget(m, id, needs, release, m.name() + (tests ? "'s tests target" : " targets") + " Java " + release, field);
+        if (Files.isRegularFile(stampFile)) {
+            List<String> cached = Fs.read(stampFile).lines().toList();
+            if (!cached.isEmpty() && cached.getFirst().equals(stamp)) {
+                for (String w : cached.subList(1, cached.size())) {
+                    int tab = w.indexOf('\t');
+                    Log.warn(w.substring(tab + 1), m.manifest.file, Integer.parseInt(w.substring(0, tab)));
+                }
+                return;
             }
         }
-        for (String id : onJdk) {
-            int needs = packageRelease(id, m);
-            if (needs > jdk.major()) {
-                throw newerTarget(m, id, needs, jdk.major(), m.name() + " runs its annotation processors on JDK " + jdk.major(), "\"java\"");
-            }
+        Map<String, Integer> needs = new LinkedHashMap<>();
+        for (String id : all) needs.put(id, packageRelease(id, m));
+        for (String id : compiled) {
+            if (needs.get(id) > jdk.major())
+                throw newerTarget(m, id, needs.get(id), jdk.major(), m.name() + " compiles with JDK " + jdk.major(), "\"java\"").error();
         }
-        Fs.write(stampFile, stamp);
+        for (String id : processors) {
+            if (needs.get(id) > jdk.major())
+                throw newerTarget(m, id, needs.get(id), jdk.major(), m.name() + " runs its annotation processors on JDK " + jdk.major(), "\"java\"").error();
+        }
+        StringBuilder out = new StringBuilder(stamp);
+        for (String id : shipped) {
+            int n = needs.get(id);
+            if (n <= release) continue;
+            String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
+            String range = n - 1 == release ? "Java " + release : "Java " + release + " to " + (n - 1);
+            Newer w = newerTarget(m, id, n, release, m.name() + " targets Java " + release + ", so it fails to load on " + range, field);
+            String text = w.msg() + " (" + w.hint() + ")";
+            Log.warn(text, m.manifest.file, w.line());
+            out.append('\n').append(w.line()).append('\t').append(text);
+        }
+        Fs.write(stampFile, out.toString());
     }
 
     private boolean isProcessor(String id, Project.Module m) {
@@ -1065,24 +1089,30 @@ public final class Builder {
         return needs;
     }
 
-    private JpmException newerTarget(Project.Module m, String id, int needs, int level, String what, String field) {
+    private record Newer(String msg, String hint, int line, Path file) {
+        JpmException error() {
+            JpmException e = line > 0 ? JpmException.at(file, line, msg) : new JpmException(msg);
+            return e.withHint(hint);
+        }
+    }
+
+    private Newer newerTarget(Project.Module m, String id, int needs, int level, String what, String field) {
         Graph.Pkg p = graph.get(id);
         String name = p.kind == Graph.Kind.LOCAL || p.version == null ? id : id + " " + p.version;
         String msg = name + " is compiled for Java " + needs + ", but " + what;
         String raise = "set " + field + " to " + needs + " or newer";
         for (Manifest.Dependency d : m.manifest.dependencies) {
             if (ResolveInputs.idOf(d.key()).equals(id) && d.line() > 0)
-                return JpmException.at(m.manifest.file, d.line(), msg)
-                        .withHint(raise + ", or use a version of " + id + " that runs on Java " + level);
+                return new Newer(msg, raise + ", or use a version of " + id + " that runs on Java " + level, d.line(), m.manifest.file);
         }
         Map<String, java.util.Collection<Graph.Edge>> roots = new LinkedHashMap<>();
         for (Manifest.Scope s : Manifest.Scope.values())
             roots.put(m.name() + " (" + s.key + ")", ResolveInputs.rootEdges(m, s));
         List<List<String>> paths = graph.paths(roots, id);
-        if (paths.isEmpty()) return new JpmException(msg).withHint(raise);
+        if (paths.isEmpty()) return new Newer(msg, raise, 0, m.manifest.file);
         List<String> path = paths.getFirst();
-        return new JpmException(msg + "; it comes in through " + String.join(" > ", path))
-                .withHint(raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + level);
+        return new Newer(msg + "; it comes in through " + String.join(" > ", path),
+                raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + level, 0, m.manifest.file);
     }
 
     static int highestRelease(Path jar) {
