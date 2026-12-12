@@ -11,7 +11,6 @@ their own (*Other projects*).
       starts `java`; when that `java` is jpm's shim (`~/.jpm/bin/java`), the installed jpm handles the call
       itself and `bin/jvm --version` prints `jpm …`. The installed native `jvm` is not affected; setting
       `JAVA_HOME` to a real JDK works around it.
-- [ ] transitive module dependencies are flagged as unused deps (run "jpm check" in ../i18n, it warns about slf4j-simple not being used even though it is required for compilation)
 
 ## Extensions
 

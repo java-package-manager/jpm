@@ -37,6 +37,22 @@ public final class ClassFiles {
         return out;
     }
 
+    public static Set<String> referencedClassesIn(Path jarOrDir) throws IOException {
+        if (Files.isDirectory(jarOrDir)) return referencedClasses(jarOrDir);
+        Set<String> out = new HashSet<>();
+        if (!Files.isRegularFile(jarOrDir)) return out;
+        try (ZipFile z = new ZipFile(jarOrDir.toFile())) {
+            for (Enumeration<? extends ZipEntry> e = z.entries(); e.hasMoreElements(); ) {
+                ZipEntry entry = e.nextElement();
+                if (!entry.getName().endsWith(".class")) continue;
+                try (InputStream in = z.getInputStream(entry)) {
+                    references(in, out);
+                }
+            }
+        }
+        return out;
+    }
+
     public static Map<String, String> classesIn(Path jarOrDir) throws IOException {
         Map<String, String> out = new LinkedHashMap<>();
         if (Files.isDirectory(jarOrDir)) {

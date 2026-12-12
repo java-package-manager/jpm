@@ -320,6 +320,44 @@ class EndToEndTest {
     }
 
     @Test
+    void unusedDependencyThatBringsInWhatIsNeeded(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path src = tmp.resolve("stub-src"), classes = tmp.resolve("stub-classes");
+        Fs.write(src.resolve("org/example/api/Logger.java"), "package org.example.api; public class Logger {}");
+        Fs.write(src.resolve("org/example/wrapper/Wrapper.java"), "package org.example.wrapper; public class Wrapper extends org.example.api.Logger {}");
+        Fs.write(src.resolve("org/example/backend/Backend.java"), "package org.example.backend; public class Backend {}");
+        List<String> args = new java.util.ArrayList<>(List.of("--release", "11", "-d", classes.toString()));
+        for (Path f : Fs.files(src, null)) args.add(f.toString());
+        javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new));
+        for (String name : List.of("api", "wrapper", "backend")) {
+            Path only = tmp.resolve("stub-" + name);
+            Fs.copyTree(classes.resolve("org/example/" + name), only.resolve("org/example/" + name));
+            TestRepo.Artifact a = s.repo.artifact("org.example:" + name + ":1.0.0").entries(only);
+            if (name.equals("backend")) a.dependsOn("org.example:api:1.0.0");
+            a.publish();
+        }
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; public class Main { public static void main(String[] a) { new org.example.wrapper.Wrapper(); } }\n");
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "runtime": {
+                    "org.example:wrapper": "1.0.0",
+                    "%s": "1.0.0"
+                  }
+                }
+                """;
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("org.example:backend"));
+        s.jpmUnrecorded("install");
+        s.jpm("check", "--no-test");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("org.example:api"));
+        s.jpmUnrecorded("install");
+        s.jpm("check", "--no-test");
+        s.verify("unused-transitive");
+    }
+
+    @Test
     void importMaven(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("maven-demo");
         money(s.repo);
