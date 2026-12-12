@@ -88,7 +88,7 @@ public final class Foojay {
         Package best = choose(all, spec, os.equals("alpine_linux") ? "musl" : os.equals("linux") ? "glibc" : null);
         if (best == null) {
             throw new JpmException("No " + spec + " download found for " + os + "/" + arch()
-                    + " (distribution " + dist + "). See `jpm java list --available " + dist + "`.");
+                    + " (distribution " + dist + "). See `jpm jvm list --available " + dist + "`.");
         }
         return best;
     }

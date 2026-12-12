@@ -23,7 +23,7 @@ Zulu, Liberica, GraalVM, Oracle, Dragonwell, Kona and Mandrel publish none.
 
 ## Decision
 
-- Debug symbols are opt-in: `jvm install <java> --debug-symbols` (and `jpm java install`). Without the flag nothing
+- Debug symbols are opt-in: `jvm install <java> --debug-symbols` (and `jpm jvm install`). Without the flag nothing
   changes. On a JDK jpm already installed, the flag adds only the symbols.
 - jpm derives the archive's address from the JDK's download address, kept in the JDK's `.jpm-jdk` file, by the
   vendor's naming above, and asks with a HEAD request whether it exists. Where the vendor publishes none, or none for

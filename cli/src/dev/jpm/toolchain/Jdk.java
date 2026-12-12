@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  *
  * @param distribution Foojay distribution name ({@code temurin}, {@code graalvm_community}, ...),
  *                     or {@code openjdk} when the vendor is not recognized
- * @param managed      installed by jpm (and removable with {@code jpm java remove})
+ * @param managed      installed by jpm (and removable with {@code jpm jvm remove})
  */
 public record Jdk(Path home, int major, String version, boolean graal, String distribution, boolean managed) {
 

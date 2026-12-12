@@ -380,6 +380,8 @@ class EndToEndTest {
         Session s = new Session(tmp);
         s.jpm("jvm");
         s.jpm("jvm", "--version");
+        s.jpm("java", "--version");
+        s.jpm("java", "frobnicate");
         s.verify("jvm-command");
     }
 

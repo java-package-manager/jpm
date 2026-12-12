@@ -25,3 +25,10 @@ Missing JDKs are installed automatically (set JPM_NO_INSTALL to turn that off).
 $ jpm jvm --version
 jvm (jpm <jpm-version>)
 
+$ jpm java --version
+jvm (jpm <jpm-version>)
+
+$ jpm java frobnicate
+error: Unknown command `jvm frobnicate`. Run `jvm help`.
+[exit 1]
+

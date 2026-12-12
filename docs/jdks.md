@@ -15,12 +15,12 @@ that JDK's tool:
 2. otherwise the default you chose with `jvm use`;
 3. otherwise the `java` that was already on your PATH, unchanged.
 
-**`jvm`** (the same binary under another name, and the same as `jpm jvm`; `bin/jvm` for the jar build) manages
-that; with no command it prints its help:
+**`jvm`** (the same binary under another name, and the same as `jpm jvm` or its alias `jpm java`; `bin/jvm` for
+the jar build) manages that; with no command it prints its help:
 
 ```sh
 jvm use 21                    # default JDK outside projects (installed if missing)
-jvm use --project 25          # set "java" in this project instead (same as `jpm java use 25`)
+jvm use --project 25          # set "java" in this project instead
 jvm current                   # which JDK `java` runs here, and why
 jvm exec 17 -jar app.jar      # one command with another JDK; `java` is implied for -jar, .jar and options
 eval "$(jvm env graalvm-21)"  # this shell only

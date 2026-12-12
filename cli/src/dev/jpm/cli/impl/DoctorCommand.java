@@ -97,12 +97,12 @@ final class DoctorCommand extends Command {
         int binAt = dirs.indexOf(bin);
         if (binAt < 0) {
             warn(bin + " is not on PATH, so `jpm` and the java shims are not found by name",
-                    ShellSetup.windows() ? "add it to PATH in the system settings" : "add `" + ShellSetup.sourceLine() + "` to your shell's rc file, or run `jpm java setup`");
+                    ShellSetup.windows() ? "add it to PATH in the system settings" : "add `" + ShellSetup.sourceLine() + "` to your shell's rc file, or run `jpm jvm setup`");
         } else {
             ok(bin + " is on PATH");
         }
         if (!Shims.installed()) {
-            warn("no java shims in " + bin + ", so `java` outside jpm does not follow the project's \"java\"", "run `jpm java setup`");
+            warn("no java shims in " + bin + ", so `java` outside jpm does not follow the project's \"java\"", "run `jpm jvm setup`");
         } else {
             List<String> missing = new ArrayList<>();
             for (String t : Shims.TOOLS) {
@@ -111,13 +111,13 @@ final class DoctorCommand extends Command {
                 else if (Files.isSymbolicLink(link) && !Files.exists(link)) missing.add(t + " (broken link)");
             }
             if (missing.isEmpty()) ok("the java shims are installed");
-            else warn("shims missing: " + String.join(", ", missing), "run `jpm java setup`");
+            else warn("shims missing: " + String.join(", ", missing), "run `jpm jvm setup`");
             if (binAt >= 0) {
                 for (int i = 0; i < binAt; i++) {
                     Path java = dirs.get(i).resolve(ShellSetup.windows() ? "java.exe" : "java");
                     if (Files.isExecutable(java) && !Files.isDirectory(java)) {
                         warn(java + " comes before the jpm shims on PATH, so `java` runs it instead",
-                                "put " + bin + " first on PATH (`jpm java setup` writes that into your shell's rc file)");
+                                "put " + bin + " first on PATH (`jpm jvm setup` writes that into your shell's rc file)");
                         break;
                     }
                 }
@@ -134,14 +134,14 @@ final class DoctorCommand extends Command {
             }
         }
         if (!ShellSetup.windows() && System.getenv("JPM_NO_MODIFY_PATH") == null && !ShellSetup.configured()) {
-            warn("your shell's rc files do not load " + ShellSetup.envFile(), "run `jpm java setup`");
+            warn("your shell's rc files do not load " + ShellSetup.envFile(), "run `jpm jvm setup`");
         }
     }
 
     private void jdks() {
         List<Jdk> all = Jdk.discover();
         if (all.isEmpty()) {
-            warn("no JDK found", "run `jpm java install 21` (projects install theirs on first use)");
+            warn("no JDK found", "run `jpm jvm install 21` (projects install theirs on first use)");
         } else {
             for (Jdk j : all) ok(j.id() + "  " + Log.dim(j.home() + (j.managed() ? " (installed by jpm)" : "")));
         }
@@ -153,7 +153,7 @@ final class DoctorCommand extends Command {
                 for (Path d : s.filter(Files::isDirectory).sorted().toList()) {
                     Path n = d.toAbsolutePath().normalize();
                     if (good.stream().noneMatch(g -> g.startsWith(n))) {
-                        fail(d + " is not a working JDK (an interrupted install?)", "delete it, or run `jpm java remove " + d.getFileName() + "`");
+                        fail(d + " is not a working JDK (an interrupted install?)", "delete it, or run `jpm jvm remove " + d.getFileName() + "`");
                     }
                 }
             } catch (IOException e) {
@@ -169,7 +169,7 @@ final class DoctorCommand extends Command {
                 j = null;
             }
             if (j == null)
-                fail("the default java \"" + spec + "\" (from `jpm jvm use`) is not installed", "run `jpm java install " + spec + "`");
+                fail("the default java \"" + spec + "\" (from `jpm jvm use`) is not installed", "run `jpm jvm install " + spec + "`");
             else ok("the default java is " + j.id());
         }
         String jh = System.getenv("JAVA_HOME");

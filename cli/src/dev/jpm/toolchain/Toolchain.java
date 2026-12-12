@@ -62,12 +62,12 @@ public final class Toolchain {
         Jdk j = find(spec);
         if (j != null) return j;
         if (spec.version() == null && spec.distribution() == null) {
-            throw new JpmException("No JDK found. Install one with `jpm java install 21`, or set \"java\" in project.jsonc"
+            throw new JpmException("No JDK found. Install one with `jpm jvm install 21`, or set \"java\" in project.jsonc"
                     + " to have jpm install it.");
         }
         if (!autoInstall()) {
             throw new JpmException(spec + " is not installed" + (Fs.offline() ? " and jpm is offline" : "")
-                    + ". Installed: " + describe(Jdk.discover()) + ". Run `jpm java install " + spec + "`.");
+                    + ". Installed: " + describe(Jdk.discover()) + ". Run `jpm jvm install " + spec + "`.");
         }
         Log.step("Installing", spec + " (not found on this machine)");
         return install(spec);
