@@ -187,13 +187,14 @@ public final class Install {
     }
 
     /**
-     * Records where each Maven package's files came from, for {@code project.lock}: the repository that served its jar
-     * (or its POM), else what the lock said for the same version.
+     * Records where each Maven package's files come from, for {@code project.lock}: the first of the project's
+     * repositories that serves its jar (or its POM), else what the lock said for the same version.
      */
     static void origins(Graph graph, Graph locked, MavenRepo repo) {
         String first = repo.repositories().getFirst();
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.MAVEN) continue;
+            if (!p.hasJar) repo.fetch(p.group(), p.name(), p.version, null, "pom");
             String from = repo.servedBy(p.group(), p.name(), p.version, p.classifier(), p.hasJar ? "jar" : "pom");
             if (from == null && p.hasJar) from = repo.servedBy(p.group(), p.name(), p.version, null, "pom");
             Graph.Pkg before = locked == null ? null : locked.pkgs.get(p.id);

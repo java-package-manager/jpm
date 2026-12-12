@@ -409,6 +409,29 @@ class EndToEndTest {
     }
 
     @Test
+    void cachedPackagesNeedTheProjectsOwnRepositories(@TempDir Path tmp) throws java.io.IOException {
+        Session s = new Session(tmp);
+        TestRepo extra = new TestRepo(tmp.resolve("extra-repo"));
+        extra.artifact("com.acme:extra:1.0.0").javaClass("com.acme.extra.Extra", "package com.acme.extra; public class Extra {}").publish();
+        money(s.repo);
+        Fs.write(s.project.resolve("other/project.jsonc"), "{ \"name\": \"other\", \"version\": \"1.0.0\", \"repositories\": [\""
+                + extra.uri() + "\"], \"runtime\": { \"com.acme:extra\": \"1.0.0\", \"org.example:money\": \"1.0.0\" } }");
+        String other = s.jpmIn("other", "install");
+        org.junit.jupiter.api.Assertions.assertTrue(other.contains("Locked 2 packages"), other);
+        try (java.util.stream.Stream<Path> files = java.nio.file.Files.walk(s.home.resolve("repository"))) {
+            for (Path f : files.filter(f -> f.toString().endsWith(".from")).toList()) java.nio.file.Files.delete(f);
+        }
+        Fs.write(s.project.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\","
+                + " \"runtime\": { \"com.acme:extra\": \"1.0.0\" } }");
+        s.jpmIn("app", "install");
+        Fs.write(s.project.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\""
+                + extra.uri() + "\"], \"runtime\": { \"org.example:money\": \"1.0.0\" } }");
+        s.jpmIn("app", "install");
+        s.jpmIn("app", "check", "--frozen", "repositories");
+        s.verify("cached-packages-need-own-repositories");
+    }
+
+    @Test
     void jvmCommand(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.jpm("jvm");
