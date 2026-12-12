@@ -3,7 +3,6 @@ package dev.jpm.cli;
 import dev.jpm.api.log.Log;
 import dev.jpm.cli.impl.Commands;
 import dev.jpm.cli.impl.Completer;
-import dev.jpm.cli.impl.JavaCommand;
 import dev.jpm.cli.impl.PinnedJpm;
 import dev.jpm.cli.impl.Shims;
 import dev.jpm.cli.impl.Upgrade;
@@ -58,10 +57,9 @@ public final class Main {
     }
 
     /**
-     * True when started as {@code jvm} (a link or copy of the binary, or the jvm launcher script).
+     * True when started as {@code jvm}: a link or copy of the binary.
      */
     static boolean invokedAsJvm() {
-        if ("jvm".equals(System.getenv("JPM_AS"))) return true;
         return isJvmName(invokedName());
     }
 
@@ -145,14 +143,6 @@ public final class Main {
             return Completer.run(Path.of("").toAbsolutePath(), new ArrayList<>(args.subList(1, args.size())));
         }
         if (invokedAsJvm()) {
-            if (args.isEmpty() || args.getFirst().equals("-h") || args.getFirst().equals("--help")) {
-                Log.print(JavaCommand.JVM_HELP);
-                return 0;
-            }
-            if (args.getFirst().equals("--version")) {
-                Log.out("jvm (jpm " + VERSION + ")");
-                return 0;
-            }
             logOptions(args, false);
             return Commands.run(Path.of("").toAbsolutePath(), "jvm", args);
         }

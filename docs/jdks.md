@@ -15,7 +15,8 @@ that JDK's tool:
 2. otherwise the default you chose with `jvm use`;
 3. otherwise the `java` that was already on your PATH, unchanged.
 
-**`jvm`** (the same binary under another name; `bin/jvm` for the jar build) manages that:
+**`jvm`** (the same binary under another name, and the same as `jpm jvm`; `bin/jvm` for the jar build) manages
+that; with no command it prints its help:
 
 ```sh
 jvm use 21                    # default JDK outside projects (installed if missing)

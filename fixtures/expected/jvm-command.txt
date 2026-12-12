@@ -1,0 +1,27 @@
+$ jpm jvm
+jvm - install JDKs and GraalVM and choose which one `java` runs.
+
+Usage: jvm <command>
+  use <java>                      Make it the default for java, javac, ... outside projects
+  use --project <java>            Set "java" in this project's project.jsonc instead
+  current                         Show which JDK `java` runs here, and why
+  install <java...>               Install JDKs into ~/.jpm/jdks
+  install --debug-symbols <java>  Also add the JDK's native debug symbols (gdb, perf, async-profiler);
+                                  on an installed JDK, adds just them
+  remove <java...>                Remove JDKs that jpm installed (by name, folder or path)
+  list [--available [vendor]]     List installed JDKs, or what can be installed
+  exec [java] <command...>        Run one command with a JDK (java is implied for -jar, .jar, -version)
+  env <java>                      Print exports for this shell only: eval "$(jvm env 21)"
+  home [java]                     Print the home directory of a JDK
+  setup [--remove]                Create (or remove) the shims, keep ~/.jpm/bin first on PATH, set up tab completion
+
+How `java` is chosen (the shims in ~/.jpm/bin, first on PATH):
+  1. inside a jpm project: its "java"     2. the default from `jvm use`
+  3. otherwise the java that comes next on PATH, unchanged
+
+<java> is a version or vendor-version: 21, 21.0.5, temurin-17, zulu-21, graalvm-21, oracle-graalvm-21.
+Missing JDKs are installed automatically (set JPM_NO_INSTALL to turn that off).
+
+$ jpm jvm --version
+jvm (jpm <jpm-version>)
+
