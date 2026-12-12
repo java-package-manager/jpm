@@ -23,9 +23,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -133,24 +135,50 @@ public final class MavenRepo {
     }
 
     /**
-     * The repository a cached file was downloaded from, if this jpm downloaded it and searches that repository;
-     * otherwise null.
+     * The repository this project gets a cached file from: the first one, in the order it is searched, that is known to
+     * serve it; null if none is known to.
      */
     public String servedBy(String group, String artifact, String version, String classifier, String ext) {
-        Path from = fromFile(local(group, artifact, version, classifier, ext));
-        if (!Files.isRegularFile(from)) return null;
-        String r = Fs.read(from).strip();
-        return repos.contains(r) ? r : null;
+        Origins o = Origins.read(local(group, artifact, version, classifier, ext));
+        for (String r : order(group, artifact)) if (o.served().contains(r)) return r;
+        return null;
+    }
+
+    /**
+     * What is known about which repositories serve a cached file, kept next to it in a {@code .from} file, one
+     * repository per line: those that serve it, and with a leading {@code -} those that answered that they do not. The
+     * cache is shared by every project, so a file one project downloaded is used by another only once one of that
+     * project's own repositories is known to serve it.
+     */
+    private record Origins(Set<String> served, Set<String> absent) {
+        static Origins read(Path local) {
+            Origins o = new Origins(new LinkedHashSet<>(), new LinkedHashSet<>());
+            Path from = fromFile(local);
+            if (!Files.isRegularFile(from)) return o;
+            for (String line : Fs.read(from).split("\\R")) {
+                String l = line.strip();
+                if (l.startsWith("-")) o.absent.add(l.substring(1));
+                else if (!l.isEmpty()) o.served.add(l);
+            }
+            return o;
+        }
+
+        Origins with(String repo, boolean serves) {
+            (serves ? served : absent).add(repo);
+            (serves ? absent : served).remove(repo);
+            return this;
+        }
+
+        void write(Path local) {
+            StringBuilder b = new StringBuilder();
+            for (String r : served) b.append(r).append('\n');
+            for (String r : absent) b.append('-').append(r).append('\n');
+            Fs.write(fromFile(local), b.toString());
+        }
     }
 
     private static Path fromFile(Path local) {
         return local.resolveSibling(local.getFileName() + ".from");
-    }
-
-    private Path found(String repo, String url, Path local) {
-        Path p = verified(url, local);
-        Fs.write(fromFile(local), repo);
-        return p;
     }
 
     /**
@@ -215,44 +243,107 @@ public final class MavenRepo {
     }
 
     private Path fetch(Path local, String group, String artifact, String version, String classifier, String ext) {
-        if (Files.exists(local)) return local;
+        if (Files.exists(local)) return cached(local, group, artifact, version, classifier, ext);
         Path missing = local.resolveSibling(local.getFileName() + ".missing");
         String searched = String.join("\n", repos);
         if (Files.exists(missing) && !refreshMetadata && Fs.read(missing).equals(searched)) return null;
-        String rel = path(group, artifact, version, classifier, ext);
-        boolean snapshot = version.endsWith("-SNAPSHOT");
         List<String> problems = new ArrayList<>();
+        List<String> absent = new ArrayList<>();
         for (String repo : order(group, artifact)) {
-            Result r = download(repo + rel, local);
-            if (r.found()) return found(repo, repo + rel, local);
-            if (r.problem() != null) problems.add(r.problem());
-            if (snapshot) {
-                String timestamped = snapshotVersion(repo, group, artifact, version, classifier, ext, problems);
-                String file = group.replace('.', '/') + "/" + artifact + "/" + version + "/" + artifact + "-" + timestamped
-                        + (classifier == null || classifier.isEmpty() ? "" : "-" + classifier) + "." + ext;
-                if (timestamped != null) {
-                    Result t = download(repo + file, local);
-                    if (t.found()) return found(repo, repo + file, local);
-                    if (t.problem() != null) problems.add(t.problem());
-                }
+            int before = problems.size();
+            if (locate(repo, local, group, artifact, version, classifier, ext, true, problems)) {
+                Origins o = Origins.read(local);
+                for (String a : absent) o.with(a, false);
+                o.with(repo, true).write(local);
+                return local;
             }
-            String base = snapshotBase(version);
-            if (base != null) {
-                String file = group.replace('.', '/') + "/" + artifact + "/" + base + "/" + artifact + "-" + version
-                        + (classifier == null || classifier.isEmpty() ? "" : "-" + classifier) + "." + ext;
-                Result t = download(repo + file, local);
-                if (t.found()) return found(repo, repo + file, local);
-                if (t.problem() != null) problems.add(t.problem());
-            }
+            if (problems.size() == before && answers(repo)) absent.add(repo);
         }
         if (problems.isEmpty()) {
             failures.remove(local);
             if (!offline) Fs.write(missing, searched);
         } else {
             failures.put(local, String.join("; ", problems));
-            Log.debug("not caching a miss for " + rel + ": " + String.join("; ", problems));
+            Log.debug("not caching a miss for " + path(group, artifact, version, classifier, ext) + ": " + String.join("; ", problems));
         }
         return null;
+    }
+
+    /**
+     * A file already in the cache, if one of this project's repositories serves it: the first, in the order a download
+     * would ask them, that is known to, or that says so when asked (a HEAD request, nothing is downloaded again). What
+     * the repositories answer is kept in the {@code .from} file, so each is asked once. Offline, the cache is used as is.
+     */
+    private Path cached(Path local, String group, String artifact, String version, String classifier, String ext) {
+        if (offline) return local;
+        Origins o = Origins.read(local);
+        List<String> problems = new ArrayList<>();
+        boolean changed = false;
+        Path found = null;
+        for (String repo : order(group, artifact)) {
+            if (o.served().contains(repo)) {
+                found = local;
+                break;
+            }
+            if (o.absent().contains(repo)) continue;
+            int before = problems.size();
+            if (locate(repo, local, group, artifact, version, classifier, ext, false, problems)) {
+                o.with(repo, true);
+                changed = true;
+                found = local;
+                break;
+            }
+            if (problems.size() == before) {
+                o.with(repo, false);
+                changed = true;
+            }
+        }
+        if (changed) o.write(local);
+        if (found == null) {
+            if (problems.isEmpty()) failures.remove(local);
+            else failures.put(local, String.join("; ", problems));
+            Log.debug("the cached " + local + " is not served by " + String.join(", ", repos));
+        }
+        return found;
+    }
+
+    private boolean answers(String repo) {
+        return !offline || repo.startsWith("file:");
+    }
+
+    /**
+     * Whether {@code repo} has the file, under its own name or, for a snapshot, its timestamped one: downloaded to
+     * {@code local} and checked when {@code download}, else only asked about.
+     */
+    private boolean locate(String repo, Path local, String group, String artifact, String version, String classifier, String ext,
+                           boolean download, List<String> problems) {
+        if (ask(repo + path(group, artifact, version, classifier, ext), local, download, problems)) return true;
+        if (version.endsWith("-SNAPSHOT")) {
+            String timestamped = snapshotVersion(repo, group, artifact, version, classifier, ext, problems);
+            if (timestamped != null && ask(repo + file(group, artifact, version, timestamped, classifier, ext), local, download, problems)) {
+                return true;
+            }
+        }
+        String base = snapshotBase(version);
+        return base != null && ask(repo + file(group, artifact, base, version, classifier, ext), local, download, problems);
+    }
+
+    private static String file(String group, String artifact, String dir, String version, String classifier, String ext) {
+        return group.replace('.', '/') + "/" + artifact + "/" + dir + "/" + artifact + "-" + version
+                + (classifier == null || classifier.isEmpty() ? "" : "-" + classifier) + "." + ext;
+    }
+
+    private boolean ask(String url, Path local, boolean download, List<String> problems) {
+        Result r;
+        if (download) {
+            r = download(url, local);
+        } else {
+            Released h = lastModified(url);
+            r = new Result(h.found(), h.problem());
+        }
+        if (r.problem() != null) problems.add(r.problem());
+        if (r.found() && download) verified(url, local);
+        return r.found();
     }
 
     /**
@@ -443,9 +534,8 @@ public final class MavenRepo {
     private List<Version> loadVersions(String group, String artifact) {
         List<Version> out = new ArrayList<>();
         List<String> problems = new ArrayList<>();
-        for (int i = 0; i < repos.size(); i++) {
-            String repo = repos.get(i);
-            Path local = cache.resolve(group.replace('.', '/') + "/" + artifact + "/maven-metadata-" + i + ".xml");
+        for (String repo : repos) {
+            Path local = cache.resolve(group.replace('.', '/') + "/" + artifact + "/maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
             boolean fresh = false;
             try {
                 fresh = Files.exists(local) && !refreshMetadata

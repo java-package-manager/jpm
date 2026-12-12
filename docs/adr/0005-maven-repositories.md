@@ -8,6 +8,15 @@ Status: accepted
   replaces it.
 - `file:` repositories are read in place: a file is copied when it is there.
 - A "not found" is cached per set of repositories, so adding a repository looks again.
+- The cache is shared by all projects, so a cached file is used only if one of the project's own
+  repositories serves it, as Maven does with `_remote.repositories`; otherwise a project resolves on
+  the machine where another project downloaded its packages and fails on a fresh one. The `.from` file
+  next to it lists the repositories that serve it and, with a leading `-`, those that answered that
+  they do not, so each repository is asked once, with a `HEAD` request. Offline, the cache is trusted.
+  The repository a project gets a file from is the first one, in the order a download would ask them,
+  that serves it, which makes `project.lock`'s `"repository"` and the `repositories` check the same on
+  every machine. Listed versions (`maven-metadata.xml`) are cached per repository URL, not per position
+  in the list, for the same reason.
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
   reported, never retried and never cached as missing. The next run asks again (`MavenRepo`).

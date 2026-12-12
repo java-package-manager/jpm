@@ -1,0 +1,23 @@
+$ (cd other) jpm install
+   Resolving dependencies
+  + com.acme:extra 1.0.0
+  + org.example:money 1.0.0
+      Locked 2 packages (2 added, 0 changed, 0 removed)
+
+$ (cd app) jpm install
+   Resolving dependencies
+error: Could not find com.acme:extra:1.0.0 (pom) in <repo>/
+  hint: if it is published elsewhere, add that repository: `jpm add -r <url> com.acme:extra`, or list it in "repositories" in project.jsonc
+[exit 1]
+
+$ (cd app) jpm install
+   Resolving dependencies
+  + org.example:money 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ (cd app) jpm check --frozen repositories
+    Checking every listed repository serves a locked package (repositories)
+warning: project.jsonc:1: no locked package comes from the repository <tmp>/extra-repo/
+  hint: remove it from "repositories" if nothing needs it (a parent POM or BOM may still come from it)
+     Checked 1 check: 0 errors, 1 warning
+

@@ -87,6 +87,12 @@ repositories on the same host (such as `/releases` and `/snapshots` of one serve
 So a project with many repositories does not ask each of them for every file. `jpm check` warns about a
 listed repository that no locked package comes from.
 
+The download cache (`~/.jpm/repository`) is shared by every project, but a project uses a cached file only
+if one of its own repositories serves it, so a project that resolves on your machine resolves on a fresh one
+too. Next to each file, a `.from` file remembers which repositories serve it and which do not; a repository
+it does not mention yet is asked once (a `HEAD` request, the file is not downloaded again). Offline, the
+cache is used as it is.
+
 A repository that needs a login reads it from the environment, never from `project.jsonc`:
 `JPM_REPO_<HOST>_USERNAME` and `JPM_REPO_<HOST>_PASSWORD` (basic authentication), or `JPM_REPO_<HOST>_TOKEN`
 (a bearer token), where `<HOST>` is the repository's host in upper case with every character other than a

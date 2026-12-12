@@ -39,7 +39,7 @@ public final class ProjectChecks {
 
     /**
      * A warning for every repository the manifests list that no locked Maven package came from. It says nothing when
-     * the origin of some package is not known (files downloaded before jpm recorded it).
+     * the origin of some package is not known (offline, for files cached before jpm recorded it).
      */
     public static List<Problem> repositories(Project p, Graph g, MavenRepo repo) {
         List<Graph> all = new ArrayList<>(List.of(g));
