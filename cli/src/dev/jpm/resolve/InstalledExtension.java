@@ -11,6 +11,7 @@ import dev.jpm.build.NativeExtensions;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.toolchain.JavaSpec;
+import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
@@ -28,6 +29,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
@@ -188,11 +190,19 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     public static final String JAVA_VARIABLE = "JPM_EXTENSION_JAVA";
 
     /**
+     * The environment variable with the home of the extension's own JDK (the one its {@code "java"} names) when it is
+     * installed, else of the JDK of {@link #JAVA_VARIABLE}, for a {@code java:<class>} run: a native binary that
+     * reads the platform's classes from a JDK on disk, as jpm-format's does, takes that one (ADR 0028).
+     */
+    public static final String JAVA_HOME_VARIABLE = "JPM_JAVA_HOME";
+
+    /**
      * How a {@code "run"} of the extension is started.
      *
      * @param command the command line
-     * @param env     the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE} and
-     *                {@link #JAVA_VARIABLE} for a {@code java:<class>} run, nothing for a program
+     * @param env     the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE},
+     *                {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} for a {@code java:<class>} run, nothing
+     *                for a program
      */
     public record Launch(List<String> command, Map<String, String> env) {
     }
@@ -200,17 +210,24 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     /**
      * How to start {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by {@code args}:
      * {@code java:<class>} runs the class's native binary when the extension declares {@code "native"} and one was
-     * built when it was installed (ADR 0024), otherwise the class with a JDK and the extension's classpath, and either
-     * way with {@link #CLASSPATH_VARIABLE} and {@link #JAVA_VARIABLE} set (a native run whose classpath cannot be had
-     * runs without them); a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and
-     * {@code .exe} on Windows), anything else a program on PATH.
+     * downloaded from its release (ADR 0028) or built when it was installed (ADR 0024), otherwise the class with a JDK
+     * and the extension's classpath, and either way with {@link #CLASSPATH_VARIABLE}, {@link #JAVA_VARIABLE} and
+     * {@link #JAVA_HOME_VARIABLE} set (a native run whose classpath cannot be had runs without them); a path is a
+     * file of the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows), anything
+     * else a program on PATH.
      */
     public Launch launch(List<String> run, List<String> args) {
-        return launch(run, args, NativeExtensions.standard(), this::classpath, () -> Toolchain.require(JavaSpec.any()).java());
+        return launch(run, args, NativeExtensions.standard(), this::classpath, () -> Toolchain.require(JavaSpec.any()).java(),
+                this::javaHome);
+    }
+
+    private Path javaHome() {
+        Jdk own = Toolchain.find(JavaSpec.parse(module.manifest().java));
+        return (own != null ? own : Toolchain.require(JavaSpec.any())).home();
     }
 
     Launch launch(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath,
-                  Supplier<String> java) {
+                  Supplier<String> java, Supplier<Path> javaHome) {
         List<String> out = new ArrayList<>();
         Map<String, String> env = new LinkedHashMap<>();
         String first = run.getFirst();
@@ -222,6 +239,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
                 try {
                     env.put(CLASSPATH_VARIABLE, Compiler.join(classpath.get()));
                     env.put(JAVA_VARIABLE, java.get());
+                    env.put(JAVA_HOME_VARIABLE, javaHome.get().toString());
                 } catch (JpmException e) {
                     env.clear();
                     Log.debug("running " + main + " of " + id() + " without " + CLASSPATH_VARIABLE + ": " + e.getMessage());
@@ -232,6 +250,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
                 String javaExe = java.get();
                 env.put(CLASSPATH_VARIABLE, cp);
                 env.put(JAVA_VARIABLE, javaExe);
+                env.put(JAVA_HOME_VARIABLE, javaHome.get().toString());
                 out.add(javaExe);
                 out.add("-cp");
                 out.add(cp);
@@ -293,18 +312,52 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     }
 
     /**
-     * Builds a native binary for every {@code java:<class>} the extension runs ({@link Manifest.ExtensionDescriptor#javaMains})
-     * with its classpath and its own Java version, when it declares {@code "native": true} and native builds are on
-     * (ADR 0024). Called when the extension is installed or updated, never on a call; a binary that is already built is
-     * kept, and a build that fails leaves the class on the JVM with a warning.
+     * The binary its release may publish for {@code mainClass} on this platform: the release of its locked tag
+     * ({@link DepKey#releaseUrl}), and the asset {@link #releaseAsset}; null for an extension from another host than
+     * GitHub, or locked to a branch or commit rather than a tag (ADR 0028).
+     */
+    public NativeExtensions.Release release(String mainClass) {
+        String url = key.releaseUrl(pkg.tag);
+        return url == null ? null : new NativeExtensions.Release(url, releaseAsset(mainClass));
+    }
+
+    /**
+     * The name of the asset of its release with the binary for {@code mainClass} on this platform:
+     * {@code <name>-<os>-<arch>} for an extension whose runs name one class, and {@code <name>-<class>-<os>-<arch>}
+     * (the fully qualified class) for each of several; {@code <name>} is the last part of its id, {@code <os>} and
+     * {@code <arch>} are as {@link #os()} and {@link #arch()} name them, and {@code .exe} is added on Windows, as for
+     * jpm's own binaries ({@code jpm-linux-x64}).
+     */
+    public String releaseAsset(String mainClass) {
+        String name = id().substring(id().lastIndexOf('/') + 1);
+        String prefix = descriptor.javaMains().size() > 1 ? name + "-" + mainClass : name;
+        return prefix + "-" + os() + "-" + arch() + (os().equals("windows") ? ".exe" : "");
+    }
+
+    /**
+     * Downloads or builds a native binary for every {@code java:<class>} the extension runs
+     * ({@link Manifest.ExtensionDescriptor#javaMains}), when it declares {@code "native": true} and native builds are
+     * on: the binary its release publishes for the platform, checked against the release's {@code SHA256SUMS}
+     * (ADR 0028), else one built with its classpath and its own Java version (ADR 0024). Called when the extension is
+     * installed or updated, never on a call; a binary that is already there is kept, and a build that fails leaves
+     * the class on the JVM with a warning. The extension's jar is built only for classes that are not downloaded.
+     *
+     * @throws JpmException when a downloaded binary does not match its release's {@code SHA256SUMS}
      */
     public void buildNative(NativeExtensions natives) {
-        buildNative(natives, this::classpath);
+        buildNative(natives, this::classpath, this::release);
     }
 
     void buildNative(NativeExtensions natives, Supplier<List<Path>> classpath) {
+        buildNative(natives, classpath, this::release);
+    }
+
+    void buildNative(NativeExtensions natives, Supplier<List<Path>> classpath, Function<String, NativeExtensions.Release> releases) {
         if (!descriptor.nativeImage() || !natives.enabled()) return;
-        List<String> mains = descriptor.javaMains();
+        List<String> mains = new ArrayList<>();
+        for (String main : descriptor.javaMains()) {
+            if (natives.download(id(), nativeVersion(), main, releases.apply(main)).isEmpty()) mains.add(main);
+        }
         if (mains.isEmpty()) return;
         List<Path> cp;
         try {

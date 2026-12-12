@@ -1,0 +1,35 @@
+$ jpm install
+   Resolving dependencies
+     Cloning <tmp>/git/me/jpm-hello
+      Locked 0 packages
+  extension hello:
+  + github:me/jpm-hello 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  Downloaded me/jpm-hello hello.Main natively (from its release, checked against SHA256SUMS)
+
+$ jpm hello world
+    Building github:me/jpm-hello 1.0.0 (<commit>)
+hello from the release binary: world
+JPM_JAVA_HOME=<java-home>
+with the extension's classpath
+
+$ jpm hello world
+hello from the JVM: world
+
+$ jpm install
+   Resolving dependencies
+    Fetching <tmp>/git/me/jpm-hello
+      Locked 0 packages
+  extension hello:
+  ~ github:me/jpm-hello 1.0.0 -> 1.1.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+error: The binary of hello.Main in the release of me/jpm-hello does not match the release's SHA256SUMS (expected cb510779aa39206b2d421298340c28f97c447768f1f2dea894be988522ff02d0, got 78fb9d5894f6dcf105a11e7099c0deea2f8ddc6de85ee4a221fecabe511ca049); it was deleted
+  hint: tell the extension's author; JPM_EXTENSION_BINARIES=0 builds it from source instead
+[exit 1]
+
+$ jpm install
+(output not recorded)
+
+$ jpm hello world
+hello from the JVM: world
+

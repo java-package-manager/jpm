@@ -14,7 +14,9 @@
 | `--color=auto\|always\|never`, `JPM_COLOR`, `NO_COLOR`, `FORCE_COLOR` | Colored output. The first that is set decides: `--color`, `JPM_COLOR` (`1`/`always`, `0`/`never`, `auto`), `NO_COLOR` (never), `FORCE_COLOR` (always, unless `0`); otherwise jpm colors when stderr is a terminal (not `TERM=dumb`), and in the logs of CI services that show colors (GitHub and Gitea Actions, GitLab, Buildkite, CircleCI, Azure Pipelines, Drone, Travis, TeamCity). Errors are red, warnings orange (yellow where only 16 colors are known to work), debug messages yellow. Scripts and extensions get `JPM_COLOR` from jpm |
 | `JPM_ANNOTATIONS` | `0` turns off GitHub annotations: in GitHub Actions (`GITHUB_ACTIONS=true`) jpm prints errors and warnings as workflow commands (`::error file=…,line=…::…`, paths relative to `GITHUB_WORKSPACE`), so they show on the run and on the pull request's lines |
 | `JPM_NO_INSTALL` | Never install JDKs automatically |
-| `JPM_NATIVE_EXTENSIONS` | `0` turns off native builds of extensions: they run on the JVM, and no GraalVM is installed for them. The binaries are kept in `~/.jpm/native` (`jpm cache clean native` deletes them, and the memory of builds that failed) |
+| `JPM_NATIVE_EXTENSIONS` | `0` turns off native binaries of extensions: none is downloaded or built, they run on the JVM, and no GraalVM is installed for them. The binaries are kept in `~/.jpm/native` (`jpm cache clean native` deletes them, and the memory of builds that failed) |
+| `JPM_EXTENSION_BINARIES` | `0` builds native extensions from source: jpm downloads no binary from an extension's release and does not run one downloaded before ([Binaries from releases](extensions.md#binaries-from-releases)) |
+| `JPM_RELEASE_BASE_GITHUB` | Where extensions' release binaries are downloaded from instead of `https://github.com/` (then `<owner>/<repo>/releases/download/<tag>/`), e.g. a mirror or `file:///…` for tests |
 | `JPM_NO_UPDATE_CHECK` | `jpm version` does not look for a newer jpm |
 | `JPM_JAVA` | JDK for the `java` shims in this shell, e.g. `21` |
 | `JPM_JVM_ARGS` | JVM options for `jpm start` and `jpm dev` |
@@ -33,4 +35,4 @@
 | `JPM_REPO`, `JPM_INSTALL_BASE` | Install scripts, `jpm upgrade` and the pinned jpm (`"jpm"`): another GitHub repository, or another download location |
 | `JPM_NO_PIN` | `1` runs commands with the installed jpm even where `project.jsonc` pins another (`"jpm"`) |
 | `JPM_PINNED` | Set by jpm for the pinned jpm it runs, so that one does not look for a pin again |
-| `JPM_EXTENSION_CLASSPATH`, `JPM_EXTENSION_JAVA` | Set by jpm for an extension's `java:<class>` run, native or on the JVM: the extension's runtime classpath (joined with `:`, `;` on Windows) and the `java` jpm starts it with on the JVM, so that a native extension can start a class on a JVM ([Native extensions](extensions.md#native-extensions)) |
+| `JPM_EXTENSION_CLASSPATH`, `JPM_EXTENSION_JAVA`, `JPM_JAVA_HOME` | Set by jpm for an extension's `java:<class>` run, native or on the JVM: the extension's runtime classpath (joined with `:`, `;` on Windows), the `java` jpm starts it with on the JVM, and the home of the extension's own JDK (its `"java"`, else that `java`'s), so that a native extension can start a class on a JVM and find a JDK ([Native extensions](extensions.md#native-extensions)) |

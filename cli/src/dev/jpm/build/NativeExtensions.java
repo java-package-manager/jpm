@@ -11,9 +11,11 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Native binaries of extensions' main classes, built with native-image when an extension is installed and kept in
- * {@code ~/.jpm/native} by extension, version (or commit), GraalVM, operating system, architecture, main class and
- * the extension's {@code "nativeArgs"} (ADR 0024). Every failure leaves the extension on the JVM: these methods never throw for a failed build.
+ * Native binaries of extensions' main classes, downloaded from the extension's release (ADR 0028) or built with
+ * native-image when an extension is installed, and kept in {@code ~/.jpm/native} by extension and version (or commit),
+ * then by the downloaded binary's SHA-256, or by GraalVM, operating system, architecture, main class and the
+ * extension's {@code "nativeArgs"} (ADR 0024). Every failure leaves the extension on the JVM: these methods never throw
+ * for a failed build or download, only for a download that does not match its release's {@code SHA256SUMS}.
  */
 public interface NativeExtensions {
     /**
@@ -25,6 +27,38 @@ public interface NativeExtensions {
      * The environment variable that turns native builds of extensions off with {@code 0}.
      */
     String SWITCH = "JPM_NATIVE_EXTENSIONS";
+
+    /**
+     * The environment variable that turns downloads of extensions' binaries from their releases off with {@code 0}:
+     * they are built from source then, as without a release binary.
+     */
+    String DOWNLOADS = "JPM_EXTENSION_BINARIES";
+
+    /**
+     * A binary an extension's release may publish for one of its classes on this platform.
+     *
+     * @param url   where the release's assets are, such as
+     *              {@code https://github.com/<owner>/<repo>/releases/download/<tag>}
+     * @param asset the binary's name among them, such as {@code jpm-format-linux-x64}
+     */
+    record Release(String url, String asset) {
+    }
+
+    /**
+     * The binary for {@code mainClass} from the extension's release: the one downloaded before for this version, or
+     * one downloaded now and checked against the release's {@code SHA256SUMS}. Empty when native builds or downloads
+     * are off ({@link #SWITCH}, {@link #DOWNLOADS}), when jpm is offline and none was downloaded, when the release
+     * has no {@code SHA256SUMS} or it lists no such asset, and when the download fails (with a warning): then the
+     * class is built from source as before.
+     *
+     * @param extension the extension's id
+     * @param version   its version, or the commit of a Git extension
+     * @param mainClass the fully qualified class a {@code java:} run names
+     * @param release   where the release's binary for the class is
+     * @throws dev.jpm.util.JpmException when the downloaded binary does not match the release's {@code SHA256SUMS}:
+     *                                   it is deleted, never run, and nothing is built in its place
+     */
+    Optional<Path> download(String extension, String version, String mainClass, Release release);
 
     /**
      * The binary for {@code mainClass} of an extension: the cached one, or one built now with a GraalVM of the
@@ -48,8 +82,9 @@ public interface NativeExtensions {
     boolean enabled();
 
     /**
-     * The cached binary for {@code mainClass} of an extension on this platform, without building anything or
-     * looking for a GraalVM: what a call runs. Empty when native builds are off or none was built.
+     * The cached binary for {@code mainClass} of an extension on this platform, without building or downloading
+     * anything or looking for a GraalVM: what a call runs. A binary downloaded from the extension's release wins over
+     * one built, unless downloads are off. Empty when native builds are off or none was built or downloaded.
      *
      * @param extension the extension's id or dependency key
      * @param version   its version, or the commit of a Git extension
@@ -62,18 +97,28 @@ public interface NativeExtensions {
      * Builds with the GraalVMs of this machine into {@code ~/.jpm/native}, unless {@link #SWITCH} is {@code 0}.
      */
     static NativeExtensions standard() {
-        return of(Fs.home().resolve(FOLDER), enabled(System.getenv(SWITCH)), new GraalNativeImage());
+        return of(Fs.home().resolve(FOLDER), enabled(System.getenv(SWITCH)), enabled(System.getenv(DOWNLOADS)),
+                new GraalNativeImage());
     }
 
     /**
-     * Native builds kept in {@code root}, made by {@code image}; when not {@code enabled}, nothing is built or found.
+     * Native builds kept in {@code root}, made by {@code image}, with downloads from releases; when not
+     * {@code enabled}, nothing is built, downloaded or found.
      */
     static NativeExtensions of(Path root, boolean enabled, NativeImage image) {
-        return new NativeExtensionCache(root, enabled, image);
+        return of(root, enabled, true, image);
     }
 
     /**
-     * Whether a value of {@link #SWITCH} leaves native builds on: anything but {@code 0}, unset included.
+     * Native builds kept in {@code root}, made by {@code image}; when not {@code enabled}, nothing is built,
+     * downloaded or found, and without {@code downloads} nothing is downloaded and no downloaded binary is found.
+     */
+    static NativeExtensions of(Path root, boolean enabled, boolean downloads, NativeImage image) {
+        return new NativeExtensionCache(root, enabled, downloads, image);
+    }
+
+    /**
+     * Whether a value of {@link #SWITCH} or {@link #DOWNLOADS} leaves them on: anything but {@code 0}, unset included.
      */
     static boolean enabled(String value) {
         return value == null || !value.strip().equals("0");
