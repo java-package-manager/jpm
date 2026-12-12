@@ -205,7 +205,8 @@ class NativeExtensionsTest {
             List<String> cmd = Builder.nativeImageCommand(
                     graal, List.of("--add-modules=jdk.compiler"), List.of(Path.of("/a.jar")), Path.of("/out"), "a.Main");
             assertEquals(major < 24, cmd.contains("--no-fallback"), "GraalVM " + major + ": " + cmd);
-            assertEquals(List.of("--add-modules=jdk.compiler", "-cp", "/a.jar", "-o", "/out", "a.Main"),
+            assertEquals(List.of("--add-modules=jdk.compiler", "-cp", Path.of("/a.jar").toString(), "-o",
+                            Path.of("/out").toString(), "a.Main"),
                     cmd.subList(cmd.size() - 6, cmd.size()), cmd.toString());
         }
     }
