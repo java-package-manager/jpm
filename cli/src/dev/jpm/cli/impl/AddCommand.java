@@ -94,7 +94,7 @@ final class AddCommand extends Command {
                     m = single(p, "add");
                 }
             }
-            MavenRepo repo = new MavenRepo(p.root.repositories);
+            MavenRepo repo = new MavenRepo(p.repositories());
             String src = Fs.read(moduleFile);
             String rootSrc = rootFile.equals(moduleFile) ? null : Fs.read(rootFile);
             List<Manifest.Dependency> declared = m.manifest.dependencies;
@@ -152,7 +152,7 @@ final class AddCommand extends Command {
     }
 
     private static boolean allExtensions(Project p, List<String> args) {
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         for (String a : args) {
             DepArgs.DepArg d = DepArgs.parse(a);
             if (!d.key().isGit()) return false;

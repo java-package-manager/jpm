@@ -48,7 +48,7 @@ final class InstallCommand extends Command {
         noMoreFlags(args);
         Project p = Project.find(cwd);
         String before = Files.exists(p.lockFile()) ? Fs.read(p.lockFile()) : null;
-        Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(frozen, false, Set.of(), false));
+        Graph g = Install.run(p, new MavenRepo(p.repositories()), new Install.Options(frozen, false, Set.of(), false));
         if (before != null && before.equals(Fs.read(p.lockFile()))) {
             long n = g.pkgs.values().stream().filter(x -> x.kind != Graph.Kind.LOCAL).count();
             int e = g.extensions.size();

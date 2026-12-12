@@ -78,7 +78,7 @@ final class UpdateCommand extends Command {
         }
         if (check)
             return check(only, extensionsOnly, "jpm update" + (extensionsOnly ? " --extensions" : "") + (args.isEmpty() ? "" : " " + String.join(" ", args)));
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         repo.setRefreshMetadata(true);
         List<String> ranges = new ArrayList<>();
         if (latest) {
@@ -111,7 +111,7 @@ final class UpdateCommand extends Command {
         List<Install.Change> changes = Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
         summarize(ranges, changes);
         if (!p.root.declaredExtensions.isEmpty()) {
-            ExtensionSet.buildNative(p, Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()),
+            ExtensionSet.buildNative(p, Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal()),
                     NativeExtensions.standard());
         }
         return 0;

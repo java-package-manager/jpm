@@ -75,7 +75,7 @@ classes and helpers) on this module's test classpaths. `lib`'s tests are not run
 ## Repositories
 
 Maven Central is always searched. Other Maven repositories go in `"repositories"`
-(in a workspace, on the root manifest), and `jpm add -r <url> <dependency>` adds one for you:
+(in a workspace, on the root manifest or a module's, which adds to the root's for the whole workspace), and `jpm add -r <url> <dependency>` adds one for you:
 
 ```sh
 jpm add -r https://repo.example.dev/releases com.example:lib:1.0.0

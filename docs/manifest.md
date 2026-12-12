@@ -209,7 +209,7 @@ Type: one of `"public"`, `"internal"`.
 
 ### `repositories`
 
-Maven repositories to search besides Maven Central (https:// or file:// URLs).
+Maven repositories to search besides Maven Central (https:// or file:// URLs). A workspace module's add to the root's, for the whole workspace.
 
 Type: a list of strings.
 

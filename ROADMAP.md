@@ -6,7 +6,6 @@ their own (*Other projects*).
 
 ## Fixes
 
-- [ ] Submodule does not read its own repositories, only the repos defined in root (marked as fixme in root project.jsonc of ../protect)
 - [ ] **`bin/jvm` runs as `jpm` behind jpm's java shim:** the development launcher sets `JPM_AS=jvm` and
       starts `java`; when that `java` is jpm's shim (`~/.jpm/bin/java`), the installed jpm handles the call
       itself and `bin/jvm --version` prints `jpm …`. The installed native `jvm` is not affected; setting

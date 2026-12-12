@@ -79,7 +79,7 @@ final class ExtensionSet {
 
     static ExtensionSet forCall(Path cwd, Project p) {
         Graph g = p == null || p.root.declaredExtensions.isEmpty() ? null
-                : Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
+                : Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal());
         return load(cwd, p, g);
     }
 
