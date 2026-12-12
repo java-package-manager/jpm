@@ -8,6 +8,7 @@ import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.condition.DisabledOnOs;
@@ -20,6 +21,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 import java.util.function.Supplier;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -36,6 +38,7 @@ class NativeExtensionRunsTest {
     private static final List<Path> CLASSPATH = List.of(Path.of("fmt.jar"), Path.of("dep.jar"));
     private static final String JOINED = "fmt.jar" + File.pathSeparator + "dep.jar";
     private static final String JAVA = "/jdk/bin/java";
+    private static final Path HOME = Path.of("/jdk-21");
 
     private static final class FakeImage implements NativeExtensions.NativeImage {
         final List<String> built = new ArrayList<>();
@@ -118,7 +121,7 @@ class NativeExtensionRunsTest {
         assertTrue(natives.find("me/fmt", COMMIT, "fmt.Main", args).isPresent());
         assertFalse(natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).isPresent(), "kept by them too");
         Path binary = natives.find("me/fmt", COMMIT, "fmt.Main", args).orElseThrow();
-        assertEquals(binary.toString(), e.launch(List.of("java:fmt.Main"), List.of(), natives, counting(classpaths), () -> JAVA).command().get(0),
+        assertEquals(binary.toString(), e.launch(List.of("java:fmt.Main"), List.of(), natives, counting(classpaths), () -> JAVA, () -> HOME).command().get(0),
                 "a call finds the binary built with them");
         Logs.quietly(() -> ext(dir, true).buildNative(natives, counting(classpaths)));
         assertEquals(List.of(), image.options.get(4), "without them, native-image gets none, and builds again");
@@ -151,11 +154,12 @@ class NativeExtensionRunsTest {
         AtomicInteger classpaths = new AtomicInteger();
         Logs.quietly(() -> e.buildNative(natives, counting(classpaths)));
         assertEquals(1, classpaths.get());
-        InstalledExtension.Launch launch = e.launch(List.of("java:fmt.Main", "--check"), List.of("A.java"), natives, counting(classpaths), () -> JAVA);
+        InstalledExtension.Launch launch = e.launch(List.of("java:fmt.Main", "--check"), List.of("A.java"), natives, counting(classpaths), () -> JAVA, () -> HOME);
         Path binary = natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow();
         assertEquals(List.of(binary.toString(), "--check", "A.java"), launch.command());
-        assertEquals(Map.of(InstalledExtension.CLASSPATH_VARIABLE, JOINED, InstalledExtension.JAVA_VARIABLE, JAVA), launch.env(),
-                "the classpath and java it would run on the JVM with, so that it can start a class there");
+        assertEquals(Map.of(InstalledExtension.CLASSPATH_VARIABLE, JOINED, InstalledExtension.JAVA_VARIABLE, JAVA,
+                        InstalledExtension.JAVA_HOME_VARIABLE, HOME.toString()), launch.env(),
+                "the classpath and java it would run on the JVM with, so that it can start a class there, and the extension's JDK");
         Exec.Result r = Exec.capture(dir, launch.command(), launch.env());
         assertEquals(0, r.exit(), r.err());
         assertEquals("native fmt.Main --check A.java\ncp=" + JOINED + "\njava=" + JAVA, r.out().strip());
@@ -170,7 +174,7 @@ class NativeExtensionRunsTest {
         Supplier<List<Path>> failing = () -> {
             throw new JpmException("offline and dep.jar is not cached");
         };
-        InstalledExtension.Launch launch = e.launch(List.of("java:fmt.Main"), List.of(), natives, failing, () -> JAVA);
+        InstalledExtension.Launch launch = e.launch(List.of("java:fmt.Main"), List.of(), natives, failing, () -> JAVA, () -> HOME);
         assertEquals(natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow().toString(), launch.command().get(0));
         assertEquals(Map.of(), launch.env());
     }
@@ -179,16 +183,17 @@ class NativeExtensionRunsTest {
     void withoutABinaryACallRunsTheJvm(@TempDir Path dir) {
         NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, new FakeImage());
         AtomicInteger classpaths = new AtomicInteger();
-        InstalledExtension.Launch jvm = ext(dir, true).launch(List.of("java:fmt.Main"), List.of("A.java"), natives, counting(classpaths), () -> JAVA);
+        InstalledExtension.Launch jvm = ext(dir, true).launch(List.of("java:fmt.Main"), List.of("A.java"), natives, counting(classpaths), () -> JAVA, () -> HOME);
         assertEquals(List.of(JAVA, "-cp", JOINED, "fmt.Main", "A.java"), jvm.command());
-        assertEquals(Map.of(InstalledExtension.CLASSPATH_VARIABLE, JOINED, InstalledExtension.JAVA_VARIABLE, JAVA), jvm.env(),
+        assertEquals(Map.of(InstalledExtension.CLASSPATH_VARIABLE, JOINED, InstalledExtension.JAVA_VARIABLE, JAVA,
+                        InstalledExtension.JAVA_HOME_VARIABLE, HOME.toString()), jvm.env(),
                 "the classpath and java it runs with");
         InstalledExtension built = ext(dir, true);
         Logs.quietly(() -> built.buildNative(natives, counting(classpaths)));
         NativeExtensions off = NativeExtensions.of(dir.resolve("native"), false, new FakeImage());
-        List<String> again = built.launch(List.of("java:fmt.Main"), List.of(), off, counting(classpaths), () -> JAVA).command();
+        List<String> again = built.launch(List.of("java:fmt.Main"), List.of(), off, counting(classpaths), () -> JAVA, () -> HOME).command();
         assertEquals("fmt.Main", again.getLast(), "JPM_NATIVE_EXTENSIONS=0 runs the JVM even with a binary built");
-        List<String> plain = ext(dir, false).launch(List.of("java:fmt.Main"), List.of(), natives, counting(classpaths), () -> JAVA).command();
+        List<String> plain = ext(dir, false).launch(List.of("java:fmt.Main"), List.of(), natives, counting(classpaths), () -> JAVA, () -> HOME).command();
         assertEquals("fmt.Main", plain.getLast(), "an extension that does not declare native runs the JVM");
     }
 
@@ -209,11 +214,120 @@ class NativeExtensionRunsTest {
         Exec.checked(mirror.getParent(), Exec.cmd("git", "clone", "--quiet", "--mirror", src.toString(), "fmt-doctor.git"));
         NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, new FakeImage());
         AtomicInteger classpaths = new AtomicInteger();
-        InstalledExtension.Launch launch = ext(dir, true, "", "fmt-doctor", head).launch(List.of("bin/doctor"), List.of(), natives, counting(classpaths), () -> JAVA);
+        InstalledExtension.Launch launch = ext(dir, true, "", "fmt-doctor", head).launch(List.of("bin/doctor"), List.of(), natives, counting(classpaths), () -> JAVA, () -> HOME);
         assertEquals(Map.of(), launch.env());
         assertEquals(0, classpaths.get());
         Exec.Result r = Exec.capture(dir, launch.command(), launch.env());
         assertEquals(0, r.exit(), r.err());
         assertEquals("doctor unset unset", r.out().strip());
+    }
+
+    private static Path release(Path dir, InstalledExtension e, List<String> mains) {
+        Path release = dir.resolve("release");
+        StringBuilder sums = new StringBuilder();
+        for (String main : mains) {
+            String asset = e.releaseAsset(main);
+            Fs.write(release.resolve(asset), "#!/bin/sh\necho \"released " + main + " $* home=$JPM_JAVA_HOME\"\n");
+            sums.append(Hash.sha256(release.resolve(asset))).append("  ").append(asset).append('\n');
+        }
+        Fs.write(release.resolve("SHA256SUMS"), sums.toString());
+        return release;
+    }
+
+    private static Function<String, NativeExtensions.Release> from(Path release, InstalledExtension e) {
+        return main -> new NativeExtensions.Release(release.toUri().toString().replaceAll("/$", ""), e.releaseAsset(main));
+    }
+
+    @Test
+    void anAssetIsNamedByTheExtensionAndThePlatform(@TempDir Path dir) {
+        String platform = InstalledExtension.os() + "-" + InstalledExtension.arch() + (InstalledExtension.os().equals("windows") ? ".exe" : "");
+        assertEquals("fmt-fmt.Main-" + platform, ext(dir, true).releaseAsset("fmt.Main"), "one asset per class when it runs several");
+        Manifest m = Manifest.parse(dir.resolve("one/project.jsonc"), "{ \"name\": \"one\", \"version\": \"1.0.0\","
+                + " \"extension\": { \"id\": \"me/jpm-one\", \"native\": true, \"commands\": { \"one\": { \"run\": [\"java:one.Main\"] },"
+                + " \"one check\": { \"run\": [\"java:one.Main\", \"--check\"] } } } }");
+        DepKey key = DepKey.parse("github:me/jpm-one");
+        Graph.Pkg pkg = new Graph.Pkg(key.toString(), Graph.Kind.GIT);
+        pkg.commit = COMMIT;
+        GitModule module = new GitModule(key, COMMIT, m, m, "", Map.of());
+        InstalledExtension one = new InstalledExtension(m.extension, "project", key, "1.0.0", pkg, null, null, module, 0);
+        assertEquals("jpm-one-" + platform, one.releaseAsset("one.Main"), "the last part of its id when it runs one class, as jpm-linux-x64");
+        assertEquals(null, one.release("one.Main"), "an extension locked to a commit has no release");
+        pkg.tag = "v1.0.0";
+        assertEquals(new NativeExtensions.Release("https://github.com/me/jpm-one/releases/download/v1.0.0", "jpm-one-" + platform),
+                one.release("one.Main"), "the GitHub release of its locked tag");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the released binary is a shell script")
+    void aReleasedBinaryIsDownloadedCheckedAndRunInsteadOfBuilt(@TempDir Path dir) {
+        FakeImage image = new FakeImage();
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, image);
+        InstalledExtension e = ext(dir, true);
+        Path release = release(dir, e, List.of("fmt.Main", "fmt.Check"));
+        AtomicInteger classpaths = new AtomicInteger();
+        Logs.quietly(() -> e.buildNative(natives, counting(classpaths), from(release, e)));
+        assertEquals(List.of("fmt.After " + CLASSPATH, "fmt.Resolve " + CLASSPATH), image.built,
+                "only the classes the release has no binary for are built");
+        Path binary = natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow();
+        String sha = Hash.sha256(release.resolve(e.releaseAsset("fmt.Main")));
+        assertEquals("release-" + sha.substring(0, 16), binary.getParent().getFileName().toString().replaceAll("-[^-]+-[^-]+$", ""),
+                "kept by the extension's commit and the binary's SHA-256");
+        InstalledExtension.Launch launch = e.launch(List.of("java:fmt.Main", "--check"), List.of("A.java"), natives, counting(classpaths),
+                () -> JAVA, () -> HOME);
+        assertEquals(List.of(binary.toString(), "--check", "A.java"), launch.command());
+        Exec.Result r = Exec.capture(dir, launch.command(), launch.env());
+        assertEquals("released fmt.Main --check A.java home=" + HOME, r.out().strip(), "with the extension's JDK");
+
+        Fs.deleteTree(release);
+        Logs.quietly(() -> e.buildNative(natives, counting(classpaths), from(release, e)));
+        assertEquals(2, image.built.size(), "a downloaded binary is kept: the release is not asked again");
+    }
+
+    @Test
+    void aBinaryThatDoesNotMatchItsChecksumFailsTheInstall(@TempDir Path dir) {
+        FakeImage image = new FakeImage();
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, image);
+        InstalledExtension e = ext(dir, true);
+        Path release = release(dir, e, List.of("fmt.Main"));
+        Fs.write(release.resolve(e.releaseAsset("fmt.Main")), "#!/bin/sh\necho tampered\n");
+        JpmException failure = org.junit.jupiter.api.Assertions.assertThrows(JpmException.class,
+                () -> Logs.quietly(() -> e.buildNative(natives, counting(new AtomicInteger()), from(release, e))));
+        assertTrue(failure.getMessage().startsWith("The binary of fmt.Main in the release of me/fmt does not match the release's SHA256SUMS"),
+                failure.getMessage());
+        assertEquals(List.of(), image.built, "nothing is built in its place");
+        assertFalse(natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).isPresent(), "and nothing is kept");
+    }
+
+    @Test
+    void withoutABinaryInTheReleaseItIsBuiltFromSource(@TempDir Path dir) {
+        FakeImage image = new FakeImage();
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, image);
+        InstalledExtension e = ext(dir, true);
+        Path release = dir.resolve("release");
+        Fs.mkdirs(release);
+        Logs.quietly(() -> e.buildNative(natives, counting(new AtomicInteger()), from(release, e)));
+        assertEquals(4, image.built.size(), "a release without SHA256SUMS");
+        Fs.write(release.resolve("SHA256SUMS"), "0000000000000000000000000000000000000000000000000000000000000000  other-linux-x64\n");
+        FakeImage again = new FakeImage();
+        Logs.quietly(() -> e.buildNative(NativeExtensions.of(dir.resolve("again"), true, again), counting(new AtomicInteger()), from(release, e)));
+        assertEquals(4, again.built.size(), "a release that lists no binary for the class and platform");
+    }
+
+    @Test
+    void downloadsCanBeTurnedOff(@TempDir Path dir) {
+        InstalledExtension e = ext(dir, true);
+        Path release = release(dir, e, List.of("fmt.Main", "fmt.Check", "fmt.After", "fmt.Resolve"));
+        FakeImage image = new FakeImage();
+        Logs.quietly(() -> e.buildNative(NativeExtensions.of(dir.resolve("native"), true, image), counting(new AtomicInteger()), from(release, e)));
+        assertEquals(List.of(), image.built);
+        Path downloaded = NativeExtensions.of(dir.resolve("native"), true, image).find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow();
+        NativeExtensions source = NativeExtensions.of(dir.resolve("native"), true, false, image);
+        assertFalse(source.find("me/fmt", COMMIT, "fmt.Main", List.of()).isPresent(), "JPM_EXTENSION_BINARIES=0 does not run a downloaded binary");
+        Logs.quietly(() -> e.buildNative(source, counting(new AtomicInteger()), from(release, e)));
+        assertEquals(4, image.built.size(), "but builds every class from source");
+        Path built = source.find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow();
+        assertFalse(built.equals(downloaded));
+        assertEquals(downloaded, NativeExtensions.of(dir.resolve("native"), true, image).find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow(),
+                "with downloads on, a downloaded binary wins over one built");
     }
 }

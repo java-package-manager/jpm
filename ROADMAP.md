@@ -4,16 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Extensions
-
-- [ ] **Native binaries of extensions from GitHub releases:** jpm builds every extension from its Git tag and
-      runs a `"run"` of `java:<class>` on a JVM, and a prebuilt binary only when it is in the repository
-      (`{os}`, `{arch}`). When the tag's GitHub release has a binary for the platform, jpm downloads it, checks it
-      against the release's `SHA256SUMS` (as `jpm upgrade` does for jpm), and runs it with `JPM_JAVA_HOME` (the
-      extension's JDK) and the classpath it builds today (jpm-format reads it as `JPM_FORMAT_CLASSPATH`, for
-      what still runs on a JVM); without one it builds from source as now. jpm-format's binary works
-      (java-package-manager/jpm-format#50) and becomes the default this way.
-
 ## Build
 
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any

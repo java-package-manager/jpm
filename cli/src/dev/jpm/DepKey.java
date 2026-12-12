@@ -169,6 +169,19 @@ public record DepKey(Kind kind, String host, String group, String artifact,
     }
 
     /**
+     * Where the GitHub release of {@code tag} has its assets, {@code https://github.com/<owner>/<repo>/releases/download/<tag>};
+     * {@code JPM_RELEASE_BASE_GITHUB} replaces {@code https://github.com/} (ADR 0028). Null for a key of another host,
+     * or without a tag.
+     */
+    public String releaseUrl(String tag) {
+        if (kind != Kind.GIT || !host.equals("github") || tag == null || tag.isBlank()) return null;
+        String base = System.getenv("JPM_RELEASE_BASE_GITHUB");
+        if (base == null || base.isBlank()) base = "https://github.com/";
+        else if (!base.endsWith("/")) base = base + "/";
+        return base + group + "/" + artifact + "/releases/download/" + tag;
+    }
+
+    /**
      * Maven-style coordinates under which a Git dependency is cached and resolved.
      */
     public String mavenGroup() {

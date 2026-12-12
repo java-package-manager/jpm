@@ -798,6 +798,52 @@ class EndToEndTest {
     }
 
     /**
+     * A native extension whose release has a binary for the platform runs that binary, downloaded and checked against
+     * the release's SHA256SUMS; one that does not match fails the install, and a release without one is built from
+     * source. The extension's "nativeArgs" make native-image fail at once, so that no machine builds it for minutes.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the released binary is a shell script")
+    void nativeExtensionsFromTheirRelease(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path ext = tmp.resolve("git/me/jpm-hello");
+        Fs.write(ext.resolve("src/hello/Main.java"), "package hello; public class Main { public static void main(String[] a) {"
+                + " System.out.println(\"hello from the JVM: \" + String.join(\" \", a)); } }");
+        git(ext, "init", "-q", "-b", "main");
+        String asset = "jpm-hello-" + dev.jpm.resolve.InstalledExtension.os() + "-" + dev.jpm.resolve.InstalledExtension.arch();
+        String binary = "#!/bin/sh\necho \"hello from the release binary: $*\"\necho \"JPM_JAVA_HOME=$JPM_JAVA_HOME\"\n"
+                + "[ -n \"$JPM_EXTENSION_CLASSPATH\" ] && echo \"with the extension's classpath\"\n";
+        for (String tag : List.of("1.0.0", "1.1.0", "1.2.0")) {
+            Fs.write(ext.resolve("project.jsonc"), "{ \"name\": \"jpm-hello\", \"version\": \"" + tag + "\", \"nativeArgs\": [\"--jpm-e2e-no-native-build\"],"
+                    + " \"extension\": { \"id\": \"me/jpm-hello\", \"native\": true, \"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"],"
+                    + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
+            git(ext, "add", "-A");
+            git(ext, "commit", "-qm", tag);
+            git(ext, "tag", tag);
+            Path release = tmp.resolve("releases/me/jpm-hello/releases/download/" + tag);
+            Fs.write(release.resolve(asset), binary);
+            String sha = dev.jpm.util.Hash.sha256(release.resolve(asset));
+            if (tag.equals("1.1.0"))
+                Fs.write(release.resolve(asset), binary.replace("release binary", "tampered binary"));
+            Fs.write(release.resolve("SHA256SUMS"), (tag.equals("1.2.0") ? sha + "  jpm-hello-plan9-x64\n" : sha + "  " + asset + "\n"));
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        s.env("JPM_RELEASE_BASE_GITHUB", tmp.resolve("releases").toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }");
+        s.jpm("install");
+        s.jpm("hello", "world");
+        s.env("JPM_EXTENSION_BINARIES", "0");
+        s.jpm("hello", "world");
+        s.env("JPM_EXTENSION_BINARIES", null);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.1.0\" } }");
+        s.jpm("install");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.2.0\" } }");
+        s.jpmUnrecorded("install");
+        s.jpm("hello", "world");
+        s.verify("native-extension-release");
+    }
+
+    /**
      * A global extension whose "run" is a file of its own picked by {os} and {arch}, and whose "resolve" provides an
      * ext: dependency (a jar it makes, and a Maven dependency).
      */

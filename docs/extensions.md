@@ -93,7 +93,7 @@ checks, each once), and the global one is used everywhere else.
   `test`, `install`, `start`, or with a profile `build:release`), after the project's own post hooks. Its failure fails
   the command, as a hook's does.
 - **`resolve`**: see [Dependencies from extensions](dependencies.md#dependencies-from-extensions).
-- **`native`**: see [Native extensions](#native-extensions).
+- **`native`**: see [Native extensions](#native-extensions) and [Binaries from releases](#binaries-from-releases).
 - **`settings`** ([ADR 0026](adr/0026-extension-settings.md)): the settings file the extension reads and the file's
   JSON Schema, so editors that ask jpm give the file its schema without a `"$schema"` line. `file` is a file name, not
   a path: the extension reads it in the project's root or a module's folder. `schema` is a path in the extension,
@@ -149,8 +149,9 @@ annotations (`Log.error(message, file, line)`).
 
 A `java:<class>` run, natively or on the JVM, also gets `JPM_EXTENSION_CLASSPATH`, the extension's runtime classpath
 (its jar and its dependencies, joined with the platform's path separator, `:` or `;`), exactly the one jpm starts the
-class with on the JVM, and `JPM_EXTENSION_JAVA`, the `java` of the JDK jpm starts it with. A script or a binary of
-the extension gets neither.
+class with on the JVM, `JPM_EXTENSION_JAVA`, the `java` of the JDK jpm starts it with, and `JPM_JAVA_HOME`, the home
+of the extension's own JDK (the one its `"java"` names, when it is installed; else the JDK of `JPM_EXTENSION_JAVA`).
+A script or a binary of the extension that a `"run"` names gets none of them.
 
 IDEs get the manifests through the protocol (`extensions/list`, see [protocol.md](protocol.md#extension)), so they
 show an extension's commands without running it. To write one, start from
@@ -184,10 +185,45 @@ costs more than it saves, such as CI without a cache: nothing is built, no Graal
 call runs the JVM ([ADR 0024](adr/0024-native-extensions.md)).
 
 Some work may still need a JVM, such as loading classes at run time. A native binary has no jar next to it, so jpm
-tells it how it would have run on the JVM: `JPM_EXTENSION_CLASSPATH` and `JPM_EXTENSION_JAVA` (see
+tells it how it would have run on the JVM: `JPM_EXTENSION_CLASSPATH`, `JPM_EXTENSION_JAVA` and `JPM_JAVA_HOME` (see
 [Running](#running)) are set for a native run too, and `"$JPM_EXTENSION_JAVA" -cp "$JPM_EXTENSION_CLASSPATH"
 <class> ...` starts the extension's class, or another class of it, on a JVM. When the classpath cannot be had on a
-native run (its jar can no longer be built, say), the binary runs without the two variables rather than not at all.
+native run (its jar can no longer be built, say), the binary runs without these variables rather than not at all.
+
+## Binaries from releases
+
+Building natively on every machine is slow, so an extension's author can publish the binaries instead, and jpm
+downloads them ([ADR 0028](adr/0028-extension-binaries-from-releases.md)). When it installs or updates a
+`"native": true` extension from `github:` that is locked to a tag, jpm looks in that tag's GitHub release for a binary
+of each class for this platform. When the release has one, jpm downloads it, checks it against the release's
+`SHA256SUMS`, as `jpm upgrade` does for jpm, and runs it instead of building one; the extension is then built from
+source only for the classpath its binary gets (`JPM_EXTENSION_CLASSPATH`, on the first call that needs it). When the
+release has no `SHA256SUMS`, or it lists no binary for the platform, jpm builds the class natively from source as above.
+
+- A binary that does not match its `SHA256SUMS` line is deleted and never run, and the install fails, naming the
+  class and both checksums; nothing is built in its place. Tell the extension's author; `JPM_EXTENSION_BINARIES=0`
+  builds it from source meanwhile.
+- A release that cannot be reached leaves the class to be built from source, with one warning. Offline, jpm uses a
+  binary downloaded before, or builds from source.
+- Downloaded binaries are kept in `~/.jpm/native` with the built ones, by extension id, locked commit and the binary's
+  SHA-256, and a call runs a downloaded binary rather than a built one. Once a binary is there for the locked commit,
+  jpm does not ask the release again.
+- `JPM_EXTENSION_BINARIES=0` builds every class from source: jpm downloads nothing, and a call does not run a binary
+  downloaded before. `JPM_NATIVE_EXTENSIONS=0` turns off both downloads and builds.
+
+To publish binaries, an extension's author attaches them to the GitHub release of each version's tag, with a
+`SHA256SUMS` file in `sha256sum`'s format (`<sha256>  <asset>` per line), as jpm's own releases have:
+
+- `<name>-<os>-<arch>` for an extension whose `java:` runs (its commands, checks, `after` and `resolve`) name one
+  class, with `<name>` the last part of its id: `jpm-format-linux-x64` for `java-package-manager/jpm-format`;
+- `<name>-<class>-<os>-<arch>` for each class of an extension whose runs name several, with the fully qualified
+  class: `fakeserver-fake.Resolve-macos-arm64`;
+- `<os>` is `linux`, `macos` or `windows`, `<arch>` is `x64` or `arm64`, as `{os}` and `{arch}` in a `"run"`, and a
+  Windows binary ends in `.exe` (`jpm-format-windows-x64.exe`).
+
+A platform without an asset is built from source, so a release need not have every platform. Build each binary as
+jpm would, with `jpm build --native` and the extension's `"nativeArgs"`, on the platform it is for; the binary gets
+the same arguments, environment and folder as a binary jpm builds.
 
 ## Known extensions
 

@@ -6,6 +6,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.cli.Main;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Releases;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -90,23 +91,23 @@ public final class PinnedJpm {
         Log.step("Installing", "jpm " + version + " for this project" + Log.dim(" (\"jpm\" in " + Manifest.FILE + ")"));
         String sums;
         try {
-            sums = Upgrade.fetch(base + "/SHA256SUMS");
+            sums = Releases.read(base + "/" + Releases.SUMS);
         } catch (JpmException e) {
             throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE + "), but its release could not be"
                     + " found: " + e.getMessage()).withHint("pin a released version, or set " + OFF + "=1 to use jpm " + Main.VERSION);
         }
-        String expected = Upgrade.checksum(sums, asset);
+        String expected = Releases.checksum(sums, asset);
         if (expected == null)
             throw new JpmException("The jpm " + version + " release has no " + asset + " for this platform");
         Fs.mkdirs(dir);
         Path tmp = dir.resolve(binary.getFileName() + ".new");
-        String actual = Upgrade.download(base + "/" + asset, tmp);
         try {
-            if (!expected.equals(actual)) {
-                Files.deleteIfExists(tmp);
-                Log.debug(asset + ": expected sha256 " + expected + ", got " + actual);
-                throw new JpmException("The jpm " + version + " download does not match its SHA256SUMS; nothing was installed");
-            }
+            Releases.downloadVerified(base, asset, expected, tmp, "jpm");
+        } catch (Releases.ChecksumMismatch e) {
+            Log.debug(asset + ": expected sha256 " + e.expected() + ", got " + e.actual());
+            throw new JpmException("The jpm " + version + " download does not match its SHA256SUMS; nothing was installed");
+        }
+        try {
             tmp.toFile().setExecutable(true);
             Files.move(tmp, binary, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {

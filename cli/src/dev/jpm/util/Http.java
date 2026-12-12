@@ -101,6 +101,25 @@ public final class Http {
     }
 
     /**
+     * The body of a GET request, or null when it answers 404; fails on any other status but 200.
+     */
+    public static String getStringIfFound(String url) {
+        if (Fs.offline()) throw new JpmException("Offline: cannot fetch " + url);
+        Log.debug("GET " + url);
+        try {
+            HttpResponse<String> r = client().send(get(url, Duration.ofSeconds(60)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            if (r.statusCode() == 404) return null;
+            if (r.statusCode() != 200) throw new JpmException("GET " + url + " failed with HTTP " + r.statusCode());
+            return r.body();
+        } catch (IOException e) {
+            throw new JpmException("Could not fetch " + url + ": " + e.getMessage());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        }
+    }
+
+    /**
      * True when a HEAD request for the URL, following redirects, answers 200.
      */
     public static boolean exists(String url) {

@@ -5,8 +5,8 @@ import dev.jpm.cli.Main;
 import dev.jpm.toolchain.Foojay;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
-import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Releases;
 import dev.jpm.version.Version;
 
 import java.io.IOException;
@@ -52,35 +52,6 @@ public final class Upgrade {
         if (os.equals("alpine_linux")) os = "linux";
         String arch = Foojay.arch().equals("aarch64") ? "arm64" : Foojay.arch();
         return "jpm-" + os + "-" + arch + (os.equals("windows") ? ".exe" : "");
-    }
-
-    static String checksum(String sums, String asset) {
-        for (String line : sums.split("\r?\n")) {
-            String[] p = line.trim().split("\\s+");
-            if (p.length >= 2 && (p[1].equals(asset) || p[1].equals("*" + asset))) return p[0].toLowerCase();
-        }
-        return null;
-    }
-
-    static String fetch(String url) {
-        if (url.startsWith("file:")) {
-            Path p = Path.of(URI.create(url));
-            if (!Files.isRegularFile(p)) throw new JpmException("Not found: " + url);
-            return Fs.read(p);
-        }
-        return Http.getString(url);
-    }
-
-    static String download(String url, Path target) {
-        if (url.startsWith("file:")) {
-            try {
-                Files.copy(Path.of(URI.create(url)), target, StandardCopyOption.REPLACE_EXISTING);
-                return dev.jpm.util.Hash.sha256(target);
-            } catch (IOException e) {
-                throw new JpmException("Could not read " + url + ": " + e.getMessage());
-            }
-        }
-        return Http.download(url, target, "jpm");
     }
 
     public static int version() {
@@ -144,7 +115,7 @@ public final class Upgrade {
         String latest;
         if (canary) {
             try {
-                latest = fetch(canaryBase() + "/VERSION").strip();
+                latest = Releases.read(canaryBase() + "/VERSION").strip();
             } catch (JpmException e) {
                 throw new JpmException("Could not find the newest jpm prerelease (" + e.getMessage() + ")");
             }
@@ -164,7 +135,7 @@ public final class Upgrade {
                 latest = wanted;
             } else {
                 try {
-                    latest = fetch(base + "/VERSION").strip();
+                    latest = Releases.read(base + "/VERSION").strip();
                 } catch (JpmException e) {
                     throw new JpmException("Could not find the latest jpm release (" + e.getMessage() + ")");
                 }
@@ -208,17 +179,14 @@ public final class Upgrade {
 
         String asset = asset();
         Log.step("Upgrading", "jpm " + current + " -> " + latest + Log.dim(" (" + asset + ")"));
-        String expected = checksum(fetch(base + "/SHA256SUMS"), asset);
+        String expected = Releases.checksum(Releases.read(base + "/" + Releases.SUMS), asset);
         if (expected == null)
             throw new JpmException("The " + latest + " release has no " + asset + " for this platform");
         Path tmp = self.resolveSibling(self.getFileName() + ".new");
-        String actual = download(base + "/" + asset, tmp);
-        if (!expected.equals(actual)) {
-            try {
-                Files.deleteIfExists(tmp);
-            } catch (IOException ignored) {
-            }
-            throw new JpmException("Checksum mismatch for " + asset + " (expected " + expected + ", got " + actual + "); nothing was changed");
+        try {
+            Releases.downloadVerified(base, asset, expected, tmp, "jpm");
+        } catch (Releases.ChecksumMismatch e) {
+            throw new JpmException(e.getMessage() + "; nothing was changed");
         }
         tmp.toFile().setExecutable(true);
         replace(self, tmp);
