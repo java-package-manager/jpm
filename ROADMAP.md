@@ -4,12 +4,19 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
+- [ ] Minify with exclude mode and include mode
+      include: only minify a list of defined packages or dependencies
+      exclude: minify everything possible except for defined packages or deps (default)
+- [ ] Fail with a clear error when consuming deps with newer targets
+
 ## Fixes
 
+- [ ] Submodule does not read its own repositories, only the repos defined in root (marked as fixme in root project.jsonc of ../protect)
 - [ ] **`bin/jvm` runs as `jpm` behind jpm's java shim:** the development launcher sets `JPM_AS=jvm` and
       starts `java`; when that `java` is jpm's shim (`~/.jpm/bin/java`), the installed jpm handles the call
       itself and `bin/jvm --version` prints `jpm …`. The installed native `jvm` is not affected; setting
       `JAVA_HOME` to a real JDK works around it.
+- [ ] transitive module dependencies are flagged as unused deps (run "jpm check" in ../i18n, it warns about slf4j-simple not being used even though it is required for compilation)
 
 ## Extensions
 

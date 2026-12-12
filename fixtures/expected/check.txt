@@ -33,7 +33,7 @@ warning: project.jsonc:3: app has a "group" but no "license"
     Compiled app tests
     Checking every declared dependency is used (unused-dependencies)
 warning: project.jsonc:13: app does not use org.example:unused (runtime)
-  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at run time
+  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at runtime
     Checking no class is on a runtime classpath twice (duplicate-classes)
 warning: project.jsonc: app: money-1.0.0.jar and money-copy-1.0.0.jar both have 1 class (org.example.money.Money)
   hint: exclude one of them, or drop the dependency that brings the second copy
@@ -142,7 +142,7 @@ warning: project.jsonc:9: the project is MIT but has no license file
     Compiled app tests
     Checking every declared dependency is used (unused-dependencies)
 warning: project.jsonc:13: app does not use org.example:unused (runtime)
-  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at run time
+  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at runtime
     Checking no class is on a runtime classpath twice (duplicate-classes)
 warning: project.jsonc: app: money-1.0.0.jar and money-copy-1.0.0.jar both have 1 class (org.example.money.Money)
   hint: exclude one of them, or drop the dependency that brings the second copy
@@ -165,7 +165,7 @@ warning: project.jsonc:9: the project is MIT but has no license file
     Checking the sources compile (compile)
     Checking every declared dependency is used (unused-dependencies)
 warning: project.jsonc:13: app does not use org.example:unused (runtime)
-  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at run time
+  hint: remove it with `jpm remove org.example:unused`, or make it "runtimeOnly" if it is only loaded at runtime
     Checking no class is on a runtime classpath twice (duplicate-classes)
 warning: project.jsonc: app: money-1.0.0.jar and money-copy-1.0.0.jar both have 1 class (org.example.money.Money)
   hint: exclude one of them, or drop the dependency that brings the second copy

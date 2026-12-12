@@ -302,7 +302,7 @@ public final class ProjectChecks {
                 if (provided.stream().noneMatch(refs::contains)) {
                     out.add(Problem.warning("unused-dependencies", m.name() + " does not use " + d.key() + " (" + d.scope().key + ")",
                             m.manifest.file, d.line()).withHint("remove it with `jpm remove " + d.key() + "`, or make it \"runtimeOnly\" if it is"
-                            + " only loaded at run time"));
+                            + " only loaded at runtime"));
                 }
             }
         } catch (IOException | JpmException e) {
