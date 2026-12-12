@@ -1,5 +1,11 @@
 # jpm-api
 
+## 0.30.0
+
+### Minor Changes
+
+- Protocol 1.6: clients may call `jvm/list` (through `JpmClient.call`), which lists the JDKs on the machine.
+
 ## 0.29.2
 
 ## 0.29.1
