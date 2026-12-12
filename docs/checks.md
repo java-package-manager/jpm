@@ -5,7 +5,7 @@ tests, and reports every problem before it exits, so failing tests never hide an
 
 | Check | What it reports |
 |---|---|
-| `manifest` | `project.jsonc` does not load (unknown fields, bad values; the file and line) |
+| `manifest` | `project.jsonc` does not load (unknown fields, bad values; the file and line); `"minify"` sets both `include` and `exclude`, so `include` is ignored (warning) |
 | `dependencies` | the dependencies do not resolve, or `project.lock` is stale with `--frozen` |
 | `release-age` | a locked version younger than `"minimumReleaseAge"` that `"releaseAgeExceptions"` does not name; an exception no longer needed (warning). Only with either field |
 | `repositories` | a repository in `"repositories"` that no locked package comes from (warning). Silent while the origin of some package is not known, for files downloaded before jpm recorded it |

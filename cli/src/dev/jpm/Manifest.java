@@ -49,7 +49,7 @@ public final class Manifest {
      */
     public static final Set<String> FIELDS = Set.of("name", "version", "group", "java", "target", "main", "runtime", "dev", "test",
             "define", "scripts", "hooks", "patches", "workspace", "visibility", "isolated", "repositories", "defineClass",
-            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "package", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
+            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "minify", "package", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
 
     /**
      * The dependency sections of a manifest; {@link #key} is the section's name in {@code project.jsonc}.
@@ -269,6 +269,10 @@ public final class Manifest {
      * Packages moved to new names in flat bundles (Shadow's relocation): package to new package.
      */
     public final Map<String, String> relocate;
+    /**
+     * Unused dependency classes dropped from flat bundles, or null when the bundle keeps every class.
+     */
+    public final Minify minify;
     /**
      * What `jpm build` produces: "jar" (default) or "bundle" (jar-in-jar with isolated modules).
      */
@@ -669,6 +673,43 @@ public final class Manifest {
                 throw err(root.get("relocate"), "relocate maps a package to a package, e.g. \"org.yaml.snakeyaml\": \"my.shaded.snakeyaml\"");
             }
         }
+        this.minify = minify(root.get("minify"));
+    }
+
+    /**
+     * Which dependency classes a flat bundle may drop when nothing reaches them: those that {@code include}
+     * names, or all but those that {@code exclude} names, or all when neither is set. An entry with a colon
+     * names a dependency ({@code group:artifact}, {@code group:*}), one without a Java package and its
+     * subpackages.
+     *
+     * @param include what may be dropped; ignored when {@code exclude} is set
+     * @param exclude what is always kept
+     */
+    public record Minify(List<String> include, List<String> exclude) {
+        /**
+         * Whether both lists are set, so {@code include} is ignored.
+         */
+        public boolean includeIgnored() {
+            return !include.isEmpty() && !exclude.isEmpty();
+        }
+    }
+
+    private Minify minify(Jsonc.Node n) {
+        if (n == null || Boolean.FALSE.equals(n.value)) return null;
+        if (Boolean.TRUE.equals(n.value)) return new Minify(List.of(), List.of());
+        if (!n.isObject()) throw err(n, "minify must be true, false, or an object with \"include\" or \"exclude\"");
+        for (Jsonc.Member m : n.members.values()) {
+            if (!m.key.equals("include") && !m.key.equals("exclude"))
+                throw JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\" in minify; it has include, exclude");
+        }
+        String message = " must be a list of dependencies (group:artifact, group:*) or packages (com.example.lib)";
+        List<String> include = strings(n, "include", "minify.include" + message);
+        List<String> exclude = strings(n, "exclude", "minify.exclude" + message);
+        for (String e : concat(include, exclude)) {
+            if (!e.matches("[^:\\s]+:[^:\\s]+") && !e.matches("[\\w$]+(\\.[\\w$]+)*"))
+                throw err(n, "minify takes dependencies (group:artifact, group:*) or packages (com.example.lib), not \"" + e + "\"");
+        }
+        return new Minify(include, exclude);
     }
 
     private static String inherit(String own, String fromRoot) {

@@ -23,6 +23,7 @@
   },
   "dev": { "org.projectlombok:lombok": "1.18.34", "io.papermc.paper:paper-api": { "version": "26.3.build.+", "api": true } },
   "test": { "org.junit.jupiter:junit-jupiter": { "version": "5.11.4", "exclude": ["org.opentest4j"] } },
+  "minify": { "exclude": ["com.google.guava:guava", "com.example.plugins"] },
   "define": {
     "API_URL": { "type": "string", "env": "API_URL" },
     "RETRIES": { "type": "int", "value": 3 },

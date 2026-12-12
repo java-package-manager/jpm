@@ -95,6 +95,10 @@ public final class ProjectChecks {
                 }
             }
             filters(out, m);
+            if (mf.minify != null && mf.minify.includeIgnored()) {
+                out.add(Problem.warning("manifest", "minify.include is ignored because minify.exclude is set", mf.file, line(mf, "minify", "include"))
+                        .withHint("keep one of them: \"include\" lists what may be removed, \"exclude\" what is always kept"));
+            }
             files(out, m, mf.scripts, "scripts", "script");
             files(out, m, mf.hooks, "hooks", "hook");
         }

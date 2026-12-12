@@ -7,6 +7,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
+import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
 import dev.jpm.maven.MavenRepo;
@@ -677,8 +678,13 @@ public final class Builder {
         Path appJar = jar(m);
         List<Path> inputs = new ArrayList<>();
         inputs.add(appJar);
-        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME))
-            inputs.addAll(bundleJars(id, m));
+        Map<Path, String> packageOf = new HashMap<>();
+        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME)) {
+            for (Path j : bundleJars(id, m)) {
+                inputs.add(j);
+                packageOf.putIfAbsent(j, id);
+            }
+        }
         inputs = Compiler.distinct(inputs);
         Map<String, String> attrs = new LinkedHashMap<>();
         if (!m.manifest.mains.isEmpty())
@@ -686,7 +692,11 @@ public final class Builder {
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
         Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
-        Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString());
+        Manifest.Minify minify = m.manifest.minify;
+        if (minify != null && minify.includeIgnored())
+            Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
+        Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString())
+                .add("minify " + minify);
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
@@ -694,10 +704,40 @@ public final class Builder {
             Log.step("Up to date", m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)"));
             return out;
         }
-        int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate));
+        Minifier minifier = null;
+        if (minify != null) {
+            List<Path> in = inputs;
+            List<String> roots = new ArrayList<>(m.manifest.mains.values());
+            minifier = new Minifier((index, cls) -> index > 0 && minifiable(minify, packageOf.get(in.get(index)), cls), roots);
+        }
+        int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate), minifier);
         Fs.write(stamp, key.hex());
-        Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (flat: " + (inputs.size() - 1) + " dependencies merged, " + entries + " files)"));
+        String minified = minifier == null ? "" : ", " + minifier.removed() + " unused classes removed";
+        Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (flat: " + (inputs.size() - 1) + " dependencies merged" + minified + ", " + entries + " files)"));
         return out;
+    }
+
+    /**
+     * Whether minify may drop a class of the package {@code id}: {@code cls} is its internal name before relocation.
+     * The project's own workspace modules are never minified, as their classes may be an API others use.
+     */
+    static boolean minifiable(Manifest.Minify minify, String id, String cls) {
+        if (id != null && id.startsWith("workspace:")) return false;
+        if (!minify.exclude().isEmpty()) return !matches(minify.exclude(), id, cls);
+        if (!minify.include().isEmpty()) return matches(minify.include(), id, cls);
+        return true;
+    }
+
+    private static boolean matches(List<String> rules, String id, String cls) {
+        String dotted = cls.replace('/', '.');
+        for (String rule : rules) {
+            if (rule.indexOf(':') >= 0) {
+                if (id != null && Graph.excluded(id, Set.of(rule))) return true;
+            } else if (dotted.startsWith(rule + ".")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**

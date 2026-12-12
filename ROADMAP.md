@@ -4,10 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-- [ ] Minify with exclude mode and include mode
-      include: only minify a list of defined packages or dependencies
-      exclude: minify everything possible except for defined packages or deps (default)
-
 ## Fixes
 
 - [ ] Submodule does not read its own repositories, only the repos defined in root (marked as fixme in root project.jsonc of ../protect)

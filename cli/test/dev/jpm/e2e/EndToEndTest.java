@@ -270,6 +270,56 @@ class EndToEndTest {
     }
 
     @Test
+    void minify(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:lib:1.0.0")
+                .javaClass("org.example.lib.Used", "package org.example.lib; public class Used { public static String hi() { return \"hi\"; } }")
+                .javaClass("org.example.lib.Unused", "package org.example.lib; public class Unused {}")
+                .publish();
+        s.repo.artifact("org.example:other:1.0.0")
+                .javaClass("org.example.other.Spi", "package org.example.other; public interface Spi {}")
+                .javaClass("org.example.other.SpiImpl", "package org.example.other; public class SpiImpl {}")
+                .javaClass("org.example.other.Unused", "package org.example.other; public class Unused {}")
+                .entry("META-INF/services/org.example.other.Spi", "org.example.other.SpiImpl\n")
+                .publish();
+        Fs.write(s.project.resolve("src/app/Main.java"), """
+                package app;
+                public class Main {
+                    public static void main(String[] a) {
+                        System.out.println(org.example.lib.Used.hi());
+                    }
+                }
+                """);
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "minify": %s,
+                  "runtime": {
+                    "org.example:lib": "1.0.0",
+                    "org.example:other": "1.0.0"
+                  }
+                }
+                """;
+        String jar = Path.of(System.getProperty("java.home"), "bin", "jar").toString();
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("true"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.exec(".", java, "-jar", "dist/app-1.0.0-bundle.jar");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("{ \"include\": [\"org.example:other\"] }"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("{ \"include\": [\"org.example.lib\"], \"exclude\": [\"org.example.lib\"] }"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.jpm("check");
+        s.verify("minify");
+    }
+
+    @Test
     void importMaven(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("maven-demo");
         money(s.repo);
