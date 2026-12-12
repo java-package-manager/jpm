@@ -1,0 +1,32 @@
+$ jpm install
+(output not recorded)
+
+$ jpm check --no-test
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+    Checking the sources compile (compile)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Checking every declared dependency is used (unused-dependencies)
+warning: project.jsonc:7: app does not use org.example:backend (runtime) itself, only org.example:api, which it brings in (org.example:wrapper needs it)
+  hint: depend on it directly: `jpm add org.example:api`, then `jpm remove org.example:backend`
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+     Checked 8 checks: 0 errors, 1 warning
+
+$ jpm install
+(output not recorded)
+
+$ jpm check --no-test
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+    Checking the sources compile (compile)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Checking every declared dependency is used (unused-dependencies)
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+     Checked 8 checks: 0 errors, 0 warnings
+

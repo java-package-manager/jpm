@@ -1,5 +1,6 @@
 package dev.jpm.build;
 
+import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
@@ -13,6 +14,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.time.LocalDateTime;
 import java.util.Enumeration;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -129,12 +131,22 @@ public final class Jars {
      * Like {@link #merge(Path, List, Map)}, with every entry (the app's own included) relocated.
      */
     public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator) {
+        return merge(jar, inputs, attrs, relocator, null);
+    }
+
+    /**
+     * Like {@link #merge(Path, List, Map, Relocator)}, dropping the classes {@code minifier} finds unused
+     * (when it is not null) before the jar is written.
+     */
+    public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator, Minifier minifier) {
         Map<String, byte[]> entries = new TreeMap<>();
+        Map<String, Integer> origins = new HashMap<>();
+        Map<String, String> originals = new HashMap<>();
         Map<String, LinkedHashSet<String>> services = new TreeMap<>();
-        boolean first = true;
-        for (Path in : inputs) {
-            boolean own = first;
-            first = false;
+        for (int index = 0; index < inputs.size(); index++) {
+            Path in = inputs.get(index);
+            boolean own = index == 0;
+            int origin = index;
             forEachEntry(in, (original, raw) -> {
                 if (original.endsWith("/") || original.equals("META-INF/MANIFEST.MF")) return;
                 String name = relocator.isEmpty() ? original : relocator.entryName(original);
@@ -152,12 +164,16 @@ public final class Jars {
                     }
                     return;
                 }
-                entries.putIfAbsent(name, bytes);
+                if (entries.putIfAbsent(name, bytes) == null) {
+                    origins.put(name, origin);
+                    originals.put(name, original);
+                }
             });
         }
         for (Map.Entry<String, LinkedHashSet<String>> e : services.entrySet()) {
             entries.put(e.getKey(), (String.join("\n", e.getValue()) + "\n").getBytes(StandardCharsets.UTF_8));
         }
+        if (minifier != null) minifier.apply(entries, origins, originals);
         Fs.mkdirs(jar.getParent());
         Path tmp = jar.resolveSibling(jar.getFileName() + ".tmp");
         try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream out = new JarOutputStream(os)) {

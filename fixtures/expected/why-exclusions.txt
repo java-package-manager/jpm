@@ -1,0 +1,11 @@
+$ jpm install
+   Resolving dependencies
+  + org.example:lib 1.0.0
+  + org.example:money 1.2.0
+  + org.example:wallet 1.0.0
+      Locked 3 packages (3 added, 0 changed, 0 removed)
+
+$ jpm why org.example:money
+org.example:money 1.2.0
+  app (runtime) > org.example:wallet 1.0.0 > org.example:money 1.2.0
+

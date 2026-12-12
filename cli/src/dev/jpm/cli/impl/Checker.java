@@ -61,7 +61,7 @@ final class Checker {
         Project p = step("manifest", "project.jsonc loads", () -> Project.find(cwd));
         if (p == null) return skipRest("the project does not load");
         root = p.dir;
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = step("dependencies", "dependencies resolve", () -> Install.run(p, repo, new Install.Options(o.frozen(), false, Set.of(), true)));
         if (p.root.minimumReleaseAge != null || !p.root.releaseAgeExceptions.isEmpty()) {
             list("release-age", "locked versions are at least the minimum release age old", g == null ? null : () -> ProjectChecks.releaseAge(p, g, repo));

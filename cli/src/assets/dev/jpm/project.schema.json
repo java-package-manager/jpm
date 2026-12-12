@@ -1017,7 +1017,7 @@
     },
     "repositories": {
       "type": "array",
-      "description": "Maven repositories to search besides Maven Central (https:// or file:// URLs).",
+      "description": "Maven repositories to search besides Maven Central (https:// or file:// URLs). A workspace module's add to the root's, for the whole workspace.",
       "items": {
         "type": "string",
         "pattern": "^(https?|file):"
@@ -1150,6 +1150,38 @@
       "additionalProperties": {
         "type": "string"
       }
+    },
+    "minify": {
+      "description": "Removes the dependency classes nothing in the flat bundle refers to (like Shadow's minimize); the project's own workspace modules keep every class. true removes from every dependency; \"include\" lists what may be removed, \"exclude\" what is always kept (with both, \"include\" is ignored). An entry with a colon is a dependency (group:artifact, group:*), one without a Java package and its subpackages, by its name before relocation. Classes loaded by a name computed at run time are not seen: keep them with \"exclude\".",
+      "oneOf": [
+        {
+          "type": "boolean"
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "include": {
+              "type": "array",
+              "description": "Dependencies (group:artifact, group:*) or packages whose unused classes are removed; nothing else is. Ignored when \"exclude\" is set.",
+              "items": {
+                "type": "string",
+                "pattern": "^([^:\\s]+:[^:\\s]+|[\\w$]+(\\.[\\w$]+)*)$"
+              },
+              "uniqueItems": true
+            },
+            "exclude": {
+              "type": "array",
+              "description": "Dependencies (group:artifact, group:*) or packages that keep every class; the unused classes of all others are removed.",
+              "items": {
+                "type": "string",
+                "pattern": "^([^:\\s]+:[^:\\s]+|[\\w$]+(\\.[\\w$]+)*)$"
+              },
+              "uniqueItems": true
+            }
+          }
+        }
+      ]
     },
     "layout": {
       "enum": [

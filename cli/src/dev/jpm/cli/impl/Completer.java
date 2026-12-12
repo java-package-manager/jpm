@@ -88,7 +88,7 @@ public final class Completer {
         Command cmd;
         List<String> rest;
         if (program.equals("jvm")) {
-            cmd = new JavaCommand(cwd, true);
+            cmd = new JavaCommand(cwd);
             rest = before;
         } else {
             if (before.isEmpty()) {

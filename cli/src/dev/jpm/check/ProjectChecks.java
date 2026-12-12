@@ -95,6 +95,10 @@ public final class ProjectChecks {
                 }
             }
             filters(out, m);
+            if (mf.minify != null && mf.minify.includeIgnored()) {
+                out.add(Problem.warning("manifest", "minify.include is ignored because minify.exclude is set", mf.file, line(mf, "minify", "include"))
+                        .withHint("keep one of them: \"include\" lists what may be removed, \"exclude\" what is always kept"));
+            }
             files(out, m, mf.scripts, "scripts", "script");
             files(out, m, mf.hooks, "hooks", "hook");
         }
@@ -300,15 +304,93 @@ public final class ProjectChecks {
                 if (provided.isEmpty() || processor) continue;
                 Set<String> refs = d.scope() == Manifest.Scope.TEST ? all : main;
                 if (provided.stream().noneMatch(refs::contains)) {
-                    out.add(Problem.warning("unused-dependencies", m.name() + " does not use " + d.key() + " (" + d.scope().key + ")",
-                            m.manifest.file, d.line()).withHint("remove it with `jpm remove " + d.key() + "`, or make it \"runtimeOnly\" if it is"
-                            + " only loaded at run time"));
+                    Optional<Problem> through = onlyThrough(b, m, d, refs);
+                    if (through != null && through.isEmpty()) continue;
+                    Problem p = through == null ? null : through.get();
+                    String hint = removal(m, d, "remove it with ") + (d.scope() == Manifest.Scope.TEST
+                            ? ", or keep it if the tests only load it at runtime (such as a logging backend)"
+                            : ", or make it \"runtimeOnly\" if it is only loaded at runtime");
+                    out.add(p != null ? p : Problem.warning("unused-dependencies", m.name() + " does not use " + d.key() + " (" + d.scope().key + ")",
+                            m.manifest.file, d.line()).withHint(hint));
                 }
             }
         } catch (IOException | JpmException e) {
             out.add(Problem.error("unused-dependencies", m.name() + ": could not read its classes: " + e.getMessage(), m.manifest.file, null));
         }
         return out;
+    }
+
+    /**
+     * For a dependency whose own classes the module does not use: empty when another dependency refers to its classes
+     * and nothing else brings it in (it fills in what that one leaves out, so compiling needs it); a warning naming the
+     * packages only it brings in that the module or another dependency refers to, as what to depend on instead; null
+     * when neither applies.
+     */
+    private static Optional<Problem> onlyThrough(Builder b, Project.Module m, Manifest.Dependency d, Set<String> refs) throws IOException {
+        Graph graph = b.graph;
+        String id = dev.jpm.resolve.ResolveInputs.idOf(d.key());
+        List<Manifest.Scope> scopes = d.scope() == Manifest.Scope.TEST
+                ? List.of(Manifest.Scope.RUNTIME, Manifest.Scope.DEV, Manifest.Scope.TEST)
+                : List.of(Manifest.Scope.RUNTIME, Manifest.Scope.DEV);
+        Graph.Edge own = null;
+        List<Graph.Edge> others = new ArrayList<>();
+        for (Manifest.Scope s : scopes) {
+            for (Graph.Edge e : dev.jpm.resolve.ResolveInputs.rootEdges(m, s)) {
+                if (e.target().equals(id) && s == d.scope()) own = e;
+                else others.add(e);
+            }
+        }
+        if (own == null) return null;
+        List<String> kept = graph.closure(others, Graph.Walk.ALL);
+        List<String> lost = new ArrayList<>(graph.closure(List.of(own), Graph.Walk.ALL));
+        lost.removeAll(kept);
+        if (lost.isEmpty()) return null;
+        Map<String, Set<String>> keptRefs = new LinkedHashMap<>();
+        List<String> needed = new ArrayList<>();
+        String neededBy = null;
+        for (String l : lost) {
+            Graph.Pkg p = graph.get(l);
+            if (p == null || p.kind == Graph.Kind.LOCAL) continue;
+            Set<String> classes = new HashSet<>();
+            for (Path jar : b.paths(l, m)) classes.addAll(ClassFiles.classesIn(jar).keySet());
+            if (classes.stream().anyMatch(refs::contains)) {
+                needed.add(l);
+                continue;
+            }
+            for (String k : kept) {
+                Graph.Pkg kp = graph.get(k);
+                if (kp == null || kp.kind == Graph.Kind.LOCAL) continue;
+                Set<String> r = keptRefs.get(k);
+                if (r == null) {
+                    r = new HashSet<>();
+                    for (Path jar : b.paths(k, m)) r.addAll(ClassFiles.referencedClassesIn(jar));
+                    keptRefs.put(k, r);
+                }
+                if (classes.stream().anyMatch(r::contains)) {
+                    needed.add(l);
+                    if (neededBy == null) neededBy = k;
+                    break;
+                }
+            }
+        }
+        if (needed.contains(id)) return Optional.empty();
+        if (needed.isEmpty()) return null;
+        String flag = switch (d.scope()) {
+            case RUNTIME -> "";
+            case DEV -> " --dev";
+            case TEST -> " --test";
+        };
+        String names = String.join(", ", needed);
+        return Optional.of(Problem.warning("unused-dependencies", m.name() + " does not use " + d.key() + " (" + d.scope().key + ") itself, only "
+                        + names + ", which it brings in" + (neededBy == null ? "" : " (" + neededBy + " needs it)"),
+                        m.manifest.file, d.line())
+                .withHint("depend on " + (needed.size() == 1 ? "it" : "them") + " directly: `jpm add" + flag + " " + String.join(" ", needed)
+                        + "`, then " + removal(m, d, "")));
+    }
+
+    private static String removal(Project.Module m, Manifest.Dependency d, String command) {
+        long scopes = m.manifest.dependencies.stream().filter(o -> o.key().equals(d.key())).count();
+        return scopes > 1 ? "remove " + d.key() + " from \"" + d.scope().key + "\"" : command + "`jpm remove " + d.key() + "`";
     }
 
     private static List<Path> workspaceClasses(Builder b, Manifest.Dependency d) {

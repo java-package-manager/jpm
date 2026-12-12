@@ -42,6 +42,10 @@ A dependency is a version string, or an object with options:
 }
 ```
 
+An `exclude` (`"*"` leaves out everything the dependency brings in) applies to the packages reached through
+that dependency only, as in Maven: a package another dependency also brings in stays. `jpm why <dep>` shows
+the paths that bring it in.
+
 What reaches the projects and modules that depend on this one, like Gradle's configurations:
 
 | Declared as | Gradle | Here | Consumers compile | Consumers run, bundles |
@@ -71,7 +75,7 @@ classes and helpers) on this module's test classpaths. `lib`'s tests are not run
 ## Repositories
 
 Maven Central is always searched. Other Maven repositories go in `"repositories"`
-(in a workspace, on the root manifest), and `jpm add -r <url> <dependency>` adds one for you:
+(in a workspace, on the root manifest or a module's, which adds to the root's for the whole workspace), and `jpm add -r <url> <dependency>` adds one for you:
 
 ```sh
 jpm add -r https://repo.example.dev/releases com.example:lib:1.0.0

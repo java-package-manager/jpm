@@ -5,14 +5,14 @@ tests, and reports every problem before it exits, so failing tests never hide an
 
 | Check | What it reports |
 |---|---|
-| `manifest` | `project.jsonc` does not load (unknown fields, bad values; the file and line) |
+| `manifest` | `project.jsonc` does not load (unknown fields, bad values; the file and line); `"minify"` sets both `include` and `exclude`, so `include` is ignored (warning) |
 | `dependencies` | the dependencies do not resolve, or `project.lock` is stale with `--frozen` |
 | `release-age` | a locked version younger than `"minimumReleaseAge"` that `"releaseAgeExceptions"` does not name; an exception no longer needed (warning). Only with either field |
 | `repositories` | a repository in `"repositories"` that no locked package comes from (warning). Silent while the origin of some package is not known, for files downloaded before jpm recorded it |
 | `paths` | a field names a file or folder that does not exist: `sources`, `resources`, `patches`, script and hook files; a `filter` glob that matches no resource (warning) |
 | `license` | a module with a `"group"` (published) has no `"license"`, or one that is not an SPDX id (warning) |
 | `compile` | the sources or tests do not compile |
-| `unused-dependencies` | a declared dependency none of the module's classes refer to, read from the compiled classes (warning) |
+| `unused-dependencies` | a declared dependency none of the module's classes refer to, read from the compiled classes (warning). When the module or another dependency needs a package that only it brings in (a library that leaves out a dependency, such as slf4j-api), the warning names that package to depend on instead; a dependency another one needs, and that nothing else brings in, is not reported |
 | `duplicate-classes` | two entries of a runtime classpath have the same class (warning) |
 | `<extension>:<check>` | the checks of the extensions the project declares, by the last part of the extension's id (see below) |
 | `tests` | failed tests, each at its line in the test source |

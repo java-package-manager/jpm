@@ -175,7 +175,7 @@ final class ApiServer {
     private Object versions(Map<?, ?> params) {
         if (!(params.get("keys") instanceof List<?> keys))
             throw new ApiError(-32602, "\"keys\" is required: Maven dependency keys (group:artifact)", null);
-        List<String> repos = params.get("dir") instanceof String ? Project.find(dir(params)).root.repositories : List.of();
+        List<String> repos = params.get("dir") instanceof String ? Project.find(dir(params)).repositories() : List.of();
         dev.jpm.maven.MavenRepo repo = new dev.jpm.maven.MavenRepo(repos);
         if (Boolean.TRUE.equals(params.get("refresh"))) repo.setRefreshMetadata(true);
         Map<String, Object> out = new LinkedHashMap<>();
@@ -216,7 +216,7 @@ final class ApiServer {
             throw new ApiError(-32602, "\"dependencies\" is required: Maven dependency keys (group:artifact) and their versions", null);
         }
         Project project = params.get("dir") instanceof String ? Project.find(dir(params)) : null;
-        List<String> repos = project != null ? project.root.repositories : List.of();
+        List<String> repos = project != null ? project.repositories() : List.of();
         dev.jpm.maven.MavenRepo repo = new dev.jpm.maven.MavenRepo(repos);
         List<dev.jpm.resolve.Resolver.Root> roots = new ArrayList<>();
         boolean git = false;
@@ -264,7 +264,7 @@ final class ApiServer {
 
     private Object load(Map<?, ?> params) {
         Project p = Project.find(dir(params));
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         String before = lock(p);
         Graph g = Install.run(p, repo, new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true));
         boolean changed = !java.util.Objects.equals(before, lock(p));
@@ -273,7 +273,7 @@ final class ApiServer {
 
     private Object classpaths(Map<?, ?> params) {
         Project p = Project.find(dir(params));
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = Install.run(p, repo, new Install.Options(false, false, Set.of(), true));
         List<String> names = new ArrayList<>();
         if (params.get("modules") instanceof List<?> l) for (Object o : l) names.add(String.valueOf(o));

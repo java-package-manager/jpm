@@ -7,6 +7,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
+import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
 import dev.jpm.maven.MavenRepo;
@@ -138,7 +139,7 @@ public final class Builder {
         }
         if (!g.hasNativeImage()) {
             throw new JpmException(g.id() + " (" + g.home() + ") has no native-image. Install a GraalVM with"
-                    + " `jpm java install graalvm-" + g.major() + "`.");
+                    + " `jpm jvm install graalvm-" + g.major() + "`.");
         }
         return g;
     }
@@ -316,6 +317,7 @@ public final class Builder {
             List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
             Jdk jdk = jdk(m.manifest);
             int release = release(m.manifest, jdk);
+            checkTargets(m, false, jdk, release);
             List<Path> roots = new ArrayList<>();
             roots.addAll(m.srcDirs());
             Path gen = generateSources(m);
@@ -473,6 +475,7 @@ public final class Builder {
         List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
         Jdk jdk = jdk(m.manifest);
         int release = release(m.manifest, jdk);
+        checkTargets(m, true, jdk, release);
         Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
         boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name() + " tests", m.name() + "_test",
                 m.manifest.kotlin, jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
@@ -675,8 +678,13 @@ public final class Builder {
         Path appJar = jar(m);
         List<Path> inputs = new ArrayList<>();
         inputs.add(appJar);
-        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME))
-            inputs.addAll(bundleJars(id, m));
+        Map<Path, String> packageOf = new HashMap<>();
+        for (String id : graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME)) {
+            for (Path j : bundleJars(id, m)) {
+                inputs.add(j);
+                packageOf.putIfAbsent(j, id);
+            }
+        }
         inputs = Compiler.distinct(inputs);
         Map<String, String> attrs = new LinkedHashMap<>();
         if (!m.manifest.mains.isEmpty())
@@ -684,7 +692,11 @@ public final class Builder {
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
         Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
-        Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString());
+        Manifest.Minify minify = m.manifest.minify;
+        if (minify != null && minify.includeIgnored())
+            Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
+        Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString())
+                .add("minify " + minify);
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
@@ -692,10 +704,40 @@ public final class Builder {
             Log.step("Up to date", m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)"));
             return out;
         }
-        int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate));
+        Minifier minifier = null;
+        if (minify != null) {
+            List<Path> in = inputs;
+            List<String> roots = new ArrayList<>(m.manifest.mains.values());
+            minifier = new Minifier((index, cls) -> index > 0 && minifiable(minify, packageOf.get(in.get(index)), cls), roots);
+        }
+        int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate), minifier);
         Fs.write(stamp, key.hex());
-        Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (flat: " + (inputs.size() - 1) + " dependencies merged, " + entries + " files)"));
+        String minified = minifier == null ? "" : ", " + minifier.removed() + " unused classes removed";
+        Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (flat: " + (inputs.size() - 1) + " dependencies merged" + minified + ", " + entries + " files)"));
         return out;
+    }
+
+    /**
+     * Whether minify may drop a class of the package {@code id}: {@code cls} is its internal name before relocation.
+     * The project's own workspace modules are never minified, as their classes may be an API others use.
+     */
+    static boolean minifiable(Manifest.Minify minify, String id, String cls) {
+        if (id != null && id.startsWith("workspace:")) return false;
+        if (!minify.exclude().isEmpty()) return !matches(minify.exclude(), id, cls);
+        if (!minify.include().isEmpty()) return matches(minify.include(), id, cls);
+        return true;
+    }
+
+    private static boolean matches(List<String> rules, String id, String cls) {
+        String dotted = cls.replace('/', '.');
+        for (String rule : rules) {
+            if (rule.indexOf(':') >= 0) {
+                if (id != null && Graph.excluded(id, Set.of(rule))) return true;
+            } else if (dotted.startsWith(rule + ".")) {
+                return true;
+            }
+        }
+        return false;
     }
 
     /**
@@ -948,6 +990,117 @@ public final class Builder {
             return false;
         }, overlay);
         return out;
+    }
+
+    private void checkTargets(Project.Module m, boolean tests, Jdk jdk, int release) {
+        Set<String> targeted = new LinkedHashSet<>();
+        Set<String> onJdk = new LinkedHashSet<>();
+        if (tests) {
+            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.TEST), Graph.Walk.ALL));
+        } else {
+            List<Graph.Edge> processors = new ArrayList<>();
+            List<Graph.Edge> devApis = new ArrayList<>();
+            for (Graph.Edge e : ResolveInputs.rootEdges(m, Manifest.Scope.DEV))
+                (isProcessor(e.target(), m) ? processors : devApis).add(e);
+            targeted.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.ALL));
+            targeted.addAll(graph.closure(devApis, Graph.Walk.ALL));
+            onJdk.addAll(graph.closure(processors, Graph.Walk.ALL));
+            onJdk.removeAll(targeted);
+        }
+        Hash h = new Hash().add(release + " " + jdk.major());
+        for (String id : targeted) h.add("t " + id + " " + packageStamp(id, m));
+        for (String id : onJdk) h.add("p " + id + " " + packageStamp(id, m));
+        Path stampFile = m.cacheDir().resolve(tests ? "test-targets.key" : "targets.key");
+        String stamp = h.hex();
+        if (Files.isRegularFile(stampFile) && Fs.read(stampFile).equals(stamp)) return;
+        for (String id : targeted) {
+            int needs = packageRelease(id, m);
+            if (needs > release) {
+                String field = m.manifest.target != null ? "\"target\"" : "\"java\"";
+                throw newerTarget(m, id, needs, release, m.name() + (tests ? "'s tests target" : " targets") + " Java " + release, field);
+            }
+        }
+        for (String id : onJdk) {
+            int needs = packageRelease(id, m);
+            if (needs > jdk.major()) {
+                throw newerTarget(m, id, needs, jdk.major(), m.name() + " runs its annotation processors on JDK " + jdk.major(), "\"java\"");
+            }
+        }
+        Fs.write(stampFile, stamp);
+    }
+
+    private boolean isProcessor(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null || p.kind == Graph.Kind.LOCAL) return false;
+        for (Path jar : paths(id, m)) {
+            if (!Files.isRegularFile(jar)) continue;
+            try (ZipFile zf = new ZipFile(jar.toFile())) {
+                if (zf.getEntry("META-INF/services/javax.annotation.processing.Processor") != null) return true;
+            } catch (IOException ignored) {
+            }
+        }
+        return false;
+    }
+
+    private String packageStamp(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null) return "-";
+        if (p.kind == Graph.Kind.LOCAL)
+            return "target " + project.module(id.substring("workspace:".length())).manifest.targetMajor();
+        StringBuilder b = new StringBuilder();
+        for (Path jar : paths(id, m)) b.append(jar).append(' ').append(stamp(jar)).append(' ');
+        return b.toString();
+    }
+
+    private int packageRelease(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null) return 0;
+        if (p.kind == Graph.Kind.LOCAL) {
+            Integer t = project.module(id.substring("workspace:".length())).manifest.targetMajor();
+            return t == null ? 0 : t;
+        }
+        int needs = 0;
+        for (Path jar : paths(id, m)) if (Files.isRegularFile(jar)) needs = Math.max(needs, highestRelease(jar));
+        return needs;
+    }
+
+    private JpmException newerTarget(Project.Module m, String id, int needs, int level, String what, String field) {
+        Graph.Pkg p = graph.get(id);
+        String name = p.kind == Graph.Kind.LOCAL || p.version == null ? id : id + " " + p.version;
+        String msg = name + " is compiled for Java " + needs + ", but " + what;
+        String raise = "set " + field + " to " + needs + " or newer";
+        for (Manifest.Dependency d : m.manifest.dependencies) {
+            if (ResolveInputs.idOf(d.key()).equals(id) && d.line() > 0)
+                return JpmException.at(m.manifest.file, d.line(), msg)
+                        .withHint(raise + ", or use a version of " + id + " that runs on Java " + level);
+        }
+        Map<String, java.util.Collection<Graph.Edge>> roots = new LinkedHashMap<>();
+        for (Manifest.Scope s : Manifest.Scope.values())
+            roots.put(m.name() + " (" + s.key + ")", ResolveInputs.rootEdges(m, s));
+        List<List<String>> paths = graph.paths(roots, id);
+        if (paths.isEmpty()) return new JpmException(msg).withHint(raise);
+        List<String> path = paths.getFirst();
+        return new JpmException(msg + "; it comes in through " + String.join(" > ", path))
+                .withHint(raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + level);
+    }
+
+    static int highestRelease(Path jar) {
+        int highest = 0;
+        try (ZipFile zf = new ZipFile(jar.toFile())) {
+            var en = zf.entries();
+            while (en.hasMoreElements()) {
+                ZipEntry e = en.nextElement();
+                String n = e.getName();
+                if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
+                try (InputStream in = zf.getInputStream(e)) {
+                    byte[] h = in.readNBytes(8);
+                    if (h.length == 8 && (h[0] & 0xff) == 0xCA && (h[1] & 0xff) == 0xFE)
+                        highest = Math.max(highest, ((h[6] & 0xff) << 8 | (h[7] & 0xff)) - 44);
+                }
+            }
+        } catch (IOException ignored) {
+        }
+        return highest;
     }
 
     /**

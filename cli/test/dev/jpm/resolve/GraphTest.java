@@ -7,7 +7,10 @@ import dev.jpm.version.Tags;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.Collection;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -50,6 +53,20 @@ class GraphTest {
         pkg(g, "x:x");
         List<Graph.Edge> roots = List.of(new Graph.Edge("a:a", false, Set.of("x:x")), new Graph.Edge("b:b", false, Set.of()));
         assertTrue(g.closure(roots, Graph.Walk.RUNTIME).contains("x:x"));
+    }
+
+    @Test
+    void whyPathsHonorExclusions() {
+        Graph g = new Graph();
+        pkg(g, "a:a", "x:x");
+        pkg(g, "b:b", "c:c");
+        pkg(g, "c:c", "x:x");
+        pkg(g, "x:x");
+        Map<String, Collection<Graph.Edge>> roots = new LinkedHashMap<>();
+        roots.put("app", List.of(new Graph.Edge("a:a", false, Set.of()), new Graph.Edge("b:b", false, Set.of("*"))));
+        assertEquals(List.of(List.of("app", "a:a", "x:x")), g.paths(roots, "x:x"));
+        g.get("a:a").deps.put("c:c", new Graph.Edge("c:c", false, Set.of("x:x")));
+        assertEquals(List.of(List.of("app", "a:a", "x:x")), g.paths(roots, "x:x"));
     }
 
     @Test

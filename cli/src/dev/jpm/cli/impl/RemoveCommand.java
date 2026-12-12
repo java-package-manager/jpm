@@ -74,7 +74,7 @@ final class RemoveCommand extends Command {
         if (deps.isEmpty()) {
             Fs.write(p.root.file, rootSrc);
             Project fresh = Project.find(cwd);
-            Install.run(fresh, new MavenRepo(fresh.root.repositories), new Install.Options(false, false, Set.of(), false));
+            Install.run(fresh, new MavenRepo(fresh.repositories()), new Install.Options(false, false, Set.of(), false));
             return 0;
         }
         Project.Module m = single(p, "remove");
@@ -95,7 +95,7 @@ final class RemoveCommand extends Command {
         }
         Fs.write(m.manifest.file, src);
         Project fresh = Project.find(cwd);
-        Install.run(fresh, new MavenRepo(fresh.root.repositories), new Install.Options(false, false, Set.of(), false));
+        Install.run(fresh, new MavenRepo(fresh.repositories()), new Install.Options(false, false, Set.of(), false));
         return 0;
     }
 }

@@ -12,6 +12,14 @@ that depends on another is compiled against that module's classes, which count b
 a changed public signature or constant there recompiles the dependent, a changed method body, private
 member or resource does not. Dev dependencies are the annotation processor path. Jars are [reproducible](#reproducible-builds).
 
+A dependency compiled for a newer Java than the module's target fails the build before javac runs, naming
+the dependency, the Java it needs, and how it comes in; the fix is a newer `"target"` (or `"java"`) or a
+version of the dependency built for the older Java. This covers everything the module compiles against or
+runs with, `runtimeOnly` dependencies included. Annotation processors (dev dependencies with a
+`META-INF/services/javax.annotation.processing.Processor`) and what only they bring in run inside javac, so
+they are held to the JDK that builds, not to the target. The check reads the class files of each jar (not
+`META-INF/versions/` or `module-info.class`), and runs again only when a jar, the target or the JDK changes.
+
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env
 variable, the literal value, then the default. Libraries may declare defines without a value; a missing
@@ -148,6 +156,23 @@ dependencies stay out, as the platform provides them. `"relocate": { "org.yaml.s
 moves packages to new names in it, as Shadow does: class references, descriptors, string constants naming
 classes or resources, multi-release entries and service files are rewritten (names computed at run time are
 not).
+
+`"minify": true` removes the dependency classes nothing in the flat bundle refers to, as Shadow's `minimize()`
+does. jpm follows the class references (constant pool, descriptors and signatures, string constants naming a
+class) from the module's own classes, its `main` classes, and every class it keeps; a service implementation
+stays while its service interface does, or always for an interface of the JDK, and service files lose the
+lines of removed classes. Resources are kept, and so are the classes of the project's own workspace modules
+(an `api` module may be used by others). To choose what may go, give an object instead:
+
+```jsonc
+"minify": { "exclude": ["com.google.code.gson:gson", "org.example.plugins"] }  // remove from all but these
+"minify": { "include": ["com.google.guava:guava"] }                            // remove only from these
+```
+
+An entry with a colon is a dependency (`group:artifact`, `group:*`), one without a Java package and its
+subpackages, by its name before `"relocate"`. With both lists, `include` is ignored, and the build and
+`jpm check` warn. A class loaded by a name computed at run time (reflection, a plugin loader) is not seen:
+keep its package or dependency with `exclude`.
 
 For a module with a `main`, `jpm build --bundle` (or `"package": "bundle"`) writes `dist/<name>-<version>-bundle.jar`, which runs
 with `java -jar`. Nothing is shaded: the app and every dependency stay untouched jars inside it.

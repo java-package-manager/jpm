@@ -41,6 +41,7 @@ class CommandsTest {
     void anyOtherNameIsAnExtension() {
         assertInstanceOf(ExtensionCommand.class, Commands.find(Path.of(""), "format"));
         assertInstanceOf(RemoveCommand.class, Commands.find(Path.of(""), "rm"));
+        assertEquals("jvm", Commands.find(Path.of(""), "java").name());
     }
 
     @Test

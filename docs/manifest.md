@@ -209,7 +209,7 @@ Type: one of `"public"`, `"internal"`.
 
 ### `repositories`
 
-Maven repositories to search besides Maven Central (https:// or file:// URLs).
+Maven repositories to search besides Maven Central (https:// or file:// URLs). A workspace module's add to the root's, for the whole workspace.
 
 Type: a list of strings.
 
@@ -288,6 +288,15 @@ Type: a list of strings.
 Packages moved to new names in the flat bundle (like Shadow's relocation): package to new package, e.g. {"org.yaml.snakeyaml": "com.example.shaded.snakeyaml"}. Classes, descriptors, string constants naming classes, and service files are rewritten.
 
 Type: an object.
+
+### `minify`
+
+Removes the dependency classes nothing in the flat bundle refers to (like Shadow's minimize); the project's own workspace modules keep every class. true removes from every dependency; "include" lists what may be removed, "exclude" what is always kept (with both, "include" is ignored). An entry with a colon is a dependency (group:artifact, group:*), one without a Java package and its subpackages, by its name before relocation. Classes loaded by a name computed at run time are not seen: keep them with "exclude".
+
+Type: `true` or `false`, or an object.
+
+- `include` (a list of strings): Dependencies (group:artifact, group:*) or packages whose unused classes are removed; nothing else is. Ignored when "exclude" is set.
+- `exclude` (a list of strings): Dependencies (group:artifact, group:*) or packages that keep every class; the unused classes of all others are removed.
 
 ### `layout`
 

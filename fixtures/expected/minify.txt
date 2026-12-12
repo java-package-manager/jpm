@@ -1,0 +1,65 @@
+$ jpm build --flat
+   Resolving dependencies
+  + org.example:lib 1.0.0
+  + org.example:other 1.0.0
+      Locked 2 packages (2 added, 0 changed, 0 removed)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+     Bundled dist/app-1.0.0-bundle.jar (flat: 2 dependencies merged, 4 unused classes removed, 2 files)
+
+$ <java-home>/bin/jar tf dist/app-1.0.0-bundle.jar
+META-INF/MANIFEST.MF
+app/
+app/Main.class
+org/
+org/example/
+org/example/lib/
+org/example/lib/Used.class
+
+$ <java-home>/bin/java -jar dist/app-1.0.0-bundle.jar
+hi
+
+$ jpm build --flat
+     Bundled dist/app-1.0.0-bundle.jar (flat: 2 dependencies merged, 3 unused classes removed, 3 files)
+
+$ <java-home>/bin/jar tf dist/app-1.0.0-bundle.jar
+META-INF/MANIFEST.MF
+app/
+app/Main.class
+org/
+org/example/
+org/example/lib/
+org/example/lib/Unused.class
+org/example/lib/Used.class
+
+$ jpm build --flat
+warning: project.jsonc: minify.include is ignored because minify.exclude is set
+     Bundled dist/app-1.0.0-bundle.jar (flat: 2 dependencies merged, 3 unused classes removed, 3 files)
+
+$ <java-home>/bin/jar tf dist/app-1.0.0-bundle.jar
+META-INF/MANIFEST.MF
+app/
+app/Main.class
+org/
+org/example/
+org/example/lib/
+org/example/lib/Unused.class
+org/example/lib/Used.class
+
+$ jpm check
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+warning: project.jsonc:6: minify.include is ignored because minify.exclude is set
+  hint: keep one of them: "include" lists what may be removed, "exclude" what is always kept
+    Checking the license is an SPDX id and agrees with the license file (license)
+    Checking the sources compile (compile)
+    Checking every declared dependency is used (unused-dependencies)
+warning: project.jsonc:9: app does not use org.example:other (runtime)
+  hint: remove it with `jpm remove org.example:other`, or make it "runtimeOnly" if it is only loaded at runtime
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+    Checking the tests pass (tests)
+app: no tests
+     Checked 9 checks: 0 errors, 2 warnings
+

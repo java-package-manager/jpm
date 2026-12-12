@@ -255,20 +255,25 @@ public final class Graph {
             for (Edge e : r.getValue()) {
                 List<String> path = new ArrayList<>();
                 path.add(r.getKey());
-                walk(e.target, target, path, new LinkedHashSet<>(), out);
+                walk(e.target, target, new LinkedHashSet<>(e.exclusions), path, new LinkedHashSet<>(), out);
             }
         }
         return out;
     }
 
-    private void walk(String id, String target, List<String> path, Set<String> onPath, List<List<String>> out) {
+    private void walk(String id, String target, Set<String> ex, List<String> path, Set<String> onPath, List<List<String>> out) {
         if (out.size() > 50 || !onPath.add(id)) return;
         path.add(id);
         if (id.equals(target)) {
             out.add(new ArrayList<>(path));
         } else {
             Pkg p = pkgs.get(id);
-            if (p != null) for (Edge e : p.deps.values()) walk(e.target, target, path, onPath, out);
+            if (p != null) for (Edge e : p.deps.values()) {
+                if (excluded(e.target, ex)) continue;
+                Set<String> next = new LinkedHashSet<>(ex);
+                next.addAll(e.exclusions);
+                walk(e.target, target, next, path, onPath, out);
+            }
         }
         path.removeLast();
         onPath.remove(id);

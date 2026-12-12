@@ -127,7 +127,7 @@ abstract class Command {
 
     Ctx open(boolean frozen) {
         Project p = Project.find(cwd);
-        MavenRepo repo = new MavenRepo(p.root.repositories);
+        MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = Install.run(p, repo, new Install.Options(frozen, false, Set.of(), true));
         return new Ctx(p, repo, g);
     }

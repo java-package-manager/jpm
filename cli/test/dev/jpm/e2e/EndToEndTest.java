@@ -97,6 +97,129 @@ class EndToEndTest {
     }
 
     @Test
+    void whyHonorsExclusions(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        s.repo.artifact("org.example:wallet:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "runtime": {
+                    "org.example:lib": { "version": "1.0.0", "exclude": ["*"] },
+                    "org.example:wallet": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("install");
+        s.jpm("why", "org.example:money");
+        s.verify("why-exclusions");
+    }
+
+    @Test
+    void dependencyWithNewerTarget(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app;\npublic class Main { public static void main(String[] a) {} }\n");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:money": "1.2.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:lib": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "11",
+                  "runtime": {
+                    "org.example:lib": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "runtime": {
+                    "org.example:money": { "version": "1.2.0", "runtimeOnly": true }
+                  }
+                }
+                """);
+        s.jpm("build");
+        s.repo.artifact("org.example:proc:1.0.0").javaClass("org.example.proc.Proc", """
+                package org.example.proc;
+                import java.util.Set;
+                import javax.annotation.processing.*;
+                import javax.lang.model.element.TypeElement;
+                @SupportedAnnotationTypes("*")
+                public class Proc extends AbstractProcessor {
+                    public boolean process(Set<? extends TypeElement> a, RoundEnvironment r) { return false; }
+                    public javax.lang.model.SourceVersion getSupportedSourceVersion() { return javax.lang.model.SourceVersion.latestSupported(); }
+                }
+                """).entry("META-INF/services/javax.annotation.processing.Processor", "org.example.proc.Proc\n").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:proc": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        Path future = tmp.resolve("future-classes");
+        Fs.mkdirs(future.resolve("org/example/future"));
+        try {
+            java.nio.file.Files.write(future.resolve("org/example/future/Proc.class"), new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)});
+        } catch (java.io.IOException e) {
+            throw new java.io.UncheckedIOException(e);
+        }
+        s.repo.artifact("org.example:future-proc:1.0.0").entries(future)
+                .entry("META-INF/services/javax.annotation.processing.Processor", "org.example.future.Proc\n").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "target": "8",
+                  "dev": {
+                    "org.example:future-proc": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("build");
+        s.verify("newer-target");
+    }
+
+    @Test
     void workspace(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);
@@ -144,6 +267,122 @@ class EndToEndTest {
         s.tree("app/dist");
         s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "app/dist/app-1.0.0-bundle.jar");
         s.verify("bundle");
+    }
+
+    @Test
+    void minify(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:lib:1.0.0")
+                .javaClass("org.example.lib.Used", "package org.example.lib; public class Used { public static String hi() { return \"hi\"; } }")
+                .javaClass("org.example.lib.Unused", "package org.example.lib; public class Unused {}")
+                .publish();
+        s.repo.artifact("org.example:other:1.0.0")
+                .javaClass("org.example.other.Spi", "package org.example.other; public interface Spi {}")
+                .javaClass("org.example.other.SpiImpl", "package org.example.other; public class SpiImpl {}")
+                .javaClass("org.example.other.Unused", "package org.example.other; public class Unused {}")
+                .entry("META-INF/services/org.example.other.Spi", "org.example.other.SpiImpl\n")
+                .publish();
+        Fs.write(s.project.resolve("src/app/Main.java"), """
+                package app;
+                public class Main {
+                    public static void main(String[] a) {
+                        System.out.println(org.example.lib.Used.hi());
+                    }
+                }
+                """);
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "minify": %s,
+                  "runtime": {
+                    "org.example:lib": "1.0.0",
+                    "org.example:other": "1.0.0"
+                  }
+                }
+                """;
+        String jar = Path.of(System.getProperty("java.home"), "bin", "jar").toString();
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("true"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.exec(".", java, "-jar", "dist/app-1.0.0-bundle.jar");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("{ \"include\": [\"org.example:other\"] }"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("{ \"include\": [\"org.example.lib\"], \"exclude\": [\"org.example.lib\"] }"));
+        s.jpm("build", "--flat");
+        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.jpm("check");
+        s.verify("minify");
+    }
+
+    @Test
+    void unusedDependencyThatBringsInWhatIsNeeded(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path src = tmp.resolve("stub-src"), classes = tmp.resolve("stub-classes");
+        Fs.write(src.resolve("org/example/api/Logger.java"), "package org.example.api; public class Logger {}");
+        Fs.write(src.resolve("org/example/wrapper/Wrapper.java"), "package org.example.wrapper; public class Wrapper extends org.example.api.Logger {}");
+        Fs.write(src.resolve("org/example/backend/Backend.java"), "package org.example.backend; public class Backend {}");
+        List<String> args = new java.util.ArrayList<>(List.of("--release", "11", "-d", classes.toString()));
+        for (Path f : Fs.files(src, null)) args.add(f.toString());
+        javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new));
+        for (String name : List.of("api", "wrapper", "backend")) {
+            Path only = tmp.resolve("stub-" + name);
+            Fs.copyTree(classes.resolve("org/example/" + name), only.resolve("org/example/" + name));
+            TestRepo.Artifact a = s.repo.artifact("org.example:" + name + ":1.0.0").entries(only);
+            if (name.equals("backend")) a.dependsOn("org.example:api:1.0.0");
+            a.publish();
+        }
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; public class Main { public static void main(String[] a) { new org.example.wrapper.Wrapper(); } }\n");
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "runtime": {
+                    "org.example:wrapper": "1.0.0",
+                    "%s": "1.0.0"
+                  }
+                }
+                """;
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("org.example:backend"));
+        s.jpmUnrecorded("install");
+        s.jpm("check", "--no-test");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("org.example:api"));
+        s.jpmUnrecorded("install");
+        s.jpm("check", "--no-test");
+        s.verify("unused-transitive");
+    }
+
+    @Test
+    void moduleRepositories(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        TestRepo extra = new TestRepo(tmp.resolve("extra-repo"));
+        extra.artifact("com.acme:extra:1.0.0").javaClass("com.acme.extra.Extra", "package com.acme.extra; public class Extra {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"api\", \"plugin\"] }");
+        Fs.write(s.project.resolve("api/project.jsonc"), "{ \"name\": \"api\" }");
+        Fs.write(s.project.resolve("api/src/shop/api/Api.java"), "package shop.api; public class Api {}\n");
+        Fs.write(s.project.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\", \"repositories\": [\"" + extra.uri()
+                + "\"], \"runtime\": { \"workspace:api\": \"*\", \"com.acme:extra\": \"1.0.0\" } }");
+        Fs.write(s.project.resolve("plugin/src/shop/plugin/Plugin.java"),
+                "package shop.plugin; public class Plugin { shop.api.Api api; com.acme.extra.Extra extra; }\n");
+        s.jpm("install");
+        s.jpm("build");
+        s.jpm("check", "--no-test");
+        s.verify("module-repositories");
+    }
+
+    @Test
+    void jvmCommand(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.jpm("jvm");
+        s.jpm("jvm", "--version");
+        s.jpm("java", "--version");
+        s.jpm("java", "frobnicate");
+        s.verify("jvm-command");
     }
 
     @Test
