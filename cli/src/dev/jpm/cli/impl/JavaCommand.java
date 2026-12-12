@@ -153,7 +153,11 @@ public final class JavaCommand extends Command {
 
     @Override
     public int run(List<String> args) {
-        String sub = args.isEmpty() ? "list" : args.removeFirst();
+        String sub = args.isEmpty() ? (asJvm ? "help" : "list") : args.removeFirst();
+        if (asJvm && (sub.equals("--version") || sub.equals("-V"))) {
+            Log.out("jvm (jpm " + dev.jpm.BuildConfig.VERSION + ")");
+            return 0;
+        }
         return switch (sub) {
             case "list", "ls" -> list(args);
             case "install", "i", "add" -> install(args);

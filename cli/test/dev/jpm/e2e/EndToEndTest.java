@@ -376,6 +376,14 @@ class EndToEndTest {
     }
 
     @Test
+    void jvmCommand(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.jpm("jvm");
+        s.jpm("jvm", "--version");
+        s.verify("jvm-command");
+    }
+
+    @Test
     void importMaven(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("maven-demo");
         money(s.repo);

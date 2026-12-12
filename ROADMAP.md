@@ -4,13 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Fixes
-
-- [ ] **`bin/jvm` runs as `jpm` behind jpm's java shim:** the development launcher sets `JPM_AS=jvm` and
-      starts `java`; when that `java` is jpm's shim (`~/.jpm/bin/java`), the installed jpm handles the call
-      itself and `bin/jvm --version` prints `jpm …`. The installed native `jvm` is not affected; setting
-      `JAVA_HOME` to a real JDK works around it.
-
 ## Extensions
 
 - [ ] **Native binaries of extensions from GitHub releases:** jpm builds every extension from its Git tag and
