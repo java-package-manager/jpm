@@ -1,5 +1,12 @@
 # jpm
 
+## 0.29.1
+
+### Patch Changes
+
+- A dependency compiled for a newer Java than the module's target no longer fails the build when the JDK that builds can read it: the build fails only when javac cannot (the dependency, or an annotation processor, is newer than the JDK), a runtime dependency newer than the target is a warning, and a dev dependency, which the platform provides, is fine
+- jpm build --native and native extension builds pass --no-fallback only to GraalVM before 24: GraalVM for JDK 24 and newer have no fallback images and warned that the option is deprecated
+
 ## 0.29.0
 
 ### Minor Changes
