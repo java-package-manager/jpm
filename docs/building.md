@@ -12,11 +12,13 @@ that depends on another is compiled against that module's classes, which count b
 a changed public signature or constant there recompiles the dependent, a changed method body, private
 member or resource does not. Dev dependencies are the annotation processor path. Jars are [reproducible](#reproducible-builds).
 
-A dependency on the compile classpath that is compiled for a newer Java than the module's target fails the
-build before javac runs, naming the dependency, the Java it needs, and how it comes in; the fix is a newer
-`"target"` (or `"java"`) or a version of the dependency built for the older Java. The check reads the class
-files of each jar (not `META-INF/versions/` or `module-info.class`), and runs again only when the
-classpath or the target changes.
+A dependency compiled for a newer Java than the module's target fails the build before javac runs, naming
+the dependency, the Java it needs, and how it comes in; the fix is a newer `"target"` (or `"java"`) or a
+version of the dependency built for the older Java. This covers everything the module compiles against or
+runs with, `runtimeOnly` dependencies included. Annotation processors (dev dependencies with a
+`META-INF/services/javax.annotation.processing.Processor`) and what only they bring in run inside javac, so
+they are held to the JDK that builds, not to the target. The check reads the class files of each jar (not
+`META-INF/versions/` or `module-info.class`), and runs again only when a jar, the target or the JDK changes.
 
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env
