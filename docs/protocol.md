@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.5", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.5", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.6", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.6", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -63,6 +63,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `dependencies/versions` (1.1) | `keys`, `dir?`, `refresh?` | `{versions: {key: {versions: [String], latest?}}}` |
 | `dependencies/resolve` (1.2) | `dependencies`, `dir?` | `{classpath: [String]}` |
 | `dependencies/search` (1.2) | `query`, `limit?` | `{results: [{key, latest?}]}` |
+| `jvm/list` (1.6) | none | `{jdks: [InstalledJdk]}` |
 | `$/cancelRequest` (notification) | `id` | |
 
 ### `project/load`
@@ -137,6 +138,13 @@ search service (`JPM_MAVEN_SEARCH_URL`, else https://search.maven.org) adds what
 version as `latest`. At most `limit` results (default 20, at most 200). When the service cannot be asked, the
 cached ones are the answer; with none, it is a `JpmError`. An empty `query` is an `InvalidParams` error.
 
+### `jvm/list`
+
+Since protocol 1.6. Every JDK on this machine, as `jpm jvm list` shows them: the ones jpm installed, `JAVA_HOME`,
+the one on `PATH`, and those in the usual folders of package managers, SDKMAN and IntelliJ (InstalledJdk,
+section 5), in the order jpm finds them. Editors and tools use it to offer the JDKs jpm can run, and
+jpm-intellij counts them in its usage statistics. It installs nothing and needs no project.
+
 ## 4. Notifications from jpm
 
 | Method | Params | When |
@@ -192,6 +200,23 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 `spec?` (the manifest's `"java"`), `home?` (the JDK jpm builds this module with), `release` (the bytecode
 target), `error?` (why no JDK was found, for example offline with nothing installed). When `error` is set,
 `home` is absent and the rest of the module is still reported.
+
+### InstalledJdk
+
+Since 1.6, a JDK `jvm/list` found:
+
+| Field | Type | |
+|---|---|---|
+| `name` | string | what `jpm jvm list` shows and `jvm use` takes, such as `temurin-21.0.5` |
+| `home` | string | the JDK's home folder |
+| `version` | string | its `JAVA_VERSION`, such as `21.0.5` |
+| `release` | integer | its feature release, such as `21` |
+| `distribution` | string | such as `temurin`, `graalvm_community`, `openjdk` |
+| `origin?` | string | who put it there, when known: `jpm`, `IntelliJ`, `SDKMAN` or `system` |
+| `managed` | boolean | jpm installed it (`jvm install`), so `jvm remove` can remove it |
+| `nativeImage` | boolean | it has GraalVM's `native-image` |
+| `debugSymbols` | boolean | jpm added the vendor's native debug symbols (`jvm install --debug-symbols`) |
+| `default` | boolean | it is the default set with `jvm use` |
 
 ### Dependency (as declared)
 

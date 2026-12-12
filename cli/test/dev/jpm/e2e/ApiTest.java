@@ -96,7 +96,7 @@ class ApiTest {
 
     @Test
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
-        assertEquals("1.5", Protocol.VERSION, "extensions/list gives settings since 1.5 (ADR 0026)");
+        assertEquals("1.6", Protocol.VERSION, "jvm/list came with 1.6");
         start(workspace(tmp));
         Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
@@ -246,5 +246,30 @@ class ApiTest {
         result(call("project/load", Map.of("dir", s.project.toString())));
         assertTrue(notifications.stream().anyMatch(n -> "log".equals(n.get("method"))
                 && "debug".equals(((Map<String, Object>) n.get("params")).get("level"))), notifications.toString());
+    }
+
+    @Test
+    void jvmListGivesTheJdksWithTheirDebugSymbols(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path jdk = s.home.resolve("jdks").resolve("temurin-21.0.5");
+        Fs.write(jdk.resolve("bin").resolve(System.getProperty("os.name").toLowerCase().contains("win") ? "javac.exe" : "javac"), "");
+        Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.5\"\n");
+        Fs.write(jdk.resolve(".jpm-jdk"), "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n");
+        Fs.write(s.home.resolve("default-java"), "temurin-21.0.5\n");
+        start(s);
+        assertTrue(((List<?>) result(initialize()).get("methods")).contains("jvm/list"));
+        List<Map<String, Object>> jdks = (List<Map<String, Object>>) result(call("jvm/list", Map.of())).get("jdks");
+        Map<String, Object> temurin = jdks.stream().filter(j -> "temurin-21.0.5".equals(j.get("name"))).findFirst()
+                .orElseThrow(() -> new AssertionError("no temurin-21.0.5 in " + jdks));
+        assertEquals(jdk.toRealPath().toString(), temurin.get("home"));
+        assertEquals("21.0.5", temurin.get("version"));
+        assertEquals(21, ((Number) temurin.get("release")).intValue());
+        assertEquals("temurin", temurin.get("distribution"));
+        assertEquals("jpm", temurin.get("origin"));
+        assertEquals(true, temurin.get("managed"));
+        assertEquals(false, temurin.get("nativeImage"));
+        assertEquals(true, temurin.get("debugSymbols"));
+        assertEquals(true, temurin.get("default"));
+        assertTrue(jdks.stream().filter(j -> !j.equals(temurin)).noneMatch(j -> Boolean.TRUE.equals(j.get("default"))), jdks.toString());
     }
 }

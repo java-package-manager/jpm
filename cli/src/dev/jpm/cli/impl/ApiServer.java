@@ -9,6 +9,9 @@ import dev.jpm.cli.Main;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.toolchain.JavaSpec;
+import dev.jpm.toolchain.Jdk;
+import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -28,7 +31,7 @@ import java.util.concurrent.LinkedBlockingQueue;
 
 final class ApiServer {
     static final List<String> METHODS = List.of("initialize", "shutdown", "exit", "project/load", "project/classpaths",
-            "schema/manifest", "extensions/list", "check/run", "dependencies/versions", "dependencies/resolve", "dependencies/search", "$/cancelRequest");
+            "schema/manifest", "extensions/list", "check/run", "dependencies/versions", "dependencies/resolve", "dependencies/search", "jvm/list", "$/cancelRequest");
 
     private static final Object EOF = new Object();
 
@@ -136,6 +139,7 @@ final class ApiServer {
             case "dependencies/versions" -> versions(params);
             case "dependencies/resolve" -> resolve(params);
             case "dependencies/search" -> search(params);
+            case "jvm/list" -> jvms();
             case "extensions/list" ->
                     Map.of("extensions", ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
             default ->
@@ -194,6 +198,31 @@ final class ApiServer {
             out.put(key.toString(), entry);
         }
         return Map.of("versions", out);
+    }
+
+    private Object jvms() {
+        String def = Shims.defaultSpec();
+        Jdk defJdk = def == null ? null : Toolchain.find(JavaSpec.parse(def));
+        return Map.of("jdks", jdks(Jdk.discover(), defJdk));
+    }
+
+    static List<Object> jdks(List<Jdk> all, Jdk defJdk) {
+        List<Object> out = new ArrayList<>();
+        for (Jdk j : all) {
+            Map<String, Object> entry = new LinkedHashMap<>();
+            entry.put("name", j.name());
+            entry.put("home", j.home().toString());
+            entry.put("version", j.version());
+            entry.put("release", j.major());
+            entry.put("distribution", j.distribution());
+            if (j.origin() != null) entry.put("origin", j.origin());
+            entry.put("managed", j.managed());
+            entry.put("nativeImage", j.graal());
+            entry.put("debugSymbols", j.debugSymbols());
+            entry.put("default", j.equals(defJdk));
+            out.add(entry);
+        }
+        return out;
     }
 
     private Object search(Map<?, ?> params) {
