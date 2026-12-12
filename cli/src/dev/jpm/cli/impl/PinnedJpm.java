@@ -18,7 +18,7 @@ import java.util.Set;
 public final class PinnedJpm {
     static final String ENV = "JPM_PINNED";
     static final String OFF = "JPM_NO_PIN";
-    private static final Set<String> OWN = Set.of("upgrade", "jvm");
+    private static final Set<String> OWN = Set.of("upgrade", "jvm", "java");
 
     private PinnedJpm() {
     }

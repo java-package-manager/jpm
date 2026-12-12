@@ -139,7 +139,7 @@ public final class Builder {
         }
         if (!g.hasNativeImage()) {
             throw new JpmException(g.id() + " (" + g.home() + ") has no native-image. Install a GraalVM with"
-                    + " `jpm java install graalvm-" + g.major() + "`.");
+                    + " `jpm jvm install graalvm-" + g.major() + "`.");
         }
         return g;
     }

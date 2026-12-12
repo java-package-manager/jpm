@@ -48,12 +48,11 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm build --bundle` | Also build `dist/<name>-<version>-bundle.jar` with the runtime dependencies: a runnable jar-in-jar with isolated modules for a module with a `main`, one flat jar (like a shadow jar) for one without, such as a Paper or Velocity plugin; `--flat` makes it flat either way. `"package": "bundle"` makes it the default |
 | `jpm build --native` | Also build a native executable of `main` with GraalVM into `dist/` |
 | `jpm start --trace` | Run under the native-image tracing agent, recording configuration for native builds |
-| `jpm java list [--available]` | Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`) |
-| `jpm java install <java> [--debug-symbols]` | Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols` adds the vendor's native debug symbols for debuggers and profilers |
-| `jpm java remove <java>` | Remove a JDK jpm installed |
-| `jpm java use <java>` | Set `"java"` in the manifest, installing it if needed |
-| `jvm use <java>` | Choose the JDK that `java` runs outside projects (shims in ~/.jpm/bin) |
-| `jvm current` | Which JDK `java` runs here, and why. `jpm java …` and `jvm …` are the same commands |
+| `jvm use <java> [--project]` | Choose the JDK that `java` runs outside projects (shims in `~/.jpm/bin`); `--project` sets `"java"` in the manifest instead. Installs it if needed. `jvm …`, `jpm jvm …` and `jpm java …` are the same commands |
+| `jvm current` | Show which JDK `java` runs here, and why |
+| `jvm list [--available]` | Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`) |
+| `jvm install <java> [--debug-symbols]` | Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols` adds the vendor's native debug symbols for debuggers and profilers |
+| `jvm remove <java>` | Remove a JDK jpm installed |
 | `jvm exec [java] <cmd>` | Run one command with a JDK |
 
 ## Maintenance

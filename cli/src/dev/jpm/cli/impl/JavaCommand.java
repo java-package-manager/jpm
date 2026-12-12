@@ -24,38 +24,36 @@ import java.util.List;
 import java.util.Map;
 
 public final class JavaCommand extends Command {
-    private final boolean asJvm;
-    private final String self;
+    private final String self = "jvm";
 
-    public JavaCommand(Path cwd, boolean asJvm) {
+    public JavaCommand(Path cwd) {
         super(cwd);
-        this.asJvm = asJvm;
-        this.self = asJvm ? "jvm" : "jpm java";
     }
 
     @Override
     String name() {
-        return asJvm ? "jvm" : "java";
+        return "jvm";
+    }
+
+    @Override
+    List<String> aliases() {
+        return List.of("java");
     }
 
     @Override
     List<Usage> usages() {
-        if (asJvm) {
-            return List.of(
-                    new Usage(Group.TOOLCHAIN, "jvm use <java>", "Choose the JDK that `java` runs outside projects (shims in ~/.jpm/bin)"),
-                    new Usage(Group.TOOLCHAIN, "jvm current", "Show which JDK `java` runs here, and why",
-                            "Which JDK `java` runs here, and why. `jpm java …` and `jvm …` are the same commands"),
-                    new Usage(Group.TOOLCHAIN, "jvm exec [java] <cmd>", "Run one command with a JDK"));
-        }
         return List.of(
-                new Usage(Group.TOOLCHAIN, "java list [--available]", "List installed JDKs, or what can be installed",
+                new Usage(Group.TOOLCHAIN, "jvm use <java> [--project]", "Choose the JDK `java` runs outside projects, or the project's \"java\"",
+                        "Choose the JDK that `java` runs outside projects (shims in `~/.jpm/bin`); `--project` sets `\"java\"` in the"
+                                + " manifest instead. Installs it if needed. `jvm …`, `jpm jvm …` and `jpm java …` are the same commands"),
+                new Usage(Group.TOOLCHAIN, "jvm current", "Show which JDK `java` runs here, and why"),
+                new Usage(Group.TOOLCHAIN, "jvm list [--available]", "List installed JDKs, or what can be installed",
                         "Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`)"),
-                new Usage(Group.TOOLCHAIN, "java install <java> [--debug-symbols]", "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
+                new Usage(Group.TOOLCHAIN, "jvm install <java> [--debug-symbols]", "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
                         "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols`"
                                 + " adds the vendor's native debug symbols for debuggers and profilers"),
-                new Usage(Group.TOOLCHAIN, "java remove <java>", "Remove a JDK jpm installed"),
-                new Usage(Group.TOOLCHAIN, "java use <java>", "Set \"java\" in the manifest (and install it)",
-                        "Set `\"java\"` in the manifest, installing it if needed"));
+                new Usage(Group.TOOLCHAIN, "jvm remove <java>", "Remove a JDK jpm installed"),
+                new Usage(Group.TOOLCHAIN, "jvm exec [java] <cmd>", "Run one command with a JDK"));
     }
 
     @Override
@@ -96,8 +94,7 @@ public final class JavaCommand extends Command {
     @Override
     Completer.Values completeArgument(List<String> positional, String current) {
         if (positional.isEmpty()) {
-            return Completer.Values.words(asJvm ? List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help")
-                    : List.of("list", "install", "remove", "use"));
+            return Completer.Values.words(List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help"));
         }
         boolean first = positional.size() == 1;
         return switch (positional.getFirst()) {
@@ -119,7 +116,7 @@ public final class JavaCommand extends Command {
         if (sub != null && current.startsWith("-")) {
             return Completer.Values.words(switch (sub) {
                 case "list", "ls" -> List.of("--available");
-                case "use" -> asJvm ? List.of("--project", "--unset") : List.of("--unset");
+                case "use" -> List.of("--project", "--unset");
                 case "setup" -> List.of("--remove", "--no-shims");
                 default -> List.<String>of();
             });
@@ -153,8 +150,8 @@ public final class JavaCommand extends Command {
 
     @Override
     public int run(List<String> args) {
-        String sub = args.isEmpty() ? (asJvm ? "help" : "list") : args.removeFirst();
-        if (asJvm && (sub.equals("--version") || sub.equals("-V"))) {
+        String sub = args.isEmpty() ? "help" : args.removeFirst();
+        if ((sub.equals("--version") || sub.equals("-V"))) {
             Log.out("jvm (jpm " + dev.jpm.BuildConfig.VERSION + ")");
             return 0;
         }
@@ -456,7 +453,7 @@ public final class JavaCommand extends Command {
     }
 
     private int use(List<String> args) {
-        boolean project = args.remove("--project") || !self.equals("jvm");
+        boolean project = args.remove("--project");
         boolean unset = args.remove("--unset") || (args.size() == 1 && args.getFirst().equals("system"));
         if (unset && !project) {
             try {

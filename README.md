@@ -56,7 +56,7 @@ checksum; commit it. Moving an existing project? `jpm import` reads its Maven or
 | `jpm check` | Everything CI should check, then the tests, with every problem reported |
 | `jpm run <script>` | Run a script from `"scripts"` |
 | `jpm why <dep>`, `jpm audit`, `jpm sbom` | Why a package is there; known vulnerabilities; a bill of materials |
-| `jpm java install 21`, `jvm use 21` | Install a JDK; choose what `java` runs outside projects |
+| `jpm jvm install 21`, `jvm use 21` | Install a JDK; choose what `java` runs outside projects |
 | `jpm doctor` | Check this machine's setup and say what to fix |
 
 [Commands](docs/commands.md) lists all of them. Dependencies can be Maven packages (`group:artifact`), Git
