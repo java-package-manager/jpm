@@ -1,0 +1,21 @@
+$ jpm build
+   Resolving dependencies
+  + org.example:money 1.2.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+error: org.example:money 1.2.0 is compiled for Java 11, but app is compiled for Java 8
+  --> <project>/project.jsonc:7
+  hint: set "target" to 11 or newer, or use a version of org.example:money that runs on Java 8
+[exit 1]
+
+$ jpm build
+   Resolving dependencies
+  + org.example:lib 1.0.0
+      Locked 2 packages (1 added, 0 changed, 0 removed)
+error: org.example:money 1.2.0 is compiled for Java 11, but app is compiled for Java 8; it comes in through app (runtime) > org.example:lib > org.example:money
+  hint: set "target" to 11 or newer, or use a version of org.example:lib that needs no newer Java than 8
+[exit 1]
+
+$ jpm build
+    Compiled app 1.0.0 (<jdk>, release 11)
+    Packaged dist/app-1.0.0.jar
+
