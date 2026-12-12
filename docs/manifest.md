@@ -289,6 +289,15 @@ Packages moved to new names in the flat bundle (like Shadow's relocation): packa
 
 Type: an object.
 
+### `minify`
+
+Removes the dependency classes nothing in the flat bundle refers to (like Shadow's minimize); the project's own workspace modules keep every class. true removes from every dependency; "include" lists what may be removed, "exclude" what is always kept (with both, "include" is ignored). An entry with a colon is a dependency (group:artifact, group:*), one without a Java package and its subpackages, by its name before relocation. Classes loaded by a name computed at run time are not seen: keep them with "exclude".
+
+Type: `true` or `false`, or an object.
+
+- `include` (a list of strings): Dependencies (group:artifact, group:*) or packages whose unused classes are removed; nothing else is. Ignored when "exclude" is set.
+- `exclude` (a list of strings): Dependencies (group:artifact, group:*) or packages that keep every class; the unused classes of all others are removed.
+
 ### `layout`
 
 Where sources live. jpm: src/, src/assets/, test/, test/assets/. maven (or gradle): src/main/java, src/main/resources, src/test/java, src/test/resources.
