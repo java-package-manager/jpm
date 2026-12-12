@@ -43,7 +43,7 @@ final class ProjectModel {
         String version = Project.versionOverride() != null ? Project.versionOverride() : project.root.version;
         if (version != null) out.put("version", version);
         out.put("workspace", project.root.isWorkspaceRoot());
-        out.put("repositories", project.root.repositories);
+        out.put("repositories", project.repositories());
         out.put("scripts", scripts(project.root));
         List<Object> modules = new ArrayList<>();
         for (Project.Module m : project.buildOrder()) modules.add(module(m, sources));

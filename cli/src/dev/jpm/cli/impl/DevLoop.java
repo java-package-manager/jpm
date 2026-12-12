@@ -63,7 +63,7 @@ final class DevLoop {
                     rest = restNow;
                     code = codeNow;
                     try {
-                        MavenRepo repo = new MavenRepo(project.root.repositories);
+                        MavenRepo repo = new MavenRepo(project.repositories());
                         Graph g = Install.run(project, repo, new Install.Options(false, false, Set.of(), true));
                         Builder b = new Builder(project, g, repo, Env.Mode.DEVELOPMENT);
                         Project.Module m = commands.singleForRun(project);

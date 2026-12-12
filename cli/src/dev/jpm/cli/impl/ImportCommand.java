@@ -89,7 +89,7 @@ final class ImportCommand extends Command {
         }
         if (dryRun || noInstall) return 0;
         Project p = Project.load(dir);
-        Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, false, Set.of(), false));
+        Install.run(p, new MavenRepo(p.repositories()), new Install.Options(false, false, Set.of(), false));
         Log.info("Next: `jpm build` and `jpm test`. Sources stay where they are (\"layout\": \"maven\").");
         return 0;
     }

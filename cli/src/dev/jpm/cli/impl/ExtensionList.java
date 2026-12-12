@@ -19,7 +19,7 @@ final class ExtensionList {
     static List<Map<String, Object>> list(Project project) {
         Graph g = null;
         if (project != null && !project.root.declaredExtensions.isEmpty())
-            g = Install.run(project, new MavenRepo(project.root.repositories), Install.Options.normal());
+            g = Install.run(project, new MavenRepo(project.repositories()), Install.Options.normal());
         List<Map<String, Object>> out = new ArrayList<>();
         for (InstalledExtension e : InstalledExtension.all(project, g, true)) out.add(describe(e));
         return out;

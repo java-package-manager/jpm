@@ -307,6 +307,20 @@ public final class Project {
     }
 
     /**
+     * The Maven repositories the project resolves from: the root's, then those that workspace modules add, in
+     * workspace order, each once.
+     */
+    public List<String> repositories() {
+        Set<String> seen = new LinkedHashSet<>();
+        List<String> out = new ArrayList<>();
+        for (String r : root.repositories) if (seen.add(r.replaceAll("/+$", ""))) out.add(r);
+        for (Module m : modules) {
+            for (String r : m.manifest.repositories) if (seen.add(r.replaceAll("/+$", ""))) out.add(r);
+        }
+        return out;
+    }
+
+    /**
      * The project's {@code project.lock}, next to the root manifest.
      */
     public Path lockFile() {

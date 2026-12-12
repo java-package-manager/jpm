@@ -138,7 +138,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         Manifest.Dependency d = p.root.dependencies.getFirst();
         Graph g;
         if (install) {
-            g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
+            g = Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal());
         } else {
             Lockfile lock = Lockfile.read(p.lockFile());
             if (lock == null) throw new JpmException(dir + " has no " + Manifest.LOCK);
@@ -272,7 +272,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
      * The extension's runtime classpath: its jar, built from its checkout when needed, and its dependencies.
      */
     public List<Path> classpath() {
-        MavenRepo repo = new MavenRepo(project.root.repositories);
+        MavenRepo repo = new MavenRepo(project.repositories());
         Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
         return b.classpath(project.modules.getFirst(), Builder.Cp.RUNTIME);
     }

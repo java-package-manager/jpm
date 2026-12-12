@@ -358,6 +358,24 @@ class EndToEndTest {
     }
 
     @Test
+    void moduleRepositories(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        TestRepo extra = new TestRepo(tmp.resolve("extra-repo"));
+        extra.artifact("com.acme:extra:1.0.0").javaClass("com.acme.extra.Extra", "package com.acme.extra; public class Extra {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"api\", \"plugin\"] }");
+        Fs.write(s.project.resolve("api/project.jsonc"), "{ \"name\": \"api\" }");
+        Fs.write(s.project.resolve("api/src/shop/api/Api.java"), "package shop.api; public class Api {}\n");
+        Fs.write(s.project.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\", \"repositories\": [\"" + extra.uri()
+                + "\"], \"runtime\": { \"workspace:api\": \"*\", \"com.acme:extra\": \"1.0.0\" } }");
+        Fs.write(s.project.resolve("plugin/src/shop/plugin/Plugin.java"),
+                "package shop.plugin; public class Plugin { shop.api.Api api; com.acme.extra.Extra extra; }\n");
+        s.jpm("install");
+        s.jpm("build");
+        s.jpm("check", "--no-test");
+        s.verify("module-repositories");
+    }
+
+    @Test
     void importMaven(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("maven-demo");
         money(s.repo);

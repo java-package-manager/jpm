@@ -100,7 +100,7 @@ final class GlobalExtensions {
             new ExtensionSet(cwd, null, globals).check();
             Project here = ExtensionCommand.project(cwd);
             if (here != null && !here.root.declaredExtensions.isEmpty()) {
-                Graph hg = Install.run(here, new MavenRepo(here.root.repositories), Install.Options.normal());
+                Graph hg = Install.run(here, new MavenRepo(here.repositories()), Install.Options.normal());
                 new ExtensionSet(cwd, here, InstalledExtension.merge(InstalledExtension.ofProject(here, hg), globals)).check();
             }
             build(e);

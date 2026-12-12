@@ -216,7 +216,7 @@ final class DoctorCommand extends Command {
         repos.add(central != null && !central.isBlank() ? central : "https://repo.maven.apache.org/maven2/");
         try {
             Project p = Project.find(cwd);
-            for (String r : p.root.repositories) if (!repos.contains(r)) repos.add(r);
+            for (String r : p.repositories()) if (!repos.contains(r)) repos.add(r);
         } catch (JpmException ignored) {
         }
         if (Fs.offline()) {

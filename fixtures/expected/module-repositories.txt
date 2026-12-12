@@ -1,0 +1,22 @@
+$ jpm install
+   Resolving dependencies
+  + com.acme:extra 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm build
+    Compiled api 1.0.0 (<jdk>, release 21)
+    Packaged dist/api-1.0.0.jar
+    Compiled plugin 1.0.0 (<jdk>, release 21)
+    Packaged dist/plugin-1.0.0.jar
+
+$ jpm check --no-test
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+    Checking the sources compile (compile)
+    Checking every declared dependency is used (unused-dependencies)
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+     Checked 8 checks: 0 errors, 0 warnings
+

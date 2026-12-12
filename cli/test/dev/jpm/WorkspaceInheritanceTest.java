@@ -50,6 +50,21 @@ class WorkspaceInheritanceTest {
     }
 
     @Test
+    void moduleRepositoriesAddToTheRoots(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), """
+                { "name": "ws", "version": "1.0.0", "repositories": ["https://one.example/maven"], "workspace": ["a", "b"] }
+                """);
+        Fs.write(dir.resolve("a/project.jsonc"), """
+                { "name": "a", "repositories": ["https://two.example/maven", "https://one.example/maven/"] }
+                """);
+        Fs.write(dir.resolve("b/project.jsonc"), """
+                { "name": "b", "repositories": ["https://two.example/maven", "https://three.example/maven"] }
+                """);
+        assertEquals(List.of("https://one.example/maven", "https://two.example/maven", "https://three.example/maven"),
+                Project.load(dir).repositories());
+    }
+
+    @Test
     void singleModuleProjectsAreUnchanged(@TempDir Path dir) {
         Fs.write(dir.resolve("project.jsonc"), """
                 { "name": "solo", "version": "1.0.0" }

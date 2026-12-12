@@ -1017,7 +1017,7 @@
     },
     "repositories": {
       "type": "array",
-      "description": "Maven repositories to search besides Maven Central (https:// or file:// URLs).",
+      "description": "Maven repositories to search besides Maven Central (https:// or file:// URLs). A workspace module's add to the root's, for the whole workspace.",
       "items": {
         "type": "string",
         "pattern": "^(https?|file):"
