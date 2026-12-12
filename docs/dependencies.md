@@ -42,6 +42,10 @@ A dependency is a version string, or an object with options:
 }
 ```
 
+An `exclude` (`"*"` leaves out everything the dependency brings in) applies to the packages reached through
+that dependency only, as in Maven: a package another dependency also brings in stays. `jpm why <dep>` shows
+the paths that bring it in.
+
 What reaches the projects and modules that depend on this one, like Gradle's configurations:
 
 | Declared as | Gradle | Here | Consumers compile | Consumers run, bundles |

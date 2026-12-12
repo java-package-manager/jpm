@@ -97,6 +97,28 @@ class EndToEndTest {
     }
 
     @Test
+    void whyHonorsExclusions(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        s.repo.artifact("org.example:wallet:1.0.0").dependsOn("org.example:money:1.2.0").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "runtime": {
+                    "org.example:lib": { "version": "1.0.0", "exclude": ["*"] },
+                    "org.example:wallet": "1.0.0"
+                  }
+                }
+                """);
+        s.jpm("install");
+        s.jpm("why", "org.example:money");
+        s.verify("why-exclusions");
+    }
+
+    @Test
     void workspace(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);
