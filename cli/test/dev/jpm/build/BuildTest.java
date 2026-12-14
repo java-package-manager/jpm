@@ -249,6 +249,42 @@ class BuildTest {
     @Test
     void filesProcessorsWriteLandInTheClassesFolder(@TempDir Path dir) throws Exception {
         Jdk jdk = Toolchain.require(JavaSpec.any());
+        Path proc = metaProcessor(dir);
+        Fs.write(dir.resolve("src/p/Main.java"), "package p; public class Main { }");
+        Fs.write(dir.resolve("src/p/Other.java"), "package p; public class Other { }");
+        Compiler.Request req = new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
+                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k");
+        assertTrue(Compiler.compile(req));
+        assertEquals("p.Main", Fs.read(dir.resolve("classes/META-INF/plugin.txt")));
+        assertTrue(Files.exists(dir.resolve("classes/p/Other.class")));
+        Files.delete(dir.resolve("src/p/Main.java"));
+        assertTrue(Compiler.compile(req));
+        assertFalse(Files.exists(dir.resolve("classes/META-INF/plugin.txt")), "a file the processor no longer writes is removed");
+        assertFalse(Files.exists(dir.resolve("classes.tmp")));
+    }
+
+    /**
+     * With a files folder, the files a processor writes go there instead of next to the classes, so that the build
+     * can filter them; a full compile empties it first.
+     */
+    @Test
+    void filesProcessorsWriteGoToTheFilesFolder(@TempDir Path dir) throws Exception {
+        Jdk jdk = Toolchain.require(JavaSpec.any());
+        Path proc = metaProcessor(dir);
+        Fs.write(dir.resolve("src/p/Main.java"), "package p; public class Main { }");
+        Compiler.Request req = new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
+                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k", List.of(), dir.resolve("files"));
+        assertTrue(Compiler.compile(req));
+        assertEquals("p.Main", Fs.read(dir.resolve("files/META-INF/plugin.txt")));
+        assertFalse(Files.exists(dir.resolve("classes/META-INF/plugin.txt")));
+        assertTrue(Files.exists(dir.resolve("classes/p/Main.class")));
+        Files.delete(dir.resolve("src/p/Main.java"));
+        Fs.write(dir.resolve("src/p/Other.java"), "package p; public class Other { }");
+        assertTrue(Compiler.compile(req));
+        assertFalse(Files.exists(dir.resolve("files/META-INF/plugin.txt")), "a file the processor no longer writes is removed");
+    }
+
+    private static Path metaProcessor(Path dir) throws Exception {
         Path procSrc = dir.resolve("proc-src");
         Fs.write(procSrc.resolve("proc/Meta.java"), """
                 package proc;
@@ -284,17 +320,7 @@ class BuildTest {
         assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", proc.toString(),
                 procSrc.resolve("proc/Meta.java").toString()));
         Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Meta\n");
-        Fs.write(dir.resolve("src/p/Main.java"), "package p; public class Main { }");
-        Fs.write(dir.resolve("src/p/Other.java"), "package p; public class Other { }");
-        Compiler.Request req = new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
-                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k");
-        assertTrue(Compiler.compile(req));
-        assertEquals("p.Main", Fs.read(dir.resolve("classes/META-INF/plugin.txt")));
-        assertTrue(Files.exists(dir.resolve("classes/p/Other.class")));
-        Files.delete(dir.resolve("src/p/Main.java"));
-        assertTrue(Compiler.compile(req));
-        assertFalse(Files.exists(dir.resolve("classes/META-INF/plugin.txt")), "a file the processor no longer writes is removed");
-        assertFalse(Files.exists(dir.resolve("classes.tmp")));
+        return proc;
     }
 
     private static final List<String> EXPORT_JAVAC_TREE =

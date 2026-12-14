@@ -41,17 +41,27 @@ public final class Compiler {
     }
 
     /**
-     * One javac run.
+     * One javac run. The files annotation processors write next to the classes go to {@code filesDir}, or with the
+     * classes into {@code outDir} when it is null.
      */
     public record Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
                           List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs,
-                          String inputsKey, List<Path> excludes) {
+                          String inputsKey, List<Path> excludes, Path filesDir) {
+        /**
+         * A request that puts the files processors write with the classes.
+         */
+        public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
+                       List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs, String inputsKey,
+                       List<Path> excludes) {
+            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, excludes, null);
+        }
+
         /**
          * A request without folders to leave out of the sources.
          */
         public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
                        List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs, String inputsKey) {
-            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, List.of());
+            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, List.of(), null);
         }
     }
 
@@ -242,6 +252,7 @@ public final class Compiler {
         Log.debug(r.label + ": full compile of " + sources.size() + " file(s)");
         Fs.deleteTree(r.outDir);
         Fs.mkdirs(r.outDir);
+        if (r.filesDir != null) Fs.deleteTree(r.filesDir);
         Map<String, Set<String>> produced = javac(r, new ArrayList<>(sources.values()), sources.keySet(), false);
         State st = new State();
         st.key = key;
@@ -386,7 +397,7 @@ public final class Compiler {
             }
         }
         for (Path f : Fs.files(tmp, null)) {
-            Path target = r.outDir.resolve(tmp.relativize(f));
+            Path target = (r.filesDir != null ? r.filesDir : r.outDir).resolve(tmp.relativize(f));
             try {
                 Files.createDirectories(target.getParent());
                 Files.move(f, target, StandardCopyOption.REPLACE_EXISTING);

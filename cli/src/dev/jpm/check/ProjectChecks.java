@@ -126,7 +126,7 @@ public final class ProjectChecks {
                 out.add(Problem.error("paths", "the filter " + glob + " is not a glob: " + e.getDescription(), mf.file, line(mf, "filter")));
                 continue;
             }
-            if (resources.stream().noneMatch(r -> matcher.matches(Path.of(r)))) {
+            if (mf.deps(Manifest.Scope.DEV).isEmpty() && resources.stream().noneMatch(r -> matcher.matches(Path.of(r)))) {
                 out.add(Problem.warning("paths", "the filter " + glob + " matches no resource", mf.file, line(mf, "filter"))
                         .withHint("globs are relative to the resource folder, such as \"*.properties\" or \"config/**.yml\""));
             }

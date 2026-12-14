@@ -1142,7 +1142,7 @@
       "items": {
         "type": "string"
       },
-      "description": "Resources (globs relative to the resource folder, e.g. \"*.properties\") copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${workspace.0}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values."
+      "description": "Resources (globs relative to the resource folder, e.g. \"*.properties\"), and files annotation processors write next to the classes (e.g. \"velocity-plugin.json\"), copied with each ${name} replaced. Values, later ones winning: the module's NAME and VERSION; fields of the workspace root's project.jsonc, then the module's (nested ones dotted, e.g. ${workspace.0}); *.properties next to the root's project.jsonc, then next to the module's; then the module's define values."
     },
     "relocate": {
       "type": "object",

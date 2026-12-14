@@ -9,7 +9,7 @@ tests, and reports every problem before it exits, so failing tests never hide an
 | `dependencies` | the dependencies do not resolve, or `project.lock` is stale with `--frozen` |
 | `release-age` | a locked version younger than `"minimumReleaseAge"` that `"releaseAgeExceptions"` does not name; an exception no longer needed (warning). Only with either field |
 | `repositories` | a repository in `"repositories"` that no locked package comes from (warning). Silent while the origin of some package is not known, which only happens offline |
-| `paths` | a field names a file or folder that does not exist: `sources`, `resources`, `patches`, script and hook files; a `filter` glob that matches no resource (warning) |
+| `paths` | a field names a file or folder that does not exist: `sources`, `resources`, `patches`, script and hook files; a `filter` glob that matches no resource, in a module without annotation processors (warning) |
 | `license` | a module with a `"group"` (published) has no `"license"`, or one that is not an SPDX id (warning) |
 | `compile` | the sources or tests do not compile |
 | `unused-dependencies` | a declared dependency none of the module's classes refer to, read from the compiled classes (warning). When the module or another dependency needs a package that only it brings in (a library that leaves out a dependency, such as slf4j-api), the warning names that package to depend on instead; a dependency another one needs, and that nothing else brings in, is not reported |
