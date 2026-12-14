@@ -438,9 +438,10 @@ public final class Manifest {
 
     /**
      * Fields a workspace module takes from the workspace root when it does not set them itself.
-     * {@code javacArgs}, {@code nativeArgs} and {@code testJvmArgs} are the root's followed by the module's own.
+     * {@code javacArgs}, {@code nativeArgs} and {@code testJvmArgs} are the root's followed by the module's own;
+     * {@code exclude} and {@code relocate} add to the module's own, a module's relocation of a package winning.
      */
-    public static final List<String> INHERITED = List.of("java", "target", "group", "license", "url", "layout", "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude");
+    public static final List<String> INHERITED = List.of("java", "target", "group", "license", "url", "layout", "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "relocate");
 
     private Manifest(Path file, String source) {
         this(file, source, null);
@@ -667,12 +668,16 @@ public final class Manifest {
         this.filter = reader.stringList("filter");
         this.sources = reader.folders("sources");
         this.resources = reader.folders("resources");
-        this.relocate = reader.stringMap("relocate");
-        for (Map.Entry<String, String> e : relocate.entrySet()) {
+        Map<String, String> ownRelocate = reader.stringMap("relocate");
+        for (Map.Entry<String, String> e : ownRelocate.entrySet()) {
             if (!e.getKey().matches("[\\w$]+(\\.[\\w$]+)*") || !e.getValue().matches("[\\w$]+(\\.[\\w$]+)*")) {
                 throw err(root.get("relocate"), "relocate maps a package to a package, e.g. \"org.yaml.snakeyaml\": \"my.shaded.snakeyaml\"");
             }
         }
+        Map<String, String> relocations = new LinkedHashMap<>();
+        if (parent != null) relocations.putAll(parent.relocate);
+        relocations.putAll(ownRelocate);
+        this.relocate = Collections.unmodifiableMap(relocations);
         this.minify = minify(root.get("minify"));
     }
 

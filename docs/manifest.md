@@ -285,9 +285,9 @@ Type: a list of strings.
 
 ### `relocate`
 
-Packages moved to new names in the flat bundle (like Shadow's relocation): package to new package, e.g. {"org.yaml.snakeyaml": "com.example.shaded.snakeyaml"}. Classes, descriptors, string constants naming classes, and service files are rewritten.
+Packages moved to new names in the flat bundle (like Shadow's relocation): package to new package, e.g. {"org.yaml.snakeyaml": "com.example.shaded.snakeyaml"}. Classes, descriptors, string constants naming classes, and service files are rewritten. A workspace module's entries add to the root's, its own winning for the same package.
 
-Type: an object.
+Type: an object. Workspace modules inherit it from the root.
 
 ### `minify`
 
