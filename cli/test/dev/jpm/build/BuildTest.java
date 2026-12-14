@@ -242,6 +242,61 @@ class BuildTest {
         assertFalse(Fs.read(dir.resolve("classes.args")).contains("-J"), "javac refuses -J in an argfile");
     }
 
+    /**
+     * Files that a processor writes to the class output (Velocity's velocity-plugin.json, AutoService's
+     * META-INF/services) land in the classes folder; one it no longer writes is gone after the next build.
+     */
+    @Test
+    void filesProcessorsWriteLandInTheClassesFolder(@TempDir Path dir) throws Exception {
+        Jdk jdk = Toolchain.require(JavaSpec.any());
+        Path procSrc = dir.resolve("proc-src");
+        Fs.write(procSrc.resolve("proc/Meta.java"), """
+                package proc;
+                import java.io.Writer;
+                import java.util.Set;
+                import java.util.TreeSet;
+                import javax.annotation.processing.*;
+                import javax.lang.model.SourceVersion;
+                import javax.lang.model.element.Element;
+                import javax.lang.model.element.TypeElement;
+                import javax.tools.StandardLocation;
+                @SupportedAnnotationTypes("*")
+                public class Meta extends AbstractProcessor {
+                    private final Set<String> mains = new TreeSet<>();
+                    @Override public SourceVersion getSupportedSourceVersion() { return SourceVersion.latestSupported(); }
+                    @Override public boolean process(Set<? extends TypeElement> a, RoundEnvironment env) {
+                        for (Element e : env.getRootElements()) {
+                            if (e.getSimpleName().toString().startsWith("Main")) mains.add(e.toString());
+                        }
+                        if (env.processingOver() && !mains.isEmpty()) {
+                            try (Writer w = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "",
+                                    "META-INF/plugin.txt").openWriter()) {
+                                w.write(String.join(",", mains));
+                            } catch (java.io.IOException ex) {
+                                throw new java.io.UncheckedIOException(ex);
+                            }
+                        }
+                        return false;
+                    }
+                }
+                """);
+        Path proc = dir.resolve("proc");
+        assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", proc.toString(),
+                procSrc.resolve("proc/Meta.java").toString()));
+        Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Meta\n");
+        Fs.write(dir.resolve("src/p/Main.java"), "package p; public class Main { }");
+        Fs.write(dir.resolve("src/p/Other.java"), "package p; public class Other { }");
+        Compiler.Request req = new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
+                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k");
+        assertTrue(Compiler.compile(req));
+        assertEquals("p.Main", Fs.read(dir.resolve("classes/META-INF/plugin.txt")));
+        assertTrue(Files.exists(dir.resolve("classes/p/Other.class")));
+        Files.delete(dir.resolve("src/p/Main.java"));
+        assertTrue(Compiler.compile(req));
+        assertFalse(Files.exists(dir.resolve("classes/META-INF/plugin.txt")), "a file the processor no longer writes is removed");
+        assertFalse(Files.exists(dir.resolve("classes.tmp")));
+    }
+
     private static final List<String> EXPORT_JAVAC_TREE =
             List.of("--add-exports", "jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED");
 
