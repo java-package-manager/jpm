@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -47,6 +48,23 @@ class WorkspaceInheritanceTest {
         assertSame(Layout.JPM, b.layout);
         assertEquals(List.of("-Xlint:all", "-Werror"), b.javacArgs);
         assertEquals(p.module("a").dir.resolve("src/main/java"), p.module("a").srcDir());
+    }
+
+    @Test
+    void moduleRelocationsAddToTheRoots(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), """
+                { "name": "ws", "version": "1.0.0", "relocate": { "org.yaml": "ws.shaded.yaml", "com.google": "ws.shaded.google" }, "workspace": ["a", "b"] }
+                """);
+        Fs.write(dir.resolve("a/project.jsonc"), """
+                { "name": "a" }
+                """);
+        Fs.write(dir.resolve("b/project.jsonc"), """
+                { "name": "b", "relocate": { "com.google": "b.shaded.google", "io.netty": "b.shaded.netty" } }
+                """);
+        Project p = Project.load(dir);
+        assertEquals(Map.of("org.yaml", "ws.shaded.yaml", "com.google", "ws.shaded.google"), p.module("a").manifest.relocate);
+        assertEquals(Map.of("org.yaml", "ws.shaded.yaml", "com.google", "b.shaded.google", "io.netty", "b.shaded.netty"),
+                p.module("b").manifest.relocate);
     }
 
     @Test
