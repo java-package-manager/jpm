@@ -326,11 +326,13 @@ public final class Builder {
             roots.addAll(Scripts.generate(this, m, "sources"));
             List<Path> resourceDirs = new ArrayList<>(m.assetsDirs());
             resourceDirs.addAll(Scripts.generate(this, m, "resources"));
+            Path processorFiles = m.cacheDir().resolve("processor-files");
+            resourceDirs.add(processorFiles);
             Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
             boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name(), m.name(), m.manifest.kotlin, jdk, release,
                     roots, m.assetsDirs(), cp, List.of(), kotlinOut, m.cacheDir().resolve("kotlin-classes.key")));
             List<Path> javaCp = cp;
-            String key = inputsKey(cp, proc);
+            String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
             if (Files.isDirectory(kotlinOut)) {
                 javaCp = new ArrayList<>(cp);
                 javaCp.addFirst(kotlinOut);
@@ -350,7 +352,7 @@ public final class Builder {
             }
             boolean ran = Compiler.compile(new Compiler.Request(m.name(), jdk, release, roots, javaCp, proc,
                     classesDir(m), m.cacheDir().resolve("classes.state.json"), m.manifest.javacArgs, key,
-                    m.assetsDirs()));
+                    m.assetsDirs(), processorFiles));
             ran |= kotlinRan;
             List<Path> outs = new ArrayList<>();
             if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);

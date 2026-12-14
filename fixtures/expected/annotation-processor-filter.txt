@@ -1,0 +1,16 @@
+$ jpm build
+   Resolving dependencies
+  + org.example:plugin-ap 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ <java-home>/bin/java -jar dist/app-1.0.0.jar
+{"version":"1.0.0","url":"https://example.org/app"}
+
+$ jpm build
+    Packaged dist/app-1.1.0.jar
+
+$ <java-home>/bin/java -jar dist/app-1.1.0.jar
+{"version":"1.1.0","url":"https://example.org/app"}
+

@@ -307,6 +307,63 @@ class EndToEndTest {
     }
 
     @Test
+    void annotationProcessorResourceIsFiltered(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:plugin-ap:1.0.0").javaClass("org.example.ap.PluginProcessor", """
+                package org.example.ap;
+                import java.io.Writer;
+                import java.util.Set;
+                import javax.annotation.processing.*;
+                import javax.lang.model.SourceVersion;
+                import javax.lang.model.element.TypeElement;
+                import javax.tools.StandardLocation;
+                @SupportedAnnotationTypes("*")
+                public class PluginProcessor extends AbstractProcessor {
+                    public SourceVersion getSupportedSourceVersion() { return SourceVersion.latestSupported(); }
+                    public boolean process(Set<? extends TypeElement> a, RoundEnvironment env) {
+                        if (env.processingOver()) {
+                            try (Writer w = processingEnv.getFiler().createResource(StandardLocation.CLASS_OUTPUT, "",
+                                    "plugin.json").openWriter()) {
+                                w.write("{\\"version\\":\\"${version}\\",\\"url\\":\\"${url}\\"}\\n");
+                            } catch (java.io.IOException ex) {
+                                throw new java.io.UncheckedIOException(ex);
+                            }
+                        }
+                        return false;
+                    }
+                }
+                """).entry("META-INF/services/javax.annotation.processing.Processor", "org.example.ap.PluginProcessor\n").publish();
+        Fs.write(s.project.resolve("src/app/Main.java"), """
+                package app;
+                public class Main {
+                    public static void main(String[] a) throws Exception {
+                        System.out.print(new String(Main.class.getResourceAsStream("/plugin.json").readAllBytes()));
+                    }
+                }
+                """);
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "VERSION",
+                  "url": "https://example.org/app",
+                  "java": "21",
+                  "main": "app.Main",
+                  "dev": {
+                    "org.example:plugin-ap": "1.0.0"
+                  },
+                  "filter": ["plugin.json"]
+                }
+                """;
+        Fs.write(s.project.resolve("project.jsonc"), manifest.replace("VERSION", "1.0.0"));
+        s.jpm("build");
+        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.0.0.jar");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.replace("VERSION", "1.1.0"));
+        s.jpm("build");
+        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.1.0.jar");
+        s.verify("annotation-processor-filter");
+    }
+
+    @Test
     void workspace(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
         money(s.repo);
