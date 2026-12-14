@@ -1,5 +1,11 @@
 # jpm
 
+## 0.30.2
+
+### Patch Changes
+
+- "filter" now also replaces placeholders in the files annotation processors write next to the classes, such as Velocity's velocity-plugin.json
+
 ## 0.30.1
 
 ### Patch Changes
