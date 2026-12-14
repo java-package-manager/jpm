@@ -10,7 +10,9 @@ signature changes, every source that refers to it is recompiled too, and a chang
 constant rebuilds the module (javac inlines constants without leaving a reference). A workspace module
 that depends on another is compiled against that module's classes, which count by what it can see:
 a changed public signature or constant there recompiles the dependent, a changed method body, private
-member or resource does not. Dev dependencies are the annotation processor path. Jars are [reproducible](#reproducible-builds).
+member or resource does not. Dev dependencies are the annotation processor path; the sources processors
+generate are compiled with the rest, and the files they write next to the classes (such as
+`velocity-plugin.json` or `META-INF/services` entries) go into the jar. Jars are [reproducible](#reproducible-builds).
 
 A dependency compiled for a newer Java than the JDK that builds fails the build before javac runs, since
 javac cannot read its classes: the error names the dependency, the Java it needs, and how it comes in, and

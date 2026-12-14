@@ -254,7 +254,8 @@ public final class Compiler {
     }
 
     /**
-     * Runs javac into a temporary directory, moves the classes into place and maps them to sources.
+     * Runs javac into a temporary directory, moves the classes and the files processors wrote into place and maps the classes
+     * to sources.
      */
     private static Map<String, Set<String>> javac(Request r, List<Path> files, Collection<String> keys,
                                                   boolean outDirOnClasspath) {
@@ -382,6 +383,15 @@ public final class Compiler {
                 Files.move(cf, target, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
                 throw new JpmException("Could not move " + cf + ": " + e.getMessage());
+            }
+        }
+        for (Path f : Fs.files(tmp, null)) {
+            Path target = r.outDir.resolve(tmp.relativize(f));
+            try {
+                Files.createDirectories(target.getParent());
+                Files.move(f, target, StandardCopyOption.REPLACE_EXISTING);
+            } catch (IOException e) {
+                throw new JpmException("Could not move " + f + ": " + e.getMessage());
             }
         }
         for (String k : keys) produced.computeIfAbsent(k, x -> new TreeSet<>());
