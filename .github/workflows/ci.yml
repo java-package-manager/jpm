@@ -440,6 +440,7 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
+      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
@@ -451,6 +452,12 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/../jpm-home/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       - name: Bootstrap
         run: ./bootstrap.sh
       - run: bin/jpm changeset status --check --since "origin/${{ github.base_ref }}"

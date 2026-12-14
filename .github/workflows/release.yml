@@ -19,6 +19,11 @@ jobs:
   version:
     name: version pull request
     runs-on: ubuntu-latest
+    # the same cache of jpm downloads as CI (ci.yml): a fresh home would fetch every dependency from Maven Central,
+    # and a single 429 from it fails the job
+    env:
+      JPM_HOME: ${{ github.workspace }}/../jpm-home
+      JPM_NO_UPDATE_CHECK: "1"
     steps:
       - uses: actions/checkout@v7
         with:
@@ -32,6 +37,12 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ github.workspace }}/../jpm-home/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       - name: jpm from source
         run: |
           ./bootstrap.sh

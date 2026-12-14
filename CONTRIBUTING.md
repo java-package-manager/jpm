@@ -34,7 +34,9 @@ checks/perf.sh cli/dist/jpm     # no-op install, build and info against checks/p
 
 - Unit tests live next to the area they test (`cli/test/dev/jpm/<area>`, `api/test/...`). Every test gets an empty jpm home
   (`dev.jpm.testing.JpmHome`), so tests never touch `~/.jpm`. Local Maven repositories come from
-  `dev.jpm.testing.TestRepo`.
+  `dev.jpm.testing.TestRepo`. `JpmHome` also puts an empty directory in place of Maven Central, so a test whose
+  `TestRepo` is in `"repositories"` does not ask the real one first; a test that needs Central's files publishes
+  them to a `TestRepo` and sets `jpm.mavenCentral` to it.
 - Tests need no network. One that does is tagged `@Tag("live")` and runs in its own CI job; the
   `live-tests` ratchet counts them.
 - The end-to-end tests (`dev.jpm.e2e`) run the jpm binary on `fixtures/` and compare everything it prints
