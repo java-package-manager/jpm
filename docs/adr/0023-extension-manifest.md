@@ -55,7 +55,9 @@ Minecraft plugin goes to Modrinth needed two commands, and every workflow had to
   `--parallel` runs them at once when every action declares `"parallel": true`, printing each one's output as a
   block. Extensions cannot declare those two options.
 - An action that has nothing to do for the call (`--module plugin` to maven-publish, for a module without a
-  `"group"`) exits 0 without output. When no action did anything, jpm says so.
+  `"group"`) exits 0 without output. When no action did anything, jpm says so and exits 3. Exit code 3 always
+  means nothing to do: jpm uses it for nothing else, and extensions must not exit 3 for anything else, so a caller
+  such as jpm-changeset can tell "done" from "nothing to do" without parsing output.
 - An extension whose command or option declares `"breaks"` with the id of another extension on the same alias is
   left out of that alias; its own command still works. When two extensions declare one option in different shapes
   (one with a value, one without) and neither declared it, the one added later is left out the same way, and the

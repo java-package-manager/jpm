@@ -891,7 +891,7 @@ class EndToEndTest {
         Fs.write(dir.resolve("src/" + name + "/Main.java"), "package " + name + "; public class Main { public static void main(String[] a) {"
                 + " if (java.util.List.of(a).contains(\"--silent\")) return;"
                 + " System.out.println(\"" + name + " got [\" + String.join(\" \", a) + \"]\");"
-                + " if (java.util.List.of(a).contains(\"--fail\")) System.exit(3); } }");
+                + " if (java.util.List.of(a).contains(\"--fail\")) System.exit(4); } }");
         Fs.write(dir.resolve("src/" + name + "/After.java"), "package " + name + "; public class After { public static void main(String[] a) {"
                 + " System.out.println(\"" + name + " after the build\"); } }");
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\", \"extension\": " + extension + " }");

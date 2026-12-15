@@ -89,7 +89,7 @@ public final class Commands {
                 }
             }
             if (g == Command.Group.MAINTENANCE) {
-                rows.add("| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `\"extensions\"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127 (see [Extensions](extensions.md)) |");
+                rows.add("| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `\"extensions\"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |");
             }
             rows.add("");
         }

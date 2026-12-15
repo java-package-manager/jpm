@@ -28,6 +28,7 @@ import java.util.concurrent.Future;
 
 final class ExtensionCommand extends Command {
     static final int UNKNOWN = 127;
+    static final int NOTHING_TO_DO = 3;
 
     private final String cmd;
 
@@ -218,6 +219,7 @@ final class ExtensionCommand extends Command {
             Log.info(actions.isEmpty() ? "Nothing ran: no installed extension is on `jpm " + alias.name() + "`"
                     : "Nothing to do: no extension on `jpm " + alias.name() + "` had anything to do for this call ("
                     + String.join(", ", actions.stream().map(ExtensionSet.Action::id).toList()) + ")");
+            return NOTHING_TO_DO;
         }
         return 0;
     }

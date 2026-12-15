@@ -88,6 +88,7 @@ $ jpm publish --silent
        After build -> me/alpha
 alpha after the build
 Nothing to do: no extension on `jpm publish` had anything to do for this call (me/beta, me/alpha)
+[exit 3]
 
 $ jpm publish --fail
        After build -> me/alpha
@@ -96,7 +97,7 @@ alpha after the build
 beta got [--from-beta --fail]
      Running jpm alpha (me/alpha)
 alpha got []
-error: jpm publish: me/beta (exit 3) failed
+error: jpm publish: me/beta (exit 4) failed
 [exit 1]
 
 $ jpm publish --fail --fail-fast
@@ -105,7 +106,7 @@ alpha after the build
      Running jpm beta (me/beta)
 beta got [--from-beta --fail]
 --fail-fast: me/alpha did not run
-error: jpm publish: me/beta (exit 3) failed
+error: jpm publish: me/beta (exit 4) failed
 [exit 1]
 
 $ jpm publish --parallel

@@ -121,7 +121,11 @@ The actions run one after another, the project's in the order of `"extensions"`,
 they were added. All of them run, and the call exits 1 when any failed. `--fail-fast` stops at the first failure;
 `--parallel` runs them at the same time when every action declares `"parallel": true`, and prints each one's output
 as a block. jpm prints `Running jpm <command> (<id>)` before an action's first line of output. An action that has
-nothing to do for the call exits 0 without output, and when no action did anything, jpm says so.
+nothing to do for the call exits 0 without output. When no action did anything, jpm says so and exits 3.
+
+Exit code 3 always means nothing to do: jpm uses it for nothing else, and an extension must not exit 3 for anything
+else either. A program that calls jpm, such as `jpm changeset publish`, tells "done" (0) from "nothing to do" (3)
+by it. Programs that jpm only runs for you (a script, `jpm start`) keep their own exit codes.
 
 An extension whose command, or one of its options, declares `"breaks"` with the id of another extension on the same
 alias is left out of that alias; its own command still runs it. When two extensions declare one option in
