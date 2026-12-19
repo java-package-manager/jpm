@@ -1,5 +1,11 @@
 # jpm-api
 
+## 0.32.0
+
+### Minor Changes
+
+- Protocol 1.7: `Module.javacArgs()`, the arguments jpm passes javac for the module (empty from an older jpm).
+
 ## 0.31.0
 
 ## 0.30.2
