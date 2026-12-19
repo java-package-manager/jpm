@@ -51,7 +51,8 @@ public final class Results {
         return new Module(str(m, "name"), str(m, "group"), str(m, "version"), str(m, "description"), str(m, "license"), str(m, "url"),
                 path(m, "dir"), str(m, "relativeDir"), str(m, "visibility"), str(m, "package"), str(m, "layout"), main, folders,
                 path(m, "jar"), jdk, list(m, "dependencies", Results::dependency), list(m, "packages", Results::pkg),
-                list(m, "defines", Results::define), list(m, "scripts", Results::script), split(m.get("modulePath")));
+                list(m, "defines", Results::define), list(m, "scripts", Results::script), split(m.get("modulePath")),
+                strings(m, "javacArgs"));
     }
 
     static Dependency dependency(Map<String, Object> m) {

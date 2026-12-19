@@ -99,6 +99,7 @@ final class ProjectModel {
         out.put("packages", packages(b, m, sources));
         out.put("defines", defines(b, m));
         out.put("scripts", scripts(mf));
+        out.put("javacArgs", List.copyOf(mf.javacArgs));
         if (found != null && Modules.moduleInfo(m.srcDirs()) != null) {
             Map<String, Object> split = moduleSplit(m, found, b.classpath(m, Builder.Cp.COMPILE));
             if (split != null) out.put("modulePath", split);

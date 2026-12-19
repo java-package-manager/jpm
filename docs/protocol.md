@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.6", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.6", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.7", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.7", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -189,6 +189,7 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 | `defines` | [Define] | `defines` |
 | `scripts` | [Script] | `scripts` |
 | `modulePath?` | ModuleSplit | `compileModule` (a named module's split of the compile classpath and its javac options) |
+| `javacArgs` (1.7) | [string] | the manifest's `"javacArgs"`, the workspace root's before the module's own, as jpm passes them to javac |
 
 ### Folders
 

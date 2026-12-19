@@ -73,6 +73,20 @@ class ClientTest {
     }
 
     @Test
+    void aModuleHasTheRootsJavacArgsThenItsOwn(@TempDir Path tmp) {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), Fs.read(s.project.resolve("project.jsonc"))
+                .replace("\"java\": \"21\",", "\"java\": \"21\",\n  \"javacArgs\": [\"-parameters\"],"));
+        Fs.write(s.project.resolve("app/project.jsonc"), Fs.read(s.project.resolve("app/project.jsonc"))
+                .replace("\"name\": \"app\",", "\"name\": \"app\",\n  \"javacArgs\": [\"--add-modules\", \"jdk.httpserver\"],"));
+        try (JpmClient jpm = connect(s)) {
+            Project p = jpm.load(s.project, LoadOptions.defaults());
+            assertEquals(List.of("-parameters"), p.module("core").javacArgs());
+            assertEquals(List.of("-parameters", "--add-modules", "jdk.httpserver"), p.module("app").javacArgs());
+        }
+    }
+
+    @Test
     void searchesCoordinates(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         List<String> asked = new ArrayList<>();
