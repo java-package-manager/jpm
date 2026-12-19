@@ -96,7 +96,7 @@ class ApiTest {
 
     @Test
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
-        assertEquals("1.6", Protocol.VERSION, "jvm/list came with 1.6");
+        assertEquals("1.7", Protocol.VERSION, "a module's javacArgs came with 1.7");
         start(workspace(tmp));
         Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
@@ -112,7 +112,7 @@ class ApiTest {
         assertEquals(Protocol.PROTOCOL_MISMATCH, ((Number) mismatch.get("code")).intValue());
         assertTrue(mismatch.get("message").toString().contains("speaks protocol " + Protocol.VERSION + ", ide 9 speaks protocol 2.0"),
                 mismatch.toString());
-        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.7", "client", Map.of("name", "newer", "version", "1"))));
+        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.8", "client", Map.of("name", "newer", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("project/load"));
         assertEquals(-32601, ((Number) error(call("no/such", Map.of())).get("code")).intValue());

@@ -27,6 +27,7 @@ import java.util.Map;
  * @param defines      its resolved defines
  * @param scripts      its scripts
  * @param modulePath   for a named module, its module path and class path; otherwise null
+ * @param javacArgs    its {@code "javacArgs"}: the workspace root's, then its own (since protocol 1.7; empty from an older jpm)
  */
 public record Module(String name, String group, String version, String description, String license, String url,
                      Path dir,
@@ -34,5 +35,5 @@ public record Module(String name, String group, String version, String descripti
                      Folders folders,
                      Path jar, Jdk jdk, List<Dependency> dependencies, List<Package> packages, List<Define> defines,
                      List<Script> scripts,
-                     ModuleSplit modulePath) {
+                     ModuleSplit modulePath, List<String> javacArgs) {
 }
