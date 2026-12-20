@@ -1,5 +1,15 @@
 # jpm
 
+## 0.33.0
+
+### Minor Changes
+
+- Workspace modules can compile against different versions of a dev dependency: when two modules ask for versions of a dev dependency (not "api", shipped by no module) that no one version satisfies, each resolves it on its own, in its own section of project.lock. `jpm why` and `jpm info` show each module's version.
+
+### Patch Changes
+
+- A Maven repository that fails (a server error, a rate limit, a timeout) is asked only once per run, so a repository that is down no longer costs a wait for every file
+
 ## 0.32.0
 
 ### Minor Changes
