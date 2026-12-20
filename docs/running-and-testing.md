@@ -6,7 +6,9 @@ reloads code as you change it; `jpm test` runs the tests.
 ## Tests
 
 Tests run on the JUnit Platform console launcher matching the resolved platform version; any
-platform engine works. `jpm test com.example.FooTest`, `jpm test 'com.example.*'` or
+platform engine works. A module with tests that declares no test framework in `"test"` gets JUnit 6
+(`org.junit.jupiter:junit-jupiter` 6.1.3), or JUnit 5 (5.14.5) when it targets a Java older than 17,
+which JUnit 6 needs. `jpm test com.example.FooTest`, `jpm test 'com.example.*'` or
 `jpm test 'com.example.FooTest#bar'` select tests; `--tag <expr>` and `--exclude-tag <expr>` select
 by JUnit tag (`jpm test --exclude-tag live`). In a workspace, a class runs in the modules whose tests have
 it; naming a class no module has is an error. `JPM_TEST_JVM_ARGS` adds options to the JVM running the

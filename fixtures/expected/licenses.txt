@@ -27,6 +27,9 @@ Permission is hereby granted, free of charge, to any person obtaining a copy of 
 
 The above copyright notice and this permission notice shall be included in all copies.
 
+$ jpm license MIT --author Ann Smith
+Nothing changed: the license is already MIT and LICENSE exists (`--force` writes it again).
+
 $ jpm license
 license: MIT
 file:    LICENSE (MIT)

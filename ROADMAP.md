@@ -7,19 +7,7 @@ their own (*Other projects*).
 - [ ] warn when an unnamed but used dependency isnt marked as required in a module info
 - [ ] warn for undefined variables in licenses (e.g.: {year} {project} {name of author} {fullname})
 - [ ] provide own lsp for jpm where extensions can hook into and provide their own lsp endpoints (specifically for jpm-format)
-- [ ] tell the user when `jpm license <license>` changed nothing
 - [ ] workspace dependencies show as unknown when resolving from submodules
-- [ ] reproducible dependency resolution (e.g.: two modules that depend on another require the same dep and target 26.4+ which resolves to a release candidate and is therefore not stable, they should still be able to compile since both resolve the same version)
-- [ ] update handling seems quite inconsistent
-
-      ❯ jpm update
-         Resolving dependencies
-          Fetching https://github.com/java-package-manager/jpm-changeset.git
-          Fetching https://github.com/java-package-manager/jpm-format.git
-          Fetching https://github.com/java-package-manager/maven-publish.git
-          Fetching https://github.com/java-package-manager/mc-publish.git
-           Updated io.papermc.paper:paper-api 26.4.1.build.76-alpha -> 26.4.1.build.75-alpha
-            Locked project.lock: 1 updated
 
 ## Build
 

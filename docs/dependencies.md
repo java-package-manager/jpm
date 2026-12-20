@@ -29,6 +29,12 @@ Ranges compare versions the way Maven orders them, so qualifiers work: `^33` mat
 Pre-releases (alpha, beta, milestone, rc) and snapshots are only chosen when the range names one, as in
 `^1.3.0-beta`, or asks for them (`latest.milestone`, `latest.integration`, Gradle's `+` versions).
 
+Modules of a workspace share one version of each package. When several modules (or a module and a library)
+ask for the same package, jpm takes the newest version that every one of the requirements would take on its
+own: two modules asking for `26.4+` get the same pre-release that one of them gets alone. A version a library's
+POM names is only a preference: it is used when no module of the project asks for the package itself, so a
+range in the manifest always gets the newest version it allows.
+
 A dependency is a version string, or an object with options:
 
 ```jsonc

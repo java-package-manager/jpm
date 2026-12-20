@@ -95,7 +95,8 @@ final class LicenseCommand extends Command {
         String value = ids.size() == 1 && ids.getFirst().equals(expression.strip()) ? Licenses.find(ids.getFirst()).id() : expression.strip();
         String src = Fs.read(manifest);
         String next = JsoncEdit.set(src, List.of(), "license", Jsonc.quote(value));
-        if (!next.equals(src)) {
+        boolean changed = !next.equals(src);
+        if (changed) {
             Fs.write(manifest, next);
             Log.step("License", value + Log.dim(" (" + dir.relativize(manifest) + ")"));
         }
@@ -109,12 +110,21 @@ final class LicenseCommand extends Command {
             if (!detected.isEmpty() && !Licenses.names(value, detected)) {
                 Log.warn(dir.relativize(existing) + " is " + detected.getFirst() + ", not " + value + "; `jpm license " + value
                         + " --force` replaces it");
+            } else if (!changed) {
+                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing) + " exists"
+                        + " (`--force` writes it again).");
             }
             return;
         }
         String holder = author != null ? author : gitUser(dir);
         Path target = existing != null ? existing : dir.resolve("LICENSE");
-        Fs.write(target, Licenses.text(value, Year.now().getValue(), holder));
+        String text = Licenses.text(value, Year.now().getValue(), holder);
+        if (existing != null && text.equals(Fs.read(existing))) {
+            if (!changed)
+                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing) + " has its text.");
+            return;
+        }
+        Fs.write(target, text);
         Log.step("Wrote", dir.relativize(target) + Log.dim(" (" + value + (holder == null ? "" : ", " + holder) + ")"));
         if (holder == null)
             Log.warn("no author to name in " + dir.relativize(target) + "; pass --author, or set git's user.name");
