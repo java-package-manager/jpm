@@ -51,13 +51,14 @@ public final class Sbom {
         List<Graph> graphs = new ArrayList<>();
         graphs.add(graph);
         graphs.addAll(graph.isolated.values());
+        graphs.addAll(graph.ownDev.values());
         Map<String, Graph.Pkg> pkgs = new TreeMap<>();
         for (Graph g : graphs) {
             for (Graph.Pkg p : g.pkgs.values()) if (p.kind != Graph.Kind.LOCAL) pkgs.putIfAbsent(p.id, p);
         }
         Set<String> runtime = new LinkedHashSet<>(), any = new LinkedHashSet<>();
         for (Project.Module m : project.modules) {
-            Graph g = graph.isolated.getOrDefault(m.name(), graph);
+            Graph g = graph.forModule(m.name());
             runtime.addAll(g.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME));
             for (Manifest.Scope s : Manifest.Scope.values())
                 any.addAll(g.closure(ResolveInputs.rootEdges(m, s), Graph.Walk.ALL));

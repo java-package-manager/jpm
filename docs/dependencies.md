@@ -154,7 +154,8 @@ edges. It is reused as long as the declared dependencies are unchanged.
 **What `jpm update` changed.** When it is done, `jpm update` lists every change once, at the end: each range
 `--latest` rewrote in a manifest (`Changed`), then each package of `project.lock` that moved to another version
 or commit (`Updated`), came in (`Added`) or went (`Removed`), transitive ones included; a package of an
-extension or an isolated module says which. When nothing moved, it says so.
+extension, an isolated module or a module's own dev versions (see [Workspaces](workspaces.md)) says which. When
+nothing moved, it says so.
 
 `--latest` changes only the version: options such as `"exclude"` stay. A range that already resolves to the newest
 version stays as written, so `^3.2.7` is kept when 3.2.7 is the newest.

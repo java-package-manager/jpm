@@ -19,6 +19,7 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -27,6 +28,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
+import java.util.TreeSet;
 
 /**
  * Resolves the dependencies of a project into a {@link Graph}.
@@ -70,8 +72,44 @@ public final class Resolver {
         }
     }
 
+    /**
+     * No version satisfies every request for {@link #id}; {@link #splittable} names the workspace modules whose own
+     * dev dependencies ask for it, with those dependencies, which the modules could resolve on their own.
+     */
+    public static final class Conflict extends JpmException {
+        public final String id;
+        private final List<Request> reqs;
+        private Map<String, Set<String>> splittable = Map.of();
+
+        Conflict(String id, List<Request> reqs, String message) {
+            super(message);
+            this.id = id;
+            this.reqs = List.copyOf(reqs);
+        }
+
+        /**
+         * The dev dependencies (not {@code "api"}) that lead to {@link #id}, as package ids by module name.
+         */
+        public Map<String, Set<String>> splittable() {
+            return splittable;
+        }
+
+        /**
+         * The failure to report when no module can take its own versions: with a hint when modules disagree.
+         */
+        public JpmException explained() {
+            Set<String> modules = new TreeSet<>();
+            for (Request r : reqs) if (r.from.startsWith("workspace:")) modules.add(r.from);
+            if (modules.size() < 2) return this;
+            return withHint("modules of a workspace share one version of each package; only a dev dependency that is not"
+                    + " \"api\" can have a version of its own in a module");
+        }
+    }
+
     private final Project project;
     private final List<Root> roots;
+    private final Map<String, Set<String>> devRoots = new HashMap<>();
+    private final boolean addLocal;
     private final MavenRepo repo;
     private final Pom.Loader poms;
     private final Graph previous;
@@ -86,13 +124,26 @@ public final class Resolver {
      * A resolver for a project. Packages of {@code previous} keep their versions unless they are in {@code unlocked} or {@code unlockAll} is true.
      */
     public Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll) {
-        this.project = project;
-        this.roots = new ArrayList<>();
+        this(project, repo, previous, unlocked, unlockAll, Map.of());
+    }
+
+    /**
+     * A resolver for a project whose modules resolve the dev dependencies {@code ownDev} names for them (package ids
+     * by module name) on their own ({@link #ownDev}), so these are left out here.
+     */
+    public Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll,
+                    Map<String, Set<String>> ownDev) {
+        this(project, repo, previous, unlocked, unlockAll, true);
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
                 if (d.key().isWorkspace()) continue;
+                if (splittable(d) && ownDev.getOrDefault(m.name(), Set.of()).contains(ResolveInputs.idOf(d.key())))
+                    continue;
                 ResolveInputs.validateSpec(d);
                 roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
+                if (project.root.isWorkspaceRoot() && splittable(d)) {
+                    devRoots.computeIfAbsent(m.id(), k -> new HashSet<>()).add(ResolveInputs.idOf(d.key()));
+                }
             }
         }
         for (Map.Entry<String, Manifest> e : ResolveInputs.patchManifests(project).entrySet()) {
@@ -103,6 +154,28 @@ public final class Resolver {
                 }
             }
         }
+    }
+
+    /**
+     * The resolver for the dev dependencies {@code ids} that a workspace module resolves on its own, because another
+     * module asks for a version of the same package that they rule out. {@code previous} is best the project's graph
+     * with the module's earlier own versions laid over it, so the module keeps the shared versions wherever it can.
+     */
+    public static Resolver ownDev(Project project, Project.Module m, Set<String> ids, MavenRepo repo, Graph previous,
+                                  Set<String> unlocked, boolean unlockAll) {
+        Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false);
+        for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
+            if (!splittable(d) || !ids.contains(ResolveInputs.idOf(d.key()))) continue;
+            ResolveInputs.validateSpec(d);
+            r.roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
+        }
+        return r;
+    }
+
+    private Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll, boolean addLocal) {
+        this.project = project;
+        this.roots = new ArrayList<>();
+        this.addLocal = addLocal;
         this.repo = repo;
         this.poms = new Pom.Loader(repo, dev.jpm.maven.Profiles.Context.forJava(project.root.java));
         this.previous = previous;
@@ -113,11 +186,20 @@ public final class Resolver {
     }
 
     /**
+     * Whether a module may resolve this dependency on its own: a Maven or Git dev dependency that is not {@code "api"},
+     * so it is only on that module's compile classpath and never on another's or at run time.
+     */
+    public static boolean splittable(Manifest.Dependency d) {
+        return d.scope() == Manifest.Scope.DEV && !d.api() && (d.key().isMaven() || d.key().isGit());
+    }
+
+    /**
      * Resolves explicit roots without a project (tools, a dependency's own build dependencies).
      */
     public Resolver(List<Root> roots, MavenRepo repo, Graph previous) {
         this.project = null;
         this.roots = roots;
+        this.addLocal = false;
         this.repo = repo;
         this.poms = new Pom.Loader(repo);
         this.previous = previous;
@@ -135,63 +217,67 @@ public final class Resolver {
         Map<String, List<Request>> requests = null;
         Map<String, Set<String>> visitedFrom = null;
         try (Log.Progress progress = Log.progress("Resolving", "packages", 0)) {
-            for (int iteration = 0; iteration < 40; iteration++) {
-                requests = new TreeMap<>();
-                visitedFrom = new LinkedHashMap<>();
-                Map<String, Selected> provisional = new HashMap<>(selected);
-                Map<String, List<Set<String>>> seen = new HashMap<>();
-                Deque<Object[]> queue = new ArrayDeque<>();
+            for (int iteration = 0; iteration < 40; iteration++)
+                try {
+                    requests = new TreeMap<>();
+                    visitedFrom = new LinkedHashMap<>();
+                    Map<String, Selected> provisional = new HashMap<>(selected);
+                    Map<String, List<Set<String>>> seen = new HashMap<>();
+                    Deque<Object[]> queue = new ArrayDeque<>();
 
-                for (Root r : roots) {
-                    String id = ResolveInputs.idOf(r.key());
-                    kinds.put(id, ResolveInputs.kindOf(r.key()));
-                    requests.computeIfAbsent(id, k -> new ArrayList<>()).add(new Request(r.spec(), true, true, r.from()));
-                    queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
-                }
-                while (!queue.isEmpty()) {
-                    Object[] item = queue.poll();
-                    String id = (String) item[0];
-                    @SuppressWarnings("unchecked") Set<String> ex = (Set<String>) item[1];
-                    List<Set<String>> prior = seen.computeIfAbsent(id, k -> new ArrayList<>());
-                    boolean covered = false;
-                    for (Set<String> s : prior)
-                        if (ex.containsAll(s)) {
-                            covered = true;
-                            break;
+                    for (Root r : roots) {
+                        String id = ResolveInputs.idOf(r.key());
+                        kinds.put(id, ResolveInputs.kindOf(r.key()));
+                        requests.computeIfAbsent(id, k -> new ArrayList<>()).add(new Request(r.spec(), true, true, r.from()));
+                        queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
+                    }
+                    while (!queue.isEmpty()) {
+                        Object[] item = queue.poll();
+                        String id = (String) item[0];
+                        @SuppressWarnings("unchecked") Set<String> ex = (Set<String>) item[1];
+                        List<Set<String>> prior = seen.computeIfAbsent(id, k -> new ArrayList<>());
+                        boolean covered = false;
+                        for (Set<String> s : prior)
+                            if (ex.containsAll(s)) {
+                                covered = true;
+                                break;
+                            }
+                        if (covered) continue;
+                        prior.add(ex);
+                        visitedFrom.computeIfAbsent(id, k -> new LinkedHashSet<>());
+                        progress.update(visitedFrom.size(), 0);
+                        progress.item(id);
+                        Selected sel = provisional.get(id);
+                        if (sel == null) {
+                            sel = choose(id, requests.get(id));
+                            provisional.put(id, sel);
                         }
-                    if (covered) continue;
-                    prior.add(ex);
-                    visitedFrom.computeIfAbsent(id, k -> new LinkedHashSet<>());
-                    progress.update(visitedFrom.size(), 0);
-                    progress.item(id);
-                    Selected sel = provisional.get(id);
-                    if (sel == null) {
-                        sel = choose(id, requests.get(id));
-                        provisional.put(id, sel);
+                        Expanded exp = expand(id, sel);
+                        for (EdgeReq e : exp.edges) {
+                            if (Graph.excluded(e.target, ex)) continue;
+                            kinds.putIfAbsent(e.target, e.kind);
+                            boolean hard = e.kind == Graph.Kind.GIT || !VersionSpecs.isBareVersion(e.spec);
+                            requests.computeIfAbsent(e.target, k -> new ArrayList<>()).add(new Request(e.spec, hard, false, id));
+                            visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
+                            Set<String> next = new LinkedHashSet<>(ex);
+                            next.addAll(e.exclusions);
+                            queue.add(new Object[]{e.target, next});
+                        }
                     }
-                    Expanded exp = expand(id, sel);
-                    for (EdgeReq e : exp.edges) {
-                        if (Graph.excluded(e.target, ex)) continue;
-                        kinds.putIfAbsent(e.target, e.kind);
-                        boolean hard = e.kind == Graph.Kind.GIT || !VersionSpecs.isBareVersion(e.spec);
-                        requests.computeIfAbsent(e.target, k -> new ArrayList<>()).add(new Request(e.spec, hard, false, id));
-                        visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
-                        Set<String> next = new LinkedHashSet<>(ex);
-                        next.addAll(e.exclusions);
-                        queue.add(new Object[]{e.target, next});
+                    Map<String, Selected> next = new HashMap<>();
+                    for (Map.Entry<String, List<Request>> e : requests.entrySet()) {
+                        Selected cur = provisional.get(e.getKey());
+                        Selected s = choose(e.getKey(), e.getValue());
+                        next.put(e.getKey(), s);
+                        Log.debug("select " + e.getKey() + " -> " + s.version + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
                     }
+                    if (next.equals(selected)) break;
+                    selected = next;
+                    if (iteration == 39) Log.warn("dependency resolution did not settle; using the last result");
+                } catch (Conflict c) {
+                    c.splittable = splittable(c.id, requests);
+                    throw c;
                 }
-                Map<String, Selected> next = new HashMap<>();
-                for (Map.Entry<String, List<Request>> e : requests.entrySet()) {
-                    Selected cur = provisional.get(e.getKey());
-                    Selected s = choose(e.getKey(), e.getValue());
-                    next.put(e.getKey(), s);
-                    Log.debug("select " + e.getKey() + " -> " + s.version + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
-                }
-                if (next.equals(selected)) break;
-                selected = next;
-                if (iteration == 39) Log.warn("dependency resolution did not settle; using the last result");
-            }
         }
 
         Graph g = new Graph();
@@ -211,8 +297,29 @@ public final class Resolver {
             g.put(p);
         }
         checkVisibility(g, requests);
-        if (project != null) ResolveInputs.addLocal(g, project);
+        if (addLocal) ResolveInputs.addLocal(g, project);
         return g;
+    }
+
+    /**
+     * The modules whose own dev dependencies (not {@code "api"}) lead to {@code id}, following the requests back.
+     */
+    private Map<String, Set<String>> splittable(String id, Map<String, List<Request>> requests) {
+        Map<String, Set<String>> out = new TreeMap<>();
+        if (requests == null) return out;
+        Set<String> seen = new HashSet<>();
+        Deque<String> queue = new ArrayDeque<>(List.of(id));
+        while (!queue.isEmpty()) {
+            String x = queue.poll();
+            if (!seen.add(x)) continue;
+            for (Request r : requests.getOrDefault(x, List.of())) {
+                if (!r.direct) queue.add(r.from);
+                else if (devRoots.getOrDefault(r.from, Set.of()).contains(x)) {
+                    out.computeIfAbsent(r.from.substring("workspace:".length()), k -> new TreeSet<>()).add(x);
+                }
+            }
+        }
+        return out;
     }
 
     private void pinPom(Graph.Pkg p) {
@@ -338,10 +445,10 @@ public final class Resolver {
     /**
      * The error for requirements that no version satisfies, naming who asked for what.
      */
-    public static JpmException conflict(String id, List<Request> reqs) {
+    public static Conflict conflict(String id, List<Request> reqs) {
         StringBuilder sb = new StringBuilder("No version of " + id + " satisfies every requirement:");
         for (Request r : reqs) sb.append("\n  ").append(r.spec).append("  required by ").append(r.from);
-        return new JpmException(sb.toString());
+        return new Conflict(id, reqs, sb.toString());
     }
 
     private record AllOf(List<VersionSpec> specs) implements VersionSpec {

@@ -57,11 +57,17 @@ public final class Builder {
     private final Map<String, Boolean> compiledModules = new HashMap<>();
     private final Env.Mode mode;
     private final Map<String, Builder> isolatedBuilders = new HashMap<>();
+    private final Builder parent;
 
     /**
      * A builder for a resolved project, with the environment of {@code mode} for defines and hooks.
      */
     public Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode) {
+        this(project, graph, repo, mode, null);
+    }
+
+    private Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode, Builder parent) {
+        this.parent = parent;
         this.project = project;
         this.graph = graph;
         this.repo = repo;
@@ -70,14 +76,19 @@ public final class Builder {
     }
 
     /**
-     * The builder for a module: this one, or for an isolated module ({@code "isolated": true}) one over
-     * its own graph, so its classpaths come from its own resolution.
+     * The builder for a module: this one, or one over the module's own graph, so its classpaths come from its own
+     * resolution: for an isolated module ({@code "isolated": true}), and for a module whose dev dependencies have
+     * versions of their own ({@link Graph#ownDev}).
      */
     public Builder forModule(Project.Module m) {
-        if (!m.manifest.isolated) return this;
-        Graph iso = graph.isolated.get(m.name());
-        if (iso == null) return this;
-        return isolatedBuilders.computeIfAbsent(m.name(), n -> new Builder(project.isolatedView(m), iso, repo, mode));
+        if (parent != null) return parent.forModule(m);
+        if (m.manifest.isolated) {
+            Graph iso = graph.isolated.get(m.name());
+            if (iso == null) return this;
+            return isolatedBuilders.computeIfAbsent(m.name(), n -> new Builder(project.isolatedView(m), iso, repo, mode, this));
+        }
+        if (!graph.ownDev.containsKey(m.name())) return this;
+        return isolatedBuilders.computeIfAbsent(m.name(), n -> new Builder(project, graph.forModule(n), repo, mode, this));
     }
 
     /**
@@ -310,6 +321,8 @@ public final class Builder {
      * Compiles a module's main sources (and its workspace dependencies first).
      */
     public boolean compileMain(Project.Module m) {
+        Builder owner = forModule(m);
+        if (owner != this) return owner.compileMain(m);
         Boolean done = compiledModules.get(m.name());
         if (done != null) return done;
         if (!building.add(m.id())) throw new JpmException("Cycle between workspace modules at " + m.name());
@@ -384,6 +397,8 @@ public final class Builder {
      * Compiles and packages a module into {@code dist/}.
      */
     public Path jar(Project.Module m) {
+        Builder owner = forModule(m);
+        if (owner != this) return owner.jar(m);
         compileMain(m);
         Path jar = jarPath(m);
         Map<String, String> attrs = new LinkedHashMap<>();

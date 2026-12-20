@@ -520,6 +520,48 @@ class EndToEndTest {
     }
 
     @Test
+    void devDependenciesWithVersionsPerModule(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("com.acme:shared:1.0.0").javaClass("com.acme.shared.Shared", "package com.acme.shared; public class Shared {}").publish();
+        s.repo.artifact("com.acme:shared:2.0.0").javaClass("com.acme.shared.Shared", "package com.acme.shared; public class Shared {}").publish();
+        s.repo.artifact("com.acme:holo:1.0.0").dependsOn("com.acme:shared:1.0.0")
+                .javaClass("com.acme.holo.Holo", "package com.acme.holo; public class Holo { public static String one() { return \"1\"; } }").publish();
+        s.repo.artifact("com.acme:holo:2.0.0").dependsOn("com.acme:shared:2.0.0")
+                .javaClass("com.acme.holo.Holo", "package com.acme.holo; public class Holo { public static String two() { return \"2\"; } }").publish();
+        s.repo.artifact("com.acme:platform:1.0.0").javaClass("com.acme.platform.Platform", "package com.acme.platform; public class Platform {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"service\", \"version\": \"1.0.0\", \"java\": \"21\","
+                + " \"workspace\": [\"holo-one\", \"holo-two\", \"plugin\"] }");
+        Fs.write(s.project.resolve("holo-one/project.jsonc"), "{ \"name\": \"holo-one\","
+                + " \"dev\": { \"com.acme:holo\": \"1.0.0\", \"com.acme:platform\": \"1.0.0\" } }");
+        Fs.write(s.project.resolve("holo-one/src/service/one/One.java"),
+                "package service.one; public class One { public static String v() { com.acme.platform.Platform p; return com.acme.holo.Holo.one(); } }\n");
+        Fs.write(s.project.resolve("holo-two/project.jsonc"), "{ \"name\": \"holo-two\","
+                + " \"dev\": { \"com.acme:holo\": \"2.0.0\", \"com.acme:platform\": \"1.0.0\" } }");
+        Fs.write(s.project.resolve("holo-two/src/service/two/Two.java"),
+                "package service.two; public class Two { public static String v() { com.acme.platform.Platform p; return com.acme.holo.Holo.two(); } }\n");
+        Fs.write(s.project.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\","
+                + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }");
+        Fs.write(s.project.resolve("plugin/src/service/plugin/Plugin.java"),
+                "package service.plugin; public class Plugin { String v = service.one.One.v() + service.two.Two.v(); }\n");
+        s.jpm("install");
+        s.show("project.lock");
+        s.jpm("why", "com.acme:holo");
+        s.jpm("why", "com.acme:shared");
+        s.jpm("info");
+        s.jpm("build");
+        s.jpm("install", "--frozen");
+        Fs.write(s.project.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\","
+                + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\", \"com.acme:holo\": \"1.0.0\" } }");
+        s.jpm("install");
+        Fs.write(s.project.resolve("plugin/project.jsonc"), "{ \"name\": \"plugin\","
+                + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }");
+        Fs.write(s.project.resolve("holo-two/project.jsonc"), "{ \"name\": \"holo-two\","
+                + " \"runtime\": { \"com.acme:holo\": \"2.0.0\" }, \"dev\": { \"com.acme:platform\": \"1.0.0\" } }");
+        s.jpm("install");
+        s.verify("dev-versions-per-module");
+    }
+
+    @Test
     void cachedPackagesNeedTheProjectsOwnRepositories(@TempDir Path tmp) throws java.io.IOException {
         Session s = new Session(tmp);
         TestRepo extra = new TestRepo(tmp.resolve("extra-repo"));
