@@ -87,6 +87,10 @@ repositories on the same host (such as `/releases` and `/snapshots` of one serve
 So a project with many repositories does not ask each of them for every file. `jpm check` warns about a
 listed repository that no locked package comes from.
 
+A repository that fails (a server error, a rate limit, a timeout, no connection) is not asked again in the
+same run: jpm warns once and goes on with the others, so a repository that is down costs one wait, not one
+per file. The next run asks it again.
+
 The download cache (`~/.jpm/repository`) is shared by every project, but a project uses a cached file only
 if one of its own repositories serves it, so a project that resolves on your machine resolves on a fresh one
 too. Next to each file, a `.from` file remembers which repositories serve it and which do not; a repository

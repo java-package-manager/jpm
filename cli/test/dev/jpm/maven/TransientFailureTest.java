@@ -94,6 +94,49 @@ class TransientFailureTest {
     }
 
     @Test
+    void aFailingRepositoryIsAskedOncePerRun() {
+        statuses.add(522);
+        MavenRepo r = repo();
+        assertNull(r.fetch("g", "a", "1.0", null, "jar"));
+        assertNull(r.fetch("g", "b", "1.0", null, "jar"));
+        JpmException e = assertThrows(JpmException.class, () -> r.versions("g", "c"));
+        assertTrue(e.getMessage().contains("failed earlier (HTTP 522)"), e.getMessage());
+        assertEquals(1, requests.get(), "the repository is not asked again after it failed");
+        assertFalse(Files.exists(missing(r.local("g", "b", "1.0", null, "jar"))));
+
+        statuses.clear();
+        statuses.add(200);
+        assertNotNull(repo().fetch("g", "b", "1.0", null, "jar"), "the next run asks again");
+    }
+
+    @Test
+    void aRepositoryThatFailsDoesNotStopTheOthers() throws IOException {
+        HttpServer good = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        AtomicInteger served = new AtomicInteger();
+        good.createContext("/", ex -> {
+            served.incrementAndGet();
+            boolean jar = ex.getRequestURI().getPath().endsWith(".jar");
+            byte[] body = "content".getBytes(StandardCharsets.UTF_8);
+            ex.sendResponseHeaders(jar ? 200 : 404, jar ? body.length : -1);
+            try (OutputStream out = ex.getResponseBody()) {
+                if (jar) out.write(body);
+            }
+        });
+        good.start();
+        try {
+            statuses.add(503);
+            String other = "http://" + good.getAddress().getHostString() + ":" + good.getAddress().getPort() + "/repo/";
+            MavenRepo r = new MavenRepo(List.of(base, other), true);
+            assertNotNull(r.fetch("g", "a", "1.0", null, "jar"));
+            assertNotNull(r.fetch("g", "b", "1.0", null, "jar"));
+            assertEquals(1, requests.get());
+            assertTrue(served.get() >= 2, "the working repository serves both");
+        } finally {
+            good.stop(0);
+        }
+    }
+
+    @Test
     void refusalIsNotRetriedNorCached() {
         statuses.add(403);
         MavenRepo r = repo();

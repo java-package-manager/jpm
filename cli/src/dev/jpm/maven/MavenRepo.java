@@ -226,6 +226,37 @@ public final class MavenRepo {
     private final ConcurrentHashMap<Path, String> failures = new ConcurrentHashMap<>();
 
     /**
+     * Repositories that failed in this run (a server error, a rate limit, a timeout, no connection), with why: they are
+     * not asked again until the next run, so a repository that is down costs one wait, not one per file.
+     */
+    private final ConcurrentHashMap<String, String> down = new ConcurrentHashMap<>();
+
+    private String repoOf(String url) {
+        String best = null;
+        for (String r : repos) if (url.startsWith(r) && (best == null || r.length() > best.length())) best = r;
+        return best;
+    }
+
+    private String skipped(String url) {
+        String r = repoOf(url);
+        String why = r == null ? null : down.get(r);
+        if (why == null) return null;
+        Log.debug("skipping " + url + ": " + r + " failed earlier in this run");
+        return url + " was not asked: " + r + " failed earlier (" + why + ")";
+    }
+
+    private void failed(String url, String why) {
+        String r = repoOf(url);
+        if (r != null && down.putIfAbsent(r, why) == null) {
+            Log.warn(r + " is not answering (" + why + "); jpm does not ask it again in this run");
+        }
+    }
+
+    private static boolean repositoryDown(int status) {
+        return status == 429 || status >= 500;
+    }
+
+    /**
      * One lock per cache path, so a file is downloaded and checked once and nobody gets it before it is checked.
      */
     private static final ConcurrentHashMap<Path, Object> FETCHING = new ConcurrentHashMap<>();
@@ -496,6 +527,8 @@ public final class MavenRepo {
             }
         }
         if (offline) return new Released(false, null, "offline");
+        String skip = skipped(url);
+        if (skip != null) return new Released(false, null, skip);
         Log.debug("HEAD " + url);
         try {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(2)).header("User-Agent", "jpm")
@@ -505,11 +538,14 @@ public final class MavenRepo {
             HttpResponse<Void> resp = http.send(b.build(), HttpResponse.BodyHandlers.discarding());
             int status = resp.statusCode();
             if (status == 404 || status == 410) return new Released(false, null, null);
+            if (repositoryDown(status)) failed(url, "HTTP " + status);
             if (status != 200) return new Released(false, null, url + " answered HTTP " + status);
             Instant time = resp.headers().firstValue("Last-Modified").map(MavenRepo::httpDate).orElse(null);
             return new Released(true, time, null);
         } catch (IOException e) {
-            return new Released(false, null, url + ": " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+            String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            failed(url, why);
+            return new Released(false, null, url + ": " + why);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
@@ -615,6 +651,8 @@ public final class MavenRepo {
             }
         }
         if (offline) return Result.ABSENT;
+        String skip = skipped(url);
+        if (skip != null) return new Result(false, skip);
         Log.debug("GET " + url);
         try {
             String auth = Credentials.authorization(url);
@@ -640,10 +678,13 @@ public final class MavenRepo {
                         ? "; if the repository needs a login, set " + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
                         : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"));
             }
+            if (repositoryDown(status)) failed(url, "HTTP " + status);
             return new Result(false, url + " answered HTTP " + status);
         } catch (IOException e) {
             Log.debug("download failed: " + e);
-            return new Result(false, url + ": " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()));
+            String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            failed(url, why);
+            return new Result(false, url + ": " + why);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
