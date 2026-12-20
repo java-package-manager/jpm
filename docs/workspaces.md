@@ -13,6 +13,14 @@ resolved in a graph of its own (its own section of `project.lock`), so its depen
 the versions the other modules get: for linters, formatters and code generators. Nothing can depend
 on an isolated module, and it cannot depend on workspace modules.
 
+Modules share one version of each package, with one exception: a `dev` dependency that is not `"api"` and that
+no module ships. When two modules ask for versions of it that no one version satisfies (say one compiles against
+`FancyHolograms` 2 and the other against 3, and the server provides whichever is installed), each of those modules
+resolves that dependency on its own, in its own section of `"dev"` in `project.lock`, and compiles and tests against
+its own version; everything else stays shared. `jpm why` and `jpm info` show the version of each module. When a
+module ships the package (a `runtime` dependency), every module compiles against the version that runs, and the
+conflict is an error.
+
 ## Commands across a workspace
 
 `jpm build` and `jpm test` at the root work on every module (inside a

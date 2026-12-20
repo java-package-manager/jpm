@@ -95,7 +95,7 @@ final class ProjectModel {
             jdk.put("error", e.getMessage());
         }
         out.put("jdk", jdk);
-        out.put("dependencies", dependencies(m));
+        out.put("dependencies", dependencies(b.graph, m));
         out.put("packages", packages(b, m, sources));
         out.put("defines", defines(b, m));
         out.put("scripts", scripts(mf));
@@ -111,7 +111,7 @@ final class ProjectModel {
         return ps.stream().map(Path::toString).toList();
     }
 
-    private List<Object> dependencies(Project.Module m) {
+    private List<Object> dependencies(Graph graph, Project.Module m) {
         List<Object> out = new ArrayList<>();
         for (Manifest.Dependency d : m.manifest.dependencies) {
             Map<String, Object> dep = new LinkedHashMap<>();
@@ -160,6 +160,7 @@ final class ProjectModel {
         List<Graph.Edge> devOnly = ResolveInputs.rootEdges(m, Manifest.Scope.DEV);
         List<Graph.Edge> test = ResolveInputs.rootEdges(m, Manifest.Scope.TEST);
         Map<String, String> scopes = new LinkedHashMap<>();
+        Graph graph = b.graph;
         for (String id : graph.closure(runtime, Graph.Walk.COMPILE)) scopes.putIfAbsent(id, "compile");
         for (String id : graph.closure(runtime, Graph.Walk.RUNTIME)) scopes.putIfAbsent(id, "runtime");
         for (String id : graph.closure(devOnly, Graph.Walk.ALL)) {
@@ -287,7 +288,7 @@ final class ProjectModel {
                 };
                 List<Object> pkgs = new ArrayList<>();
                 for (String id : b.classpathIds(m, cp)) {
-                    Graph.Pkg p = graph.get(id);
+                    Graph.Pkg p = b.graph.get(id);
                     if (p != null) pkgs.add(pkg(b, m, p));
                 }
                 cps.put(name, pkgs);

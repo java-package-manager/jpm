@@ -42,9 +42,7 @@ public final class ProjectChecks {
      * the origin of some package is not known (offline, for files cached before jpm recorded it).
      */
     public static List<Problem> repositories(Project p, Graph g, MavenRepo repo) {
-        List<Graph> all = new ArrayList<>(List.of(g));
-        all.addAll(g.isolated.values());
-        all.addAll(g.extensions.values());
+        List<Graph> all = g.withSections();
         String first = repo.repositories().getFirst();
         Set<String> used = new HashSet<>();
         for (Graph graph : all) {
@@ -215,9 +213,7 @@ public final class ProjectChecks {
             return out;
         }
         Map<String, String> locked = new LinkedHashMap<>();
-        List<Graph> graphs = new ArrayList<>(List.of(g));
-        graphs.addAll(g.isolated.values());
-        graphs.addAll(g.extensions.values());
+        List<Graph> graphs = g.withSections();
         for (Graph each : graphs) {
             for (Graph.Pkg pkg : each.pkgs.values()) {
                 if (locked.putIfAbsent(pkg.id, pkg.version) != null) continue;

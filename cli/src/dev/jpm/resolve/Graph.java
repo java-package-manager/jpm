@@ -14,7 +14,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 /**
- * A resolved dependency graph: one version per package, with typed edges.
+ * A resolved dependency graph: one version per package, with typed edges; sections hold the graphs of isolated
+ * modules, of modules' own dev versions and of extensions.
  */
 public final class Graph {
 
@@ -145,6 +146,39 @@ public final class Graph {
      * The graphs of isolated workspace modules, by module name; each is resolved on its own.
      */
     public final Map<String, Graph> isolated = new TreeMap<>();
+
+    /**
+     * The graphs of the dev dependencies that workspace modules resolve on their own, by module name: a module whose
+     * dev dependency conflicts with another module's (two versions of the same package) gets its own versions.
+     */
+    public final Map<String, Graph> ownDev = new TreeMap<>();
+
+    /**
+     * The graph a module's classpaths come from: its isolated graph, this one with the module's own dev versions laid
+     * over it, or this one.
+     */
+    public Graph forModule(String name) {
+        Graph iso = isolated.get(name);
+        if (iso != null) return iso;
+        Graph own = ownDev.get(name);
+        if (own == null) return this;
+        Graph view = new Graph();
+        view.pkgs.putAll(pkgs);
+        for (Pkg p : own.pkgs.values()) if (p.kind != Kind.LOCAL) view.put(p);
+        view.extensions.putAll(extensions);
+        return view;
+    }
+
+    /**
+     * This graph and the graphs of its sections (isolated modules, modules' own dev versions, extensions).
+     */
+    public List<Graph> withSections() {
+        List<Graph> all = new ArrayList<>(List.of(this));
+        all.addAll(isolated.values());
+        all.addAll(ownDev.values());
+        all.addAll(extensions.values());
+        return all;
+    }
 
     /**
      * The graphs of the extensions declared in the root manifest, by extension name; each is resolved on its own.

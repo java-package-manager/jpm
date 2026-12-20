@@ -73,6 +73,12 @@ public final class Lockfile {
                 g.isolated.put((String) e.getKey(), readPackages(pk));
             }
         }
+        if (root.get("dev") instanceof Map<?, ?> dev) {
+            for (Map.Entry<?, ?> e : dev.entrySet()) {
+                Object pk = e.getValue() instanceof Map<?, ?> dm ? dm.get("packages") : null;
+                g.ownDev.put((String) e.getKey(), readPackages(pk));
+            }
+        }
         if (root.get("extensions") instanceof Map<?, ?> ext) {
             for (Map.Entry<?, ?> e : ext.entrySet()) {
                 Object pk = e.getValue() instanceof Map<?, ?> em ? em.get("packages") : null;
@@ -110,6 +116,9 @@ public final class Lockfile {
         Graph g = merge(ours.graph, theirs.graph);
         for (String name : union(ours.graph.isolated.keySet(), theirs.graph.isolated.keySet())) {
             g.isolated.put(name, merge(ours.graph.isolated.getOrDefault(name, new Graph()), theirs.graph.isolated.getOrDefault(name, new Graph())));
+        }
+        for (String name : union(ours.graph.ownDev.keySet(), theirs.graph.ownDev.keySet())) {
+            g.ownDev.put(name, merge(ours.graph.ownDev.getOrDefault(name, new Graph()), theirs.graph.ownDev.getOrDefault(name, new Graph())));
         }
         for (String name : union(ours.graph.extensions.keySet(), theirs.graph.extensions.keySet())) {
             g.extensions.put(name, merge(ours.graph.extensions.getOrDefault(name, new Graph()), theirs.graph.extensions.getOrDefault(name, new Graph())));
@@ -219,6 +228,7 @@ public final class Lockfile {
         sb.append("  \"packages\": ");
         packages(sb, graph, "  ");
         section(sb, "isolated", graph.isolated);
+        section(sb, "dev", graph.ownDev);
         section(sb, "extensions", graph.extensions);
         sb.append("\n");
         sb.append("}\n");

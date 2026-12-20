@@ -12,6 +12,8 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -86,6 +88,7 @@ public final class Install {
                 ResolveInputs.addLocal(iso, project.isolatedView(m));
             }
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
+            graph.ownDev.keySet().retainAll(project.sharedModules().stream().map(Project.Module::name).toList());
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph ext = graph.extensions.get(d.name());
                 if (ext == null)
@@ -106,7 +109,7 @@ public final class Install {
             else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) Log.step("Resolving", "dependencies");
             if (o.updateAll()) repo.setRefreshMetadata(true);
             Graph prev = lock == null ? null : lock.graph;
-            graph = new Resolver(project, repo, prev, o.update(), o.updateAll()).resolve();
+            graph = resolveShared(project, repo, prev, o);
             for (Project.Module m : project.isolatedModules()) {
                 Graph before = prev == null ? null : prev.isolated.get(m.name());
                 graph.isolated.put(m.name(), new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve());
@@ -119,14 +122,18 @@ public final class Install {
         }
         fetch(graph, repo);
         for (Graph iso : graph.isolated.values()) fetch(iso, repo);
+        for (Graph own : graph.ownDev.values()) fetch(own, repo);
         for (Graph ext : graph.extensions.values()) fetch(ext, repo);
         origins(graph, lock == null ? null : lock.graph, repo);
         for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
             origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
+        for (Map.Entry<String, Graph> e : graph.ownDev.entrySet())
+            origins(e.getValue(), lock == null ? null : lock.graph.ownDev.get(e.getKey()), repo);
         for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
             origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
         dev.jpm.signing.Signatures.check(project.root.trustedKeys, graph, repo);
         for (Graph iso : graph.isolated.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, iso, repo);
+        for (Graph own : graph.ownDev.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, own, repo);
         for (Graph ext : graph.extensions.values())
             dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
         Lockfile out = new Lockfile(inputs, graph);
@@ -136,6 +143,8 @@ public final class Install {
                 changes.addAll(diff(lock == null ? null : lock.graph, graph, null));
                 for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
                     changes.addAll(diff(lock == null ? null : lock.graph.isolated.get(e.getKey()), e.getValue(), "isolated " + e.getKey()));
+                for (Map.Entry<String, Graph> e : graph.ownDev.entrySet())
+                    changes.addAll(diff(lock == null ? null : lock.graph.ownDev.get(e.getKey()), e.getValue(), "dev of " + e.getKey()));
                 for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
                     changes.addAll(diff(lock == null ? null : lock.graph.extensions.get(e.getKey()), e.getValue(), "extension " + e.getKey()));
             } else if (!fresh) {
@@ -145,12 +154,61 @@ public final class Install {
                     Log.info(Log.dim("  isolated " + e.getKey() + ":"));
                     report(before, e.getValue());
                 }
+                for (Map.Entry<String, Graph> e : graph.ownDev.entrySet()) {
+                    Graph before = lock == null ? null : lock.graph.ownDev.get(e.getKey());
+                    Log.info(Log.dim("  dev of " + e.getKey() + ":"));
+                    report(before, e.getValue());
+                }
                 for (Map.Entry<String, Graph> e : graph.extensions.entrySet()) {
                     Graph before = lock == null ? null : lock.graph.extensions.get(e.getKey());
                     Log.info(Log.dim("  extension " + e.getKey() + ":"));
                     report(before, e.getValue());
                 }
             }
+        }
+        return graph;
+    }
+
+    /**
+     * The graph of the modules that are not isolated. When no version of a package satisfies every module, the modules
+     * whose dev dependencies (not {@code "api"}) ask for it resolve those on their own, in {@link Graph#ownDev}, and the
+     * rest is resolved again without them; a conflict no such module is part of fails.
+     */
+    private static Graph resolveShared(Project project, MavenRepo repo, Graph prev, Options o) {
+        Map<String, Set<String>> own = new TreeMap<>();
+        Map<String, Resolver.Conflict> conflicts = new TreeMap<>();
+        Graph graph;
+        while (true) {
+            try {
+                graph = new Resolver(project, repo, prev, o.update(), o.updateAll(), own).resolve();
+                break;
+            } catch (Resolver.Conflict c) {
+                boolean more = false;
+                for (Map.Entry<String, Set<String>> e : c.splittable().entrySet()) {
+                    more |= own.computeIfAbsent(e.getKey(), k -> new TreeSet<>()).addAll(e.getValue());
+                }
+                if (!more) throw c.explained();
+                conflicts.putIfAbsent(c.id, c);
+                Log.debug("the modules " + c.splittable().keySet() + " resolve " + c.id + " on their own: the versions they ask for conflict");
+            }
+        }
+        Set<String> shipped = new TreeSet<>();
+        for (Project.Module m : project.sharedModules()) {
+            shipped.addAll(graph.closure(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME), Graph.Walk.RUNTIME));
+        }
+        for (Resolver.Conflict c : conflicts.values()) {
+            if (shipped.contains(c.id)) {
+                throw c.withHint(c.id + " is a runtime dependency in this workspace, so every module compiles against the"
+                        + " version that runs; a module can have a version of its own only of a package that no module ships");
+            }
+        }
+        for (Map.Entry<String, Set<String>> e : own.entrySet()) {
+            Graph before = new Graph();
+            before.pkgs.putAll(graph.pkgs);
+            Graph earlier = prev == null ? null : prev.ownDev.get(e.getKey());
+            if (earlier != null) before.pkgs.putAll(earlier.pkgs);
+            graph.ownDev.put(e.getKey(), Resolver.ownDev(project, project.module(e.getKey()), e.getValue(), repo, before, o.update(),
+                    o.updateAll()).resolve());
         }
         return graph;
     }
@@ -176,9 +234,7 @@ public final class Install {
     }
 
     private static void prefer(Graph lock, MavenRepo repo) {
-        List<Graph> all = new ArrayList<>(List.of(lock));
-        all.addAll(lock.isolated.values());
-        all.addAll(lock.extensions.values());
+        List<Graph> all = lock.withSections();
         for (Graph g : all) {
             for (Graph.Pkg p : g.pkgs.values()) {
                 if (p.kind == Graph.Kind.MAVEN && p.repository != null) repo.prefer(p.group(), p.name(), p.repository);

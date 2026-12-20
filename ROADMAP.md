@@ -4,6 +4,23 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
+- [ ] warn when an unnamed but used dependency isnt marked as required in a module info
+- [ ] warn for undefined variables in licenses (e.g.: {year} {project} {name of author} {fullname})
+- [ ] provide own lsp for jpm where extensions can hook into and provide their own lsp endpoints (specifically for jpm-format)
+- [ ] tell the user when `jpm license <license>` changed nothing
+- [ ] workspace dependencies show as unknown when resolving from submodules
+- [ ] reproducible dependency resolution (e.g.: two modules that depend on another require the same dep and target 26.4+ which resolves to a release candidate and is therefore not stable, they should still be able to compile since both resolve the same version)
+- [ ] update handling seems quite inconsistent
+
+      ❯ jpm update
+         Resolving dependencies
+          Fetching https://github.com/java-package-manager/jpm-changeset.git
+          Fetching https://github.com/java-package-manager/jpm-format.git
+          Fetching https://github.com/java-package-manager/maven-publish.git
+          Fetching https://github.com/java-package-manager/mc-publish.git
+           Updated io.papermc.paper:paper-api 26.4.1.build.76-alpha -> 26.4.1.build.75-alpha
+            Locked project.lock: 1 updated
+
 ## Build
 
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
@@ -13,6 +30,9 @@ their own (*Other projects*).
       with annotation processors or a `module-info.java` (today javac then compiles every source, see
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
       kotlinc then compiles everything).
+- [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
+      after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
+- [ ] add project.jsonc option to rename the artifact base name
 
 ## Errors and supply chain
 
