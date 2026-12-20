@@ -1,5 +1,11 @@
 # jpm
 
+## 0.33.1
+
+### Patch Changes
+
+- A Maven repository that fails is skipped for 10 minutes by every resolution of the command, so `jpm add` and `jpm install` with extensions ask it, and warn about it, only once
+
 ## 0.33.0
 
 ### Minor Changes
