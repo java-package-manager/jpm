@@ -40,6 +40,7 @@ class TransientFailureTest {
 
     @BeforeEach
     void start() throws IOException {
+        MavenRepo.forgetFailedRepositories();
         server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         server.createContext("/", ex -> {
             int i = requests.getAndIncrement();
@@ -77,6 +78,7 @@ class TransientFailureTest {
         assertEquals(1, requests.get(), "no retries");
         assertFalse(Files.exists(missing(r.local("g", "a", "1.0", null, "jar"))));
 
+        MavenRepo.forgetFailedRepositories();
         statuses.clear();
         statuses.add(200);
         requests.set(0);
@@ -104,6 +106,10 @@ class TransientFailureTest {
         assertEquals(1, requests.get(), "the repository is not asked again after it failed");
         assertFalse(Files.exists(missing(r.local("g", "b", "1.0", null, "jar"))));
 
+        assertNull(repo().fetch("g", "b", "1.0", null, "jar"), "another instance in the same run does not ask either");
+        assertEquals(1, requests.get());
+
+        MavenRepo.forgetFailedRepositories();
         statuses.clear();
         statuses.add(200);
         assertNotNull(repo().fetch("g", "b", "1.0", null, "jar"), "the next run asks again");

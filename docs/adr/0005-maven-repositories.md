@@ -20,8 +20,10 @@ Status: accepted
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
   reported, never retried and never cached as missing. The next run asks again (`MavenRepo`).
-  A 429, a 5xx or a network error also takes that repository out of the rest of the run: a repository
-  behind a proxy that times out after 20 seconds would otherwise cost 20 seconds for every file.
+  A 429, a 5xx or a network error also takes that repository out for 10 minutes, for every resolution in the
+  process (one command resolves the project and each extension apart): a repository behind a proxy that times
+  out after 20 seconds would otherwise cost 20 seconds for every file. Long-running commands (`jpm api`,
+  `jpm dev`) ask it again once the time is up.
 - Snapshot repositories publish timestamped files (`lib-1.0-20250101.120000-3.jar`), named in that
   version's `maven-metadata.xml`: Maven 3 metadata lists one `<snapshotVersion>` per file, Maven 2 one
   timestamp and build number for all of them. `~/.m2` keeps the plain `-SNAPSHOT` name. A timestamped

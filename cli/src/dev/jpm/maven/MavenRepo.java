@@ -226,10 +226,24 @@ public final class MavenRepo {
     private final ConcurrentHashMap<Path, String> failures = new ConcurrentHashMap<>();
 
     /**
-     * Repositories that failed in this run (a server error, a rate limit, a timeout, no connection), with why: they are
-     * not asked again until the next run, so a repository that is down costs one wait, not one per file.
+     * Repositories that failed (a server error, a rate limit, a timeout, no connection), with why and when: they are
+     * not asked again for {@link #DOWN_FOR}, so a repository that is down costs one wait, not one per file. Shared by
+     * every instance, since one command resolves the project and each extension with its own; long-running commands
+     * (the protocol server, {@code jpm dev}) ask again once the time is up.
      */
-    private final ConcurrentHashMap<String, String> down = new ConcurrentHashMap<>();
+    private static final ConcurrentHashMap<String, Down> DOWN = new ConcurrentHashMap<>();
+
+    private static final Duration DOWN_FOR = Duration.ofMinutes(10);
+
+    private record Down(String why, Instant since) {
+    }
+
+    /**
+     * For tests: forgets the repositories that failed, as a new run of jpm does.
+     */
+    static void forgetFailedRepositories() {
+        DOWN.clear();
+    }
 
     private String repoOf(String url) {
         String best = null;
@@ -239,16 +253,20 @@ public final class MavenRepo {
 
     private String skipped(String url) {
         String r = repoOf(url);
-        String why = r == null ? null : down.get(r);
-        if (why == null) return null;
-        Log.debug("skipping " + url + ": " + r + " failed earlier in this run");
-        return url + " was not asked: " + r + " failed earlier (" + why + ")";
+        Down d = r == null ? null : DOWN.get(r);
+        if (d == null) return null;
+        if (d.since().plus(DOWN_FOR).isBefore(Instant.now())) {
+            DOWN.remove(r, d);
+            return null;
+        }
+        Log.debug("skipping " + url + ": " + r + " failed earlier");
+        return url + " was not asked: " + r + " failed earlier (" + d.why() + ")";
     }
 
     private void failed(String url, String why) {
         String r = repoOf(url);
-        if (r != null && down.putIfAbsent(r, why) == null) {
-            Log.warn(r + " is not answering (" + why + "); jpm does not ask it again in this run");
+        if (r != null && DOWN.putIfAbsent(r, new Down(why, Instant.now())) == null) {
+            Log.warn(r + " is not answering (" + why + "); jpm does not ask it again for " + DOWN_FOR.toMinutes() + " minutes");
         }
     }
 
