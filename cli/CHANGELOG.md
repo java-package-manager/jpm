@@ -1,5 +1,16 @@
 # jpm
 
+## 0.34.0
+
+### Minor Changes
+
+- Tests without a declared test framework get JUnit 6 (6.1.3) instead of JUnit 5; modules targeting a Java older than 17 keep JUnit 5 (5.14.5).
+
+### Patch Changes
+
+- `jpm license <id>` says when it changed nothing.
+- Modules of a workspace that ask for the same package with a range that takes pre-releases, such as `26.4+`, now resolve to the version each would get alone instead of failing with a conflict; and a range in the manifest gets the newest version it allows, no longer held back by a version a library's POM prefers (`jpm update` no longer moves such a package to an older build).
+
 ## 0.33.1
 
 ### Patch Changes
