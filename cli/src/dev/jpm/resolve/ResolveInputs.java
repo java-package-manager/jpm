@@ -25,7 +25,23 @@ public final class ResolveInputs {
      */
     public static final String JUNIT_JUPITER = "org.junit.jupiter:junit-jupiter";
 
-    public static final String JUNIT_VERSION = "5.11.4";
+    /**
+     * The JUnit version added to tests when no test framework is declared: JUnit 6, which needs Java 17.
+     */
+    public static final String JUNIT_VERSION = "6.1.3";
+
+    /**
+     * The JUnit version added instead for a module that targets a Java older than 17.
+     */
+    public static final String JUNIT_5_VERSION = "5.14.5";
+
+    /**
+     * The JUnit version added to a module's tests when it declares no test framework.
+     */
+    public static String junitVersion(Manifest m) {
+        Integer target = m.targetMajor();
+        return target != null && target < 17 ? JUNIT_5_VERSION : JUNIT_VERSION;
+    }
 
     /**
      * The manifests that may hold patches, by the id their patch dependencies are requested from.
@@ -48,7 +64,7 @@ public final class ResolveInputs {
                 || d.key().group().equals("org.testng") || d.key().group().startsWith("io.kotest")
                 || d.key().group().startsWith("net.jqwik")));
         if (hasTests && !hasFramework) {
-            deps.add(new Manifest.Dependency(DepKey.parse(JUNIT_JUPITER), JUNIT_VERSION, Manifest.Scope.TEST, 0));
+            deps.add(new Manifest.Dependency(DepKey.parse(JUNIT_JUPITER), junitVersion(m.manifest), Manifest.Scope.TEST, 0));
         }
         return deps;
     }

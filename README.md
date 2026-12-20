@@ -12,7 +12,7 @@ with `jpm import`. It is a single native binary with no dependencies.
   "java": "21",
   "main": "hello.App",
   "runtime": { "com.google.guava:guava": "^33.4" },
-  "test": { "org.junit.jupiter:junit-jupiter": "5.11.4" }
+  "test": { "org.junit.jupiter:junit-jupiter": "6.1.3" }
 }
 ```
 

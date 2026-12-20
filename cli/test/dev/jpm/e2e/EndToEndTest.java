@@ -1653,6 +1653,7 @@ class EndToEndTest {
         s.jpm("license", "Apach-2.0");
         s.jpm("license", "MIT", "--author", "Ann Smith");
         s.show("project.jsonc").show("LICENSE");
+        s.jpm("license", "MIT", "--author", "Ann Smith");
         s.jpm("license");
         s.jpm("check", "--no-test", "license");
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"Apache-2.0\"\n}\n");

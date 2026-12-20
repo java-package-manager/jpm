@@ -17,6 +17,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -416,8 +417,11 @@ public final class Resolver {
             throw new JpmException(id + " is required by " + reqs.getFirst().from + " without a version");
         }
         Version pref = locked(id) ? Version.of(previous.get(id).version) : null;
+        boolean declared = reqs.stream().anyMatch(r -> r.direct && r.spec != null && !r.spec.isBlank());
         Version maxSoft = null;
-        for (Version v : soft) if (satisfies(v, hard) && (maxSoft == null || v.compareTo(maxSoft) > 0)) maxSoft = v;
+        for (Version v : declared ? List.<Version>of() : soft) {
+            if (satisfies(v, hard) && (maxSoft == null || v.compareTo(maxSoft) > 0)) maxSoft = v;
+        }
         if (pref != null && satisfies(pref, hard) && (maxSoft == null || pref.compareTo(maxSoft) >= 0)
                 && (!hard.isEmpty() || soft.contains(pref))) {
             return new Selected(pref.toString(), null, null);
@@ -465,6 +469,16 @@ public final class Resolver {
         @Override
         public boolean isExact() {
             return false;
+        }
+
+        @Override
+        public Optional<Version> best(Collection<Version> candidates) {
+            Version best = null;
+            for (Version v : candidates) {
+                if (best != null && v.compareTo(best) <= 0) continue;
+                if (specs.stream().allMatch(s -> s.best(List.of(v)).isPresent())) best = v;
+            }
+            return Optional.ofNullable(best);
         }
     }
 

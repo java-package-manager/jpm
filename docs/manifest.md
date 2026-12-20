@@ -15,7 +15,7 @@ root and one in each module (see [Workspaces](workspaces.md)).
     "github:user/repo/api": "^1.2"
   },
   "dev":  { "org.projectlombok:lombok": "1.18.34" },
-  "test": { "org.junit.jupiter:junit-jupiter": "5.11.0" },
+  "test": { "org.junit.jupiter:junit-jupiter": "6.1.3" },
   "define": {
     "API_URL": { "type": "string", "env": "API_URL" },
     "RETRIES": { "type": "int", "value": 3 },
