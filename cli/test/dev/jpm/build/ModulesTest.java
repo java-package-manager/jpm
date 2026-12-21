@@ -73,7 +73,8 @@ class ModulesTest {
         Path src = dir.resolve("src");
         Fs.write(src.resolve("module-info.java"), """
                 module fr.fidorial.example {
-                    requires java.sql;
+                    requires transitive java.sql;
+                    requires java.xml;
                     exports fr.fidorial.example;
                 }
                 """);
@@ -83,12 +84,12 @@ class ModulesTest {
                 src.resolve("module-info.java").toString(), src.resolve("fr/fidorial/example/A.java").toString());
         assertEquals(0, rc);
         byte[] compiled = Files.readAllBytes(out.resolve("module-info.class"));
-        assertEquals("fr.fidorial.example", Modules.moduleNameFromBytes(compiled));
+        assertEquals(new Modules.Descriptor("fr.fidorial.example", Set.of("java.sql")), Modules.descriptorFromBytes(compiled));
         for (int major : new int[]{69, 100}) {
             byte[] newer = compiled.clone();
             newer[6] = (byte) (major >> 8);
             newer[7] = (byte) major;
-            assertEquals("fr.fidorial.example", Modules.moduleNameFromBytes(newer), "class file " + major);
+            assertEquals("fr.fidorial.example", Modules.descriptorFromBytes(newer).name(), "class file " + major);
             Path classes = dir.resolve("classes-" + major);
             Files.createDirectories(classes);
             Files.write(classes.resolve("module-info.class"), newer);
@@ -103,8 +104,8 @@ class ModulesTest {
             }
             assertEquals("fr.fidorial.example", Modules.declaredName(jar));
         }
-        assertNull(Modules.moduleNameFromBytes(new byte[]{(byte) 0xCA, (byte) 0xFE}));
-        assertNull(Modules.moduleNameFromBytes(Files.readAllBytes(out.resolve("fr/fidorial/example/A.class"))));
+        assertNull(Modules.descriptorFromBytes(new byte[]{(byte) 0xCA, (byte) 0xFE}));
+        assertNull(Modules.descriptorFromBytes(Files.readAllBytes(out.resolve("fr/fidorial/example/A.class"))));
     }
 
     private static Path jar(Path p, String automaticName) throws Exception {

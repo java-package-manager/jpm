@@ -1,0 +1,28 @@
+$ jpm install
+(output not recorded)
+
+$ (cd core/gifts) jpm install --frozen
+  Up to date 10 packages in project.lock
+
+$ (cd core/gifts) jpm why workspace:core
+workspace:core 1.0.0
+  gifts (runtime) > workspace:core
+  app (runtime) > workspace:core
+
+$ (cd core/gifts) jpm start
+    Compiled core 1.0.0 (<jdk>, release 21)
+    Compiled gifts 1.0.0 (<jdk>, release 21)
+EUR 5.00
+
+$ (cd core/gifts) jpm add org.example:money@1.0.0
+      Adding org.example:money 1.0.0
+   Resolving dependencies
+  ~ org.example:money 1.2.0 -> 1.0.0
+      Locked 10 packages (0 added, 1 changed, 0 removed)
+
+--- core/gifts/project.jsonc
+{ "name": "gifts", "main": "shop.gifts.Main", "runtime": { "workspace:core": "*", "org.example:money": "1.0.0" } }
+
+--- core/gifts/project.lock
+(missing)
+

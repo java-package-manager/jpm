@@ -4,10 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-- [ ] warn when an unnamed but used dependency isnt marked as required in a module info
-- [ ] warn for undefined variables in licenses (e.g.: {year} {project} {name of author} {fullname})
-- [ ] workspace dependencies show as unknown when resolving from submodules
-
 ## Build
 
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any

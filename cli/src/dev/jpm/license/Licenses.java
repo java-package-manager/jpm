@@ -289,4 +289,59 @@ public final class Licenses {
         }
         return out.strip() + "\n";
     }
+
+    /**
+     * A place in a license's text for a value of the project, such as {@code <year>}, {@code [fullname]} or
+     * {@code {project}}.
+     *
+     * @param text the placeholder as the text has it
+     * @param line the first line it is on, from 1
+     */
+    public record Placeholder(String text, int line) {
+    }
+
+    private static final String VALUE = "year|years|yyyy|xxxx|fullname|author|authors|owner|owners|holder|holders|licensor|organization|organisation"
+            + "|company|institution|name|email|project|projecturl|program|product|asset|date|state|description|login";
+    private static final String WITH_VALUE = "of|or|and|your|full|insert|copyright|software|development|group|first|publication|dates|to|be|included"
+            + "|related|entities|here|author's|holder's|information|notice";
+    private static final Pattern BRACKETS = Pattern.compile("\\$?(?:< *([^<>\n]{1,60}?) *>|\\[ *([^\\[\\]\n]{1,60}?) *\\](?![(\\[:])"
+            + "|\\{{1,2} *([^{}\n]{1,60}?) *\\}{1,2})");
+    private static final Pattern PLACEHOLDER = Pattern.compile("(?i)(?:(?:" + VALUE + "|" + WITH_VALUE + ")[ ,]+)*(?:" + VALUE + ")(?:[ ,]+(?:"
+            + VALUE + "|" + WITH_VALUE + "))*");
+    private static final Pattern INSTRUCTIONS = Pattern.compile("(?i)how to apply|end of (?:the )?terms and conditions|\\bexhibit a\\b|\\bappendix\\b");
+
+    /**
+     * Licenses that quote a notice with placeholders among their terms, not in an appendix, by a phrase of their text.
+     */
+    private static final List<String> QUOTE_A_NOTICE = List.of("educational community license", "freetype project license",
+            "mulan permissive software license", "mulan psl", "nasa open source agreement", "norwegian licence for open government data",
+            "open government data license", "open publication license", "w3c software and document");
+
+    /**
+     * The placeholders a license file still has, each once. Those that belong to the official text and stay are not among them:
+     * everything after the terms, where the Apache License and the GPL say how to apply them, and the notices
+     * that some licenses quote.
+     */
+    public static List<Placeholder> placeholders(String text) {
+        String lower = text.toLowerCase(Locale.ROOT).replaceAll("\\s+", " ");
+        if (QUOTE_A_NOTICE.stream().anyMatch(lower::contains)) return List.of();
+        Matcher end = INSTRUCTIONS.matcher(text);
+        String terms = end.find() ? text.substring(0, end.start()) : text;
+        Map<String, Placeholder> out = new LinkedHashMap<>();
+        Matcher m = BRACKETS.matcher(terms);
+        while (m.find()) {
+            String inside = m.group(1) != null ? m.group(1) : m.group(2) != null ? m.group(2) : m.group(3);
+            if (!PLACEHOLDER.matcher(inside).matches()) continue;
+            int line = 1 + (int) terms.substring(0, m.start()).chars().filter(c -> c == '\n').count();
+            out.putIfAbsent(m.group(), new Placeholder(m.group(), line));
+        }
+        return List.copyOf(out.values());
+    }
+
+    /**
+     * Whether {@link #fill} replaces this placeholder when it knows the year and the copyright holder.
+     */
+    public static boolean fills(Placeholder p) {
+        return !fill(p.text(), 0, "x").strip().equals(p.text());
+    }
 }

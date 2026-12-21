@@ -6,6 +6,7 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.BitSet;
 import java.util.Enumeration;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
@@ -24,13 +25,21 @@ public final class ClassFiles {
     private static final Pattern DESCRIPTOR_TYPE = Pattern.compile("L([A-Za-z_$][\\w$]*(?:/[A-Za-z_$][\\w$]*)+)[;<]");
 
     public static Set<String> referencedClasses(Path classesDir) throws IOException {
+        return referencedClasses(classesDir, true);
+    }
+
+    public static Set<String> namedClasses(Path classesDir) throws IOException {
+        return referencedClasses(classesDir, false);
+    }
+
+    private static Set<String> referencedClasses(Path classesDir, boolean calledSignatures) throws IOException {
         Set<String> out = new HashSet<>();
         if (!Files.isDirectory(classesDir)) return out;
         try (Stream<Path> s = Files.walk(classesDir)) {
             for (Path p : (Iterable<Path>) s::iterator) {
                 if (!p.toString().endsWith(".class")) continue;
                 try (InputStream in = Files.newInputStream(p)) {
-                    references(in, out);
+                    references(in, out, calledSignatures);
                 }
             }
         }
@@ -46,7 +55,7 @@ public final class ClassFiles {
                 ZipEntry entry = e.nextElement();
                 if (!entry.getName().endsWith(".class")) continue;
                 try (InputStream in = z.getInputStream(entry)) {
-                    references(in, out);
+                    references(in, out, true);
                 }
             }
         }
@@ -90,7 +99,7 @@ public final class ClassFiles {
         return entry.substring(0, entry.length() - ".class".length());
     }
 
-    static void references(InputStream raw, Set<String> out) throws IOException {
+    private static void references(InputStream raw, Set<String> out, boolean calledSignatures) throws IOException {
         DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
         if (in.readInt() != 0xCAFEBABE) return;
         in.readUnsignedShort();
@@ -98,13 +107,19 @@ public final class ClassFiles {
         int count = in.readUnsignedShort();
         String[] utf8 = new String[count];
         int[] classIndex = new int[count];
+        BitSet skipped = new BitSet();
         for (int i = 1; i < count; i++) {
             int tag = in.readUnsignedByte();
             switch (tag) {
                 case 1 -> utf8[i] = in.readUTF();
                 case 7 -> classIndex[i] = in.readUnsignedShort();
-                case 8, 16, 19, 20 -> in.readUnsignedShort();
-                case 3, 4, 9, 10, 11, 12, 17, 18 -> in.readInt();
+                case 16 -> skipped.set(in.readUnsignedShort());
+                case 12 -> {
+                    in.readUnsignedShort();
+                    skipped.set(in.readUnsignedShort());
+                }
+                case 8, 19, 20 -> in.readUnsignedShort();
+                case 3, 4, 9, 10, 11, 17, 18 -> in.readInt();
                 case 5, 6 -> {
                     in.readLong();
                     i++;
@@ -116,13 +131,32 @@ public final class ClassFiles {
                 default -> throw new IOException("unknown constant pool tag " + tag);
             }
         }
+        if (calledSignatures) skipped.clear();
+        else declaredSignatures(in, skipped);
         for (int i = 1; i < count; i++) {
             if (classIndex[i] != 0 && utf8[classIndex[i]] != null) {
                 String n = utf8[classIndex[i]];
                 if (n.startsWith("[")) descriptorTypes(n, out);
                 else out.add(n);
             }
-            if (utf8[i] != null && (utf8[i].indexOf(';') >= 0)) descriptorTypes(utf8[i], out);
+            if (utf8[i] != null && utf8[i].indexOf(';') >= 0 && !skipped.get(i)) descriptorTypes(utf8[i], out);
+        }
+    }
+
+    private static void declaredSignatures(DataInputStream in, BitSet skipped) throws IOException {
+        in.skipNBytes(6);
+        in.skipNBytes(2L * in.readUnsignedShort());
+        for (int kind = 0; kind < 2; kind++) {
+            int members = in.readUnsignedShort();
+            for (int i = 0; i < members; i++) {
+                in.skipNBytes(4);
+                skipped.clear(in.readUnsignedShort());
+                int attributes = in.readUnsignedShort();
+                for (int a = 0; a < attributes; a++) {
+                    in.skipNBytes(2);
+                    in.skipNBytes(Integer.toUnsignedLong(in.readInt()));
+                }
+            }
         }
     }
 

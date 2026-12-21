@@ -392,6 +392,23 @@ class EndToEndTest {
     }
 
     @Test
+    void moduleInAnotherModulesFolder(@TempDir Path tmp) {
+        Session s = new Session(tmp).fixture("workspace-demo");
+        money(s.repo);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"core\", \"core/gifts\", \"app\"] }");
+        Fs.write(s.project.resolve("core/gifts/project.jsonc"), "{ \"name\": \"gifts\", \"main\": \"shop.gifts.Main\", \"runtime\": { \"workspace:core\": \"*\" } }");
+        Fs.write(s.project.resolve("core/gifts/src/shop/gifts/Main.java"), "package shop.gifts; public class Main { public static void main(String[] a) {"
+                + " System.out.println(new shop.core.Cart().add(500).total()); } }");
+        s.jpmUnrecorded("install");
+        s.jpmIn("core/gifts", "install", "--frozen");
+        s.jpmIn("core/gifts", "why", "workspace:core");
+        s.jpmIn("core/gifts", "start");
+        s.jpmIn("core/gifts", "add", "org.example:money@1.0.0");
+        s.show("core/gifts/project.jsonc").show("core/gifts/project.lock");
+        s.verify("nested-modules");
+    }
+
+    @Test
     void bundle(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("bundle-demo");
         s.repo.artifact("org.apache.commons:commons-text:1.12.0").javaClass("org.apache.commons.text.WordUtils", """
@@ -1677,6 +1694,25 @@ class EndToEndTest {
     }
 
     @Test
+    void placeholdersInLicenses(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path spdx = tmp.resolve("spdx");
+        Fs.write(spdx.resolve("Hippocratic-2.1.json"), "{ \"licenseId\": \"Hippocratic-2.1\", \"licenseText\": \"[SOFTWARE NAME]\\n\\nCopyright <copyright holder>\\n\" }");
+        Fs.write(spdx.resolve("Apache-2.0.json"), "{ \"licenseId\": \"Apache-2.0\", \"licenseText\": \"Apache License\\nVersion 2.0, January 2004\\n\\n"
+                + "END OF TERMS AND CONDITIONS\\n\\nAPPENDIX: How to apply the Apache License to your work.\\n\\nLicensed by [name of project]\\n\" }");
+        s.env("JPM_SPDX_BASE", spdx.toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
+        s.jpm("license", "Hippocratic-2.1", "--author", "Ann Smith");
+        s.jpm("check", "--no-test", "license");
+        s.jpm("license", "Apache-2.0", "--author", "Ann Smith", "--force");
+        s.jpm("check", "--no-test", "license");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+        Fs.write(s.project.resolve("LICENSE"), "MIT License\n\nCopyright (c) <year> <copyright holders>\n");
+        s.jpm("check", "--no-test", "license");
+        s.verify("license-placeholders");
+    }
+
+    @Test
     void checkReportsEveryProblem(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
@@ -1743,6 +1779,31 @@ class EndToEndTest {
         if (!sarif.contains("\"ruleId\": \"paths\"") || !sarif.contains("\"uri\": \"src/app/Main.java\"") || !sarif.contains("\"startLine\": 9")) {
             throw new AssertionError("the SARIF report misses results:\n" + sarif);
         }
+    }
+
+    @Test
+    void modulesRequireWhatTheyUse(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:text-marks:1.0.0").javaClass("org.example.marks.Mark", "package org.example.marks; public @interface Mark {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "runtime": { "org.example:money": "1.0.0" },
+                  "dev": { "org.example:text-marks": "1.0.0" }
+                }
+                """);
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n}\n");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; @org.example.marks.Mark public class Main { public static void main(String[] a) {"
+                + " System.out.println(org.example.money.Money.format(1234)); } }");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n    requires money;\n    requires static text.marks;\n}\n");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        s.jpm("start");
+        s.verify("module-requires");
     }
 
     @Test

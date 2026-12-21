@@ -84,6 +84,8 @@ public final class Modules {
         return new Declaration(name, requires);
     }
 
+    private static final int ACC_TRANSITIVE = 0x0020;
+
     static final String READER = """
             import com.sun.source.tree.ModuleTree;
             import com.sun.source.tree.RequiresTree;
@@ -124,27 +126,13 @@ public final class Modules {
      */
     public static String declaredName(Path jar) {
         if (Files.isDirectory(jar)) {
-            Path mi = jar.resolve("module-info.class");
-            return Files.exists(mi) ? nameFromClass(mi) : null;
+            Descriptor d = descriptor(jar);
+            return d == null ? null : d.name();
         }
         if (!Files.isRegularFile(jar)) return null;
         try (JarFile jf = new JarFile(jar.toFile())) {
-            ZipEntry mi = jf.getEntry("module-info.class");
-            if (mi == null) {
-                for (var en = jf.entries(); en.hasMoreElements(); ) {
-                    ZipEntry e = en.nextElement();
-                    if (e.getName().matches("META-INF/versions/\\d+/module-info\\.class")) {
-                        mi = e;
-                        break;
-                    }
-                }
-            }
-            if (mi != null) {
-                try (var in = jf.getInputStream(mi)) {
-                    String n = moduleNameFromBytes(in.readAllBytes());
-                    if (n != null) return n;
-                }
-            }
+            Descriptor d = descriptor(jf);
+            if (d != null) return d.name();
             Manifest mf = jf.getManifest();
             if (mf != null) {
                 String auto = mf.getMainAttributes().getValue("Automatic-Module-Name");
@@ -161,43 +149,60 @@ public final class Modules {
      */
     public static String descriptorName(Path jar) {
         if (!Files.isRegularFile(jar)) return null;
-        try (JarFile jf = new JarFile(jar.toFile())) {
-            ZipEntry mi = jf.getEntry("module-info.class");
-            if (mi == null) {
-                for (var en = jf.entries(); en.hasMoreElements(); ) {
-                    ZipEntry e = en.nextElement();
-                    if (e.getName().matches("META-INF/versions/\\d+/module-info\\.class")) {
-                        mi = e;
-                        break;
-                    }
-                }
+        Descriptor d = descriptor(jar);
+        return d == null ? null : d.name();
+    }
+
+    /**
+     * What a compiled module-info.class says: the module's name, and the modules it {@code requires transitive}.
+     */
+    public record Descriptor(String name, Set<String> transitive) {
+    }
+
+    /**
+     * The module-info.class of a jar (also under META-INF/versions/N/) or a class folder, or null when it has none.
+     */
+    public static Descriptor descriptor(Path jarOrDir) {
+        try {
+            if (Files.isDirectory(jarOrDir)) {
+                Path mi = jarOrDir.resolve("module-info.class");
+                return Files.exists(mi) ? descriptorFromBytes(Files.readAllBytes(mi)) : null;
             }
-            if (mi == null) return null;
-            try (var in = jf.getInputStream(mi)) {
-                return moduleNameFromBytes(in.readAllBytes());
+            if (!Files.isRegularFile(jarOrDir)) return null;
+            try (JarFile jf = new JarFile(jarOrDir.toFile())) {
+                return descriptor(jf);
             }
         } catch (IOException e) {
             return null;
         }
     }
 
-    private static String nameFromClass(Path moduleInfoClass) {
-        try {
-            return moduleNameFromBytes(Files.readAllBytes(moduleInfoClass));
-        } catch (IOException e) {
-            return null;
+    private static Descriptor descriptor(JarFile jf) throws IOException {
+        ZipEntry mi = jf.getEntry("module-info.class");
+        if (mi == null) {
+            for (var en = jf.entries(); en.hasMoreElements(); ) {
+                ZipEntry e = en.nextElement();
+                if (e.getName().matches("META-INF/versions/\\d+/module-info\\.class")) {
+                    mi = e;
+                    break;
+                }
+            }
+        }
+        if (mi == null) return null;
+        try (var in = jf.getInputStream(mi)) {
+            return descriptorFromBytes(in.readAllBytes());
         }
     }
 
     /**
-     * Reads the module name from a module-info.class: the {@code Module} attribute's {@code module_name_index}.
+     * Reads a module-info.class: the {@code Module} attribute's {@code module_name_index} and {@code requires} table.
      *
      * <p>Parsed by hand rather than with {@link java.lang.module.ModuleDescriptor#read}, which rejects class
      * files newer than the JDK jpm runs on: the native binary is built with one JDK, and a module compiled
      * for a newer Java would read as no module at all. The constant pool and the {@code Module} attribute
-     * have kept their format since class file 53 (Java 9), and only the name is needed.
+     * have kept their format since class file 53 (Java 9), and only these two are needed.
      */
-    static String moduleNameFromBytes(byte[] b) {
+    static Descriptor descriptorFromBytes(byte[] b) {
         try {
             DataInputStream in = new DataInputStream(new ByteArrayInputStream(b));
             if (in.readInt() != 0xCAFEBABE) return null;
@@ -243,9 +248,18 @@ public final class Modules {
                 if (nameIndex < count && "Module".equals(utf8[nameIndex])) {
                     int module = in.readUnsignedShort();
                     if (module <= 0 || module >= count) return null;
-                    int name = moduleNameIndex[module];
-                    if (name <= 0 || name >= count || utf8[name] == null) return null;
-                    return utf8[name];
+                    String name = utf8[moduleNameIndex[module]];
+                    if (name == null) return null;
+                    in.skipNBytes(4);
+                    Set<String> transitive = new LinkedHashSet<>();
+                    int requires = in.readUnsignedShort();
+                    for (int r = 0; r < requires; r++) {
+                        String required = utf8[moduleNameIndex[in.readUnsignedShort()]];
+                        if ((in.readUnsignedShort() & ACC_TRANSITIVE) != 0 && required != null)
+                            transitive.add(required);
+                        in.skipNBytes(2);
+                    }
+                    return new Descriptor(name, transitive);
                 }
                 in.skipNBytes(length);
             }

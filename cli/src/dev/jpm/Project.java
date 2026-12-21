@@ -251,7 +251,7 @@ public final class Project {
 
     /**
      * Finds the project for a working directory: the nearest {@code project.jsonc}, or the workspace
-     * root that lists it.
+     * root that lists it, also when the folders between them have manifests, as a module in another module's folder has.
      */
     public static Project find(Path cwd) {
         return find(cwd, Map.of());
@@ -281,7 +281,6 @@ public final class Project {
                         if (p.resolve(rel).normalize().equals(found)) return load(p, unsaved);
                     }
                 }
-                break;
             }
         }
         return load(found, unsaved);

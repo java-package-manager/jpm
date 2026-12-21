@@ -23,6 +23,14 @@ class PinnedJpmTest {
     }
 
     @Test
+    void aModuleInAnotherModulesFolderIsOfTheWorkspace(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"ws\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\", \"core/extra\"] }");
+        Fs.write(dir.resolve("core/project.jsonc"), "{ \"name\": \"core\" }");
+        Fs.write(dir.resolve("core/extra/project.jsonc"), "{ \"name\": \"extra\" }");
+        assertEquals("9.9.9", PinnedJpm.pinned(dir.resolve("core/extra")));
+    }
+
+    @Test
     void readsAManifestThisJpmWouldReject(@TempDir Path dir) {
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"jpm\": \"9.9.9\", \"fieldFromTheFuture\": true }");
         assertEquals("9.9.9", PinnedJpm.pinned(dir));

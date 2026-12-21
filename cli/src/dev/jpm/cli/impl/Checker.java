@@ -6,6 +6,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
+import dev.jpm.build.Modules;
 import dev.jpm.build.TestRunner;
 import dev.jpm.check.CheckResult;
 import dev.jpm.check.Problem;
@@ -32,7 +33,7 @@ final class Checker {
     }
 
     static final List<String> OWN = List.of("manifest", "dependencies", "release-age", "repositories", "paths", "license", "compile", "unused-dependencies",
-            "duplicate-classes");
+            "module-requires", "duplicate-classes");
 
     private final Path cwd;
     private final Options o;
@@ -94,6 +95,15 @@ final class Checker {
             for (Project.Module m : compiled) out.addAll(ProjectChecks.unusedDependencies(b.forModule(m), m));
             return out;
         } : null);
+        if (p.modules.stream().anyMatch(m -> Modules.moduleInfo(m.srcDirs()) != null)) {
+            list("module-requires", "modules require the dependencies they use", any ? () -> {
+                List<Problem> out = new ArrayList<>();
+                for (Project.Module m : compiled) out.addAll(ProjectChecks.moduleRequires(b.forModule(m), m));
+                return out;
+            } : null);
+        } else {
+            known.add("module-requires");
+        }
         list("duplicate-classes", "no class is on a runtime classpath twice", any ? () -> {
             List<Problem> out = new ArrayList<>();
             for (Project.Module m : compiled) out.addAll(ProjectChecks.duplicateClasses(b.forModule(m), m));

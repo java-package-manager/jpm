@@ -65,7 +65,6 @@ public final class PinnedJpm {
                     if (rel instanceof String s && p.resolve(s).normalize().equals(found)) return p;
                 }
             }
-            break;
         }
         return found;
     }
