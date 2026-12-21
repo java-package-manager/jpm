@@ -168,6 +168,7 @@ Test run finished after <n> ms
 [         0 tests failed          ]
 
 app: no tests
+hint: core/project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm test shop.core.Missing
 app: no tests

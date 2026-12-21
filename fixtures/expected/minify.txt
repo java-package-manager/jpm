@@ -21,6 +21,7 @@ hi
 
 $ jpm build --flat
      Bundled dist/app-1.0.0-bundle.jar (flat: 2 dependencies merged, 3 unused classes removed, 3 files)
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ <java-home>/bin/jar tf dist/app-1.0.0-bundle.jar
 META-INF/MANIFEST.MF
@@ -35,6 +36,7 @@ org/example/lib/Used.class
 $ jpm build --flat
 warning: project.jsonc: minify.include is ignored because minify.exclude is set
      Bundled dist/app-1.0.0-bundle.jar (flat: 2 dependencies merged, 3 unused classes removed, 3 files)
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ <java-home>/bin/jar tf dist/app-1.0.0-bundle.jar
 META-INF/MANIFEST.MF

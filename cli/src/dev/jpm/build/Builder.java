@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -189,7 +190,7 @@ public final class Builder {
         List<Path> cp = new ArrayList<>();
         cp.add(jar);
         cp.addAll(classpath(m, Cp.RUNTIME));
-        String exe = m.name() + (entry != null && mains.size() > 1 ? "-" + entry : "");
+        String exe = m.manifest.artifactName + (entry != null && mains.size() > 1 ? "-" + entry : "");
         Path out = m.dir.resolve("dist").resolve(exe);
         List<String> cmd = nativeImageCommand(graal, m.manifest.nativeArgs, cp, out, main);
         Log.step("Native", m.name() + " with " + graal.id() + Log.dim(" (this takes a while)"));
@@ -311,10 +312,18 @@ public final class Builder {
     }
 
     /**
-     * The module's jar in {@code dist/}: {@code <name>-<version>.jar}.
+     * The module's jar in {@code dist/}: {@code <artifactName>-<version>.jar}, where the artifact name is the
+     * module's name unless the manifest sets {@code "artifactName"}.
      */
     public Path jarPath(Project.Module m) {
-        return m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + ".jar");
+        return m.dir.resolve("dist").resolve(m.manifest.artifactName + "-" + m.version() + ".jar");
+    }
+
+    /**
+     * The module's bundle in {@code dist/}: {@code <artifactName>-<version>-bundle.jar}.
+     */
+    public Path bundlePath(Project.Module m) {
+        return m.dir.resolve("dist").resolve(m.manifest.artifactName + "-" + m.version() + "-bundle.jar");
     }
 
     /**
@@ -464,13 +473,18 @@ public final class Builder {
                 && m.srcDirs().stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
         Path java = gen.resolve(fqcn.replace('.', '/') + ".java"), kotlin = gen.resolve(fqcn.replace('.', '/') + ".kt");
         if (kotlinOnly) {
-            Fs.deleteTree(java);
+            deleteOthers(gen, kotlin);
             Fs.writeIfChanged(kotlin, Defines.kotlinSource(fqcn, defs, m.name(), m.version()));
         } else {
-            Fs.deleteTree(kotlin);
+            deleteOthers(gen, java);
             Fs.writeIfChanged(java, Defines.source(fqcn, defs, m.name(), m.version()));
         }
         return gen;
+    }
+
+    private static void deleteOthers(Path dir, Path keep) {
+        for (String suffix : List.of(".java", ".kt"))
+            for (Path f : Fs.files(dir, suffix)) if (!f.equals(keep)) Fs.deleteTree(f);
     }
 
     /**
@@ -687,7 +701,7 @@ public final class Builder {
     }
 
     /**
-     * Builds {@code dist/<name>-<version>-bundle.jar} as one flat jar: the module's classes and resources with
+     * Builds {@code dist/<artifactName>-<version>-bundle.jar} as one flat jar: the module's classes and resources with
      * those of every runtime dependency merged in (dev dependencies, which the platform provides, stay out).
      * This is what plugins for platforms that load jars themselves (Paper, Velocity, ...) need, and what a
      * module without a main bundles to.
@@ -709,12 +723,12 @@ public final class Builder {
             attrs.put("Main-Class", m.manifest.mains.getOrDefault("main", m.manifest.mains.values().iterator().next()));
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
-        Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
+        Path out = bundlePath(m);
         Manifest.Minify minify = m.manifest.minify;
         if (minify != null && minify.includeIgnored())
             Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
         Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString())
-                .add("minify " + minify);
+                .add("minify " + minify + (minify == null ? "" : " " + m.manifest.mains.values()));
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
@@ -759,7 +773,7 @@ public final class Builder {
     }
 
     /**
-     * Builds {@code dist/<name>-<version>-bundle.jar}: the app and its dependencies as nested jars, with each
+     * Builds {@code dist/<artifactName>-<version>-bundle.jar}: the app and its dependencies as nested jars, with each
      * internal implementation module (and the dependencies only it uses) in its own child-first class loader.
      * No shading; runs with {@code java -jar}.
      */
@@ -786,7 +800,7 @@ public final class Builder {
         sharedJars.add(appJar);
         for (String sid : shared) sharedJars.addAll(bundleJars(sid, m));
         for (Path j : Compiler.distinct(sharedJars)) {
-            String name = "shared/" + String.format("%03d-", n++) + j.getFileName();
+            String name = "shared/" + String.format(Locale.ROOT, "%03d-", n++) + j.getFileName();
             copy(j, lib.resolve(name));
             sharedNames.add("lib/" + name);
             id.add(name).add(Hash.sha256(j));
@@ -815,7 +829,7 @@ public final class Builder {
             int k = 0;
             for (String x : own) {
                 for (Path j : bundleJars(x, m)) {
-                    String jn = name + "/" + String.format("%03d-", k++) + j.getFileName();
+                    String jn = name + "/" + String.format(Locale.ROOT, "%03d-", k++) + j.getFileName();
                     copy(j, lib.resolve(jn));
                     jars.add("lib/" + jn);
                     id.add(jn).add(Hash.sha256(j));
@@ -844,7 +858,7 @@ public final class Builder {
         attrs.put("Main-Class", BundleLauncher.PACKAGE + ".Launcher");
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
-        Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
+        Path out = bundlePath(m);
         Jars.write(out, List.of(stage, launcherClasses), attrs);
         Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (" + sharedNames.size() + " shared jars"
                 + (isolated.isEmpty() ? "" : ", isolated: " + String.join(", ", isolated)) + ")"));

@@ -1,0 +1,47 @@
+$ jpm build
+   Resolving dependencies
+     Cloning <tmp>/git/me/gen
+      Locked 0 packages
+  extension gen:
+  + github:me/gen 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+       After build -> me/gen
+    Building github:me/gen 1.0.0 (<commit>)
+gen after the build
+
+$ jpm build
+       After build -> me/gen
+gen after the build
+
+$ jpm build
+       After build -> me/gen
+gen after the build
+
+$ jpm build
+    Packaged dist/Shop-1.0.0.jar
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
+       After build -> me/gen
+gen after the build
+
+$ jpm build
+       After build -> me/gen
+gen after the build
+
+$ jpm start
+hint: gen.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
+hi
+
+$ jpm start
+hi
+
+$ jpm clean
+     Cleaned build output
+
+$ jpm build
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+       After build -> me/gen
+gen after the build
+

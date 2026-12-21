@@ -72,6 +72,7 @@ final class StartCommand extends Command {
             Builder b = c.builder(mode).forModule(m);
             Scripts.hooks(b, m, m.manifest, "pre", "start", null, mode);
             List<String> cmd = javaCommand(b, m, entry, appArgs, trace);
+            recommendCleaning(c.project(), c.graph());
             int code = Exec.inherit(m.dir, cmd, Env.forChild(c.project().dir, mode));
             if (trace) {
                 Log.step("Traced", "native-image configuration merged into "

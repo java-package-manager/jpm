@@ -179,14 +179,17 @@ class ProjectExtensionsTest {
         Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                 + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"./schema//lint.schema.json\" } } }");
         Manifest.ExtensionSettings s = Manifest.load(dir.resolve("e")).extension.settings();
-        assertEquals(new Manifest.ExtensionSettings("lint.jsonc", "schema/lint.schema.json"), s, "the path is normalized");
+        assertEquals(new Manifest.ExtensionSettings("lint.jsonc", "schema/lint.schema.json", false), s, "the path is normalized");
         assertFalse(s.schemaIsUrl());
         assertEquals(List.of(), Manifest.load(dir.resolve("e")).extension.checks(), "settings without a check are a warning on install, not a manifest error");
         Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                 + " \"settings\": { \"file\": \".lint.jsonc\", \"schema\": \"https://example.com/lint.schema.json\" } } }");
         s = Manifest.load(dir.resolve("e")).extension.settings();
-        assertEquals(new Manifest.ExtensionSettings(".lint.jsonc", "https://example.com/lint.schema.json"), s);
+        assertEquals(new Manifest.ExtensionSettings(".lint.jsonc", "https://example.com/lint.schema.json", false), s);
         assertTrue(s.schemaIsUrl());
+        Fs.write(dir.resolve("e/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
+                + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"lint.schema.json\", \"affectsBuild\": true } } }");
+        assertTrue(Manifest.load(dir.resolve("e")).extension.settings().affectsBuild());
         Fs.write(dir.resolve("f/project.jsonc"), "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
         assertNull(Manifest.load(dir.resolve("f")).extension.settings(), "settings are optional");
     }
@@ -201,6 +204,8 @@ class ProjectExtensionsTest {
         assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\" } }").contains("extension.settings needs a \"schema\""));
         assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"s.json\", \"files\": [] } }")
                 .contains("unknown field \"files\" in extension.settings"));
+        assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"s.json\", \"affectsBuild\": 1 } }")
+                .contains("affectsBuild must be true or false"));
         for (String file : List.of("config/lint.jsonc", "config\\\\lint.jsonc", "..", "", "lint jsonc", "1")) {
             String value = file.equals("1") ? "1" : "\"" + file + "\"";
             assertTrue(error(dir, ext + "{ \"file\": " + value + ", \"schema\": \"s.json\" } }")

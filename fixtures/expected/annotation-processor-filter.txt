@@ -10,6 +10,7 @@ $ <java-home>/bin/java -jar dist/app-1.0.0.jar
 
 $ jpm build
     Packaged dist/app-1.1.0.jar
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ <java-home>/bin/java -jar dist/app-1.1.0.jar
 {"version":"1.1.0","url":"https://example.org/app"}

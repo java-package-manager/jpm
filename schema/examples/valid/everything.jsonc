@@ -46,6 +46,7 @@
   "nativeArgs": ["--no-fallback"],
   "layout": "maven",
   "package": "bundle",
+  "artifactName": "MyApp",
   "jpm": "0.20.0",
   "extensions": {
     "github:java-package-manager/maven-publish": "^0.7"
