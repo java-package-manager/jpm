@@ -585,11 +585,35 @@ public final class MavenRepo {
         return versionsMemo.computeIfAbsent(group + ":" + artifact, k -> loadVersions(group, artifact));
     }
 
+    /**
+     * The published versions of a module that jpm has cached, however old the cache is, without asking a repository;
+     * empty when it never asked for the module's versions.
+     */
+    public List<Version> cachedVersions(String group, String artifact) {
+        List<Version> out = new ArrayList<>();
+        for (String repo : repos) listed(metadata(repo, group, artifact), out);
+        out.sort(null);
+        return out;
+    }
+
+    private Path metadata(String repo, String group, String artifact) {
+        return cache.resolve(group.replace('.', '/') + "/" + artifact + "/maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
+    }
+
+    private static void listed(Path metadata, List<Version> out) {
+        if (!Files.exists(metadata)) return;
+        Matcher m = Pattern.compile("<version>\\s*([^<\\s]+)\\s*</version>").matcher(Fs.read(metadata));
+        while (m.find()) {
+            Version v = Version.of(m.group(1));
+            if (!out.contains(v)) out.add(v);
+        }
+    }
+
     private List<Version> loadVersions(String group, String artifact) {
         List<Version> out = new ArrayList<>();
         List<String> problems = new ArrayList<>();
         for (String repo : repos) {
-            Path local = cache.resolve(group.replace('.', '/') + "/" + artifact + "/maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
+            Path local = metadata(repo, group, artifact);
             boolean fresh = false;
             try {
                 fresh = Files.exists(local) && !refreshMetadata
@@ -600,12 +624,7 @@ public final class MavenRepo {
                 Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
                 if (r.problem() != null) problems.add(r.problem());
             }
-            if (!Files.exists(local)) continue;
-            Matcher m = Pattern.compile("<version>\\s*([^<\\s]+)\\s*</version>").matcher(Fs.read(local));
-            while (m.find()) {
-                Version v = Version.of(m.group(1));
-                if (!out.contains(v)) out.add(v);
-            }
+            listed(local, out);
         }
         if (out.isEmpty()) {
             if (!problems.isEmpty()) {

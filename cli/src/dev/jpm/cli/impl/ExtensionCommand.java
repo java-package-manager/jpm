@@ -370,6 +370,11 @@ final class ExtensionCommand extends Command {
         return Exec.inherit(cwd, launch.command(), env);
     }
 
+    static InstalledExtension.Launch prepared(Path cwd, Project project, InstalledExtension e, List<String> run) {
+        InstalledExtension.Launch launch = e.launch(run, List.of());
+        return new InstalledExtension.Launch(launch.command(), with(env(cwd, project), launch));
+    }
+
     private static Map<String, String> with(Map<String, String> env, InstalledExtension.Launch launch) {
         Map<String, String> out = new LinkedHashMap<>(env);
         out.putAll(launch.env());

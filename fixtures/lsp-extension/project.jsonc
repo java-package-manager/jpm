@@ -1,0 +1,16 @@
+// An extension with a language server: it flags a word in text files, offers to remove it, and trims lines.
+{
+  "name": "words",
+  "version": "1.0.0",
+  "java": "21",
+  "extension": {
+    "id": "me/words",
+    "description": "Flags a word in text files",
+    "lsp": {
+      "run": ["java:words.Lsp", "TODO"],
+      "files": ["*.txt"],
+      "languages": ["words"],
+      "features": ["diagnostics", "formatting", "rangeFormatting", "codeActions"]
+    }
+  }
+}

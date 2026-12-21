@@ -165,8 +165,12 @@ public final class Project {
      * Loads the project whose root is exactly {@code dir}.
      */
     public static Project load(Path dir) {
+        return load(dir, Map.of());
+    }
+
+    private static Project load(Path dir, Map<Path, String> unsaved) {
         dir = dir.toAbsolutePath().normalize();
-        Manifest root = Manifest.load(dir);
+        Manifest root = Manifest.load(dir, null, unsaved);
         List<Module> modules = new ArrayList<>();
         Project p = new Project(dir, root, modules);
         if (root.isWorkspaceRoot()) {
@@ -174,10 +178,10 @@ public final class Project {
                 Path md = dir.resolve(rel).normalize();
                 if (!md.startsWith(dir))
                     throw new JpmException(root.file + ": workspace entry \"" + rel + "\" is outside the workspace");
-                if (!Files.exists(md.resolve(Manifest.FILE))) {
+                if (!exists(md, unsaved)) {
                     throw new JpmException(root.file + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
                 }
-                Manifest m = Manifest.load(md, root);
+                Manifest m = Manifest.load(md, root, unsaved);
                 if (m.isWorkspaceRoot()) throw new JpmException(m.file + ": nested workspaces are not supported");
                 modules.add(new Module(p, md, m));
             }
@@ -250,10 +254,18 @@ public final class Project {
      * root that lists it.
      */
     public static Project find(Path cwd) {
+        return find(cwd, Map.of());
+    }
+
+    /**
+     * Like {@link #find(Path)}, taking the text of the manifests in {@code unsaved} (by absolute, normalized path)
+     * from there instead of from disk.
+     */
+    public static Project find(Path cwd, Map<Path, String> unsaved) {
         Path d = cwd.toAbsolutePath().normalize();
         Path found = null;
         for (Path p = d; p != null; p = p.getParent()) {
-            if (Files.exists(p.resolve(Manifest.FILE))) {
+            if (exists(p, unsaved)) {
                 found = p;
                 break;
             }
@@ -262,17 +274,22 @@ public final class Project {
             throw new JpmException("No " + Manifest.FILE + " found in " + d + " or any parent directory. Run `jpm init` to create one.");
         }
         for (Path p = found.getParent(); p != null; p = p.getParent()) {
-            if (Files.exists(p.resolve(Manifest.FILE))) {
-                Manifest m = Manifest.load(p);
+            if (exists(p, unsaved)) {
+                Manifest m = Manifest.load(p, null, unsaved);
                 if (m.isWorkspaceRoot()) {
                     for (String rel : m.workspace) {
-                        if (p.resolve(rel).normalize().equals(found)) return load(p);
+                        if (p.resolve(rel).normalize().equals(found)) return load(p, unsaved);
                     }
                 }
                 break;
             }
         }
-        return load(found);
+        return load(found, unsaved);
+    }
+
+    private static boolean exists(Path dir, Map<Path, String> unsaved) {
+        Path file = dir.resolve(Manifest.FILE);
+        return unsaved.containsKey(file) || Files.exists(file);
     }
 
     /**
