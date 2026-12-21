@@ -49,7 +49,7 @@ public final class Manifest {
      */
     public static final Set<String> FIELDS = Set.of("name", "version", "group", "java", "target", "main", "runtime", "dev", "test",
             "define", "scripts", "hooks", "patches", "workspace", "visibility", "isolated", "repositories", "defineClass",
-            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "minify", "package", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
+            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "minify", "package", "artifactName", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
 
     /**
      * The dependency sections of a manifest; {@link #key} is the section's name in {@code project.jsonc}.
@@ -277,6 +277,11 @@ public final class Manifest {
      * What `jpm build` produces: "jar" (default) or "bundle" (jar-in-jar with isolated modules).
      */
     public final String packaging;
+    /**
+     * The base name of the files in {@code dist/} ({@code "artifactName"}); the module's name unless it is set. Only of
+     * those files: the module keeps its name everywhere else, published coordinates included.
+     */
+    public final String artifactName;
 
     public final String description;
     public final String license;
@@ -403,11 +408,13 @@ public final class Manifest {
      * The settings file an extension reads in a project or module folder, and its JSON Schema (ADR 0026), which
      * editors map to the file without a {@code "$schema"} line.
      *
-     * @param file   the file's name, such as {@code jpm-format.jsonc}; never a path
-     * @param schema an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
-     *               inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     * @param file         the file's name, such as {@code jpm-format.jsonc}; never a path
+     * @param schema       an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
+     *                     inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     * @param affectsBuild whether the file changes what a build makes, so that jpm recommends {@code jpm clean} when it
+     *                     is not as the last build had it, as it does for {@code project.jsonc}
      */
-    public record ExtensionSettings(String file, String schema) {
+    public record ExtensionSettings(String file, String schema, boolean affectsBuild) {
         /**
          * True when {@code schema} is a URL rather than a file of the extension.
          */
@@ -662,6 +669,12 @@ public final class Manifest {
         this.extension = marker == null ? null : descriptor(marker);
         if (!packaging.equals("jar") && !packaging.equals("bundle"))
             throw err(root.get("package"), "package must be \"jar\" or \"bundle\"");
+        String ownArtifactName = reader.str("artifactName", false);
+        if (ownArtifactName != null && !ownArtifactName.matches("[A-Za-z0-9][A-Za-z0-9._+-]*")) {
+            throw err(root.get("artifactName"), "invalid artifactName \"" + ownArtifactName + "\": it is the start of a file name in dist/,"
+                    + " such as \"my-app\" (letters, digits, '.', '_', '+' and '-', starting with a letter or digit)");
+        }
+        this.artifactName = inherit(ownArtifactName, name);
         String layoutName = reader.str("layout", false);
         this.layout = layoutName == null && parent != null ? parent.layout : Layout.named(layoutName);
         if (layout == null) throw err(root.get("layout"), "layout must be \"jpm\" or \"maven\"");
@@ -859,7 +872,7 @@ public final class Manifest {
     private ExtensionSettings settings(Jsonc.Node n) {
         if (n == null) return null;
         if (!n.isObject()) throw err(n, "extension.settings must be an object such as " + SETTINGS_EXAMPLE);
-        fields(n, "extension.settings", "file", "schema");
+        fields(n, "extension.settings", "file", "schema", "affectsBuild");
         Jsonc.Node f = n.get("file");
         if (f == null)
             throw err(n, "extension.settings needs a \"file\", the name of the file the extension reads, such as \"lint.jsonc\"");
@@ -875,7 +888,7 @@ public final class Manifest {
             throw err(n, "extension.settings needs a \"schema\": the file's JSON Schema, as a path in the extension"
                     + " (\"lint.schema.json\") or an https:// URL");
         }
-        return new ExtensionSettings(name, schemaRef(s));
+        return new ExtensionSettings(name, schemaRef(s), bool(n, "affectsBuild"));
     }
 
     private String schemaRef(Jsonc.Node s) {

@@ -310,6 +310,12 @@ What `jpm build` produces: a jar, or a bundle with the runtime dependencies (a r
 
 Type: one of `"jar"`, `"bundle"`.
 
+### `artifactName`
+
+The base name of the files `jpm build` writes to `dist/`: `<artifactName>-<version>.jar`, `<artifactName>-<version>-bundle.jar` and the native binary `<artifactName>`. Default: the module's name. Published coordinates and file names keep the module's name.
+
+Type: a string.
+
 ### `extensions`
 
 The extensions this project uses, by Git dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs the commands its manifest declares (its "extension"). An extension reads its settings from its own files, never from project.jsonc.
@@ -344,5 +350,6 @@ Type: an object.
 - `settings` (an object): The settings file the extension reads in a project or module folder, and that file's JSON Schema (ADR 0026). Editors that ask jpm (extensions/list) give every file of that name the schema, without a "$schema" line in it. Declare a check in "checks" that validates the file too, so jpm check finds a bad one; jpm install, jpm add and jpm add -g warn when there is no check.
   - `file` (a string): The file's name, not a path: the extension reads it in the project's root or a module's folder.
   - `schema` (a string): The file's JSON Schema: a path relative to this project.jsonc that stays inside the extension (with / between folders, no ..), or an https:// URL. jpm gives editors the absolute path of the file in the installed extension, and `jpm install` warns when the extension has no such file.
+  - `affectsBuild` (`true` or `false`): Whether the file changes what a build makes. When it is not as the last build had it, the next build recommends `jpm clean`, as it does for a changed project.jsonc.
 
 <!-- /fields -->

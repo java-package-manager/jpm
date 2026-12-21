@@ -1,0 +1,7 @@
+// A flat bundle, with a relocated dependency and its unused classes left out.
+{
+  "name": "plugin",
+  "relocate": { "org.apache.commons": "demo.plugin.shaded" },
+  "minify": true,
+  "runtime": { "workspace:demo-LIB": "*" }
+}

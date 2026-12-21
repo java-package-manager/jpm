@@ -56,7 +56,7 @@ public final class Scripts {
             if (!g.kind().equals(kind)) continue;
             Path dir = m.cacheDir().resolve("generators").resolve(g.name());
             Path stamp = m.cacheDir().resolve("generators").resolve(g.name() + ".key");
-            dev.jpm.util.Hash h = new dev.jpm.util.Hash().add("generate-v1").add(g.name()).add(kind).add(m.manifest.scripts.get(g.name()))
+            dev.jpm.util.Hash h = new dev.jpm.util.Hash().add("generate-v2").add(m.name()).add(m.version()).add(g.name()).add(kind).add(m.manifest.scripts.get(g.name()))
                     .add(String.valueOf(m.manifest.scriptDependencies.getOrDefault(g.name(), Map.of())));
             for (String in : g.inputs()) {
                 Path p = m.dir.resolve(in);

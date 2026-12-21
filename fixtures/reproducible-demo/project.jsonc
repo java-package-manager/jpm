@@ -1,0 +1,16 @@
+// Every kind of output jpm writes, for checks/reproducible.sh: it builds and publishes this workspace twice, under
+// different circumstances, and on every platform, and compares the bytes. Versions are exact, so that a fresh
+// project.lock is the same everywhere.
+{
+  "name": "reproducible-demo",
+  "version": "1.2.0",
+  "group": "org.example.reproducible",
+  "description": "Outputs that must be the same bytes on every machine",
+  "license": "MIT",
+  "url": "https://example.org/reproducible",
+  "java": "21",
+  "workspace": ["lib", "impl", "app", "plugin"],
+  "extensions": {
+    "github:java-package-manager/maven-publish": "0.9.0"
+  }
+}
