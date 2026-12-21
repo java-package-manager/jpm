@@ -378,7 +378,7 @@ public final class Compiler {
             try {
                 ci = ClassInfo.read(Files.readAllBytes(cf));
             } catch (IOException e) {
-                throw new JpmException("Could not read " + cf + ": " + e.getMessage());
+                throw JpmException.io("Could not read " + cf, e);
             }
             String pkg = cname.contains("/") ? cname.substring(0, cname.lastIndexOf('/') + 1) : "";
             String src = ci.sourceFile() == null ? null : byPath.get(pkg + ci.sourceFile());
@@ -393,7 +393,7 @@ public final class Compiler {
                 Files.createDirectories(target.getParent());
                 Files.move(cf, target, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-                throw new JpmException("Could not move " + cf + ": " + e.getMessage());
+                throw JpmException.io("Could not move " + cf, e);
             }
         }
         for (Path f : Fs.files(tmp, null)) {
@@ -402,7 +402,7 @@ public final class Compiler {
                 Files.createDirectories(target.getParent());
                 Files.move(f, target, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-                throw new JpmException("Could not move " + f + ": " + e.getMessage());
+                throw JpmException.io("Could not move " + f, e);
             }
         }
         for (String k : keys) produced.computeIfAbsent(k, x -> new TreeSet<>());
@@ -464,7 +464,7 @@ public final class Compiler {
         try {
             return ClassInfo.read(Files.readAllBytes(outDir.resolve(c + ".class")));
         } catch (IOException e) {
-            throw new JpmException("Could not read class " + c + ": " + e.getMessage());
+            throw JpmException.io("Could not read class " + c, e);
         }
     }
 

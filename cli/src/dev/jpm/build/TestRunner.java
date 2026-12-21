@@ -75,8 +75,8 @@ public final class TestRunner {
         List<Path> cp = b.testRuntimeClasspath(m);
         String platform = platformVersion(b.graph, m);
         if (platform == null) {
-            throw new JpmException(m.name() + ": the test classpath has no JUnit Platform engine. Add a test framework such as "
-                    + ResolveInputs.JUNIT_JUPITER + " to \"test\".");
+            throw new JpmException(m.name() + ": the test classpath has no JUnit Platform engine")
+                    .withHint("add a test framework: `jpm add --test " + ResolveInputs.JUNIT_JUPITER + "`");
         }
         List<Path> launcher = b.resolveTool(List.of(new Resolver.Root("jpm test runner",
                 DepKey.maven("org.junit.platform", "junit-platform-console"), platform)), null, dev.jpm.resolve.Graph.Walk.RUNTIME);
@@ -111,18 +111,33 @@ public final class TestRunner {
         if (filters.isEmpty()) {
             cmd.add("--scan-class-path=" + Builder.testClassesDir(m));
         } else {
-            for (String f : filters) {
-                if (f.contains("#")) cmd.add("--select-method=" + f);
-                else if (f.contains("*")) {
-                    cmd.add("--scan-class-path=" + Builder.testClassesDir(m));
-                    cmd.add("--include-classname=" + f.replace(".", "\\.").replace("*", ".*"));
-                } else cmd.add("--select-class=" + f);
-            }
+            cmd.addAll(selectors(filters, Builder.testClassesDir(m)));
         }
         for (String t : selection.tags()) cmd.add("--include-tag=" + t);
         for (String t : selection.excludedTags()) cmd.add("--exclude-tag=" + t);
         Log.step("Testing", m.name());
         return Exec.inherit(m.dir, cmd, Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT));
+    }
+
+    /**
+     * The launcher's options for class names, methods and patterns. The launcher scans for patterns and takes no class or
+     * method besides, so next to a pattern a class is a pattern too, and a method is refused.
+     */
+    static List<String> selectors(List<String> filters, Path testClasses) {
+        List<String> out = new ArrayList<>();
+        boolean scan = filters.stream().anyMatch(f -> f.contains("*"));
+        if (scan) out.add("--scan-class-path=" + testClasses);
+        for (String f : filters) {
+            if (f.contains("#") && scan) {
+                throw new JpmException("A test method (" + f + ") and a pattern cannot run together", 255)
+                        .withHint("run them one after the other, or name the method's class");
+            }
+            if (f.contains("#")) out.add("--select-method=" + f);
+            else if (scan)
+                out.add("--include-classname=" + f.replace(".", "\\.").replace("$", "\\$").replace("*", ".*"));
+            else out.add("--select-class=" + f);
+        }
+        return out;
     }
 
     /**

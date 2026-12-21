@@ -83,7 +83,7 @@ public final class Install {
             for (Project.Module m : project.isolatedModules()) {
                 Graph iso = graph.isolated.get(m.name());
                 if (iso == null) {
-                    throw new JpmException(Manifest.LOCK + " has no section for the isolated module " + m.name() + ". Run `jpm install`.");
+                    throw new JpmException(Manifest.LOCK + " has no section for the isolated module " + m.name()).withHint("delete it and run `jpm install`");
                 }
                 ResolveInputs.addLocal(iso, project.isolatedView(m));
             }
@@ -92,17 +92,18 @@ public final class Install {
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph ext = graph.extensions.get(d.name());
                 if (ext == null)
-                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name() + ". Run `jpm install`.");
+                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name()).withHint("delete it and run `jpm install`");
                 ResolveInputs.addLocal(ext, Extensions.project(project, d));
             }
         } else {
             if (o.frozen() && lock != null && lock.conflicted) {
-                throw new JpmException(Manifest.LOCK + " has merge conflicts and --frozen was given. Run `jpm install`, which"
-                        + " resolves them, and commit the lockfile.");
+                throw new JpmException(Manifest.LOCK + " has merge conflicts and --frozen was given")
+                        .withHint("run `jpm install`, which resolves them, and commit " + Manifest.LOCK);
             }
             if (o.frozen()) {
                 throw new JpmException(lock == null ? Manifest.LOCK + " is missing and --frozen was given"
-                        : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given. Run `jpm install` and commit the lockfile.");
+                        : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given")
+                        .withHint("run `jpm install` and commit " + Manifest.LOCK);
             }
             if (lock != null && lock.conflicted)
                 Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
@@ -305,7 +306,8 @@ public final class Install {
                     String sha = Hash.sha256(jar);
                     if (p.sha256 != null && !p.sha256.equals(sha)) {
                         throw new JpmException("Checksum mismatch for " + p.id + " " + p.version + ":\n  locked:   " + p.sha256
-                                + "\n  download: " + sha + "\nIf the cached file is corrupt, delete " + jar + " and try again.");
+                                + "\n  download: " + sha)
+                                .withHint("delete " + jar + " and try again; if it stays, the repository serves another file than the one that was locked");
                     }
                     p.sha256 = sha;
                     p.artifact = jar;
@@ -318,7 +320,7 @@ public final class Install {
                     f.get();
                 } catch (java.util.concurrent.ExecutionException e) {
                     if (e.getCause() instanceof RuntimeException re) throw re;
-                    throw new JpmException("Download failed: " + e.getCause());
+                    throw new JpmException("Download failed: " + e.getCause(), e.getCause());
                 } catch (InterruptedException e) {
                     Thread.currentThread().interrupt();
                     throw new JpmException("Interrupted");

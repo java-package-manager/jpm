@@ -1,6 +1,5 @@
 package dev.jpm.resolve;
 
-import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Jars;
 import dev.jpm.util.Fs;
@@ -47,7 +46,7 @@ public final class GradleDist {
     public static String latest() {
         String url = System.getenv("JPM_GRADLE_VERSIONS");
         if (url == null || url.isBlank()) url = "https://services.gradle.org/versions/current";
-        Object v = Jsonc.parse(Http.getString(url));
+        Object v = Http.getJson(url);
         if (v instanceof Map<?, ?> m && m.get("version") instanceof String s && validVersion(s)) return s;
         throw new JpmException("Could not read the current Gradle version from " + url);
     }
@@ -107,7 +106,7 @@ public final class GradleDist {
             Files.createDirectories(root.getParent());
             Files.move(tmp, root);
         } catch (IOException e) {
-            throw new JpmException("Could not install Gradle " + version + " into " + root + ": " + e.getMessage());
+            throw JpmException.io("Could not install Gradle " + version + " into " + root, e);
         }
         markExecutable(home);
         Fs.write(marker, sha + "\n");
@@ -118,7 +117,9 @@ public final class GradleDist {
     private static void check(String version, String lockedSha, String sha, Path installed) {
         if (lockedSha == null || lockedSha.equals(sha)) return;
         throw new JpmException("Checksum mismatch for the Gradle " + version + " distribution:\n  locked:   " + lockedSha
-                + "\n  download: " + sha + (installed == null ? "" : "\nIf the installed copy is corrupt, delete " + installed + " and try again."));
+                + "\n  download: " + sha)
+                .withHint(installed == null ? "try again; if it stays, the server has another file than the one that was locked"
+                        : "delete " + installed + " and try again, in case the installed copy is corrupt");
     }
 
     /**
@@ -131,11 +132,11 @@ public final class GradleDist {
             try (Stream<Path> s = Files.list(dir)) {
                 s.filter(p -> p.getFileName().toString().endsWith(".jar")).sorted().forEach(out::add);
             } catch (IOException e) {
-                throw new JpmException("Could not list " + dir + ": " + e.getMessage());
+                throw JpmException.io("Could not list " + dir, e);
             }
         }
         if (out.isEmpty())
-            throw new JpmException(home + " has no jars in lib/; delete " + home.getParent() + " and try again");
+            throw new JpmException(home + " has no jars in lib/").withHint("delete " + home.getParent() + " and try again");
         return out;
     }
 

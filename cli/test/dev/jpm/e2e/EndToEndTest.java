@@ -1944,6 +1944,46 @@ class EndToEndTest {
     }
 
     @Test
+    void errorsSayWhereAndWhatToDoNext(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.jpm("build");
+        Fs.write(s.project.resolve("pom.xml"), "<project/>");
+        s.jpm("build");
+        s.jpm("install", "--frozn");
+        s.jpm("clean", "--all");
+        String app = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"%s\n}\n";
+        Path manifest = s.project.resolve("project.jsonc");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; public class Main {}");
+        Fs.write(manifest, app.formatted(",\n  \"scripts\": { \"hello\": \"echo hello\" }"));
+        s.jpm("start");
+        s.jpm("-q", "start");
+        s.jpm("run", "helo");
+        Fs.write(manifest, app.formatted(",\n  \"main\": \"app.Main\""));
+        s.jpm("start", "server");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"1.0[\"\n  }"));
+        s.jpm("install");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"^1.0.0\"\n  }"));
+        s.jpm("--offline", "install");
+        money(s.repo);
+        s.jpm("install");
+        s.jpm("remove", "org.example:mony");
+        Fs.write(s.project.resolve("project.lock"), "{\n  \"lockfileVersion\": 1,\n  \"packages\": {\n");
+        s.jpm("install");
+        Fs.write(s.project.resolve("project.lock"), "{ \"lockfileVersion\": 99 }");
+        s.jpm("install");
+        Fs.deleteTree(s.project.resolve("project.lock"));
+        Fs.write(manifest, "{\n  \"name\": \"ws\",\n  \"workspace\": [\"a\", \"b\"]\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("a/project.jsonc"), "{\n  \"name\": \"a\",\n  \"runtime\": { \"workspace:b\": \"*\" }\n}\n");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\",\n  \"runtime\": { \"workspace:a\": \"*\" }\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\"\n}\n");
+        s.jpm("test", "--module", "c");
+        s.jpm("test", "x.ATest#a()", "x.*");
+        s.verify("errors");
+    }
+
+    @Test
     void gitDependencyWithItsOwnRepository(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path other = tmp.resolve("other-repo");

@@ -5,7 +5,6 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
-import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -73,7 +72,7 @@ final class BuildCommand extends Command {
                 if (nativeImage) {
                     if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
                     else if (mods.size() == 1)
-                        throw new JpmException(m.manifest.file + " has no \"main\" to build natively");
+                        throw m.manifest.noMain("so there is nothing to build natively");
                 }
                 Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
                 progress.advance();

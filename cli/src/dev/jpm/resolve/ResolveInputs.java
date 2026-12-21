@@ -4,6 +4,7 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.util.Hash;
+import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.VersionSpecs;
 
@@ -137,11 +138,13 @@ public final class ResolveInputs {
         }
     }
 
-    static void validateSpec(Manifest.Dependency d) {
+    static void validateSpec(Manifest m, Manifest.Dependency d) {
         try {
             if (d.key().isMaven()) VersionSpecs.parse(d.spec());
         } catch (IllegalArgumentException e) {
-            throw new JpmException(d.key() + " (" + Manifest.FILE + " line " + d.line() + "): " + e.getMessage());
+            throw JpmException.at(m.file, d.line(), d.key() + ": " + e.getMessage());
         }
+        if (d.key().isMaven() && VersionSpecs.parse(d.spec()).isExact() && Http.invalid(d.spec()) != null)
+            throw JpmException.at(m.file, d.line(), d.key() + ": \"" + d.spec() + "\" is not a version");
     }
 }

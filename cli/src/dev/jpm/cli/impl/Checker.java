@@ -142,7 +142,7 @@ final class Checker {
         try {
             Files.deleteIfExists(file);
         } catch (java.io.IOException ex) {
-            throw new JpmException("Could not remove " + file + ": " + ex.getMessage());
+            throw JpmException.io("Could not remove " + file, ex);
         }
         int exit = ExtensionCommand.launch(p.dir, p, e, c.run(), Map.of("JPM_CHECK_PROBLEMS", file.toString()));
         List<Problem> out = new ArrayList<>();

@@ -142,7 +142,7 @@ public final class JvmLanguages {
         try {
             Files.move(tmp, r.outDir);
         } catch (IOException e) {
-            throw new JpmException("Could not move " + tmp + " to " + r.outDir + ": " + e.getMessage());
+            throw JpmException.io("Could not move " + tmp + " to " + r.outDir, e);
         }
         Fs.write(r.stateFile, key);
         return true;

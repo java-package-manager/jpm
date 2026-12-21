@@ -44,6 +44,7 @@ $ jpm add github:me/copy
       Locked 1 package (1 added, 0 changed, 0 removed)
 error: `jpm alpha` is a command of both me/alpha and you/alpha, so they cannot be installed together
 project.jsonc was left unchanged.
+  hint: remove one of them (`jpm remove` or `jpm remove -g`)
 [exit 1]
 
 $ jpm publish --help

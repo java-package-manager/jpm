@@ -5,6 +5,7 @@ import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Reasons;
 import dev.jpm.version.Version;
 
 import java.io.IOException;
@@ -492,14 +493,26 @@ public final class MavenRepo {
             if (failure != null) {
                 throw new JpmException("Could not download " + group + ":" + artifact + ":" + version
                         + (classifier != null ? ":" + classifier : "") + " (" + ext + "): " + failure)
-                        .withHint("this looks like a network or repository problem, not a missing artifact: try again");
+                        .withHint(networkHint(failure));
             }
             throw new JpmException("Could not find " + group + ":" + artifact + ":" + version
-                    + (classifier != null ? ":" + classifier : "") + " (" + ext + ") in " + String.join(", ", repos))
-                    .withHint("if it is published elsewhere, add that repository: `jpm add -r <url> " + group + ":" + artifact
-                            + "`, or list it in \"repositories\" in project.jsonc");
+                    + (classifier != null ? ":" + classifier : "") + " (" + ext + ") in " + (offline ? "the cache" : String.join(", ", repos)) + (offline ? " (offline)" : ""))
+                    .withHint(offline ? Fs.offlineHint() : elsewhere(group, artifact));
         }
         return p;
+    }
+
+    private static String networkHint(String problems) {
+        return problems.contains(LOGIN) || problems.contains(CREDENTIALS) ? null
+                : "this looks like a network or repository problem, not a missing artifact: try again";
+    }
+
+    private static final String LOGIN = "; if the repository needs a login, set ";
+    private static final String CREDENTIALS = "; check JPM_REPO_";
+
+    private static String elsewhere(String group, String artifact) {
+        return "if it is published elsewhere, add that repository: `jpm add -r <url> " + group + ":" + artifact
+                + "`, or list it in \"repositories\" in project.jsonc";
     }
 
     /**
@@ -535,6 +548,8 @@ public final class MavenRepo {
     }
 
     private Released lastModified(String url) {
+        String invalid = Http.invalid(url);
+        if (invalid != null) return new Released(false, null, url + " is not a URL: " + invalid);
         if (url.startsWith("file:")) {
             try {
                 Path src = Path.of(URI.create(url));
@@ -561,7 +576,7 @@ public final class MavenRepo {
             Instant time = resp.headers().firstValue("Last-Modified").map(MavenRepo::httpDate).orElse(null);
             return new Released(true, time, null);
         } catch (IOException e) {
-            String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            String why = Reasons.reason(e);
             failed(url, why);
             return new Released(false, null, url + ": " + why);
         } catch (InterruptedException e) {
@@ -610,10 +625,11 @@ public final class MavenRepo {
         if (out.isEmpty()) {
             if (!problems.isEmpty()) {
                 throw new JpmException("Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems)
-                        + "\nThis looks like a network or repository problem, not a missing artifact: try again.");
+                ).withHint(networkHint(String.join("; ", problems)));
             }
-            throw new JpmException("Could not find " + group + ":" + artifact + " in " + String.join(", ", repos)
+            JpmException e = new JpmException("Could not find " + group + ":" + artifact + " in " + String.join(", ", repos)
                     + (offline ? " (offline)" : ""));
+            throw e.withHint(offline ? Fs.offlineHint() : elsewhere(group, artifact));
         }
         out.sort(null);
         return out;
@@ -648,6 +664,12 @@ public final class MavenRepo {
         }
     }
 
+    private static boolean isPage(Path file) throws IOException {
+        try (InputStream in = Files.newInputStream(file)) {
+            return in.read() == '<';
+        }
+    }
+
     private static HttpRequest request(String url, String auth) {
         HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(2)).header("User-Agent", "jpm").GET();
         if (auth != null) b.header("Authorization", auth);
@@ -655,6 +677,8 @@ public final class MavenRepo {
     }
 
     private Result download(String url, Path target) {
+        String invalid = Http.invalid(url);
+        if (invalid != null) return new Result(false, url + " is not a URL: " + invalid);
         if (url.startsWith("file:")) {
             try {
                 Path src = Path.of(URI.create(url));
@@ -665,7 +689,7 @@ public final class MavenRepo {
                 Fs.replace(tmp, target);
                 return Result.FOUND;
             } catch (IOException | IllegalArgumentException e) {
-                throw new JpmException("Could not read " + url + ": " + e.getMessage());
+                throw e instanceof IOException io ? JpmException.io("Could not read " + url, io) : new JpmException("Could not read " + url + ": " + e.getMessage());
             }
         }
         if (offline) return Result.ABSENT;
@@ -685,6 +709,10 @@ public final class MavenRepo {
                     Files.deleteIfExists(tmp);
                     throw e;
                 }
+                if (url.endsWith(".jar") && isPage(tmp)) {
+                    Files.deleteIfExists(tmp);
+                    return new Result(false, url + " answered with a web page, perhaps a login page, instead of the jar");
+                }
                 Fs.replace(tmp, target);
                 return Result.FOUND;
             }
@@ -693,14 +721,15 @@ public final class MavenRepo {
             if ((status == 401 || status == 403) && Credentials.prefix(url) != null) {
                 String p = Credentials.prefix(url);
                 return new Result(false, url + " answered HTTP " + status + (auth == null
-                        ? "; if the repository needs a login, set " + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
+                        ? LOGIN + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
                         : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"));
             }
             if (repositoryDown(status)) failed(url, "HTTP " + status);
             return new Result(false, url + " answered HTTP " + status);
         } catch (IOException e) {
             Log.debug("download failed: " + e);
-            String why = e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName();
+            if (Reasons.local(e)) throw JpmException.io("Could not save " + url + " to " + target, e);
+            String why = Reasons.reason(e);
             failed(url, why);
             return new Result(false, url + ": " + why);
         } catch (InterruptedException e) {

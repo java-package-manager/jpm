@@ -149,7 +149,7 @@ public final class KotlinCompiler {
                     try {
                         Files.move(tmp.resolve(c + ".class"), to, StandardCopyOption.REPLACE_EXISTING);
                     } catch (IOException e) {
-                        throw new JpmException("Could not move " + c + " into " + r.outDir + ": " + e.getMessage());
+                        throw JpmException.io("Could not move " + c + " into " + r.outDir, e);
                     }
                 }
                 st.classes().put(f, new ArrayList<>(now));
@@ -196,7 +196,7 @@ public final class KotlinCompiler {
         try {
             Files.move(tmp, r.outDir);
         } catch (IOException e) {
-            throw new JpmException("Could not move " + tmp + " to " + r.outDir + ": " + e.getMessage());
+            throw JpmException.io("Could not move " + tmp + " to " + r.outDir, e);
         }
         writeState(r.stateFile, new State(key, hashes, st.classes(), st.refs(), st.bytes()));
     }
@@ -270,7 +270,7 @@ public final class KotlinCompiler {
                 }
             }
         } catch (IOException e) {
-            throw new JpmException("Could not read " + dir + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + dir, e);
         }
         return out;
     }
@@ -296,7 +296,7 @@ public final class KotlinCompiler {
         try {
             return ClassInfo.read(Files.readAllBytes(dir.resolve(c + ".class")));
         } catch (IOException e) {
-            throw new JpmException("Could not read class " + c + ": " + e.getMessage());
+            throw JpmException.io("Could not read class " + c, e);
         }
     }
 
@@ -304,7 +304,7 @@ public final class KotlinCompiler {
         try {
             Files.deleteIfExists(dir.resolve(c + ".class"));
         } catch (IOException e) {
-            throw new JpmException("Could not delete " + c + ": " + e.getMessage());
+            throw JpmException.io("Could not delete " + c, e);
         }
     }
 

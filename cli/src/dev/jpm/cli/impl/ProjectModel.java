@@ -303,7 +303,7 @@ final class ProjectModel {
             out.put(m.name(), cps);
         }
         for (String n : names) {
-            if (!out.containsKey(n)) throw new JpmException("No module named \"" + n + "\"");
+            if (!out.containsKey(n)) throw Command.noModule(project, n);
         }
         return out;
     }

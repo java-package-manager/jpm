@@ -106,7 +106,7 @@ public final class Releases {
                 Files.copy(Path.of(URI.create(url)), target, StandardCopyOption.REPLACE_EXISTING);
                 return Hash.sha256(target);
             } catch (IOException e) {
-                throw new JpmException("Could not read " + url + ": " + e.getMessage());
+                throw JpmException.io("Could not read " + url, e);
             }
         }
         return Http.download(url, target, label);

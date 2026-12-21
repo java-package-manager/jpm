@@ -62,12 +62,13 @@ public final class Toolchain {
         Jdk j = find(spec);
         if (j != null) return j;
         if (spec.version() == null && spec.distribution() == null) {
-            throw new JpmException("No JDK found. Install one with `jpm jvm install 21`, or set \"java\" in project.jsonc"
-                    + " to have jpm install it.");
+            throw new JpmException("No JDK found")
+                    .withHint("`jpm jvm install 21` installs one; with \"java\" set in project.jsonc jpm installs it when it is needed");
         }
         if (!autoInstall()) {
             throw new JpmException(spec + " is not installed" + (Fs.offline() ? " and jpm is offline" : "")
-                    + ". Installed: " + describe(Jdk.discover()) + ". Run `jpm jvm install " + spec + "`.");
+                    + ". Installed: " + describe(Jdk.discover()))
+                    .withHint(Fs.offline() ? Fs.offlineHint() : "run `jpm jvm install " + spec + "`");
         }
         Log.step("Installing", spec + " (not found on this machine)");
         return install(spec);
@@ -100,7 +101,8 @@ public final class Toolchain {
                 Files.deleteIfExists(archive);
             } catch (IOException ignored) {
             }
-            throw new JpmException("Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha);
+            throw new JpmException("Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha)
+                    .withHint("the download was deleted; try again, and if it stays, the server has another file than " + spec.installDistribution() + " published");
         }
         if (dl.sha256() == null) Log.warn("no checksum published for " + pkg.filename() + "; not verified");
 
@@ -113,7 +115,7 @@ public final class Toolchain {
         try {
             Files.move(top, target);
         } catch (IOException e) {
-            throw new JpmException("Could not install into " + target + ": " + e.getMessage());
+            throw JpmException.io("Could not install into " + target, e);
         }
         Fs.deleteTree(tmp);
         try {
@@ -162,15 +164,16 @@ public final class Toolchain {
                             .filter(Files::isRegularFile)
                             .forEach(p -> p.toFile().setExecutable(true));
                 } catch (IOException e) {
-                    throw new JpmException("Could not prepare " + dir + ": " + e.getMessage());
+                    throw JpmException.io("Could not prepare " + dir, e);
                 }
             }
             return;
         }
         if (Exec.which("tar") == null)
-            throw new JpmException("Installing a JDK from " + name + " needs the `tar` command");
+            throw new JpmException("Installing a JDK from " + name + " needs the `tar` command, which was not found on PATH");
         Exec.Result r = Exec.capture(dir, List.of("tar", "-xzf", archive.toString()));
-        if (!r.ok()) throw new JpmException("Could not extract " + name + ":\n" + r.err().strip());
+        if (!r.ok()) throw new JpmException("Could not extract " + name + ":\n" + r.err().strip())
+                .withHint(r.err().contains("No space left") ? "free some space and try again" : null);
     }
 
     /**
@@ -182,7 +185,7 @@ public final class Toolchain {
             if (entries.size() == 1 && Files.isDirectory(entries.getFirst())) return entries.getFirst();
             return dir;
         } catch (IOException e) {
-            throw new JpmException("Could not read " + dir + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + dir, e);
         }
     }
 

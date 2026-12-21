@@ -4,6 +4,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.impl.ManifestReader;
 import dev.jpm.impl.ScopeChecks;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Strings;
 import dev.jpm.version.Version;
@@ -522,7 +523,7 @@ public final class Manifest {
                 try {
                     key = DepKey.parse(e.key);
                 } catch (JpmException ex) {
-                    throw JpmException.at(file, line(e.keyStart), ex.getMessage());
+                    throw ex.in(file, line(e.keyStart));
                 }
                 deps.add(reader.dependency(key, e, s, exclude));
             }
@@ -586,7 +587,7 @@ public final class Manifest {
                         try {
                             key = DepKey.parse(d.key);
                         } catch (JpmException ex) {
-                            throw JpmException.at(file, line(d.keyStart), ex.getMessage());
+                            throw ex.in(file, line(d.keyStart));
                         }
                         if (key.isWorkspace()) throw err(d.value, "patch dependencies cannot be workspace modules");
                         pd.add(reader.dependency(key, d, Scope.DEV, exclude));
@@ -612,6 +613,10 @@ public final class Manifest {
         }
         this.workspace = reader.stringList("workspace");
         this.repositories = reader.stringList("repositories");
+        for (String r : repositories) {
+            String wrong = Http.invalid(r);
+            if (wrong != null) throw error("repositories", r, "the repository \"" + r + "\" is not a URL: " + wrong);
+        }
         this.minimumReleaseAge = releaseAge(parent);
         this.jpmVersion = jpmVersion(parent);
         this.releaseAgeExceptions = releaseAgeExceptions(parent);
@@ -645,7 +650,7 @@ public final class Manifest {
                 try {
                     key = DepKey.parse(e.key);
                 } catch (JpmException ex) {
-                    throw JpmException.at(file, line(e.keyStart), ex.getMessage());
+                    throw ex.in(file, line(e.keyStart));
                 }
                 if (key.isWorkspace() || key.isExtension() || key.isGradle()) {
                     throw JpmException.at(file, line(e.keyStart), e.key + " cannot be an extension: use a Maven or Git dependency key");
@@ -748,10 +753,20 @@ public final class Manifest {
     public static Manifest load(Path dir) {
         Path f = dir.resolve(FILE);
         if (!Files.exists(f)) {
-            throw new JpmException("No " + FILE + " found in " + dir.toAbsolutePath()
-                    + ". Run `jpm init` to create one. Importing Maven and Gradle projects is not supported yet.");
+            throw notFound("No " + FILE + " found in " + dir.toAbsolutePath(), dir);
         }
         return new Manifest(f, Fs.read(f));
+    }
+
+    /**
+     * The failure of a command that needs a manifest and has none: names the Maven or Gradle build that is there instead.
+     */
+    static JpmException notFound(String message, Path dir) {
+        for (String build : List.of("pom.xml", "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle")) {
+            if (Files.exists(dir.resolve(build)))
+                return new JpmException(message).withHint("there is a " + build + ": `jpm import` makes a " + FILE + " from it");
+        }
+        return new JpmException(message).withHint("`jpm init` creates a project here");
     }
 
     /**
@@ -1052,6 +1067,40 @@ public final class Manifest {
     }
 
     /**
+     * The 1-based line of a top-level field, or of an entry in it (a list's text, an object's key); the field's when it
+     * has no such entry, and 0 when the manifest has no such field, for example because it inherits it.
+     *
+     * @param entry the entry, or null for the field itself
+     */
+    public int lineOf(String field, String entry) {
+        Jsonc.Member m = root.members.get(field);
+        if (m == null) return 0;
+        if (entry != null && m.value.members != null && m.value.members.get(entry) != null)
+            return line(m.value.members.get(entry).keyStart);
+        if (entry != null && m.value.items != null) {
+            for (Jsonc.Node n : m.value.items) if (entry.equals(n.value)) return line(n.start);
+        }
+        return line(m.keyStart);
+    }
+
+    /**
+     * A failure at a top-level field, or at an entry in it: see {@link #lineOf}.
+     */
+    public JpmException error(String field, String entry, String message) {
+        return JpmException.at(file, lineOf(field, entry), message);
+    }
+
+    /**
+     * The failure of a command that starts a program in a module without a {@code "main"}.
+     *
+     * @param consequence what cannot be done, such as {@code so it cannot be bundled}, or null
+     */
+    public JpmException noMain(String consequence) {
+        return JpmException.at(file, 0, name + " has no \"main\"" + (consequence == null ? "" : ", " + consequence))
+                .withHint("add the class to start, such as \"main\": \"com.example.App\"");
+    }
+
+    /**
      * The first jpm version a project can pin: earlier ones reject the {@code "jpm"} field.
      */
     public static final String FIRST_PINNABLE = "0.20.0";
@@ -1146,7 +1195,7 @@ public final class Manifest {
             try {
                 key = DepKey.parse(e.key);
             } catch (JpmException ex) {
-                throw JpmException.at(file, line(e.keyStart), ex.getMessage());
+                throw ex.in(file, line(e.keyStart));
             }
             if (!key.isMaven() && !key.isGit())
                 throw JpmException.at(file, line(e.keyStart), e.key + " has no releases to wait for: name a Maven or Git package");
@@ -1209,7 +1258,8 @@ public final class Manifest {
         try {
             return Integer.parseInt(digits);
         } catch (NumberFormatException e) {
-            throw new JpmException(file + ": invalid java version \"" + java + "\"");
+            throw error("java", null, "invalid java version \"" + java + "\"")
+                    .withHint("name a version, such as \"21\" or \"temurin-21\"");
         }
     }
 
@@ -1221,7 +1271,8 @@ public final class Manifest {
             try {
                 return Integer.parseInt(target.replaceFirst("^1\\.", ""));
             } catch (NumberFormatException e) {
-                throw new JpmException(file + ": invalid target \"" + target + "\"");
+                throw error("target", null, "invalid target \"" + target + "\"")
+                        .withHint("name a Java version, such as \"17\"");
             }
         }
         return javaMajor();

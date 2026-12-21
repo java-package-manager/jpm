@@ -19,8 +19,6 @@ their own (*Other projects*).
 
 ## Errors and supply chain
 
-- [ ] **Actionable errors:** every error says what went wrong, where (file and line for manifest
-      errors), and what to do next; no stack traces unless `--verbose`.
 - [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
       informative: progress while tests run (per test, today the bar counts modules and hides while the
       test JVM prints); what jpm is doing and why when it takes a while; summaries that say what changed

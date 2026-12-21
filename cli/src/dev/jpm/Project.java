@@ -173,23 +173,31 @@ public final class Project {
             for (String rel : root.workspace) {
                 Path md = dir.resolve(rel).normalize();
                 if (!md.startsWith(dir))
-                    throw new JpmException(root.file + ": workspace entry \"" + rel + "\" is outside the workspace");
+                    throw root.error("workspace", rel, "workspace entry \"" + rel + "\" is outside the workspace");
                 if (!Files.exists(md.resolve(Manifest.FILE))) {
-                    throw new JpmException(root.file + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
+                    throw root.error("workspace", rel, "workspace module \"" + rel + "\" has no " + Manifest.FILE)
+                            .withHint(Files.isDirectory(md) ? "add one to " + rel + "/, or take " + rel + " out of \"workspace\""
+                                    : "the folder does not exist: correct the path, or take it out of \"workspace\"");
                 }
                 Manifest m = Manifest.load(md, root);
-                if (m.isWorkspaceRoot()) throw new JpmException(m.file + ": nested workspaces are not supported");
+                if (m.isWorkspaceRoot()) {
+                    throw m.error("workspace", null, "nested workspaces are not supported")
+                            .withHint("list its modules in the \"workspace\" of " + root.file + ", such as \"" + rel + "/" + m.workspace.getFirst() + "\"");
+                }
                 modules.add(new Module(p, md, m));
             }
             if (!root.dependencies.isEmpty() || !root.mains.isEmpty()) {
-                throw new JpmException(root.file + ": a workspace root lists modules only; move dependencies and main into a module");
+                throw JpmException.at(root.file, root.dependencies.isEmpty() ? root.lineOf("main", null) : root.dependencies.getFirst().line(),
+                        "a workspace root lists modules only; move dependencies and main into a module");
             }
         } else {
             modules.add(new Module(p, dir, root));
         }
         Set<String> names = new LinkedHashSet<>();
         for (Module m : modules) {
-            if (!names.add(m.name())) throw new JpmException("Two workspace modules are named \"" + m.name() + "\"");
+            if (!names.add(m.name()))
+                throw m.manifest.error("name", null, "another workspace module is named \"" + m.name() + "\" already")
+                        .withHint("give each module a \"name\" of its own");
         }
         for (Module m : modules) {
             for (var it = m.manifest.dependencies.listIterator(); it.hasNext(); ) {
@@ -197,7 +205,8 @@ public final class Project {
                 if (!d.key().isWorkspace()) continue;
                 Module target = p.module(d.key().artifact());
                 if (target == null) {
-                    throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
+                    throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"")
+                            .withHint("the modules are " + String.join(", ", names));
                 }
                 if (!target.name().equals(d.key().artifact())) {
                     it.set(new Manifest.Dependency(DepKey.parse("workspace:" + target.name()), d.spec(), d.scope(), d.line(),
@@ -213,7 +222,7 @@ public final class Project {
             }
         }
         if (root.isWorkspaceRoot() && root.isolated)
-            throw new JpmException(root.file + ": \"isolated\" applies to workspace modules, not the root");
+            throw root.error("isolated", null, "\"isolated\" applies to workspace modules, not the root");
         return p;
     }
 
@@ -259,7 +268,7 @@ public final class Project {
             }
         }
         if (found == null) {
-            throw new JpmException("No " + Manifest.FILE + " found in " + d + " or any parent directory. Run `jpm init` to create one.");
+            throw Manifest.notFound("No " + Manifest.FILE + " found in " + d + " or any parent directory", d);
         }
         for (Path p = found.getParent(); p != null; p = p.getParent()) {
             if (Files.exists(p.resolve(Manifest.FILE))) {
@@ -340,10 +349,18 @@ public final class Project {
 
     private void visit(Module m, Map<String, Module> byName, Set<String> done, Set<String> stack, List<Module> out) {
         if (done.contains(m.name())) return;
-        if (!stack.add(m.name()))
-            throw new JpmException("Cycle between workspace modules: " + String.join(" -> ", stack) + " -> " + m.name());
+        stack.add(m.name());
         for (Manifest.Dependency d : m.manifest.dependencies) {
-            if (d.key().isWorkspace()) visit(module(d.key().artifact()), byName, done, stack, out);
+            if (!d.key().isWorkspace()) continue;
+            Module target = module(d.key().artifact());
+            if (stack.contains(target.name())) {
+                List<String> cycle = new ArrayList<>(stack);
+                cycle = cycle.subList(cycle.indexOf(target.name()), cycle.size());
+                throw JpmException.at(m.manifest.file, d.line(), "the workspace modules depend on each other in a circle: "
+                                + String.join(" -> ", cycle) + " -> " + target.name())
+                        .withHint("move what they share into a module that depends on none of them");
+            }
+            visit(target, byName, done, stack, out);
         }
         stack.remove(m.name());
         done.add(m.name());
