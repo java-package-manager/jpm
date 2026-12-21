@@ -392,6 +392,23 @@ class EndToEndTest {
     }
 
     @Test
+    void moduleInAnotherModulesFolder(@TempDir Path tmp) {
+        Session s = new Session(tmp).fixture("workspace-demo");
+        money(s.repo);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"core\", \"core/gifts\", \"app\"] }");
+        Fs.write(s.project.resolve("core/gifts/project.jsonc"), "{ \"name\": \"gifts\", \"main\": \"shop.gifts.Main\", \"runtime\": { \"workspace:core\": \"*\" } }");
+        Fs.write(s.project.resolve("core/gifts/src/shop/gifts/Main.java"), "package shop.gifts; public class Main { public static void main(String[] a) {"
+                + " System.out.println(new shop.core.Cart().add(500).total()); } }");
+        s.jpmUnrecorded("install");
+        s.jpmIn("core/gifts", "install", "--frozen");
+        s.jpmIn("core/gifts", "why", "workspace:core");
+        s.jpmIn("core/gifts", "start");
+        s.jpmIn("core/gifts", "add", "org.example:money@1.0.0");
+        s.show("core/gifts/project.jsonc").show("core/gifts/project.lock");
+        s.verify("nested-modules");
+    }
+
+    @Test
     void bundle(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("bundle-demo");
         s.repo.artifact("org.apache.commons:commons-text:1.12.0").javaClass("org.apache.commons.text.WordUtils", """

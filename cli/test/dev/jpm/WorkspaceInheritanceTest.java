@@ -51,6 +51,28 @@ class WorkspaceInheritanceTest {
     }
 
     @Test
+    void aModuleInAnotherModulesFolderIsFoundFromInside(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), """
+                { "name": "ws", "version": "1.0.0", "workspace": ["core", "core/extra"] }
+                """);
+        Fs.write(dir.resolve("core/project.jsonc"), """
+                { "name": "core" }
+                """);
+        Fs.write(dir.resolve("core/extra/project.jsonc"), """
+                { "name": "extra", "runtime": { "workspace:core": "*" } }
+                """);
+        Fs.write(dir.resolve("core/sample/project.jsonc"), """
+                { "name": "sample" }
+                """);
+        Project p = Project.find(dir.resolve("core/extra/src"));
+        assertEquals(dir, p.dir);
+        assertEquals("extra", p.moduleAt(dir.resolve("core/extra/src")).name());
+        assertEquals("core", p.moduleAt(dir.resolve("core/src")).name());
+        Path sample = dir.resolve("core/sample");
+        assertEquals(sample, Project.find(sample).dir, "a project the workspace does not list is its own");
+    }
+
+    @Test
     void moduleRelocationsAddToTheRoots(@TempDir Path dir) {
         Fs.write(dir.resolve("project.jsonc"), """
                 { "name": "ws", "version": "1.0.0", "relocate": { "org.yaml": "ws.shaded.yaml", "com.google": "ws.shaded.google" }, "workspace": ["a", "b"] }
