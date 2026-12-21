@@ -4,8 +4,6 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-- [ ] provide own lsp for jpm where extensions can hook into and provide their own lsp endpoints (specifically for jpm-format)
-
 ## Build
 
 - [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also

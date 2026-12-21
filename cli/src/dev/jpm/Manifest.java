@@ -12,6 +12,7 @@ import dev.jpm.version.Version;
 import java.math.BigDecimal;
 import java.net.URI;
 import java.net.URISyntaxException;
+import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Duration;
@@ -26,6 +27,7 @@ import java.util.Set;
 import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.regex.PatternSyntaxException;
 
 /**
  * The parsed {@code project.jsonc}.
@@ -312,13 +314,14 @@ public final class Manifest {
      * @param checks      the checks it adds to {@code jpm check}
      * @param nativeImage whether jpm builds its {@code java:} runs natively when it installs it ({@code "native"}, ADR 0024)
      * @param settings    the settings file it reads and that file's schema ({@code "settings"}, ADR 0026), or null
+     * @param lsp         the language server {@code jpm lsp} runs for it ({@code "lsp"}), or null
      * @param file        the manifest it was read from, for messages
      * @param line        the line of {@code "extension"}, for messages
      */
     public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
                                       Map<String, List<String>> after, List<String> resolve,
                                       List<ExtensionCheck> checks, boolean nativeImage, ExtensionSettings settings,
-                                      Path file, int line) {
+                                      ExtensionLsp lsp, Path file, int line) {
         /**
          * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
          */
@@ -335,8 +338,9 @@ public final class Manifest {
         }
 
         /**
-         * The distinct classes its {@code java:<class>} runs name, among its commands, checks, {@code "after"} and
-         * {@code "resolve"}, in that order: what jpm builds natively when the extension declares {@code "native"}.
+         * The distinct classes its {@code java:<class>} runs name, among its commands, checks, {@code "after"},
+         * {@code "resolve"} and {@code "lsp"}, in that order: what jpm builds natively when the extension declares
+         * {@code "native"}.
          */
         public List<String> javaMains() {
             List<List<String>> runs = new ArrayList<>();
@@ -344,6 +348,7 @@ public final class Manifest {
             for (ExtensionCheck k : checks) runs.add(k.run());
             runs.addAll(after.values());
             runs.add(resolve);
+            if (lsp != null) runs.add(lsp.run());
             Set<String> out = new LinkedHashSet<>();
             for (List<String> r : runs) {
                 if (!r.isEmpty() && r.getFirst().startsWith("java:")) out.add(r.getFirst().substring(5));
@@ -421,6 +426,38 @@ public final class Manifest {
          */
         public boolean schemaIsUrl() {
             return schema.startsWith("https://");
+        }
+    }
+
+    /**
+     * The language server of an extension, which {@code jpm lsp} starts when a file it is for is opened, and keeps
+     * running: a program that speaks LSP on its stdin and stdout.
+     *
+     * @param run       what starts it, in the form of a command's {@code "run"}
+     * @param files     globs of the files it is for: of the file's name, or with a {@code /} of its path in the project
+     * @param languages LSP language ids of the files it is for, such as {@code java}, whatever their names
+     * @param features  what jpm asks it for, of {@link #FEATURES}
+     */
+    public record ExtensionLsp(List<String> run, List<String> files, List<String> languages, List<String> features) {
+        /**
+         * The features an extension can declare.
+         */
+        public static final List<String> FEATURES = List.of("diagnostics", "formatting", "rangeFormatting", "codeActions");
+
+        /**
+         * Whether a file is one it is for.
+         *
+         * @param path     the file, relative to the project's folder
+         * @param language the language id the editor gave it, or null
+         */
+        public boolean handles(Path path, String language) {
+            if (language != null && languages.contains(language)) return true;
+            for (String glob : files) {
+                Path tested = glob.contains("/") ? path : path.getFileName();
+                if (tested != null && FileSystems.getDefault().getPathMatcher("glob:" + glob).matches(tested))
+                    return true;
+            }
+            return false;
         }
     }
 
@@ -751,11 +788,21 @@ public final class Manifest {
      * Loads {@code project.jsonc} from a folder; fails when there is none.
      */
     public static Manifest load(Path dir) {
+        return load(dir, null, Map.of());
+    }
+
+    /**
+     * Loads a manifest as {@link #load(Path, Manifest)} does ({@code root} may be null), taking the text of a file in
+     * {@code unsaved} from there instead of from disk: what an editor has not saved yet.
+     */
+    static Manifest load(Path dir, Manifest root, Map<Path, String> unsaved) {
         Path f = dir.resolve(FILE);
+        String text = unsaved.get(f);
+        if (text != null) return new Manifest(f, text, root);
         if (!Files.exists(f)) {
             throw notFound("No " + FILE + " found in " + dir.toAbsolutePath(), dir);
         }
-        return new Manifest(f, Fs.read(f));
+        return new Manifest(f, Fs.read(f), root);
     }
 
     /**
@@ -787,8 +834,7 @@ public final class Manifest {
      * Loads a workspace module's manifest, with the settings it inherits from {@code root}.
      */
     public static Manifest load(Path dir, Manifest root) {
-        Manifest plain = load(dir);
-        return root == null ? plain : new Manifest(plain.file, plain.source, root);
+        return load(dir, root, Map.of());
     }
 
     /**
@@ -813,7 +859,7 @@ public final class Manifest {
     public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
 
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings");
+        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings", "lsp");
         Jsonc.Node idNode = n.get("id");
         if (idNode == null)
             throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
@@ -879,7 +925,41 @@ public final class Manifest {
             }
         }
         return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
-                resolve, List.copyOf(checks), bool(n, "native"), settings(n.get("settings")), file, line(n.start));
+                resolve, List.copyOf(checks), bool(n, "native"), settings(n.get("settings")),
+                lsp(n.get("lsp")), file, line(n.start));
+    }
+
+    private ExtensionLsp lsp(Jsonc.Node n) {
+        if (n == null) return null;
+        String what = "extension.lsp";
+        if (!n.isObject())
+            throw err(n, what + " must be an object such as { \"run\": [\"java:me.lint.Lsp\"], \"files\": [\"*.java\"], \"features\": [\"diagnostics\"] }");
+        fields(n, what, "run", "files", "languages", "features");
+        Jsonc.Node r = n.get("run");
+        if (r == null)
+            throw err(n, what + " needs a \"run\": what starts the language server, in the form of a command's");
+        List<String> files = strings(n, "files", what + ".files must be a list of globs, such as \"*.java\" or \"config/**.yml\"");
+        for (String glob : files) {
+            try {
+                if (glob.isBlank() || glob.startsWith("/") || glob.contains("\\"))
+                    throw new PatternSyntaxException("not relative", glob, -1);
+                FileSystems.getDefault().getPathMatcher("glob:" + glob);
+            } catch (PatternSyntaxException e) {
+                throw err(n.get("files"), what + ".files takes globs of file names (\"*.java\") or of paths in the project"
+                        + " (\"config/**.yml\"), not \"" + glob + "\"");
+            }
+        }
+        List<String> languages = strings(n, "languages", what + ".languages must be a list of LSP language ids, such as \"java\"");
+        if (files.isEmpty() && languages.isEmpty())
+            throw err(n, what + " needs \"files\" or \"languages\": the files the language server is for");
+        List<String> features = strings(n, "features", what + ".features must be a list of " + String.join(", ", ExtensionLsp.FEATURES));
+        for (String f : features) {
+            if (!ExtensionLsp.FEATURES.contains(f))
+                throw err(n.get("features"), what + ".features takes " + String.join(", ", ExtensionLsp.FEATURES) + ", not \"" + f + "\"");
+        }
+        if (features.isEmpty())
+            throw err(n, what + " needs \"features\": what the language server does, of " + String.join(", ", ExtensionLsp.FEATURES));
+        return new ExtensionLsp(run(r, what + ".run"), files, languages, features);
     }
 
     private static final String SETTINGS_EXAMPLE = "{ \"file\": \"lint.jsonc\", \"schema\": \"lint.schema.json\" }";

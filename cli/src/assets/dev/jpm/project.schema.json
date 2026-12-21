@@ -1453,6 +1453,77 @@
           "default": false,
           "description": "Run its java:<class> runs as native binaries, so its commands start without a JVM: the binaries its GitHub release publishes for the platform (<name>-<os>-<arch>, checked against the release's SHA256SUMS; ADR 0028), else ones built with native-image when it is installed or updated (ADR 0024). Only its author sets it: the extension must ship native-image's reachability metadata in its jar (META-INF/native-image, which `jpm start --trace` records). A failed build leaves it on the JVM with one warning; JPM_NATIVE_EXTENSIONS=0 turns native binaries off, and JPM_EXTENSION_BINARIES=0 builds them from source instead of downloading them."
         },
+        "lsp": {
+          "type": "object",
+          "additionalProperties": false,
+          "required": [
+            "run",
+            "features"
+          ],
+          "anyOf": [
+            {
+              "required": [
+                "files"
+              ]
+            },
+            {
+              "required": [
+                "languages"
+              ]
+            }
+          ],
+          "description": "A language server that `jpm lsp`, the one server an editor starts, passes the extension's files on to. jpm starts it in the project's folder when such a file is opened, keeps it running, and starts it again when it ends unexpectedly. It speaks LSP on its stdin and stdout, with positions in UTF-16; jpm sends it each file's whole text on every change.",
+          "properties": {
+            "run": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "What starts the language server, in the form of a command's \"run\"."
+            },
+            "files": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string",
+                "pattern": "^[^/\\\\][^\\\\]*$"
+              },
+              "description": "Globs of the files it is for: of the file's name (*.java), or with a / of its path in the project (config/**.yml).",
+              "examples": [
+                [
+                  "*.java"
+                ]
+              ]
+            },
+            "languages": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "type": "string"
+              },
+              "description": "LSP language ids of the files it is for, whatever their names.",
+              "examples": [
+                [
+                  "java"
+                ]
+              ]
+            },
+            "features": {
+              "type": "array",
+              "minItems": 1,
+              "items": {
+                "enum": [
+                  "diagnostics",
+                  "formatting",
+                  "rangeFormatting",
+                  "codeActions"
+                ]
+              },
+              "description": "What jpm takes from it. Diagnostics and code actions of several extensions are combined; a file is formatted by the first extension that declares it, in the order of \"extensions\", then global extensions. Code actions must carry their edit (or resolve it); those that run a command are left out."
+            }
+          }
+        },
         "settings": {
           "type": "object",
           "additionalProperties": false,

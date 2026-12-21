@@ -21,6 +21,7 @@
     "after": { "test": ["java:com.example.lint.AfterTests"], "build:release": ["lint-release"] },
     "resolve": ["java:com.example.lint.Resolve"],
     "checks": { "style": { "description": "The code follows the style" } },
-    "settings": { "file": "lint.jsonc", "schema": "schema/lint.schema.json", "affectsBuild": true }
+    "settings": { "file": "lint.jsonc", "schema": "schema/lint.schema.json", "affectsBuild": true },
+    "lsp": { "run": ["java:com.example.lint.Main", "lsp"], "files": ["*.java", "config/**.yml"], "languages": ["java"], "features": ["diagnostics", "formatting", "rangeFormatting", "codeActions"] }
   }
 }
