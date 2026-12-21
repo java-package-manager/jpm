@@ -471,7 +471,7 @@ class EndToEndTest {
         s.jpm("build");
         Fs.write(s.project.resolve("project.jsonc"), "// a comment\n" + manifest.formatted(""));
         s.jpm("build");
-        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(",\n  \"artifactName\": \"App\""));
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(",\n  \"artifactName\": \"Shop\""));
         s.jpm("build");
         s.jpm("build");
         Fs.write(s.project.resolve("gen.jsonc"), "{ \"loud\": true }\n");

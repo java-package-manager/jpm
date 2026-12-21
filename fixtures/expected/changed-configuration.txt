@@ -20,7 +20,7 @@ $ jpm build
 gen after the build
 
 $ jpm build
-    Packaged dist/App-1.0.0.jar
+    Packaged dist/Shop-1.0.0.jar
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
        After build -> me/gen
 gen after the build
