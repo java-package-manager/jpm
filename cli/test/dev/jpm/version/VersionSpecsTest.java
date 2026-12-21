@@ -31,6 +31,11 @@ class VersionSpecsTest {
         assertEquals("1.2.0", best("[1.2.0]"));
         assertEquals("2.0.0", best("(,1.0],[1.2,)"));
         assertFalse(m("(,1.0],[1.2,)", "1.1"));
+        assertTrue(m("(,1.0],[1.2,)", "1.5"));
+        assertTrue(m("[33.0,34.0)", "33.0") && m("[33.0,34.0)", "33.4.0-jre"));
+        assertFalse(m("[33.0,34.0)", "34.0"));
+        assertTrue(VersionSpecs.parse("[1.5]").isExact());
+        assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("1.0,2.0"), "a range without its brackets");
         assertEquals("2.0.0", best("RELEASE"));
         assertEquals("2.2.0-SNAPSHOT", best("LATEST"));
     }
@@ -93,6 +98,7 @@ class VersionSpecsTest {
         assertFalse(VersionSpecs.parse("1.2").matches(Version.of("1.2.5")));
         assertTrue(VersionSpecs.parse("1.2", true).matches(Version.of("1.2.5")));
         assertTrue(VersionSpecs.parse("v1.2.3", true).matches(Version.of("v1.2.3")));
+        assertTrue(VersionSpecs.parse("1.2.3", true).matches(Version.of("v1.2.3")));
     }
 
     @Test
@@ -106,5 +112,25 @@ class VersionSpecsTest {
         }
         assertFalse(VersionSpecs.looksLikeSpec("release-candidate"));
         assertFalse(VersionSpecs.looksLikeSpec("main"));
+        assertFalse(VersionSpecs.looksLikeSpec("a1b2c3d"), "a commit");
+        assertTrue(VersionSpecs.looksLikeSpec("1.2.3") && VersionSpecs.looksLikeSpec("*"));
+    }
+
+    @Test
+    void npmBounds() {
+        assertTrue(m("^1.2", "1.9.0"));
+        assertFalse(m("^1.2", "2.0.0") || m("^1.2", "1.1.9"));
+        assertTrue(m("^0.2.3", "0.2.9"));
+        assertFalse(m("^0.2.3", "0.3.0"), "below 1.0 a minor version may break");
+        assertTrue(m("~1.2.3", "1.2.9"));
+        assertFalse(m("~1.2.3", "1.3.0"));
+        assertTrue(m("1.x", "1.5.0"));
+        assertTrue(m(">=1.0 <2.0", "1.5.0"));
+        assertTrue(m("1.0 - 2.0", "2.0.5"), "a partial upper bound takes every version it starts");
+        assertFalse(m("1.0 - 2.0", "2.1.0"));
+        assertTrue(m("^1.0 || ^3.0", "3.1.0"));
+        assertTrue(m("*", "0.0.1") && m("1.x || *", "0.0.1"));
+        assertFalse(m("^1.2", "1.3.0-beta"));
+        assertTrue(m("^1.3.0-beta", "1.3.0-beta.2"));
     }
 }
