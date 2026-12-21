@@ -7,9 +7,10 @@ their own (*Other projects*).
 ## Build
 
 - [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
-      across Linux and macOS. Still to come: javadoc jars compared across platforms, not only between two
-      builds; Windows; and published sources and javadoc jars that do not depend on which JDK runs
-      maven-publish (it is the machine's default JDK, whose zlib compresses them).
+      across Linux and macOS. Still to come: the contents of javadoc jars compared across platforms, not only
+      between two builds (their bytes depend on each JDK's zlib); Windows, whose checkout converts line
+      endings; and jars that do not depend on which build of a Java version compresses them (JDKs of the same
+      version come with different zlibs).
 - [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
       with annotation processors or a `module-info.java` (today javac then compiles every source, see
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today

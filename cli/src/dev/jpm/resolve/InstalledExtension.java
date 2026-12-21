@@ -187,14 +187,14 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
 
     /**
      * The environment variable with the {@code java} executable jpm starts a {@code java:<class>} run with on the JVM,
-     * set for a native run too.
+     * the one of {@link #JAVA_HOME_VARIABLE}, set for a native run too.
      */
     public static final String JAVA_VARIABLE = "JPM_EXTENSION_JAVA";
 
     /**
-     * The environment variable with the home of the extension's own JDK (the one its {@code "java"} names) when it is
-     * installed, else of the JDK of {@link #JAVA_VARIABLE}, for a {@code java:<class>} run: a native binary that
-     * reads the platform's classes from a JDK on disk, as jpm-format's does, takes that one (ADR 0028).
+     * The environment variable with the home of the extension's own JDK ({@link #jdk}) for a {@code java:<class>} run:
+     * a native binary that reads the platform's classes from a JDK on disk, as jpm-format's does, takes that one
+     * (ADR 0028).
      */
     public static final String JAVA_HOME_VARIABLE = "JPM_JAVA_HOME";
 
@@ -212,24 +212,32 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     /**
      * How to start {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by {@code args}:
      * {@code java:<class>} runs the class's native binary when the extension declares {@code "native"} and one was
-     * downloaded from its release (ADR 0028) or built when it was installed (ADR 0024), otherwise the class with a JDK
-     * and the extension's classpath, and either way with {@link #CLASSPATH_VARIABLE}, {@link #JAVA_VARIABLE} and
-     * {@link #JAVA_HOME_VARIABLE} set (a native run whose classpath cannot be had runs without them); a path is a
-     * file of the extension (with {@code {os}} and {@code {arch}} replaced, and {@code .exe} on Windows), anything
-     * else a program on PATH.
+     * downloaded from its release (ADR 0028) or built when it was installed (ADR 0024), otherwise the class with the
+     * extension's own JDK ({@link #jdk}) and classpath, and either way with {@link #CLASSPATH_VARIABLE},
+     * {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} set (a native run whose JDK or classpath cannot be had
+     * runs without them); a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and
+     * {@code .exe} on Windows), anything else a program on PATH.
      */
     public Launch launch(List<String> run, List<String> args) {
-        return launch(run, args, NativeExtensions.standard(), this::classpath, () -> Toolchain.require(JavaSpec.any()).java(),
-                this::javaHome);
+        return launch(run, args, NativeExtensions.standard(), this::classpath, this::jdk);
     }
 
-    private Path javaHome() {
-        Jdk own = Toolchain.find(JavaSpec.parse(module.manifest().java));
-        return (own != null ? own : Toolchain.require(JavaSpec.any())).home();
+    /**
+     * The JDK the extension is built with and runs on: the one its {@code "java"} names, installed first if it is missing
+     * and jpm may install JDKs, whatever JDK the machine or the project uses; any JDK when it names none.
+     *
+     * @throws JpmException when there is none, saying which extension needs it
+     */
+    public Jdk jdk() {
+        String java = module.manifest().java;
+        try {
+            return Toolchain.require(JavaSpec.parse(java));
+        } catch (JpmException e) {
+            throw java == null ? e : e.withMessage(id() + " needs the JDK its \"java\" names: " + e.getMessage());
+        }
     }
 
-    Launch launch(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath,
-                  Supplier<String> java, Supplier<Path> javaHome) {
+    Launch launch(List<String> run, List<String> args, NativeExtensions natives, Supplier<List<Path>> classpath, Supplier<Jdk> jdk) {
         List<String> out = new ArrayList<>();
         Map<String, String> env = new LinkedHashMap<>();
         String first = run.getFirst();
@@ -239,21 +247,16 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
             if (binary.isPresent()) {
                 Log.debug("running " + main + " of " + id() + " natively: " + binary.get());
                 try {
-                    env.put(CLASSPATH_VARIABLE, Compiler.join(classpath.get()));
-                    env.put(JAVA_VARIABLE, java.get());
-                    env.put(JAVA_HOME_VARIABLE, javaHome.get().toString());
+                    env.putAll(variables(jdk.get(), Compiler.join(classpath.get())));
                 } catch (JpmException e) {
-                    env.clear();
                     Log.debug("running " + main + " of " + id() + " without " + CLASSPATH_VARIABLE + ": " + e.getMessage());
                 }
                 out.add(binary.get().toString());
             } else {
+                Jdk own = jdk.get();
                 String cp = Compiler.join(classpath.get());
-                String javaExe = java.get();
-                env.put(CLASSPATH_VARIABLE, cp);
-                env.put(JAVA_VARIABLE, javaExe);
-                env.put(JAVA_HOME_VARIABLE, javaHome.get().toString());
-                out.add(javaExe);
+                env.putAll(variables(own, cp));
+                out.add(own.java());
                 out.add("-cp");
                 out.add(cp);
                 out.add(main);
@@ -264,6 +267,10 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         out.addAll(run.subList(1, run.size()));
         out.addAll(args);
         return new Launch(out, env);
+    }
+
+    private static Map<String, String> variables(Jdk jdk, String classpath) {
+        return Map.of(CLASSPATH_VARIABLE, classpath, JAVA_VARIABLE, jdk.java(), JAVA_HOME_VARIABLE, jdk.home().toString());
     }
 
     /**

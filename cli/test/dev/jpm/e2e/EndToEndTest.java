@@ -811,7 +811,7 @@ class EndToEndTest {
                 + JavaVersionsTest.major(newer) + "\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }");
         s.jpm("install");
         String out = s.jpm("hello");
-        assertTrue(out.contains("Building github:me/jpm-hello 1.0.0") && out.contains("hello on ") && !out.contains("error:"), out);
+        assertTrue(out.contains("Building github:me/jpm-hello 1.0.0") && out.contains("hello on " + JavaVersionsTest.major(older) + "\n") && !out.contains("error:"), out);
     }
 
     @Test
@@ -1137,6 +1137,70 @@ class EndToEndTest {
         s.jpmUnrecorded("install");
         s.jpm("hello", "world");
         s.verify("native-extension-release");
+    }
+
+    /**
+     * An extension runs on the JDK its "java" names, not on the machine's or the project's: here a "JDK 99" whose
+     * programs say so before they start the real ones.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK's programs are shell scripts")
+    void anExtensionRunsOnItsOwnJdk(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        ownJdk(tmp, s);
+        Path jdk = s.home.resolve("jdks/temurin-99.0.1");
+        for (String tool : List.of("java", "javac")) {
+            Path file = jdk.resolve("bin").resolve(tool);
+            Fs.write(file, "#!/bin/sh\n" + (tool.equals("java") ? "echo \"started by JDK 99\"\n" : "")
+                    + "exec \"" + Path.of(System.getProperty("java.home"), "bin", tool) + "\" \"$@\"\n");
+            assertTrue(file.toFile().setExecutable(true));
+        }
+        Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"99.0.1\"\n");
+        Fs.write(jdk.resolve(".jpm-jdk"), "temurin\n99.0.1\n");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                + " \"extensions\": { \"github:me/own\": \"1.0.0\" } }");
+        String out = s.jpm("own", "command");
+        String home = "JPM_JAVA_HOME ends with temurin-99.0.1: true, has JPM_EXTENSION_JAVA: true";
+        assertTrue(out.contains("started by JDK 99\nown got command, " + home), out);
+        out = s.jpm("build");
+        assertTrue(out.contains("started by JDK 99\nown got after, " + home), out);
+        out = s.jpm("check", "--no-test");
+        assertTrue(out.contains("started by JDK 99\nown got check, " + home), out);
+    }
+
+    @Test
+    void anExtensionWhoseJdkIsMissingSaysSo(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        ownJdk(tmp, s);
+        String out = s.jpm("add", "-g", "github:me/own");
+        assertTrue(out.contains("me/own needs the JDK its \"java\" names: 99 is not installed. Installed: "), out);
+        assertTrue(out.contains("run `jpm jvm install 99`"), out);
+    }
+
+    private static void ownJdk(Path tmp, Session s) {
+        Path ext = tmp.resolve("git/me/own");
+        Fs.write(ext.resolve("src/own/Main.java"), """
+                package own;
+                public class Main {
+                    public static void main(String[] a) {
+                        String home = String.valueOf(System.getenv("JPM_JAVA_HOME"));
+                        System.out.println("own got " + String.join(" ", a) + ", JPM_JAVA_HOME ends with temurin-99.0.1: "
+                                + home.endsWith("temurin-99.0.1") + ", has JPM_EXTENSION_JAVA: "
+                                + String.valueOf(System.getenv("JPM_EXTENSION_JAVA")).startsWith(home));
+                    }
+                }
+                """);
+        Fs.write(ext.resolve("project.jsonc"), """
+                { "name": "own", "version": "1.0.0", "java": "99", "target": "21", "extension": { "id": "me/own",
+                  "commands": { "own": { "run": ["java:own.Main"], "arguments": [{ "name": "words", "repeatable": true }] } },
+                  "after": { "build": ["java:own.Main", "after"] },
+                  "checks": { "own": { "run": ["java:own.Main", "check"] } } } }
+                """);
+        git(ext, "init", "-q", "-b", "main");
+        git(ext, "add", "-A");
+        git(ext, "commit", "-qm", "1.0.0");
+        git(ext, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
     }
 
     /**
