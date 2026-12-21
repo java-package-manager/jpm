@@ -93,7 +93,14 @@ class UpdateCommandTest {
         String updated = manifest.replace("\"^1.0.0\", // why", "\"2.0.0\", // why").replace("[1.0,2.0)!!1.0.0", "1.1.0");
         assertEquals(updated, Fs.read(file));
         assertTrue(Fs.read(dir.resolve("p/project.lock")).contains("1.1.0"));
-        assertEquals(0, new UpdateCommand(file.getParent()).run(new ArrayList<>(List.of("--latest"))));
+        List<String> out = new ArrayList<>();
+        Log.sink((level, message) -> out.add(message));
+        try {
+            assertEquals(0, new UpdateCommand(file.getParent()).run(new ArrayList<>(List.of("--latest"))));
+        } finally {
+            Log.sink(null);
+        }
+        assertTrue(out.contains("Nothing changed: every package is already the newest its range allows."), out.toString());
         assertEquals(updated, Fs.read(file));
     }
 }
