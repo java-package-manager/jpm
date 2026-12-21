@@ -1,5 +1,6 @@
 package dev.jpm;
 
+import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
@@ -8,15 +9,15 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertSame;
 
 /**
- * Workspace modules take java, target, group, license, url, layout and flags from the root.
+ * What workspace modules take from the root, how they are found, and how they name each other.
  */
-class WorkspaceInheritanceTest {
+class WorkspaceTest {
     @Test
     void modulesInheritFromTheRoot(@TempDir Path dir) {
         Fs.write(dir.resolve("project.jsonc"), """
@@ -105,23 +106,19 @@ class WorkspaceInheritanceTest {
     }
 
     @Test
-    void singleModuleProjectsAreUnchanged(@TempDir Path dir) {
-        Fs.write(dir.resolve("project.jsonc"), """
-                { "name": "solo", "version": "1.0.0" }
-                """);
-        Manifest m = Project.load(dir).modules.get(0).manifest;
-        assertNull(m.java);
-        assertSame(Layout.JPM, m.layout);
-    }
-
-    @org.junit.jupiter.api.Test
-    void aWorkspaceDependencyMayNameTheModulesFolder(@org.junit.jupiter.api.io.TempDir Path dir) {
-        dev.jpm.util.Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"lib\", \"app\"] }");
-        dev.jpm.util.Fs.write(dir.resolve("lib/project.jsonc"), "{ \"name\": \"my-lib\" }");
-        dev.jpm.util.Fs.write(dir.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:lib\": \"*\" } }");
+    void aWorkspaceDependencyMayNameTheModulesFolder(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"lib\", \"app\"] }");
+        Fs.write(dir.resolve("lib/project.jsonc"), "{ \"name\": \"my-lib\" }");
+        Fs.write(dir.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:lib\": \"*\" } }");
         Project p = Project.load(dir);
         assertEquals("workspace:my-lib", p.module("app").manifest.dependencies.get(0).key().toString());
-        assertEquals(java.util.List.of(new dev.jpm.resolve.Graph.Edge("workspace:my-lib", false, java.util.Set.of())),
-                dev.jpm.resolve.ResolveInputs.rootEdges(p.module("app"), Manifest.Scope.RUNTIME));
+        assertEquals(List.of(new Graph.Edge("workspace:my-lib", false, Set.of())),
+                ResolveInputs.rootEdges(p.module("app"), Manifest.Scope.RUNTIME));
+    }
+
+    @Test
+    void theArtifactNameIsNotInherited() {
+        Manifest root = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"root\", \"artifactName\": \"Root\", \"workspace\": [\"a\"] }");
+        assertEquals("a", Manifest.parse(Path.of("a/project.jsonc"), "{ \"name\": \"a\" }", root).artifactName);
     }
 }

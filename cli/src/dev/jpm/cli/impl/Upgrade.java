@@ -117,7 +117,7 @@ public final class Upgrade {
             try {
                 latest = Releases.read(canaryBase() + "/VERSION").strip();
             } catch (JpmException e) {
-                throw new JpmException("Could not find the newest jpm prerelease (" + e.getMessage() + ")");
+                throw e.withMessage("Could not find the newest jpm prerelease (" + e.getMessage() + ")");
             }
             base = base(latest);
             if (check) {
@@ -137,7 +137,7 @@ public final class Upgrade {
                 try {
                     latest = Releases.read(base + "/VERSION").strip();
                 } catch (JpmException e) {
-                    throw new JpmException("Could not find the latest jpm release (" + e.getMessage() + ")");
+                    throw e.withMessage("Could not find the latest jpm release (" + e.getMessage() + ")");
                 }
             }
             if (latest.equals(current) && !force) {
@@ -169,8 +169,8 @@ public final class Upgrade {
 
         Path self = Shims.self();
         if (self == null) {
-            throw new JpmException("`jpm upgrade` replaces the native jpm binary, but this is the jar build. Update the source"
-                    + " (git pull) and run ./bootstrap.sh, or install the binary with the install script.");
+            throw new JpmException("`jpm upgrade` replaces the native jpm binary, but this is the jar build")
+                    .withHint("update the source (git pull) and run ./bootstrap.sh, or install the binary with the install script");
         }
         try {
             self = self.toRealPath();
@@ -186,7 +186,7 @@ public final class Upgrade {
         try {
             Releases.downloadVerified(base, asset, expected, tmp, "jpm");
         } catch (Releases.ChecksumMismatch e) {
-            throw new JpmException(e.getMessage() + "; nothing was changed");
+            throw new JpmException(e.getMessage() + "; nothing was changed").withHint("try again; if it stays, the release or the connection is broken");
         }
         tmp.toFile().setExecutable(true);
         replace(self, tmp);
@@ -213,8 +213,9 @@ public final class Upgrade {
                 Files.move(fresh, self, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
             }
         } catch (IOException e) {
-            throw new JpmException("Could not replace " + self + ": " + e.getMessage()
-                    + (Files.isWritable(self.getParent()) ? "" : " (no write access to " + self.getParent() + ")"));
+            JpmException x = JpmException.io("Could not replace " + self, e);
+            throw Files.isWritable(self.getParent()) ? x : x.withHint("jpm needs write access to " + self.getParent()
+                    + "; if a package manager installed jpm there, upgrade it with that");
         }
     }
 }

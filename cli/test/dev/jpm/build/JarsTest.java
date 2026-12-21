@@ -10,11 +10,14 @@ import java.nio.file.Path;
 import java.util.List;
 import java.util.Map;
 import java.util.TimeZone;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Jars are the same bytes in every time zone.
+ * Jars are the same bytes in every time zone, and unpack into any folder.
  */
 @Isolated
 class JarsTest {
@@ -41,5 +44,18 @@ class JarsTest {
             assertEquals(-1, Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("America-Los_Angeles").resolve(jar)), jar);
             assertEquals(0x0041, (utc[12] & 0xff) | (utc[13] & 0xff) << 8, jar + ": 1980-02-01 as a DOS date");
         }
+    }
+
+    @Test
+    void extractsZipsIntoUnnormalizedPaths(@TempDir Path dir) throws Exception {
+        Path zip = dir.resolve("a.zip");
+        try (var out = new ZipOutputStream(Files.newOutputStream(zip))) {
+            out.putNextEntry(new ZipEntry("jdk/bin/x"));
+            out.write(1);
+            out.closeEntry();
+        }
+        Path target = dir.resolve("sub").resolve("..").resolve("out");
+        Jars.extract(zip, target);
+        assertTrue(Files.exists(dir.resolve("out/jdk/bin/x")));
     }
 }

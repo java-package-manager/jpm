@@ -12,10 +12,12 @@ $ jpm build
 gen after the build
 
 $ jpm build
+   Unchanged dist/app-1.0.0.jar
        After build -> me/gen
 gen after the build
 
 $ jpm build
+   Unchanged dist/app-1.0.0.jar
        After build -> me/gen
 gen after the build
 
@@ -26,6 +28,7 @@ hint: project.jsonc changed since the last build; if something in the output is 
 gen after the build
 
 $ jpm build
+   Unchanged dist/Shop-1.0.0.jar
        After build -> me/gen
 gen after the build
 

@@ -103,7 +103,7 @@ public final class Jars {
                 out.closeEntry();
             }
         } catch (IOException e) {
-            throw new JpmException("Could not write " + jar + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + jar, e);
         }
         try {
             if (Files.isRegularFile(jar) && Files.mismatch(tmp, jar) == -1) {
@@ -112,7 +112,7 @@ public final class Jars {
             }
             Files.move(tmp, jar, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new JpmException("Could not write " + jar + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + jar, e);
         }
     }
 
@@ -204,12 +204,12 @@ public final class Jars {
                 out.closeEntry();
             }
         } catch (IOException e) {
-            throw new JpmException("Could not write " + jar + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + jar, e);
         }
         try {
             Files.move(tmp, jar, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new JpmException("Could not write " + jar + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + jar, e);
         }
         return entries.size();
     }
@@ -231,7 +231,7 @@ public final class Jars {
                 }
             }
         } catch (IOException e) {
-            throw new JpmException("Could not read " + in + ": " + e.getMessage());
+            throw JpmException.archive("Could not read", in, e);
         }
     }
 
@@ -267,12 +267,12 @@ public final class Jars {
                 out.closeEntry();
             }
         } catch (IOException e) {
-            throw new JpmException("Could not rewrite " + in + ": " + e.getMessage());
+            throw JpmException.archive("Could not rewrite", in, e);
         }
         try {
             Files.move(tmp, outJar, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new JpmException("Could not write " + outJar + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + outJar, e);
         }
     }
 
@@ -298,7 +298,7 @@ public final class Jars {
                 }
             }
         } catch (IOException e) {
-            throw new JpmException("Could not extract " + jar + ": " + e.getMessage());
+            throw JpmException.archive("Could not extract", jar, e);
         }
     }
 

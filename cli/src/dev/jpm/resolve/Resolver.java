@@ -145,7 +145,7 @@ public final class Resolver {
                 if (d.key().isWorkspace()) continue;
                 if (splittable(d) && ownDev.getOrDefault(m.name(), Set.of()).contains(ResolveInputs.idOf(d.key())))
                     continue;
-                ResolveInputs.validateSpec(d);
+                ResolveInputs.validateSpec(m.manifest, d);
                 roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
                 if (project.root.isWorkspaceRoot() && splittable(d)) {
                     devRoots.computeIfAbsent(m.id(), k -> new HashSet<>()).add(ResolveInputs.idOf(d.key()));
@@ -155,7 +155,7 @@ public final class Resolver {
         for (Map.Entry<String, Manifest> e : ResolveInputs.patchManifests(project).entrySet()) {
             for (Manifest.PatchOptions o : e.getValue().patchOptions.values()) {
                 for (Manifest.Dependency d : o.dependencies()) {
-                    ResolveInputs.validateSpec(d);
+                    ResolveInputs.validateSpec(e.getValue(), d);
                     roots.add(new Root(e.getKey(), d.key(), d.spec(), d.exclusions()));
                 }
             }
@@ -172,7 +172,7 @@ public final class Resolver {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false, null);
         for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
             if (!splittable(d) || !ids.contains(ResolveInputs.idOf(d.key()))) continue;
-            ResolveInputs.validateSpec(d);
+            ResolveInputs.validateSpec(m.manifest, d);
             r.roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
         }
         return r;
@@ -188,7 +188,7 @@ public final class Resolver {
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.targetDeps(m, target)) {
                 if (d.key().isWorkspace()) continue;
-                ResolveInputs.validateSpec(d);
+                ResolveInputs.validateSpec(m.manifest, d);
                 r.roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
             }
         }
@@ -374,7 +374,8 @@ public final class Resolver {
                         && DepKey.parse(r.from).isGit() && DepKey.parse(r.from).repoKey().equals(key.repoKey());
                 if (!sameRepo) {
                     throw new JpmException(p.id + " is an internal module and cannot be used from outside "
-                            + key.repoKey() + " (required by " + r.from + "). Depend on one of its public modules.");
+                            + key.repoKey() + " (required by " + r.from + ")")
+                            .withHint("depend on one of its public modules");
                 }
             }
         }

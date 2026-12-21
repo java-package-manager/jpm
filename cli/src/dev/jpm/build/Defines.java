@@ -67,8 +67,9 @@ public final class Defines {
         if (provided != null && library != null) {
             for (String k : provided.keySet()) {
                 if (!m.defines.containsKey(k)) {
-                    throw new JpmException((consumer != null ? consumer.file + ": " : "") + library + " has no define named " + k
-                            + (m.defines.isEmpty() ? " (it declares none)" : " (it declares " + String.join(", ", m.defines.keySet()) + ")"));
+                    String msg = library + " has no define named " + k
+                            + (m.defines.isEmpty() ? " (it declares none)" : " (it declares " + String.join(", ", m.defines.keySet()) + ")");
+                    throw consumer == null ? new JpmException(msg) : consumer.error("defines", library, msg);
                 }
             }
         }

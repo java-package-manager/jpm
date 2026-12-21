@@ -90,7 +90,11 @@ final class RemoveCommand extends Command {
                     src = next;
                 }
             }
-            if (!found) throw new JpmException(key + " is not a dependency in " + m.manifest.file);
+            if (!found) {
+                String near = dev.jpm.util.Strings.closest(key.toString(), m.manifest.dependencies.stream().map(d -> d.key().toString()).toList());
+                throw JpmException.at(m.manifest.file, 0, key + " is not a dependency of " + m.name())
+                        .withHint(near == null ? null : "did you mean " + near + "?");
+            }
             Log.step("Removing", key.toString());
         }
         Fs.write(m.manifest.file, src);

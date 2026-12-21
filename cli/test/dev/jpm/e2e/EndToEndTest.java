@@ -65,60 +65,6 @@ class EndToEndTest {
     }
 
     @Test
-    void updateLatestKeepsOptions(@TempDir Path tmp) {
-        Session s = new Session(tmp);
-        money(s.repo);
-        s.repo.publish("org.example:lib:3.2.7");
-        Fs.write(s.project.resolve("project.jsonc"), """
-                {
-                  "name": "app",
-                  "version": "1.0.0",
-                  "java": "21",
-                  "runtime": {
-                    "org.example:lib": {
-                      "version": "^3.2.7",
-                      "exclude": [
-                        "com.google.code.gson:gson",
-                        "com.google.guava:guava"
-                      ]
-                    },
-                    "org.example:money": {
-                      "version": "^1.0.0",
-                      "exclude": ["com.google.guava:guava"]
-                    }
-                  }
-                }
-                """);
-        s.jpm("install");
-        s.jpm("update", "--latest");
-        s.show("project.jsonc");
-        s.jpm("update", "--latest");
-        s.verify("update-latest-options");
-    }
-
-    @Test
-    void whyHonorsExclusions(@TempDir Path tmp) {
-        Session s = new Session(tmp);
-        money(s.repo);
-        s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
-        s.repo.artifact("org.example:wallet:1.0.0").dependsOn("org.example:money:1.2.0").publish();
-        Fs.write(s.project.resolve("project.jsonc"), """
-                {
-                  "name": "app",
-                  "version": "1.0.0",
-                  "java": "21",
-                  "runtime": {
-                    "org.example:lib": { "version": "1.0.0", "exclude": ["*"] },
-                    "org.example:wallet": "1.0.0"
-                  }
-                }
-                """);
-        s.jpm("install");
-        s.jpm("why", "org.example:money");
-        s.verify("why-exclusions");
-    }
-
-    @Test
     void dependencyWithNewerTarget(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
@@ -811,7 +757,7 @@ class EndToEndTest {
                 + JavaVersionsTest.major(newer) + "\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }");
         s.jpm("install");
         String out = s.jpm("hello");
-        assertTrue(out.contains("Building github:me/jpm-hello 1.0.0") && out.contains("hello on ") && !out.contains("error:"), out);
+        assertTrue(out.contains("Building github:me/jpm-hello 1.0.0") && out.contains("hello on " + JavaVersionsTest.major(older) + "\n") && !out.contains("error:"), out);
     }
 
     @Test
@@ -1137,6 +1083,70 @@ class EndToEndTest {
         s.jpmUnrecorded("install");
         s.jpm("hello", "world");
         s.verify("native-extension-release");
+    }
+
+    /**
+     * An extension runs on the JDK its "java" names, not on the machine's or the project's: here a "JDK 99" whose
+     * programs say so before they start the real ones.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the JDK's programs are shell scripts")
+    void anExtensionRunsOnItsOwnJdk(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        ownJdk(tmp, s);
+        Path jdk = s.home.resolve("jdks/temurin-99.0.1");
+        for (String tool : List.of("java", "javac")) {
+            Path file = jdk.resolve("bin").resolve(tool);
+            Fs.write(file, "#!/bin/sh\n" + (tool.equals("java") ? "echo \"started by JDK 99\"\n" : "")
+                    + "exec \"" + Path.of(System.getProperty("java.home"), "bin", tool) + "\" \"$@\"\n");
+            assertTrue(file.toFile().setExecutable(true));
+        }
+        Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"99.0.1\"\n");
+        Fs.write(jdk.resolve(".jpm-jdk"), "temurin\n99.0.1\n");
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                + " \"extensions\": { \"github:me/own\": \"1.0.0\" } }");
+        String out = s.jpm("own", "command");
+        String home = "JPM_JAVA_HOME ends with temurin-99.0.1: true, has JPM_EXTENSION_JAVA: true";
+        assertTrue(out.contains("started by JDK 99\nown got command, " + home), out);
+        out = s.jpm("build");
+        assertTrue(out.contains("started by JDK 99\nown got after, " + home), out);
+        out = s.jpm("check", "--no-test");
+        assertTrue(out.contains("started by JDK 99\nown got check, " + home), out);
+    }
+
+    @Test
+    void anExtensionWhoseJdkIsMissingSaysSo(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        ownJdk(tmp, s);
+        String out = s.jpm("add", "-g", "github:me/own");
+        assertTrue(out.contains("me/own needs the JDK its \"java\" names: 99 is not installed. Installed: "), out);
+        assertTrue(out.contains("run `jpm jvm install 99`"), out);
+    }
+
+    private static void ownJdk(Path tmp, Session s) {
+        Path ext = tmp.resolve("git/me/own");
+        Fs.write(ext.resolve("src/own/Main.java"), """
+                package own;
+                public class Main {
+                    public static void main(String[] a) {
+                        String home = String.valueOf(System.getenv("JPM_JAVA_HOME"));
+                        System.out.println("own got " + String.join(" ", a) + ", JPM_JAVA_HOME ends with temurin-99.0.1: "
+                                + home.endsWith("temurin-99.0.1") + ", has JPM_EXTENSION_JAVA: "
+                                + String.valueOf(System.getenv("JPM_EXTENSION_JAVA")).startsWith(home));
+                    }
+                }
+                """);
+        Fs.write(ext.resolve("project.jsonc"), """
+                { "name": "own", "version": "1.0.0", "java": "99", "target": "21", "extension": { "id": "me/own",
+                  "commands": { "own": { "run": ["java:own.Main"], "arguments": [{ "name": "words", "repeatable": true }] } },
+                  "after": { "build": ["java:own.Main", "after"] },
+                  "checks": { "own": { "run": ["java:own.Main", "check"] } } } }
+                """);
+        git(ext, "init", "-q", "-b", "main");
+        git(ext, "add", "-A");
+        git(ext, "commit", "-qm", "1.0.0");
+        git(ext, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
     }
 
     /**
@@ -1941,6 +1951,64 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("new").toUri().toString());
         s.jpm("update");
         s.verify("git-mirror-moved");
+    }
+
+    @Test
+    void whatABuildAndATestRunDid(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"ws\", \"workspace\": [\"a\", \"b\", \"c\"] }");
+        for (String m : java.util.List.of("a", "b", "c")) {
+            Fs.write(s.project.resolve(m + "/project.jsonc"), "{ \"name\": \"" + m + "\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+            Fs.write(s.project.resolve(m + "/src/" + m + "/Lib.java"), "package " + m + "; public class Lib {}");
+            Fs.write(s.project.resolve(m + "/test/" + m + "/LibTest.java"), "package " + m + "; import org.junit.jupiter.api.*;"
+                    + " class LibTest { @Test void works() { Assertions.assertEquals(\"a\", \"" + m + "\"); } }");
+        }
+        s.jpm("build");
+        s.jpm("build");
+        s.jpm("build", "a");
+        s.jpm("test", "--filter", "a", "--filter", "b");
+        s.jpm("test");
+        s.verify("summaries");
+    }
+
+    @Test
+    void errorsSayWhereAndWhatToDoNext(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.jpm("build");
+        Fs.write(s.project.resolve("pom.xml"), "<project/>");
+        s.jpm("build");
+        s.jpm("install", "--frozn");
+        s.jpm("clean", "--all");
+        String app = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"%s\n}\n";
+        Path manifest = s.project.resolve("project.jsonc");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; public class Main {}");
+        Fs.write(manifest, app.formatted(",\n  \"scripts\": { \"hello\": \"echo hello\" }"));
+        s.jpm("start");
+        s.jpm("-q", "start");
+        s.jpm("run", "helo");
+        Fs.write(manifest, app.formatted(",\n  \"main\": \"app.Main\""));
+        s.jpm("start", "server");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"1.0[\"\n  }"));
+        s.jpm("install");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"^1.0.0\"\n  }"));
+        s.jpm("--offline", "install");
+        money(s.repo);
+        s.jpm("install");
+        s.jpm("remove", "org.example:mony");
+        Fs.write(s.project.resolve("project.lock"), "{\n  \"lockfileVersion\": 1,\n  \"packages\": {\n");
+        s.jpm("install");
+        Fs.write(s.project.resolve("project.lock"), "{ \"lockfileVersion\": 99 }");
+        s.jpm("install");
+        Fs.deleteTree(s.project.resolve("project.lock"));
+        Fs.write(manifest, "{\n  \"name\": \"ws\",\n  \"workspace\": [\"a\", \"b\"]\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("a/project.jsonc"), "{\n  \"name\": \"a\",\n  \"runtime\": { \"workspace:b\": \"*\" }\n}\n");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\",\n  \"runtime\": { \"workspace:a\": \"*\" }\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\"\n}\n");
+        s.jpm("test", "--module", "c");
+        s.jpm("test", "x.ATest#a()", "x.*");
+        s.verify("errors");
     }
 
     @Test

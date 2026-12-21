@@ -207,7 +207,7 @@ final class ShellSetup {
                 try {
                     Files.deleteIfExists(dir.resolve(name));
                 } catch (IOException e) {
-                    throw new JpmException("Could not remove " + dir.resolve(name) + ": " + e.getMessage());
+                    throw JpmException.io("Could not remove " + dir.resolve(name), e);
                 }
             }
             return false;

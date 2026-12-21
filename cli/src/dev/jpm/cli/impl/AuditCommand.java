@@ -59,7 +59,10 @@ final class AuditCommand extends Command {
         if (!args.isEmpty()) throw new JpmException("Usage: jpm audit [--ignore <id>]... [--json] [--frozen]", 2);
         Ctx c = open(frozen);
         Graph g = c.graph();
-        List<Audit.Finding> findings = Audit.run(c.project(), g, Audit.osvUrl(), ignore);
+        List<Audit.Finding> findings;
+        try (Log.Progress ignored = Log.working("Auditing", "the locked packages with " + Audit.osvUrl())) {
+            findings = Audit.run(c.project(), g, Audit.osvUrl(), ignore);
+        }
         if (json) {
             List<Object> out = new ArrayList<>();
             for (Audit.Finding f : findings) {

@@ -38,7 +38,7 @@ public final class ImportedRepo {
             try {
                 imp = Importer.run(src, new MavenRepo(List.of()), true);
             } catch (JpmException e) {
-                throw new JpmException("Could not import the " + tool + " build of " + rk + ": " + e.getMessage());
+                throw e.withMessage("Could not import the " + tool + " build of " + rk + ": " + e.getMessage());
             }
             for (String w : imp.warnings) Log.warn(rk + ": " + w);
             Fs.deleteTree(cache);

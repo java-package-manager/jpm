@@ -169,7 +169,8 @@ public final class JavaCommand extends Command {
                 Log.print(JVM_HELP);
                 yield 0;
             }
-            default -> throw new JpmException("Unknown command `" + self + " " + sub + "`. Run `" + self + " help`.");
+            default ->
+                    throw new JpmException("Unknown command `" + self + " " + sub + "`").withHint("`" + self + " help` lists the commands");
         };
     }
 
@@ -459,7 +460,7 @@ public final class JavaCommand extends Command {
             try {
                 Files.deleteIfExists(Shims.defaultFile());
             } catch (java.io.IOException e) {
-                throw new JpmException(e.getMessage());
+                throw JpmException.io("Could not remove the default JDK", e);
             }
             Log.step("Default", "removed; outside projects `java` is the one next on PATH");
             return 0;
@@ -488,7 +489,7 @@ public final class JavaCommand extends Command {
                 Shims.install();
                 Log.step("Shims", "java, javac, ... in " + Shims.bin());
             } catch (JpmException e) {
-                Log.warn(e.getMessage());
+                Log.warn(e.summary());
             }
         }
         ShellSetup.ensure(false);

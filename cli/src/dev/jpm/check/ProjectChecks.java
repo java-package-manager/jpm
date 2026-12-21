@@ -15,6 +15,7 @@ import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Reasons;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -115,7 +116,7 @@ public final class ProjectChecks {
             try (var files = Files.walk(dir)) {
                 files.filter(Files::isRegularFile).forEach(f -> resources.add(dir.relativize(f).toString().replace('\\', '/')));
             } catch (IOException e) {
-                out.add(Problem.error("paths", m.name() + ": could not read " + dir + ": " + e.getMessage(), mf.file, null));
+                out.add(Problem.error("paths", m.name() + ": could not read " + dir + ": " + Reasons.reason(e), mf.file, null));
                 return;
             }
         }
@@ -325,7 +326,7 @@ public final class ProjectChecks {
                 }
             }
         } catch (IOException | JpmException e) {
-            out.add(Problem.error("unused-dependencies", m.name() + ": could not read its classes: " + e.getMessage(), m.manifest.file, null));
+            out.add(Problem.error("unused-dependencies", m.name() + ": could not read its classes: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), m.manifest.file, null));
         }
         return out;
     }
@@ -433,7 +434,7 @@ public final class ProjectChecks {
                         .withHint("add `requires " + (runtime.contains(x.jar()) ? "" : "static ") + x.module() + ";`"));
             }
         } catch (IOException | JpmException e) {
-            out.add(Problem.error("module-requires", m.name() + ": could not read its classes: " + e.getMessage(), moduleInfo, null));
+            out.add(Problem.error("module-requires", m.name() + ": could not read its classes: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), moduleInfo, null));
         }
         return out;
     }
@@ -461,7 +462,7 @@ public final class ProjectChecks {
                         m.manifest.file, null).withHint("exclude one of them, or drop the dependency that brings the second copy"));
             }
         } catch (IOException | JpmException e) {
-            out.add(Problem.error("duplicate-classes", m.name() + ": could not read its classpath: " + e.getMessage(), m.manifest.file, null));
+            out.add(Problem.error("duplicate-classes", m.name() + ": could not read its classpath: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), m.manifest.file, null));
         }
         return out;
     }
@@ -508,7 +509,7 @@ public final class ProjectChecks {
                 }
             }
         } catch (IOException e) {
-            out.add(Problem.error("tests", m.name() + ": could not read the test reports: " + e.getMessage(), null, null));
+            out.add(Problem.error("tests", m.name() + ": could not read the test reports: " + Reasons.reason(e), null, null));
         }
         return out;
     }

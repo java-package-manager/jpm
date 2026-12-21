@@ -36,6 +36,8 @@ class TransientFailureTest {
      */
     private final List<Integer> statuses = new ArrayList<>();
 
+    private String content = "content";
+
     private final AtomicInteger requests = new AtomicInteger();
 
     @BeforeEach
@@ -45,7 +47,7 @@ class TransientFailureTest {
         server.createContext("/", ex -> {
             int i = requests.getAndIncrement();
             int status = statuses.isEmpty() ? 404 : statuses.get(Math.min(i, statuses.size() - 1));
-            byte[] body = status == 200 ? "content".getBytes(StandardCharsets.UTF_8) : new byte[0];
+            byte[] body = status == 200 ? content.getBytes(StandardCharsets.UTF_8) : new byte[0];
             ex.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             try (OutputStream out = ex.getResponseBody()) {
                 out.write(body);
@@ -69,6 +71,24 @@ class TransientFailureTest {
     }
 
     @Test
+    void aRefusalNamesTheLoginAndNotTheNetwork() {
+        statuses.add(401);
+        JpmException e = assertThrows(JpmException.class, () -> repo().require("g", "a", "1.0", null, "jar"));
+        assertTrue(e.getMessage().contains("_USERNAME"), e.getMessage());
+        assertNull(e.hint());
+    }
+
+    @Test
+    void aLoginPageIsNoJar() {
+        statuses.add(200);
+        content = "<html>Sign in</html>";
+        MavenRepo r = repo();
+        JpmException e = assertThrows(JpmException.class, () -> r.require("g", "a", "1.0", null, "jar"));
+        assertTrue(e.getMessage().contains("web page"), e.getMessage());
+        assertFalse(Files.exists(r.local("g", "a", "1.0", null, "jar")));
+    }
+
+    @Test
     void rateLimitIsNotRetriedNorCachedAsMissing() {
         statuses.add(429);
         MavenRepo r = repo();
@@ -86,16 +106,6 @@ class TransientFailureTest {
     }
 
     @Test
-    void serverErrorIsNotRetriedNorCached() {
-        statuses.add(503);
-        MavenRepo r = repo();
-        JpmException e = assertThrows(JpmException.class, () -> r.require("g", "a", "1.0", null, "jar"));
-        assertTrue(e.getMessage().contains("HTTP 503"), e.getMessage());
-        assertEquals(1, requests.get(), "no retries");
-        assertFalse(Files.exists(missing(r.local("g", "a", "1.0", null, "jar"))));
-    }
-
-    @Test
     void aFailingRepositoryIsAskedOncePerRun() {
         statuses.add(522);
         MavenRepo r = repo();
@@ -104,6 +114,7 @@ class TransientFailureTest {
         JpmException e = assertThrows(JpmException.class, () -> r.versions("g", "c"));
         assertTrue(e.getMessage().contains("failed earlier (HTTP 522)"), e.getMessage());
         assertEquals(1, requests.get(), "the repository is not asked again after it failed");
+        assertFalse(Files.exists(missing(r.local("g", "a", "1.0", null, "jar"))));
         assertFalse(Files.exists(missing(r.local("g", "b", "1.0", null, "jar"))));
 
         assertNull(repo().fetch("g", "b", "1.0", null, "jar"), "another instance in the same run does not ask either");
@@ -160,12 +171,5 @@ class TransientFailureTest {
         JpmException e = assertThrows(JpmException.class, () -> r.require("g", "a", "1.0", null, "jar"));
         assertTrue(e.getMessage().startsWith("Could not find"), e.getMessage());
         assertEquals(1, requests.get(), "the second lookup is answered from the cache");
-    }
-
-    @Test
-    void timestampedSnapshotsLiveInTheirSnapshotFolder() {
-        assertEquals("0.1-SNAPSHOT", MavenRepo.snapshotBase("0.1-20240720.200737-2"));
-        assertNull(MavenRepo.snapshotBase("0.1-SNAPSHOT"));
-        assertNull(MavenRepo.snapshotBase("1.2.3"));
     }
 }

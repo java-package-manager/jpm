@@ -51,6 +51,13 @@ public final class Fs {
     }
 
     /**
+     * What to do when something is needed that is not cached: how to turn off what {@link #offline()} was turned on with.
+     */
+    public static String offlineHint() {
+        return Boolean.getBoolean("jpm.offline") ? "run it once without --offline" : "run it once without JPM_OFFLINE in the environment";
+    }
+
+    /**
      * A file's text, as UTF-8.
      */
     public static String read(Path p) {
@@ -61,7 +68,7 @@ public final class Fs {
         try {
             return Files.readString(p, StandardCharsets.UTF_8);
         } catch (IOException e) {
-            throw new JpmException("Could not read " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + p, e);
         }
     }
 
@@ -80,7 +87,7 @@ public final class Fs {
                 Files.deleteIfExists(tmp);
             }
         } catch (IOException e) {
-            throw new JpmException("Could not write " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not write " + p, e);
         }
     }
 
@@ -118,7 +125,7 @@ public final class Fs {
             if (Files.exists(p) && Arrays.equals(Files.readAllBytes(p), content.getBytes(StandardCharsets.UTF_8)))
                 return false;
         } catch (IOException e) {
-            throw new JpmException("Could not read " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + p, e);
         }
         write(p, content);
         return true;
@@ -131,7 +138,7 @@ public final class Fs {
         try {
             Files.createDirectories(p);
         } catch (IOException e) {
-            throw new JpmException("Could not create " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not create " + p, e);
         }
     }
 
@@ -164,7 +171,7 @@ public final class Fs {
                 }
             });
         } catch (IOException e) {
-            throw new JpmException("Could not delete " + root + ": " + e.getMessage());
+            throw JpmException.io("Could not delete " + root, e);
         }
     }
 
@@ -184,7 +191,7 @@ public final class Fs {
                 }
             }
         } catch (IOException e) {
-            throw new JpmException("Could not copy " + from + ": " + e.getMessage());
+            throw JpmException.io("Could not copy " + from, e);
         }
     }
 
@@ -200,7 +207,9 @@ public final class Fs {
                     .sorted()
                     .forEach(out::add);
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw JpmException.io("Could not read " + root, e);
+        } catch (UncheckedIOException e) {
+            throw JpmException.io("Could not read " + root, e.getCause());
         }
         return out;
     }

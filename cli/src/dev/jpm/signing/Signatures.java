@@ -83,7 +83,7 @@ public final class Signatures {
                 try {
                     ok = OpenPgp.verifyFile(sig, k, jar);
                 } catch (IOException e) {
-                    throw new JpmException("Could not read " + jar + ": " + e.getMessage());
+                    throw JpmException.archive("Could not read", jar, e);
                 }
                 if (!ok) {
                     throw new JpmException("The signature of " + what + " does not match its jar (key " + fpr + ")")
@@ -144,7 +144,7 @@ public final class Signatures {
                 try {
                     text = Http.getString(url);
                 } catch (JpmException e) {
-                    throw new JpmException("Could not fetch the trusted key " + fpr + " from " + base + ": " + e.getMessage())
+                    throw e.withMessage("Could not fetch the trusted key " + fpr + " from " + base + ": " + e.getMessage())
                             .withHint("check the fingerprint in \"trustedKeys\", or put the key, exported with `gpg --armor --export "
                                     + fpr + "`, in " + cached);
                 }
@@ -161,7 +161,8 @@ public final class Signatures {
         try {
             ring = OpenPgp.readKeys(text);
         } catch (OpenPgp.FormatException e) {
-            throw new JpmException("The key " + fpr + " from " + where + " cannot be read: " + e.getMessage());
+            throw new JpmException("The key " + fpr + " from " + where + " cannot be read: " + e.getMessage())
+                    .withHint("delete " + where + " if it is a local file, and try again");
         }
         if (!ring.primary().fingerprint().equals(fpr)) {
             throw new JpmException("The key from " + where + " has the fingerprint " + ring.primary().fingerprint() + ", not " + fpr)

@@ -76,7 +76,7 @@ public final class Shims {
         if (system != null) return new Choice(null, "the next " + tool + " on PATH (no project or default)", system);
         Jdk any = Toolchain.find(JavaSpec.any());
         if (any != null) return new Choice(any, "the only JDK found (no project or default)", null);
-        throw new JpmException("No JDK found for `" + tool + "`. Install one with `jvm install 21`, then `jvm use 21`.");
+        throw new JpmException("No JDK found for `" + tool + "`").withHint("install one with `jvm install 21`, then `jvm use 21`");
     }
 
     static boolean isSelf(Path p) {
@@ -108,8 +108,8 @@ public final class Shims {
         String tool = toolName(invokedAs);
         int depth = depth(System.getenv("JPM_SHIM_DEPTH"));
         if (depth >= MAX_DEPTH) {
-            throw new JpmException("The " + tool + " shim started itself " + depth + " times. Is a jpm shim on PATH twice? "
-                    + "Run `jvm current` to see which " + tool + " is used.");
+            throw new JpmException("The " + tool + " shim started itself " + depth + " times")
+                    .withHint("a jpm shim may be on PATH twice; `jvm current` shows which " + tool + " is used");
         }
         Path cwd = Path.of("").toAbsolutePath();
         Choice c = choose(cwd, tool);
@@ -118,8 +118,8 @@ public final class Shims {
         if (c.jdk() != null) {
             exe = c.jdk().bin(tool);
             if (!Files.exists(exe)) {
-                throw new JpmException(tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason()
-                        + (tool.equals("native-image") ? ". Use a GraalVM, e.g. `jvm use graalvm-" + c.jdk().major() + "`." : ""));
+                throw new JpmException(tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason())
+                        .withHint(tool.equals("native-image") ? "use a GraalVM, such as `jvm use graalvm-" + c.jdk().major() + "`" : null);
             }
             env = JavaCommand.envFor(c.jdk());
         } else {
@@ -151,7 +151,7 @@ public final class Shims {
             Process p = pb.start();
             return p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
@@ -184,8 +184,8 @@ public final class Shims {
     static List<String> install() {
         Path self = self();
         if (self == null) {
-            throw new JpmException("Shims need the native jpm binary (install it with the install script); the jar build"
-                    + " cannot stand in for java");
+            throw new JpmException("Shims need the native jpm binary: the jar build cannot stand in for java")
+                    .withHint("install the binary with the install script");
         }
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
         Path dir = bin();
@@ -206,8 +206,10 @@ public final class Shims {
                 if (win) Files.createLink(link, target);
                 else Files.createSymbolicLink(link, target.getParent().equals(dir) ? target.getFileName() : target);
                 done.add(t);
-            } catch (IOException | UnsupportedOperationException e) {
-                throw new JpmException("Could not create the " + t + " shim in " + dir + ": " + e.getMessage());
+            } catch (IOException e) {
+                throw JpmException.io("Could not create the " + t + " shim in " + dir, e);
+            } catch (UnsupportedOperationException e) {
+                throw new JpmException("Could not create the " + t + " shim in " + dir + ": the file system has no links", e);
             }
         }
         return done;
@@ -238,7 +240,7 @@ public final class Shims {
                     removed.add(t);
                 }
             } catch (IOException e) {
-                throw new JpmException("Could not remove " + link + ": " + e.getMessage());
+                throw JpmException.io("Could not remove " + link, e);
             }
         }
         return removed;

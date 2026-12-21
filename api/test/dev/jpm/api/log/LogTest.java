@@ -2,6 +2,9 @@ package dev.jpm.api.log;
 
 import org.junit.jupiter.api.Test;
 
+import java.io.ByteArrayOutputStream;
+import java.io.PrintStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Map;
 import java.util.function.UnaryOperator;
@@ -121,6 +124,31 @@ class LogTest {
     void withoutATotalOnlyTheCountShows() {
         assertEquals("42 packages: com.google.guava:guava", Log.render("packages", "com.google.guava:guava", 42, 0, false));
         assertEquals("2.5 MB Gradle 9.2", Log.render("Gradle 9.2", null, 5 << 19, 0, true));
+    }
+
+    @Test
+    void whatTakesLongShowsForHowLong() {
+        assertEquals("the Gradle build", Log.timed("the Gradle build", 1));
+        assertEquals("the Gradle build (12s)", Log.timed("the Gradle build", 12));
+        assertEquals("the Gradle build (2m 5s)", Log.timed("the Gradle build", 125));
+    }
+
+    @Test
+    void aChildsOutputIsPassedOnUnchanged() {
+        PrintStream stdout = System.out, stderr = System.err;
+        ByteArrayOutputStream out = new ByteArrayOutputStream(), err = new ByteArrayOutputStream();
+        try {
+            System.setOut(new PrintStream(out, true));
+            System.setErr(new PrintStream(err, true));
+            byte[] bytes = "\u001b[31mred\r\nnot ended".getBytes(StandardCharsets.UTF_8);
+            Log.child(bytes, bytes.length, false);
+            Log.child("xy".getBytes(StandardCharsets.UTF_8), 1, true);
+        } finally {
+            System.setOut(stdout);
+            System.setErr(stderr);
+        }
+        assertEquals("\u001b[31mred\r\nnot ended", out.toString(StandardCharsets.UTF_8));
+        assertEquals("x", err.toString(StandardCharsets.UTF_8));
     }
 
     @Test

@@ -59,13 +59,31 @@ public final class Lockfile {
         try {
             parsed = Jsonc.parse(text);
         } catch (Jsonc.ParseException e) {
-            throw new JpmException(file + " is corrupt (" + e.getMessage() + "). Delete it and run `jpm install`.");
+            throw corrupt(file, e.line, "not JSON: " + e.getMessage().replaceFirst(" at line \\d+, column \\d+$", ""));
         }
-        if (!(parsed instanceof Map<?, ?> root)) throw new JpmException(file + " is corrupt");
+        if (!(parsed instanceof Map<?, ?> root)) throw corrupt(file, 0, "it holds no JSON object");
         Object v = root.get("lockfileVersion");
-        if (!(v instanceof BigDecimal bd) || bd.intValue() != VERSION) {
-            throw new JpmException(file + " has an unsupported lockfileVersion. Delete it and run `jpm install`.");
+        if (v instanceof BigDecimal bd && bd.intValue() > VERSION) {
+            throw JpmException.at(file, 0, file.getFileName() + " has lockfileVersion " + bd.intValue() + ", which a newer jpm wrote")
+                    .withHint("`jpm upgrade` installs the newest jpm; or delete the file and run `jpm install`");
         }
+        if (!(v instanceof BigDecimal bd) || bd.intValue() != VERSION) {
+            throw corrupt(file, 0, "its \"lockfileVersion\" is not " + VERSION);
+        }
+        try {
+            return read(root);
+        } catch (ClassCastException | NullPointerException e) {
+            throw corrupt(file, 0, "an entry is not what jpm writes");
+        }
+    }
+
+    private static JpmException corrupt(Path file, int line, String why) {
+        return JpmException.at(file, line, file.getFileName() + " is corrupt: " + why)
+                .withHint("restore it (`git checkout " + file.getFileName() + "`), or delete it and run `jpm install`,"
+                        + " which picks every version again");
+    }
+
+    private static Lockfile read(Map<?, ?> root) {
         Graph g = readPackages(root.get("packages"));
         if (root.get("isolated") instanceof Map<?, ?> iso) {
             for (Map.Entry<?, ?> e : iso.entrySet()) {
@@ -115,8 +133,8 @@ public final class Lockfile {
         } catch (JpmException ignored) {
         }
         if (ours == null && theirs == null) {
-            throw new JpmException(file + " has merge conflicts that jpm cannot read. Take either side"
-                    + " (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`.");
+            throw new JpmException(file + " has merge conflicts that jpm cannot read")
+                    .withHint("take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`");
         }
         if (ours == null || theirs == null) return new Lockfile(null, (ours != null ? ours : theirs).graph, true);
         Graph g = merge(ours.graph, theirs.graph);

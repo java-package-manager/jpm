@@ -53,6 +53,6 @@ public final class Osv {
 
     @SuppressWarnings("unchecked")
     public Map<String, Object> vulnerability(String id) {
-        return details.computeIfAbsent(id, k -> (Map<String, Object>) Jsonc.parse(Http.getString(base + "/v1/vulns/" + k)));
+        return details.computeIfAbsent(id, k -> (Map<String, Object>) Http.getJson(base + "/v1/vulns/" + k));
     }
 }
