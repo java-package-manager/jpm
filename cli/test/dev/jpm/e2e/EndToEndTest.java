@@ -444,6 +444,45 @@ class EndToEndTest {
         s.verify("artifact-name");
     }
 
+    /**
+     * A build after a change to a project.jsonc, or to the settings file of an extension with "affectsBuild", recommends
+     * jpm clean: once, not for comments, and not on a first build or after a clean.
+     */
+    @Test
+    void changedConfiguration(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        extension(tmp, "gen", """
+                { "id": "me/gen", "after": { "build": ["java:gen.After"] },
+                  "settings": { "file": "gen.jsonc", "schema": "https://example.org/gen.json", "affectsBuild": true } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "extensions": { "github:me/gen": "1.0.0" }%s
+                }
+                """;
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(""));
+        Fs.write(s.project.resolve("src/app/Main.java"),
+                "package app;\npublic class Main { public static void main(String[] a) { System.out.println(\"hi\"); } }\n");
+        s.jpm("build");
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), "// a comment\n" + manifest.formatted(""));
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(",\n  \"artifactName\": \"App\""));
+        s.jpm("build");
+        s.jpm("build");
+        Fs.write(s.project.resolve("gen.jsonc"), "{ \"loud\": true }\n");
+        s.jpm("start");
+        s.jpm("start");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(""));
+        s.jpm("clean");
+        s.jpm("build");
+        s.verify("changed-configuration");
+    }
+
     @Test
     void minify(@TempDir Path tmp) {
         Session s = new Session(tmp);

@@ -120,6 +120,7 @@ final class TestCommand extends Command {
                 progress.advance();
             }
         }
+        recommendCleaning(c.project(), c.graph());
         if (!matched && !args.isEmpty()) {
             throw new JpmException("No test class " + String.join(", ", args) + " in " + (mods.size() == 1 ? mods.getFirst().name()
                     : "any module")).withHint("name a class of the module's tests, such as com.example.FooTest, or a pattern such as 'com.example.*'");

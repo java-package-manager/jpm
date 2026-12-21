@@ -350,5 +350,6 @@ Type: an object.
 - `settings` (an object): The settings file the extension reads in a project or module folder, and that file's JSON Schema (ADR 0026). Editors that ask jpm (extensions/list) give every file of that name the schema, without a "$schema" line in it. Declare a check in "checks" that validates the file too, so jpm check finds a bad one; jpm install, jpm add and jpm add -g warn when there is no check.
   - `file` (a string): The file's name, not a path: the extension reads it in the project's root or a module's folder.
   - `schema` (a string): The file's JSON Schema: a path relative to this project.jsonc that stays inside the extension (with / between folders, no ..), or an https:// URL. jpm gives editors the absolute path of the file in the installed extension, and `jpm install` warns when the extension has no such file.
+  - `affectsBuild` (`true` or `false`): Whether the file changes what a build makes. When it is not as the last build had it, the next build recommends `jpm clean`, as it does for a changed project.jsonc.
 
 <!-- /fields -->

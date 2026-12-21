@@ -1485,6 +1485,11 @@
               "examples": [
                 "jpm-format.schema.json"
               ]
+            },
+            "affectsBuild": {
+              "type": "boolean",
+              "default": false,
+              "description": "Whether the file changes what a build makes. When it is not as the last build had it, the next build recommends `jpm clean`, as it does for a changed project.jsonc."
             }
           }
         }

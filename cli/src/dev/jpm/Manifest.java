@@ -408,11 +408,13 @@ public final class Manifest {
      * The settings file an extension reads in a project or module folder, and its JSON Schema (ADR 0026), which
      * editors map to the file without a {@code "$schema"} line.
      *
-     * @param file   the file's name, such as {@code jpm-format.jsonc}; never a path
-     * @param schema an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
-     *               inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     * @param file         the file's name, such as {@code jpm-format.jsonc}; never a path
+     * @param schema       an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
+     *                     inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     * @param affectsBuild whether the file changes what a build makes, so that jpm recommends {@code jpm clean} when it
+     *                     is not as the last build had it, as it does for {@code project.jsonc}
      */
-    public record ExtensionSettings(String file, String schema) {
+    public record ExtensionSettings(String file, String schema, boolean affectsBuild) {
         /**
          * True when {@code schema} is a URL rather than a file of the extension.
          */
@@ -870,7 +872,7 @@ public final class Manifest {
     private ExtensionSettings settings(Jsonc.Node n) {
         if (n == null) return null;
         if (!n.isObject()) throw err(n, "extension.settings must be an object such as " + SETTINGS_EXAMPLE);
-        fields(n, "extension.settings", "file", "schema");
+        fields(n, "extension.settings", "file", "schema", "affectsBuild");
         Jsonc.Node f = n.get("file");
         if (f == null)
             throw err(n, "extension.settings needs a \"file\", the name of the file the extension reads, such as \"lint.jsonc\"");
@@ -886,7 +888,7 @@ public final class Manifest {
             throw err(n, "extension.settings needs a \"schema\": the file's JSON Schema, as a path in the extension"
                     + " (\"lint.schema.json\") or an https:// URL");
         }
-        return new ExtensionSettings(name, schemaRef(s));
+        return new ExtensionSettings(name, schemaRef(s), bool(n, "affectsBuild"));
     }
 
     private String schemaRef(Jsonc.Node s) {

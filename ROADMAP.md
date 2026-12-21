@@ -18,8 +18,6 @@ their own (*Other projects*).
       with annotation processors or a `module-info.java` (today javac then compiles every source, see
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
       kotlinc then compiles everything).
-- [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
-      after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
 
 ## Errors and supply chain
 

@@ -1,11 +1,15 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
+import dev.jpm.build.ConfigRecord;
 import dev.jpm.build.Env;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
@@ -130,6 +134,22 @@ abstract class Command {
         MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = Install.run(p, repo, new Install.Options(frozen, false, Set.of(), true));
         return new Ctx(p, repo, g);
+    }
+
+    static void recommendCleaning(Project p, Graph g) {
+        Set<String> settings = new LinkedHashSet<>();
+        try {
+            for (InstalledExtension e : InstalledExtension.all(p, g, false)) {
+                Manifest.ExtensionSettings s = e.descriptor().settings();
+                if (s != null && s.affectsBuild()) settings.add(s.file());
+            }
+        } catch (JpmException e) {
+            Log.debug("the extensions' settings files are not compared with the last build: " + e.getMessage());
+        }
+        List<String> changed = ConfigRecord.update(p, settings);
+        if (changed.isEmpty()) return;
+        Log.info("hint: " + String.join(", ", changed) + " changed since the last build; if something in the output is not"
+                + " up to date, run `jpm clean` and build again");
     }
 
     List<Project.Module> targets(Project p, List<String> names, List<String> filters) {

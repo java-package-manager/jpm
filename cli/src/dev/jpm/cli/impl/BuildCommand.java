@@ -80,6 +80,7 @@ final class BuildCommand extends Command {
             }
         }
         if (all) Scripts.hooks(b, rootMod, c.project().root, "post", "build", profile, Env.Mode.PRODUCTION);
+        recommendCleaning(c.project(), c.graph());
         AfterRuns.run(cwd, c.project(), c.graph(), "build", profile);
         return 0;
     }

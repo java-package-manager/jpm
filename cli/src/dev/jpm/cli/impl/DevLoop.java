@@ -71,6 +71,7 @@ final class DevLoop {
                         fresh = () -> new Builder(project, g, repo, Env.Mode.DEVELOPMENT).forModule(m);
                         module = m;
                         List<String> cmd = commands.javaCommand(builder, m, entry, appArgs);
+                        Command.recommendCleaning(project, g);
                         if (reload) {
                             channel = m.cacheDir().resolve("reload");
                             cmd.addAll(1, HotReload.jvmArgs(builder, m, channel));
