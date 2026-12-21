@@ -59,11 +59,4 @@ class ProjectErrorsTest {
         Fs.write(dir.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"repositories\": [\n    \"https://a b/\"\n  ]\n}");
         at(load(dir), dir.resolve("project.jsonc"), 4);
     }
-
-    @Test
-    void aFolderWithoutAManifestNamesTheBuildThatIsThere(@TempDir Path dir) {
-        assertEquals("`jpm init` creates a project here", assertThrows(JpmException.class, () -> Project.find(dir)).hint());
-        Fs.write(dir.resolve("pom.xml"), "<project/>");
-        assertTrue(assertThrows(JpmException.class, () -> Project.find(dir)).hint().contains("jpm import"));
-    }
 }

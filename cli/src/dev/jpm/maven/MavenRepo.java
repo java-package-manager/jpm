@@ -471,13 +471,6 @@ public final class MavenRepo {
         return null;
     }
 
-    /**
-     * For tests: {@link #snapshotVersion(String, String, String, String)}.
-     */
-    public static String snapshotVersionForTests(String metadata, String version, String classifier, String ext) {
-        return snapshotVersion(metadata, version, classifier, ext);
-    }
-
     private static String tag(String xml, String name) {
         Matcher m = Pattern.compile("<" + name + ">\\s*([^<]*?)\\s*</" + name + ">").matcher(xml);
         return m.find() ? m.group(1) : null;

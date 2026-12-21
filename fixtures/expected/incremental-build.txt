@@ -1,0 +1,37 @@
+$ jpm build
+   Resolving dependencies
+  + org.example:label-ap 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ <java-home>/bin/java -jar dist/app-1.0.0.jar
+User: name, max 1
+
+$ jpm build
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ <java-home>/bin/java -jar dist/app-1.0.0.jar
+User: name age, max 2
+
+$ jpm build
+<project>/src/app/Main.java:4: error: cannot find symbol
+        System.out.println(UserLabel.TEXT + ", max " + Limits.MAX);
+                           ^
+  symbol:   variable UserLabel
+  location: class Main
+1 error
+error: app: compilation failed
+[exit 1]
+
+$ jpm build
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ <java-home>/bin/java -jar dist/app-1.0.0.jar
+User: age, max 2
+
+$ jpm build
+   Unchanged dist/app-1.0.0.jar
+
