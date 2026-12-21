@@ -29,6 +29,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Incremental compiles give the same output as a clean one and leave the classes of unaffected sources alone. Every
@@ -300,6 +301,24 @@ class IncrementalTest {
         m.delete("p/User.java");
         m.build();
         assertFalse(Files.exists(dir.resolve("out/classes/gen/Registry.class")));
+    }
+
+    @Test
+    void processorInAProjectBehindALink(@TempDir Path dir) throws IOException {
+        Path link = dir.resolve("link");
+        try {
+            Files.createSymbolicLink(link, Files.createDirectory(dir.resolve("real")));
+        } catch (IOException | UnsupportedOperationException e) {
+            assumeTrue(false, "links cannot be created here: " + e);
+        }
+        Module m = new Module(link);
+        m.processors = List.of(processors(dir, m.jdk, "proc.Make,isolating\nproc.Register,aggregating"));
+        m.write("p/A.java", "package p; @ann.Make class A { int x; }").write("p/B.java", "package p; class B { }");
+        m.build();
+        m.write("p/B.java", "package p; class B { int i; }");
+        assertEquals(Set.of("p/B"), m.build());
+        m.write("p/A.java", "package p; @ann.Make class A { int y; }");
+        assertEquals(Set.of("p/A", "p/AMaker"), m.build());
     }
 
     @Test

@@ -681,13 +681,28 @@ public final class Compiler {
     /**
      * Reads the driver's report, one fact per line.
      */
+
+    /**
+     * The path of {@code file} in {@code dir}, or null when it is elsewhere. javac resolves links in the path of an output
+     * folder, and short names on Windows.
+     */
+    private static String within(Path dir, Path file) {
+        Path path = dir.toAbsolutePath().normalize();
+        if (file.startsWith(path)) return Fs.slash(path.relativize(file));
+        try {
+            Path real = dir.toRealPath();
+            return file.startsWith(real) ? Fs.slash(real.relativize(file)) : null;
+        } catch (IOException e) {
+            return null;
+        }
+    }
+
     private static CompileState report(String text, Map<String, String> keyOf, Path tmp, Path gen) {
         CompileState st = new CompileState();
         for (String k : keyOf.values()) st.sources.put(k, new CompileState.Source());
         CompileState.Source s = new CompileState.Source();
         Map<String, String> byPath = new HashMap<>();
         keyOf.forEach((path, k) -> byPath.put(Path.of(path).normalize().toString(), k));
-        Path generated = gen.toAbsolutePath().normalize(), written = tmp.toAbsolutePath().normalize();
         for (String line : text.split("\n")) {
             int tab = line.indexOf('\t');
             if (tab < 0) continue;
@@ -706,10 +721,10 @@ public final class Compiler {
                 case "name" -> s.names.add(value);
                 case "file" -> {
                     Path f = Path.of(value);
-                    if (f.startsWith(generated)) {
-                        s.files.add(GENERATED_SOURCE + Fs.slash(generated.relativize(f)));
-                    } else if (f.startsWith(written)) {
-                        String rel = Fs.slash(written.relativize(f));
+                    String source = within(gen, f), rel = within(tmp, f);
+                    if (source != null) {
+                        s.files.add(GENERATED_SOURCE + source);
+                    } else if (rel != null) {
                         if (rel.endsWith(".class")) s.classes.add(rel.substring(0, rel.length() - ".class".length()));
                         else s.files.add(OUTPUT_FILE + rel);
                     } else {
