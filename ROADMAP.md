@@ -26,9 +26,12 @@ their own (*Other projects*).
 
 ## Tests
 
-- [ ] Audit the test classes one by one: remove tests that only check implementation details, repeat other
+- [ ] Finish the audit of the test classes: remove tests that only check implementation details, repeat other
       tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
-      feature they cover.
+      feature they cover. Left: `BuildTest` (a grab-bag of env files, defines and the compiler),
+      `ArtifactNameTest`, `ConfigRecordTest`, `EndToEndTest`, `LicensesTest`, `LockfileConflictTest`,
+      `LogTest`, `ManifestChangeTest`, `ModuleRequiresTest`, `ModulesTest`, `PinnedJpmTest`,
+      `ProjectExtensionsTest`, `ReproducibleBuildTest`, `TransientFailureTest`, `WorkspaceInheritanceTest`.
 
 ## Kotlin Multiplatform
 
