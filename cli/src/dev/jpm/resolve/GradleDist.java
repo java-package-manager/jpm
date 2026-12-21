@@ -96,7 +96,9 @@ public final class GradleDist {
         }
         Path tmp = root.resolveSibling(".tmp-" + version);
         Fs.deleteTree(tmp);
-        Jars.extract(archive, tmp);
+        try (Log.Progress ignored = Log.working("Unpacking", "Gradle " + version)) {
+            Jars.extract(archive, tmp);
+        }
         if (!Files.isDirectory(tmp.resolve("gradle-" + version).resolve("lib"))) {
             Fs.deleteTree(tmp);
             throw new JpmException(name + " is not a Gradle distribution: it has no gradle-" + version + "/lib");

@@ -497,7 +497,28 @@ public final class Log {
             clearBar();
             out().print(text);
             out().flush();
-            if (text.endsWith("\n")) drawBar();
+            if (!text.isEmpty()) midLine = !text.endsWith("\n");
+            drawBar();
+        }
+    }
+
+    /**
+     * Output of a child process, passed on unchanged at every level, above the progress line. The progress line stays
+     * away until the child has ended its line.
+     *
+     * @param bytes  what the child wrote
+     * @param length how many of the bytes count
+     * @param stderr whether the child wrote it to stderr
+     */
+    public static void child(byte[] bytes, int length, boolean stderr) {
+        if (length <= 0) return;
+        synchronized (LOCK) {
+            clearBar();
+            PrintStream stream = stderr || sink != null ? err() : out();
+            stream.write(bytes, 0, length);
+            stream.flush();
+            midLine = bytes[length - 1] != '\n';
+            drawBar();
         }
     }
 
@@ -557,6 +578,7 @@ public final class Log {
     private static final long BAR_DELAY_NANOS = 150_000_000L;
     private static int paused;
     private static String shownBar;
+    private static boolean midLine;
     private static volatile int columns;
     private static ScheduledExecutorService ticker;
     private static ScheduledFuture<?> ticking;
@@ -565,6 +587,7 @@ public final class Log {
         synchronized (LOCK) {
             clearBar();
             stream.println(text);
+            midLine = false;
             if (!BARS.isEmpty()) {
                 stream.flush();
                 drawBar();
@@ -581,7 +604,7 @@ public final class Log {
 
     private static void drawBar() {
         Progress p = BARS.peek();
-        if (p == null || paused > 0 || System.nanoTime() - p.started < BAR_DELAY_NANOS) return;
+        if (p == null || paused > 0 || midLine || System.nanoTime() - p.started < BAR_DELAY_NANOS) return;
         String text = c("1;32", String.format("%12s", p.verb)) + " " + fit(p.text(), columns() - 13);
         if (text.equals(shownBar)) return;
         err().print("\r" + text + "\u001b[K");
@@ -672,8 +695,32 @@ public final class Log {
         return start(new Progress(verb, label, false, total));
     }
 
+    /**
+     * A progress line for one thing that takes a while and has nothing to count, drawn like
+     * {@link #progress(String, String)}: {@code     Cloning https://github.com/me/shop.git (12s)}.
+     *
+     * @param verb what is happening, such as {@code Cloning}
+     * @param what to what
+     * @return the progress line, to close
+     */
+    public static Progress working(String verb, String what) {
+        Progress p = new Progress(verb, what, false, 0);
+        p.timed = true;
+        return start(p);
+    }
+
+    /**
+     * Whether progress lines are drawn: on a terminal that is not {@code dumb}, when info messages are shown and no
+     * {@link #sink} takes them.
+     *
+     * @return true when they are
+     */
+    public static boolean interactive() {
+        return TERMINAL && !"dumb".equals(System.getenv("TERM")) && enabled(Level.INFO) && sink == null;
+    }
+
     private static Progress start(Progress p) {
-        if (!TERMINAL || "dumb".equals(System.getenv("TERM")) || !enabled(Level.INFO) || sink != null) return p;
+        if (!interactive()) return p;
         if (columns == 0) columns = terminalColumns(System::getenv);
         synchronized (LOCK) {
             p.draw = true;
@@ -730,7 +777,7 @@ public final class Log {
         private final long started = System.nanoTime();
         private long done, total;
         private String item;
-        private boolean draw, closed;
+        private boolean draw, closed, timed;
 
         private Progress(String verb, String label, boolean bytes, long total) {
             this.verb = verb;
@@ -796,6 +843,7 @@ public final class Log {
         }
 
         private String text() {
+            if (timed) return timed(label, (System.nanoTime() - started) / 1_000_000_000L);
             return render(label, item, done, total, bytes);
         }
 
@@ -820,6 +868,11 @@ public final class Log {
                 }
             }
         }
+    }
+
+    static String timed(String what, long seconds) {
+        if (seconds < 2) return what;
+        return what + (seconds < 60 ? " (" + seconds + "s)" : " (" + seconds / 60 + "m " + seconds % 60 + "s)");
     }
 
     static String render(String label, String item, long done, long total, boolean bytes) {

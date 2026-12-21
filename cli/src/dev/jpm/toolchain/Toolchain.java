@@ -109,7 +109,9 @@ public final class Toolchain {
         Path tmp = root.resolve(".tmp-" + pkg.distribution() + "-" + pkg.javaVersion());
         Fs.deleteTree(tmp);
         Fs.mkdirs(tmp);
-        extract(archive, tmp);
+        try (Log.Progress ignored = Log.working("Unpacking", label)) {
+            extract(archive, tmp);
+        }
         Path top = topDirectory(tmp);
         Fs.deleteTree(target);
         try {

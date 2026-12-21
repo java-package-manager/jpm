@@ -1,0 +1,157 @@
+$ jpm build
+   Resolving dependencies
+  + org.apiguardian:apiguardian-api <test-framework>
+  + org.jspecify:jspecify <test-framework>
+  + org.junit.jupiter:junit-jupiter <test-framework>
+  + org.junit.jupiter:junit-jupiter-api <test-framework>
+  + org.junit.jupiter:junit-jupiter-engine <test-framework>
+  + org.junit.jupiter:junit-jupiter-params <test-framework>
+  + org.junit.platform:junit-platform-commons <test-framework>
+  + org.junit.platform:junit-platform-engine <test-framework>
+  + org.opentest4j:opentest4j <test-framework>
+      Locked 9 packages (9 added, 0 changed, 0 removed)
+    Compiled a 1.0.0 (<jdk>, release 21)
+    Packaged dist/a-1.0.0.jar
+    Compiled b 1.0.0 (<jdk>, release 21)
+    Packaged dist/b-1.0.0.jar
+    Compiled c 1.0.0 (<jdk>, release 21)
+    Packaged dist/c-1.0.0.jar
+
+$ jpm build
+   Unchanged 3 jars
+
+$ jpm build a
+   Unchanged dist/a-1.0.0.jar
+
+$ jpm test --filter a --filter b
+    Compiled a tests
+     Testing a
+╷
+└─ JUnit Jupiter ✔
+   └─ LibTest ✔
+      └─ works() ✔
+
+Test run finished after <n> ms
+[         2 containers found      ]
+[         0 containers skipped    ]
+[         2 containers started    ]
+[         0 containers aborted    ]
+[         2 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+    Compiled b tests
+     Testing b
+╷
+└─ JUnit Jupiter ✔
+   └─ LibTest ✔
+      └─ works() ✘ expected: <a> but was: <b>
+
+Failures (1):
+  JUnit Jupiter:LibTest:works()
+    MethodSource [className = 'b.LibTest', methodName = 'works', methodParameterTypes = '']
+    => org.opentest4j.AssertionFailedError: expected: <a> but was: <b>
+       org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+       b.LibTest.works(LibTest.java:1)
+
+Test run finished after <n> ms
+[         2 containers found      ]
+[         0 containers skipped    ]
+[         2 containers started    ]
+[         0 containers aborted    ]
+[         2 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+Tests failed in b. Run them again with `jpm test --module b`.
+[exit 1]
+
+$ jpm test
+     Testing a
+╷
+└─ JUnit Jupiter ✔
+   └─ LibTest ✔
+      └─ works() ✔
+
+Test run finished after <n> ms
+[         2 containers found      ]
+[         0 containers skipped    ]
+[         2 containers started    ]
+[         0 containers aborted    ]
+[         2 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         1 tests successful      ]
+[         0 tests failed          ]
+
+     Testing b
+╷
+└─ JUnit Jupiter ✔
+   └─ LibTest ✔
+      └─ works() ✘ expected: <a> but was: <b>
+
+Failures (1):
+  JUnit Jupiter:LibTest:works()
+    MethodSource [className = 'b.LibTest', methodName = 'works', methodParameterTypes = '']
+    => org.opentest4j.AssertionFailedError: expected: <a> but was: <b>
+       org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+       b.LibTest.works(LibTest.java:1)
+
+Test run finished after <n> ms
+[         2 containers found      ]
+[         0 containers skipped    ]
+[         2 containers started    ]
+[         0 containers aborted    ]
+[         2 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+    Compiled c tests
+     Testing c
+╷
+└─ JUnit Jupiter ✔
+   └─ LibTest ✔
+      └─ works() ✘ expected: <a> but was: <c>
+
+Failures (1):
+  JUnit Jupiter:LibTest:works()
+    MethodSource [className = 'c.LibTest', methodName = 'works', methodParameterTypes = '']
+    => org.opentest4j.AssertionFailedError: expected: <a> but was: <c>
+       org.junit.jupiter.api.Assertions.assertEquals(Assertions.java:1199)
+       c.LibTest.works(LibTest.java:1)
+
+Test run finished after <n> ms
+[         2 containers found      ]
+[         0 containers skipped    ]
+[         2 containers started    ]
+[         0 containers aborted    ]
+[         2 containers successful ]
+[         0 containers failed     ]
+[         1 tests found           ]
+[         0 tests skipped         ]
+[         1 tests started         ]
+[         0 tests aborted         ]
+[         0 tests successful      ]
+[         1 tests failed          ]
+
+Tests failed in b, c. Run them again with `jpm test --filter b --filter c`.
+[exit 1]
+

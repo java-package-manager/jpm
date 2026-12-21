@@ -17,13 +17,6 @@ their own (*Other projects*).
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
       kotlinc then compiles everything).
 
-## Errors and supply chain
-
-- [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
-      informative: progress while tests run (per test, today the bar counts modules and hides while the
-      test JVM prints); what jpm is doing and why when it takes a while; summaries that say what changed
-      and what to run next.
-
 ## Tests
 
 - [ ] Audit the test classes one by one: remove tests that only check implementation details, repeat other

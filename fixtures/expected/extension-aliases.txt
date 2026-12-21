@@ -78,6 +78,7 @@ beta got [--from-beta --dry-run --target central]
 alpha got [--dry-run --module app]
 
 $ jpm publish -n -m=app -t central
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
      Running jpm beta (me/beta)
@@ -86,12 +87,14 @@ beta got [--from-beta --dry-run --target central]
 alpha got [--dry-run --module=app]
 
 $ jpm publish --silent
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
 Nothing to do: no extension on `jpm publish` had anything to do for this call (me/beta, me/alpha)
 [exit 3]
 
 $ jpm publish --fail
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
      Running jpm beta (me/beta)
@@ -102,6 +105,7 @@ error: jpm publish: me/beta (exit 4) failed
 [exit 1]
 
 $ jpm publish --fail --fail-fast
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
      Running jpm beta (me/beta)
@@ -125,11 +129,13 @@ error: Unknown option --nope for jpm publish
 [exit 2]
 
 $ jpm alpha central --module app
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
 alpha got [central --module app]
 
 $ jpm alpha -m app central
+   Unchanged dist/app-1.0.0.jar
        After build -> me/alpha
 alpha after the build
 alpha got [--module app central]

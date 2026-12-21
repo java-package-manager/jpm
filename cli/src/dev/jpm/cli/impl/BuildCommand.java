@@ -5,6 +5,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
+import dev.jpm.util.Fs;
 
 import java.nio.file.Path;
 import java.util.List;
@@ -59,6 +60,8 @@ final class BuildCommand extends Command {
         boolean all = mods.size() == c.project().modules.size() && c.project().root.isWorkspaceRoot();
         Project.Module rootMod = c.project().rootModule();
         if (all) Scripts.hooks(b, rootMod, c.project().root, "pre", "build", profile, Env.Mode.PRODUCTION);
+        List<String> before = mods.stream().map(b::jarKey).toList();
+        boolean only = !nativeImage && !bundleFlag && !flat && mods.stream().noneMatch(m -> m.manifest.packaging.equals("bundle"));
         try (Log.Progress progress = Log.progress("Building", "modules", mods.size())) {
             for (Project.Module m : mods) {
                 progress.item(m.name());
@@ -79,6 +82,8 @@ final class BuildCommand extends Command {
             }
         }
         if (all) Scripts.hooks(b, rootMod, c.project().root, "post", "build", profile, Env.Mode.PRODUCTION);
+        if (only && !before.isEmpty() && !before.contains(null) && before.equals(mods.stream().map(b::jarKey).toList()))
+            Log.step("Unchanged", mods.size() == 1 ? Fs.slash(mods.getFirst().dir.relativize(b.jarPath(mods.getFirst()))) : mods.size() + " jars");
         recommendCleaning(c.project(), c.graph());
         AfterRuns.run(cwd, c.project(), c.graph(), "build", profile);
         return 0;

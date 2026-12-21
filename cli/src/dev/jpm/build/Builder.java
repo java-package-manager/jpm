@@ -410,6 +410,17 @@ public final class Builder {
         return false;
     }
 
+    private static Path jarStamp(Project.Module m) {
+        return m.cacheDir().resolve("jar.key");
+    }
+
+    /**
+     * What the module's jar in {@code dist/} was made from, to see whether a build made it again, or null without a jar.
+     */
+    public String jarKey(Project.Module m) {
+        return Files.exists(jarPath(m)) && Files.exists(jarStamp(m)) ? Fs.read(jarStamp(m)) : null;
+    }
+
     /**
      * Compiles and packages a module into {@code dist/}.
      */
@@ -426,7 +437,7 @@ public final class Builder {
         attrs.put("Implementation-Version", m.version());
         List<Path> dirs = new ArrayList<>();
         dirs.add(classesDir(m));
-        Path stamp = m.cacheDir().resolve("jar.key");
+        Path stamp = jarStamp(m);
         String key = "jar-v" + Jars.FORMAT + " " + treeKey(dirs) + attrs;
         if (Files.exists(jar) && Files.exists(stamp) && Fs.read(stamp).equals(key)) return jar;
         Fs.mkdirs(jar.getParent());

@@ -1944,6 +1944,24 @@ class EndToEndTest {
     }
 
     @Test
+    void whatABuildAndATestRunDid(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"ws\", \"workspace\": [\"a\", \"b\", \"c\"] }");
+        for (String m : java.util.List.of("a", "b", "c")) {
+            Fs.write(s.project.resolve(m + "/project.jsonc"), "{ \"name\": \"" + m + "\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+            Fs.write(s.project.resolve(m + "/src/" + m + "/Lib.java"), "package " + m + "; public class Lib {}");
+            Fs.write(s.project.resolve(m + "/test/" + m + "/LibTest.java"), "package " + m + "; import org.junit.jupiter.api.*;"
+                    + " class LibTest { @Test void works() { Assertions.assertEquals(\"a\", \"" + m + "\"); } }");
+        }
+        s.jpm("build");
+        s.jpm("build");
+        s.jpm("build", "a");
+        s.jpm("test", "--filter", "a", "--filter", "b");
+        s.jpm("test");
+        s.verify("summaries");
+    }
+
+    @Test
     void errorsSayWhereAndWhatToDoNext(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.jpm("build");

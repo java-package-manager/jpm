@@ -125,7 +125,9 @@ public final class DebugSymbols {
             Fs.deleteTree(tmp);
             Fs.mkdirs(tmp);
             try {
-                Toolchain.extract(archive, tmp);
+                try (Log.Progress ignored = Log.working("Unpacking", label)) {
+                    Toolchain.extract(archive, tmp);
+                }
                 int files = merge(imageRoot(tmp), jdk.home());
                 Fs.write(meta, String.join("\n", lines) + "\n" + MARKER + src.url() + "\n");
                 Log.step("Installed", label + Log.dim(" (" + files + " files in " + jdk.home() + ")"));

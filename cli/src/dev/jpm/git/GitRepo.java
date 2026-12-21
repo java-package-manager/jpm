@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -71,8 +72,8 @@ public final class GitRepo {
         if (!Files.isDirectory(mirror)) {
             Log.step("Cloning", url);
             Fs.mkdirs(mirror.getParent());
-            Exec.Result r = Exec.capture(mirror.getParent(), Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()),
-                    Map.of("GIT_TERMINAL_PROMPT", "0"));
+            Exec.Result r = remotely("Cloning", mirror.getParent(),
+                    Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()));
             if (!r.ok()) {
                 Fs.deleteTree(mirror);
                 throw remote("Could not clone " + url, r);
@@ -82,11 +83,16 @@ public final class GitRepo {
             Exec.Result set = Exec.capture(mirror, Exec.cmd("git", "remote", "set-url", "origin", url));
             if (!set.ok())
                 throw new JpmException("Could not point " + mirror + " at " + url + ":\n" + set.err().strip());
-            Exec.Result r = Exec.capture(mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"),
-                    Map.of("GIT_TERMINAL_PROMPT", "0"));
+            Exec.Result r = remotely("Fetching", mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"));
             if (!r.ok()) throw remote("Could not fetch " + url, r);
         }
         fetched = true;
+    }
+
+    private Exec.Result remotely(String verb, Path dir, List<String> cmd) {
+        try (Log.Progress ignored = Log.working(verb, url)) {
+            return Exec.capture(dir, cmd, Map.of("GIT_TERMINAL_PROMPT", "0"));
+        }
     }
 
     private JpmException remote(String what, Exec.Result r) {
