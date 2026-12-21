@@ -18,6 +18,7 @@ $ jpm install
 $ jpm start
     Building github:me/lib 1.1.0+<commit> (<commit>)
     Compiled app 1.0.0 (<jdk>, release 21)
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 two
 
 $ jpm install
@@ -27,5 +28,6 @@ $ jpm install
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm start
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 two
 

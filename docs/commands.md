@@ -18,7 +18,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm info` | Describe the project: each module's version and folder, and its dependencies with what they resolve to. Programs use the jpm protocol instead (`jpm api`, [protocol.md](protocol.md)) |
 | `jpm import [dir]` | Create `project.jsonc` from a Maven or Gradle build (`--dry-run`, `--static`, `--force`) |
 | `jpm license [id]` | Show the project's license and license file; `license <SPDX id>` sets `"license"` and writes `LICENSE` from SPDX's text with the year and the author (`--author`, else git's `user.name`) filled in; `--force` replaces a license file |
-| `jpm check [check...]` | Run jpm's checks (manifest, dependencies, release-age, paths, license, compile, unused-dependencies, duplicate-classes), the checks of the extensions the project declares, then the tests, and report every problem; `--no-test`, `--fail-on-warning`, `--exclude-tag <tag>`, `--sarif <file>`, `--junit <file>`, `--frozen` |
+| `jpm check [check...]` | Run jpm's checks (manifest, dependencies, release-age, paths, license, compile, unused-dependencies, module-requires, duplicate-classes), the checks of the extensions the project declares, then the tests, and report every problem; `--no-test`, `--fail-on-warning`, `--exclude-tag <tag>`, `--sarif <file>`, `--junit <file>`, `--frozen` |
 
 ## Build and run
 
@@ -67,6 +67,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm help` | Show this list of commands (also -h, --help) |
 | `jpm completions <shell>` | Print shell completions. `jvm setup` (run by the installer and `jpm upgrade`) sets them up for bash, zsh and fish; elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile |
 | `jpm api` | Serve the jpm protocol (JSON-RPC on stdin and stdout, see [protocol.md](protocol.md)) for IDEs, extensions and tools; the client `dev.jpm:jpm-api` starts it |
+| `jpm lsp` | Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`, and what the installed extensions that declare `"lsp"` add for their files, such as formatting and lint |
 | `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `"extensions"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |
 
 <!-- /commands -->

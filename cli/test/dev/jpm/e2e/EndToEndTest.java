@@ -392,6 +392,23 @@ class EndToEndTest {
     }
 
     @Test
+    void moduleInAnotherModulesFolder(@TempDir Path tmp) {
+        Session s = new Session(tmp).fixture("workspace-demo");
+        money(s.repo);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"core\", \"core/gifts\", \"app\"] }");
+        Fs.write(s.project.resolve("core/gifts/project.jsonc"), "{ \"name\": \"gifts\", \"main\": \"shop.gifts.Main\", \"runtime\": { \"workspace:core\": \"*\" } }");
+        Fs.write(s.project.resolve("core/gifts/src/shop/gifts/Main.java"), "package shop.gifts; public class Main { public static void main(String[] a) {"
+                + " System.out.println(new shop.core.Cart().add(500).total()); } }");
+        s.jpmUnrecorded("install");
+        s.jpmIn("core/gifts", "install", "--frozen");
+        s.jpmIn("core/gifts", "why", "workspace:core");
+        s.jpmIn("core/gifts", "start");
+        s.jpmIn("core/gifts", "add", "org.example:money@1.0.0");
+        s.show("core/gifts/project.jsonc").show("core/gifts/project.lock");
+        s.verify("nested-modules");
+    }
+
+    @Test
     void bundle(@TempDir Path tmp) {
         Session s = new Session(tmp).fixture("bundle-demo");
         s.repo.artifact("org.apache.commons:commons-text:1.12.0").javaClass("org.apache.commons.text.WordUtils", """
@@ -411,6 +428,76 @@ class EndToEndTest {
         s.tree("app/dist");
         s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "app/dist/app-1.0.0-bundle.jar");
         s.verify("bundle");
+    }
+
+    @Test
+    void artifactName(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), """
+                { "name": "shop", "version": "1.0.0", "java": "21", "workspace": ["core", "app"] }
+                """);
+        Fs.write(s.project.resolve("core/project.jsonc"), """
+                { "name": "core", "artifactName": "ShopCore" }
+                """);
+        Fs.write(s.project.resolve("core/src/shop/core/Core.java"),
+                "package shop.core;\npublic class Core { public static String name() { return \"core\"; } }\n");
+        String app = """
+                {
+                  "name": "app",
+                  "artifactName": "%s",
+                  "main": "shop.app.Main",
+                  "runtime": { "workspace:core": "*" }
+                }
+                """;
+        Fs.write(s.project.resolve("app/project.jsonc"), app.formatted("Shop"));
+        Fs.write(s.project.resolve("app/src/shop/app/Main.java"),
+                "package shop.app;\npublic class Main { public static void main(String[] a) { System.out.println(shop.core.Core.name()); } }\n");
+        s.jpm("build", "--bundle");
+        s.tree("core/dist").tree("app/dist");
+        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "app/dist/Shop-1.0.0-bundle.jar");
+        s.jpmIn("app", "start");
+        Fs.write(s.project.resolve("app/project.jsonc"), app.formatted("../Shop"));
+        s.jpm("build");
+        s.verify("artifact-name");
+    }
+
+    /**
+     * A build after a change to a project.jsonc, or to the settings file of an extension with "affectsBuild", recommends
+     * jpm clean: once, not for comments, and not on a first build or after a clean.
+     */
+    @Test
+    void changedConfiguration(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        extension(tmp, "gen", """
+                { "id": "me/gen", "after": { "build": ["java:gen.After"] },
+                  "settings": { "file": "gen.jsonc", "schema": "https://example.org/gen.json", "affectsBuild": true } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        String manifest = """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "extensions": { "github:me/gen": "1.0.0" }%s
+                }
+                """;
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(""));
+        Fs.write(s.project.resolve("src/app/Main.java"),
+                "package app;\npublic class Main { public static void main(String[] a) { System.out.println(\"hi\"); } }\n");
+        s.jpm("build");
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), "// a comment\n" + manifest.formatted(""));
+        s.jpm("build");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(",\n  \"artifactName\": \"Shop\""));
+        s.jpm("build");
+        s.jpm("build");
+        Fs.write(s.project.resolve("gen.jsonc"), "{ \"loud\": true }\n");
+        s.jpm("start");
+        s.jpm("start");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(""));
+        s.jpm("clean");
+        s.jpm("build");
+        s.verify("changed-configuration");
     }
 
     @Test
@@ -1677,6 +1764,25 @@ class EndToEndTest {
     }
 
     @Test
+    void placeholdersInLicenses(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path spdx = tmp.resolve("spdx");
+        Fs.write(spdx.resolve("Hippocratic-2.1.json"), "{ \"licenseId\": \"Hippocratic-2.1\", \"licenseText\": \"[SOFTWARE NAME]\\n\\nCopyright <copyright holder>\\n\" }");
+        Fs.write(spdx.resolve("Apache-2.0.json"), "{ \"licenseId\": \"Apache-2.0\", \"licenseText\": \"Apache License\\nVersion 2.0, January 2004\\n\\n"
+                + "END OF TERMS AND CONDITIONS\\n\\nAPPENDIX: How to apply the Apache License to your work.\\n\\nLicensed by [name of project]\\n\" }");
+        s.env("JPM_SPDX_BASE", spdx.toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
+        s.jpm("license", "Hippocratic-2.1", "--author", "Ann Smith");
+        s.jpm("check", "--no-test", "license");
+        s.jpm("license", "Apache-2.0", "--author", "Ann Smith", "--force");
+        s.jpm("check", "--no-test", "license");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+        Fs.write(s.project.resolve("LICENSE"), "MIT License\n\nCopyright (c) <year> <copyright holders>\n");
+        s.jpm("check", "--no-test", "license");
+        s.verify("license-placeholders");
+    }
+
+    @Test
     void checkReportsEveryProblem(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);
@@ -1746,6 +1852,31 @@ class EndToEndTest {
     }
 
     @Test
+    void modulesRequireWhatTheyUse(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:text-marks:1.0.0").javaClass("org.example.marks.Mark", "package org.example.marks; public @interface Mark {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "runtime": { "org.example:money": "1.0.0" },
+                  "dev": { "org.example:text-marks": "1.0.0" }
+                }
+                """);
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n}\n");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; @org.example.marks.Mark public class Main { public static void main(String[] a) {"
+                + " System.out.println(org.example.money.Money.format(1234)); } }");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n    requires money;\n    requires static text.marks;\n}\n");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        s.jpm("start");
+        s.verify("module-requires");
+    }
+
+    @Test
     void patchADependency(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.repo.artifact("org.example:money:1.0.0").javaClass("org.example.money.Money", MONEY_V1)
@@ -1810,6 +1941,64 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("new").toUri().toString());
         s.jpm("update");
         s.verify("git-mirror-moved");
+    }
+
+    @Test
+    void whatABuildAndATestRunDid(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"ws\", \"workspace\": [\"a\", \"b\", \"c\"] }");
+        for (String m : java.util.List.of("a", "b", "c")) {
+            Fs.write(s.project.resolve(m + "/project.jsonc"), "{ \"name\": \"" + m + "\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+            Fs.write(s.project.resolve(m + "/src/" + m + "/Lib.java"), "package " + m + "; public class Lib {}");
+            Fs.write(s.project.resolve(m + "/test/" + m + "/LibTest.java"), "package " + m + "; import org.junit.jupiter.api.*;"
+                    + " class LibTest { @Test void works() { Assertions.assertEquals(\"a\", \"" + m + "\"); } }");
+        }
+        s.jpm("build");
+        s.jpm("build");
+        s.jpm("build", "a");
+        s.jpm("test", "--filter", "a", "--filter", "b");
+        s.jpm("test");
+        s.verify("summaries");
+    }
+
+    @Test
+    void errorsSayWhereAndWhatToDoNext(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.jpm("build");
+        Fs.write(s.project.resolve("pom.xml"), "<project/>");
+        s.jpm("build");
+        s.jpm("install", "--frozn");
+        s.jpm("clean", "--all");
+        String app = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"%s\n}\n";
+        Path manifest = s.project.resolve("project.jsonc");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; public class Main {}");
+        Fs.write(manifest, app.formatted(",\n  \"scripts\": { \"hello\": \"echo hello\" }"));
+        s.jpm("start");
+        s.jpm("-q", "start");
+        s.jpm("run", "helo");
+        Fs.write(manifest, app.formatted(",\n  \"main\": \"app.Main\""));
+        s.jpm("start", "server");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"1.0[\"\n  }"));
+        s.jpm("install");
+        Fs.write(manifest, app.formatted(",\n  \"runtime\": {\n    \"org.example:money\": \"^1.0.0\"\n  }"));
+        s.jpm("--offline", "install");
+        money(s.repo);
+        s.jpm("install");
+        s.jpm("remove", "org.example:mony");
+        Fs.write(s.project.resolve("project.lock"), "{\n  \"lockfileVersion\": 1,\n  \"packages\": {\n");
+        s.jpm("install");
+        Fs.write(s.project.resolve("project.lock"), "{ \"lockfileVersion\": 99 }");
+        s.jpm("install");
+        Fs.deleteTree(s.project.resolve("project.lock"));
+        Fs.write(manifest, "{\n  \"name\": \"ws\",\n  \"workspace\": [\"a\", \"b\"]\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("a/project.jsonc"), "{\n  \"name\": \"a\",\n  \"runtime\": { \"workspace:b\": \"*\" }\n}\n");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\",\n  \"runtime\": { \"workspace:a\": \"*\" }\n}\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\"\n}\n");
+        s.jpm("test", "--module", "c");
+        s.jpm("test", "x.ATest#a()", "x.*");
+        s.verify("errors");
     }
 
     @Test

@@ -24,7 +24,8 @@ error: `--check` and `--latest` cannot be used together: `--check` reports newer
 [exit 1]
 
 $ jpm update --check
-error: No project.jsonc found in <project> or any parent directory. Run `jpm init` to create one.
+error: No project.jsonc found in <project> or any parent directory
+  hint: `jpm init` creates a project here
 [exit 1]
 
 $ jpm update -g

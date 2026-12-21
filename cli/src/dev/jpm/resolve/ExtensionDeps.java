@@ -103,7 +103,7 @@ public final class ExtensionDeps {
             }
             code = p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");

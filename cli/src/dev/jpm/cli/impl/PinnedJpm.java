@@ -65,7 +65,6 @@ public final class PinnedJpm {
                     if (rel instanceof String s && p.resolve(s).normalize().equals(found)) return p;
                 }
             }
-            break;
         }
         return found;
     }
@@ -111,7 +110,7 @@ public final class PinnedJpm {
             tmp.toFile().setExecutable(true);
             Files.move(tmp, binary, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
-            throw new JpmException("Could not install jpm " + version + " into " + dir + ": " + e.getMessage());
+            throw JpmException.io("Could not install jpm " + version + " into " + dir, e);
         }
         return binary;
     }

@@ -3,6 +3,7 @@ package dev.jpm.build;
 import dev.jpm.DepKey;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.impl.TestProgress;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.resolve.Resolver;
@@ -14,6 +15,7 @@ import dev.jpm.version.Version;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 /**
  * Runs tests on the JUnit Platform. JUnit 5 is added automatically when no test framework is declared;
@@ -66,7 +68,11 @@ public final class TestRunner {
      * Runs a module's tests, writing JUnit XML reports into {@code reports} when it is not null.
      */
     public static int run(Builder b, Project.Module m, Selection selection, Path reports) {
-        if (!b.compileTests(m)) {
+        boolean tests;
+        try (Log.Progress ignored = Log.working("Compiling", m.name() + " and its tests")) {
+            tests = b.compileTests(m);
+        }
+        if (!tests) {
             Log.info(m.name() + ": no tests");
             return selection.filters().isEmpty() ? 0 : NO_MATCH;
         }
@@ -75,8 +81,8 @@ public final class TestRunner {
         List<Path> cp = b.testRuntimeClasspath(m);
         String platform = platformVersion(b.graph, m);
         if (platform == null) {
-            throw new JpmException(m.name() + ": the test classpath has no JUnit Platform engine. Add a test framework such as "
-                    + ResolveInputs.JUNIT_JUPITER + " to \"test\".");
+            throw new JpmException(m.name() + ": the test classpath has no JUnit Platform engine")
+                    .withHint("add a test framework: `jpm add --test " + ResolveInputs.JUNIT_JUPITER + "`");
         }
         List<Path> launcher = b.resolveTool(List.of(new Resolver.Root("jpm test runner",
                 DepKey.maven("org.junit.platform", "junit-platform-console"), platform)), null, dev.jpm.resolve.Graph.Walk.RUNTIME);
@@ -97,6 +103,8 @@ public final class TestRunner {
         if (m.manifest.dependencies.stream().anyMatch(d -> d.key().isGradle())) cmd.addAll(GRADLE_JVM_ARGS);
         cmd.addAll(m.manifest.testJvmArgs);
         cmd.addAll(extraJvmArgs(System.getenv("JPM_TEST_JVM_ARGS")));
+        Path listener = Log.interactive() && !selection.trace() ? TestProgress.listener(jdk, launcher) : null;
+        if (listener != null) full.add(listener);
         cmd.add("-cp");
         cmd.add(Compiler.join(Compiler.distinct(full)));
         cmd.add("org.junit.platform.console.ConsoleLauncher");
@@ -111,18 +119,35 @@ public final class TestRunner {
         if (filters.isEmpty()) {
             cmd.add("--scan-class-path=" + Builder.testClassesDir(m));
         } else {
-            for (String f : filters) {
-                if (f.contains("#")) cmd.add("--select-method=" + f);
-                else if (f.contains("*")) {
-                    cmd.add("--scan-class-path=" + Builder.testClassesDir(m));
-                    cmd.add("--include-classname=" + f.replace(".", "\\.").replace("*", ".*"));
-                } else cmd.add("--select-class=" + f);
-            }
+            cmd.addAll(selectors(filters, Builder.testClassesDir(m)));
         }
         for (String t : selection.tags()) cmd.add("--include-tag=" + t);
         for (String t : selection.excludedTags()) cmd.add("--exclude-tag=" + t);
         Log.step("Testing", m.name());
-        return Exec.inherit(m.dir, cmd, Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT));
+        Map<String, String> env = Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT);
+        if (listener == null) return Exec.inherit(m.dir, cmd, env);
+        return TestProgress.run(m.dir, cmd, env, m.cacheDir().resolve("test-progress.events"));
+    }
+
+    /**
+     * The launcher's options for class names, methods and patterns. The launcher scans for patterns and takes no class or
+     * method besides, so next to a pattern a class is a pattern too, and a method is refused.
+     */
+    static List<String> selectors(List<String> filters, Path testClasses) {
+        List<String> out = new ArrayList<>();
+        boolean scan = filters.stream().anyMatch(f -> f.contains("*"));
+        if (scan) out.add("--scan-class-path=" + testClasses);
+        for (String f : filters) {
+            if (f.contains("#") && scan) {
+                throw new JpmException("A test method (" + f + ") and a pattern cannot run together", 255)
+                        .withHint("run them one after the other, or name the method's class");
+            }
+            if (f.contains("#")) out.add("--select-method=" + f);
+            else if (scan)
+                out.add("--include-classname=" + f.replace(".", "\\.").replace("$", "\\$").replace("*", ".*"));
+            else out.add("--select-class=" + f);
+        }
+        return out;
     }
 
     /**

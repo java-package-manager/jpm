@@ -58,16 +58,18 @@ public final class Frames {
     }
 
     /**
-     * Writes one message and flushes the stream.
+     * Writes one message and flushes the stream. Threads that write to the same stream take turns.
      *
      * @param out  the stream
      * @param json the message's JSON text
      * @throws IOException when writing fails
      */
-    public static synchronized void write(OutputStream out, String json) throws IOException {
+    public static void write(OutputStream out, String json) throws IOException {
         byte[] body = json.getBytes(StandardCharsets.UTF_8);
-        out.write(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
-        out.write(body);
-        out.flush();
+        synchronized (out) {
+            out.write(("Content-Length: " + body.length + "\r\n\r\n").getBytes(StandardCharsets.US_ASCII));
+            out.write(body);
+            out.flush();
+        }
     }
 }

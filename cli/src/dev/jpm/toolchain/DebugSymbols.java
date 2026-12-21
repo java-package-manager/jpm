@@ -116,7 +116,7 @@ public final class DebugSymbols {
                 String got = src.algorithm().equals("SHA-256") ? sha256 : digest(archive, src.algorithm());
                 if (!expected.equals(got)) {
                     throw new JpmException("Checksum mismatch for " + archive.getFileName() + ":\n  expected " + expected
-                            + "\n  got      " + got);
+                            + "\n  got      " + got).withHint("the download was deleted; try again");
                 }
             } else {
                 Log.warn("no checksum published for " + archive.getFileName() + "; not verified");
@@ -125,7 +125,9 @@ public final class DebugSymbols {
             Fs.deleteTree(tmp);
             Fs.mkdirs(tmp);
             try {
-                Toolchain.extract(archive, tmp);
+                try (Log.Progress ignored = Log.working("Unpacking", label)) {
+                    Toolchain.extract(archive, tmp);
+                }
                 int files = merge(imageRoot(tmp), jdk.home());
                 Fs.write(meta, String.join("\n", lines) + "\n" + MARKER + src.url() + "\n");
                 Log.step("Installed", label + Log.dim(" (" + files + " files in " + jdk.home() + ")"));
@@ -154,7 +156,7 @@ public final class DebugSymbols {
             try (Stream<Path> s = Files.list(d)) {
                 subs = s.filter(p -> !p.getFileName().toString().startsWith(".")).toList();
             } catch (IOException e) {
-                throw new JpmException("Could not read " + d + ": " + e.getMessage());
+                throw JpmException.io("Could not read " + d, e);
             }
             if (subs.size() != 1 || !Files.isDirectory(subs.getFirst())) break;
             d = subs.getFirst();
@@ -173,7 +175,7 @@ public final class DebugSymbols {
         try (Stream<Path> s = Files.walk(from)) {
             s.filter(Files::isRegularFile).forEach(files::add);
         } catch (IOException e) {
-            throw new JpmException("Could not read " + from + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + from, e);
         }
         int count = 0;
         for (Path f : files) {
@@ -188,7 +190,7 @@ public final class DebugSymbols {
             try {
                 Files.move(f, target, StandardCopyOption.REPLACE_EXISTING);
             } catch (IOException e) {
-                throw new JpmException("Could not put " + target.getFileName() + " into " + home + ": " + e.getMessage());
+                throw JpmException.io("Could not put " + target.getFileName() + " into " + home, e);
             }
             count++;
         }
@@ -203,7 +205,7 @@ public final class DebugSymbols {
             while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
             return HexFormat.of().formatHex(md.digest());
         } catch (IOException e) {
-            throw new JpmException("Could not read " + file + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + file, e);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

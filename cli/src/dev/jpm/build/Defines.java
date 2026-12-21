@@ -7,6 +7,7 @@ import dev.jpm.util.JpmException;
 import java.math.BigDecimal;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 /**
@@ -66,8 +67,9 @@ public final class Defines {
         if (provided != null && library != null) {
             for (String k : provided.keySet()) {
                 if (!m.defines.containsKey(k)) {
-                    throw new JpmException((consumer != null ? consumer.file + ": " : "") + library + " has no define named " + k
-                            + (m.defines.isEmpty() ? " (it declares none)" : " (it declares " + String.join(", ", m.defines.keySet()) + ")"));
+                    String msg = library + " has no define named " + k
+                            + (m.defines.isEmpty() ? " (it declares none)" : " (it declares " + String.join(", ", m.defines.keySet()) + ")");
+                    throw consumer == null ? new JpmException(msg) : consumer.error("defines", library, msg);
                 }
             }
         }
@@ -75,7 +77,7 @@ public final class Defines {
     }
 
     private static Object coerce(Manifest m, Manifest.Define d, Object raw, String origin, String library, Manifest consumer) {
-        String typeName = d.type().name().toLowerCase();
+        String typeName = d.type().name().toLowerCase(Locale.ROOT);
         switch (d.type()) {
             case STRING:
                 if (raw instanceof String) return raw;
@@ -121,7 +123,7 @@ public final class Defines {
     }
 
     private static JpmException missing(Manifest m, Manifest.Define d, String library, Manifest consumer) {
-        String typeName = d.type().name().toLowerCase();
+        String typeName = d.type().name().toLowerCase(Locale.ROOT);
         StringBuilder sb = new StringBuilder();
         if (library != null) {
             sb.append(library).append(" needs a value for define ").append(d.name()).append(" (").append(typeName).append(").");
@@ -166,7 +168,7 @@ public final class Defines {
     }
 
     static String sanitize(String name) {
-        String s = name.toLowerCase().replaceAll("[^a-z0-9]", "");
+        String s = name.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9]", "");
         if (s.isEmpty() || !Character.isJavaIdentifierStart(s.charAt(0))) s = "p" + s;
         return s;
     }

@@ -174,7 +174,8 @@ public final class GitVersions {
         String fromTag = Tags.version(key.module(), tag, tags(key).keySet());
         if (fromTag != null && !Version.of(fromTag).equals(Version.of(declared))) {
             throw new JpmException(key + ": tag " + tag + " points to a commit whose " + Manifest.FILE
-                    + " says version " + declared + ". Tags must match the manifest version.");
+                    + " says version " + declared)
+                    .withHint("tags must match the manifest's version: tell its author, or depend on the commit " + commit.substring(0, 7));
         }
         return new Selected(fromTag != null ? fromTag : declared, commit, tag);
     }

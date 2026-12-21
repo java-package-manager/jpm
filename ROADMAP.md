@@ -4,32 +4,16 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-- [ ] warn when an unnamed but used dependency isnt marked as required in a module info
-- [ ] warn for undefined variables in licenses (e.g.: {year} {project} {name of author} {fullname})
-- [ ] provide own lsp for jpm where extensions can hook into and provide their own lsp endpoints (specifically for jpm-format)
-- [ ] workspace dependencies show as unknown when resolving from submodules
-
 ## Build
 
-- [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
-      machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
-      and compares the outputs.
+- [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
+      across Linux and macOS. Still to come: javadoc jars compared across platforms, not only between two
+      builds; Windows; and published sources and javadoc jars that do not depend on which JDK runs
+      maven-publish (it is the machine's default JDK, whose zlib compresses them).
 - [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
       with annotation processors or a `module-info.java` (today javac then compiles every source, see
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
       kotlinc then compiles everything).
-- [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
-      after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
-- [ ] add project.jsonc option to rename the artifact base name
-
-## Errors and supply chain
-
-- [ ] **Actionable errors:** every error says what went wrong, where (file and line for manifest
-      errors), and what to do next; no stack traces unless `--verbose`.
-- [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
-      informative: progress while tests run (per test, today the bar counts modules and hides while the
-      test JVM prints); what jpm is doing and why when it takes a while; summaries that say what changed
-      and what to run next.
 
 ## Tests
 

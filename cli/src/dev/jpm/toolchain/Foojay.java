@@ -84,11 +84,17 @@ public final class Foojay {
         for (String t : archiveTypes()) url.append("&archive_type=").append(q(t));
         if (spec.version() != null) url.append("&version=").append(q(spec.version()));
         if (!spec.exact()) url.append("&latest=available");
-        List<Package> all = parsePackages(Http.getString(url.toString()));
+        List<Package> all;
+        try {
+            all = packages(Http.getJson(url.toString()));
+        } catch (JpmException e) {
+            if (!e.getMessage().endsWith("HTTP 400")) throw e;
+            all = List.of();
+        }
         Package best = choose(all, spec, os.equals("alpine_linux") ? "musl" : os.equals("linux") ? "glibc" : null);
         if (best == null) {
             throw new JpmException("No " + spec + " download found for " + os + "/" + arch()
-                    + " (distribution " + dist + "). See `jpm jvm list --available " + dist + "`.");
+                    + " (distribution " + dist + ")").withHint("`jpm jvm list --available " + dist + "` lists what there is");
         }
         return best;
     }
@@ -128,9 +134,13 @@ public final class Foojay {
         return libc.equals("musl") ? "glibc" : "musl";
     }
 
-    @SuppressWarnings("unchecked")
     static List<Package> parsePackages(String json) {
-        Map<String, Object> root = (Map<String, Object>) Jsonc.parse(json);
+        return packages(Jsonc.parse(json));
+    }
+
+    @SuppressWarnings("unchecked")
+    private static List<Package> packages(Object json) {
+        Map<String, Object> root = (Map<String, Object>) json;
         List<Package> out = new ArrayList<>();
         Object result = root.get("result");
         if (!(result instanceof List<?> list)) return out;
@@ -152,7 +162,7 @@ public final class Foojay {
      */
     @SuppressWarnings("unchecked")
     public static Download download(Package p) {
-        Map<String, Object> root = (Map<String, Object>) Jsonc.parse(Http.getString(p.infoUri));
+        Map<String, Object> root = (Map<String, Object>) Http.getJson(p.infoUri);
         List<Object> result = (List<Object>) root.get("result");
         if (result == null || result.isEmpty()) throw new JpmException("No download information for " + p.filename);
         Map<String, Object> info = (Map<String, Object>) result.getFirst();
@@ -179,7 +189,7 @@ public final class Foojay {
                 .append("&package_type=jdk&release_status=ga&latest=available");
         for (String t : archiveTypes()) url.append("&archive_type=").append(q(t));
         TreeSet<String> versions = new TreeSet<>((a, b) -> Version.of(b).compareTo(Version.of(a)));
-        for (Package p : parsePackages(Http.getString(url.toString()))) versions.add(p.javaVersion);
+        for (Package p : packages(Http.getJson(url.toString()))) versions.add(p.javaVersion);
         return new ArrayList<>(versions);
     }
 }

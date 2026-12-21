@@ -6,7 +6,6 @@ import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.io.IOException;
-import java.io.UncheckedIOException;
 import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -129,7 +128,7 @@ final class CacheCommand extends Command {
                 }
             });
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw JpmException.io("Could not read " + dir, e);
         }
         return total[0];
     }

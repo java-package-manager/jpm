@@ -47,6 +47,8 @@ $ jpm build
     Packaged dist/maven-demo-2.1.0.jar
 
 $ jpm start
-error: <project>/project.jsonc has no "main"
+error: maven-demo has no "main"
+  --> <project>/project.jsonc
+  hint: add the class to start, such as "main": "com.example.App"
 [exit 1]
 

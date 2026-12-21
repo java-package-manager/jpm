@@ -60,7 +60,7 @@ public final class Exec {
             t.join();
             return new Result(code, new String(out, StandardCharsets.UTF_8), err.toString(StandardCharsets.UTF_8));
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
@@ -68,25 +68,63 @@ public final class Exec {
     }
 
     /**
-     * Runs with inherited stdio and returns the exit code.
+     * Runs with inherited stdio and returns the exit code. While a protocol has jpm's stdin and stdout
+     * ({@link Log#sunk()}), the command gets an empty input and its output goes to stderr.
      */
     public static int inherit(Path dir, List<String> cmd, Map<String, String> env) {
         Log.debug("$ " + String.join(" ", cmd));
         ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-        if (Log.sunk()) pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+        if (Log.sunk()) pb.redirectInput(ProcessBuilder.Redirect.PIPE).redirectOutput(ProcessBuilder.Redirect.PIPE);
         if (dir != null) pb.directory(dir.toFile());
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try (Log.Paused ignored = Log.pause()) {
             Process p = pb.start();
             Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            if (Log.sunk()) p.getOutputStream().close();
             if (Log.sunk()) p.getInputStream().transferTo(Log.stderr());
             return p.waitFor();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
+        }
+    }
+
+    /**
+     * Like {@link #inherit}, but passes the output on through the log, so that a progress line can stay below it. Output
+     * that comes after the process has ended, from a daemon it started, is not waited for.
+     */
+    public static int relay(Path dir, List<String> cmd, Map<String, String> env) {
+        Log.debug("$ " + String.join(" ", cmd));
+        ProcessBuilder pb = new ProcessBuilder(cmd).redirectInput(ProcessBuilder.Redirect.INHERIT);
+        if (dir != null) pb.directory(dir.toFile());
+        pb.environment().remove("JPM_AS");
+        pb.environment().putAll(env);
+        try {
+            Process p = pb.start();
+            Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            Thread out = Thread.ofPlatform().daemon().start(() -> pass(p.getInputStream(), false));
+            Thread err = Thread.ofPlatform().daemon().start(() -> pass(p.getErrorStream(), true));
+            int code = p.waitFor();
+            out.join(1000);
+            err.join(1000);
+            return code;
+        } catch (IOException e) {
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            return 130;
+        }
+    }
+
+    private static void pass(InputStream in, boolean stderr) {
+        byte[] buffer = new byte[8192];
+        try {
+            for (int n; (n = in.read(buffer)) >= 0; ) Log.child(buffer, n, stderr);
+        } catch (IOException e) {
+            Log.trace("output ended: " + e.getMessage());
         }
     }
 
@@ -102,7 +140,7 @@ public final class Exec {
         try {
             return pb.start();
         } catch (IOException e) {
-            throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+            throw JpmException.io("Could not run " + cmd.getFirst(), e);
         }
     }
 

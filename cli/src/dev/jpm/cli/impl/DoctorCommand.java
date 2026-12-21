@@ -10,6 +10,7 @@ import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Reasons;
 
 import java.io.IOException;
 import java.net.URI;
@@ -157,7 +158,7 @@ final class DoctorCommand extends Command {
                     }
                 }
             } catch (IOException e) {
-                fail("cannot read " + root + ": " + e.getMessage(), null);
+                fail("cannot read " + root + ": " + Reasons.reason(e), null);
             }
         }
         String spec = Shims.defaultSpec();
@@ -253,7 +254,7 @@ final class DoctorCommand extends Command {
                     ok(url + Log.dim(" (HTTP " + s + (auth != null ? ", with credentials" : "") + ")"));
                 }
             } catch (IOException e) {
-                fail(url + " cannot be reached: " + (e.getMessage() != null ? e.getMessage() : e.getClass().getSimpleName()),
+                fail(url + " cannot be reached: " + Reasons.reason(e),
                         "check the network and proxy settings (HTTPS_PROXY, NO_PROXY), or work with --offline");
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();

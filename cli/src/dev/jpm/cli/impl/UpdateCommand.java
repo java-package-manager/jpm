@@ -160,8 +160,16 @@ final class UpdateCommand extends Command {
             found.put("extension " + key, new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
         }
         int outdated = 0, newer = 0;
+        Map<Checked, GlobalExtensions.Available> newest = new LinkedHashMap<>();
+        try (Log.Progress progress = Log.progress("Checking", "dependencies", found.size())) {
+            for (Checked k : found.values()) {
+                progress.item(k.key().toString());
+                newest.put(k, GlobalExtensions.available(c.repo(), k.key(), k.spec(), k.locked()));
+                progress.advance();
+            }
+        }
         for (Checked k : found.values()) {
-            GlobalExtensions.Available a = GlobalExtensions.available(c.repo(), k.key(), k.spec(), k.locked());
+            GlobalExtensions.Available a = newest.get(k);
             if (a.update() == null && a.outside() == null) continue;
             newer++;
             String current = GlobalExtensions.describe(k.locked());

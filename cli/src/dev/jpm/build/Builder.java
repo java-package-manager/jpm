@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -105,8 +106,7 @@ public final class Builder {
         try {
             return Toolchain.require(JavaSpec.parse(m.java));
         } catch (JpmException e) {
-            JpmException at = JpmException.at(m.file, 0, e.getMessage());
-            throw e.hint() == null ? at : at.withHint(e.hint());
+            throw e.in(m.file, m.lineOf("java", null));
         }
     }
 
@@ -115,7 +115,12 @@ public final class Builder {
      * installed GraalVM of the same major version, otherwise GraalVM Community, installed.
      */
     public Jdk graalvm(Manifest m) {
-        JavaSpec spec = JavaSpec.parse(m.java);
+        JavaSpec spec;
+        try {
+            spec = JavaSpec.parse(m.java);
+        } catch (JpmException e) {
+            throw e.in(m.file, m.lineOf("java", null));
+        }
         if (spec.version() == null) spec = new JavaSpec(spec.distribution(), Integer.toString(jdk(m).major()));
         return graalvm(spec, true);
     }
@@ -149,8 +154,8 @@ public final class Builder {
             g = Toolchain.require(spec.asGraal());
         }
         if (!g.hasNativeImage()) {
-            throw new JpmException(g.id() + " (" + g.home() + ") has no native-image. Install a GraalVM with"
-                    + " `jpm jvm install graalvm-" + g.major() + "`.");
+            throw new JpmException(g.id() + " (" + g.home() + ") has no native-image")
+                    .withHint("`jpm jvm install graalvm-" + g.major() + "` installs a JDK that has it");
         }
         return g;
     }
@@ -181,7 +186,7 @@ public final class Builder {
     public Path nativeImage(Project.Module m, String entry) {
         Map<String, String> mains = m.manifest.mains;
         if (mains.isEmpty())
-            throw new JpmException(m.manifest.file + " has no \"main\", so there is nothing to build natively");
+            throw m.manifest.noMain("so there is nothing to build natively");
         String main = entry != null ? mains.getOrDefault(entry, entry)
                 : mains.getOrDefault("main", mains.values().iterator().next());
         Path jar = jar(m);
@@ -189,12 +194,16 @@ public final class Builder {
         List<Path> cp = new ArrayList<>();
         cp.add(jar);
         cp.addAll(classpath(m, Cp.RUNTIME));
-        String exe = m.name() + (entry != null && mains.size() > 1 ? "-" + entry : "");
+        String exe = m.manifest.artifactName + (entry != null && mains.size() > 1 ? "-" + entry : "");
         Path out = m.dir.resolve("dist").resolve(exe);
         List<String> cmd = nativeImageCommand(graal, m.manifest.nativeArgs, cp, out, main);
         Log.step("Native", m.name() + " with " + graal.id() + Log.dim(" (this takes a while)"));
         int code = dev.jpm.util.Exec.inherit(m.dir, cmd, Map.of());
-        if (code != 0) throw new JpmException("native-image failed for " + m.name() + " (exit " + code + ")", code);
+        if (code != 0) {
+            throw new JpmException("native-image failed for " + m.name() + " (exit " + code + ")", code)
+                    .withHint(code == 137 ? "it was killed, which is what Linux does when memory runs out: free some, or pass a lower"
+                            + " limit in \"nativeArgs\", such as \"-J-Xmx6g\"" : null);
+        }
         Path built = Jdk.windowsExe(out);
         Log.step("Built", m.dir.relativize(built).toString());
         return built;
@@ -269,7 +278,7 @@ public final class Builder {
         if (cached != null) return cached;
         Graph.Pkg p = graph.get(id);
         if (p == null)
-            throw new JpmException("Internal error: " + id + " is not in the dependency graph. Run `jpm install`.");
+            throw new JpmException("Internal error: " + id + " is not in the dependency graph").withHint("run `jpm install`");
         List<Path> out = switch (p.kind) {
             case LOCAL -> {
                 Project.Module mod = project.module(id.substring("workspace:".length()));
@@ -311,10 +320,18 @@ public final class Builder {
     }
 
     /**
-     * The module's jar in {@code dist/}: {@code <name>-<version>.jar}.
+     * The module's jar in {@code dist/}: {@code <artifactName>-<version>.jar}, where the artifact name is the
+     * module's name unless the manifest sets {@code "artifactName"}.
      */
     public Path jarPath(Project.Module m) {
-        return m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + ".jar");
+        return m.dir.resolve("dist").resolve(m.manifest.artifactName + "-" + m.version() + ".jar");
+    }
+
+    /**
+     * The module's bundle in {@code dist/}: {@code <artifactName>-<version>-bundle.jar}.
+     */
+    public Path bundlePath(Project.Module m) {
+        return m.dir.resolve("dist").resolve(m.manifest.artifactName + "-" + m.version() + "-bundle.jar");
     }
 
     /**
@@ -393,6 +410,17 @@ public final class Builder {
         return false;
     }
 
+    private static Path jarStamp(Project.Module m) {
+        return m.cacheDir().resolve("jar.key");
+    }
+
+    /**
+     * What the module's jar in {@code dist/} was made from, to see whether a build made it again, or null without a jar.
+     */
+    public String jarKey(Project.Module m) {
+        return Files.exists(jarPath(m)) && Files.exists(jarStamp(m)) ? Fs.read(jarStamp(m)) : null;
+    }
+
     /**
      * Compiles and packages a module into {@code dist/}.
      */
@@ -409,7 +437,7 @@ public final class Builder {
         attrs.put("Implementation-Version", m.version());
         List<Path> dirs = new ArrayList<>();
         dirs.add(classesDir(m));
-        Path stamp = m.cacheDir().resolve("jar.key");
+        Path stamp = jarStamp(m);
         String key = "jar-v" + Jars.FORMAT + " " + treeKey(dirs) + attrs;
         if (Files.exists(jar) && Files.exists(stamp) && Fs.read(stamp).equals(key)) return jar;
         Fs.mkdirs(jar.getParent());
@@ -464,13 +492,18 @@ public final class Builder {
                 && m.srcDirs().stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
         Path java = gen.resolve(fqcn.replace('.', '/') + ".java"), kotlin = gen.resolve(fqcn.replace('.', '/') + ".kt");
         if (kotlinOnly) {
-            Fs.deleteTree(java);
+            deleteOthers(gen, kotlin);
             Fs.writeIfChanged(kotlin, Defines.kotlinSource(fqcn, defs, m.name(), m.version()));
         } else {
-            Fs.deleteTree(kotlin);
+            deleteOthers(gen, java);
             Fs.writeIfChanged(java, Defines.source(fqcn, defs, m.name(), m.version()));
         }
         return gen;
+    }
+
+    private static void deleteOthers(Path dir, Path keep) {
+        for (String suffix : List.of(".java", ".kt"))
+            for (Path f : Fs.files(dir, suffix)) if (!f.equals(keep)) Fs.deleteTree(f);
     }
 
     /**
@@ -540,11 +573,11 @@ public final class Builder {
             if (!d.tests()) continue;
             Project.Module other = project.module(d.key().artifact());
             if (other == null)
-                throw new JpmException(m.manifest.file + ":" + d.line() + ": no workspace module " + d.key().artifact());
+                throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
             if (other == m)
-                throw new JpmException(m.manifest.file + ":" + d.line() + ": a module cannot depend on its own tests");
+                throw JpmException.at(m.manifest.file, d.line(), "a module cannot depend on its own tests");
             if (!building.add(other.id() + " tests"))
-                throw new JpmException("Cycle between the tests of workspace modules at " + other.name());
+                throw JpmException.at(m.manifest.file, d.line(), "the tests of " + m.name() + " and " + other.name() + " depend on each other in a circle");
             try {
                 if (compileTests(other)) {
                     out.add(testClassesDir(other));
@@ -592,7 +625,7 @@ public final class Builder {
         try {
             props.store(w, null);
         } catch (IOException e) {
-            throw new JpmException(e.getMessage());
+            throw JpmException.io("Could not write the plugin's metadata", e);
         }
         String text = w.toString().lines().filter(l -> !l.startsWith("#")).collect(java.util.stream.Collectors.joining("\n")) + "\n";
         Fs.writeIfChanged(dir.resolve("plugin-under-test-metadata.properties"), text);
@@ -621,7 +654,8 @@ public final class Builder {
         Integer t = m.targetMajor();
         int release = t == null ? jdk.major() : t;
         if (release > jdk.major()) {
-            throw new JpmException(m.file + ": target " + release + " needs JDK " + release + " or newer, but " + jdk.id() + " was selected");
+            throw m.error(m.target != null ? "target" : "java", null, "target " + release + " needs JDK " + release + " or newer, but " + jdk.id() + " was selected")
+                    .withHint("set \"java\" to \"" + release + "\" or newer, or a lower \"target\"");
         }
         return release;
     }
@@ -687,7 +721,7 @@ public final class Builder {
     }
 
     /**
-     * Builds {@code dist/<name>-<version>-bundle.jar} as one flat jar: the module's classes and resources with
+     * Builds {@code dist/<artifactName>-<version>-bundle.jar} as one flat jar: the module's classes and resources with
      * those of every runtime dependency merged in (dev dependencies, which the platform provides, stay out).
      * This is what plugins for platforms that load jars themselves (Paper, Velocity, ...) need, and what a
      * module without a main bundles to.
@@ -709,12 +743,12 @@ public final class Builder {
             attrs.put("Main-Class", m.manifest.mains.getOrDefault("main", m.manifest.mains.values().iterator().next()));
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
-        Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
+        Path out = bundlePath(m);
         Manifest.Minify minify = m.manifest.minify;
         if (minify != null && minify.includeIgnored())
             Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
         Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString())
-                .add("minify " + minify);
+                .add("minify " + minify + (minify == null ? "" : " " + m.manifest.mains.values()));
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
@@ -759,13 +793,13 @@ public final class Builder {
     }
 
     /**
-     * Builds {@code dist/<name>-<version>-bundle.jar}: the app and its dependencies as nested jars, with each
+     * Builds {@code dist/<artifactName>-<version>-bundle.jar}: the app and its dependencies as nested jars, with each
      * internal implementation module (and the dependencies only it uses) in its own child-first class loader.
      * No shading; runs with {@code java -jar}.
      */
     public Path bundle(Project.Module m) {
         Map<String, String> mains = m.manifest.mains;
-        if (mains.isEmpty()) throw new JpmException(m.manifest.file + " has no \"main\", so it cannot be bundled");
+        if (mains.isEmpty()) throw m.manifest.noMain("so it cannot be bundled");
         String main = mains.getOrDefault("main", mains.values().iterator().next());
         Path appJar = jar(m);
         List<Graph.Edge> roots = ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME);
@@ -786,7 +820,7 @@ public final class Builder {
         sharedJars.add(appJar);
         for (String sid : shared) sharedJars.addAll(bundleJars(sid, m));
         for (Path j : Compiler.distinct(sharedJars)) {
-            String name = "shared/" + String.format("%03d-", n++) + j.getFileName();
+            String name = "shared/" + String.format(Locale.ROOT, "%03d-", n++) + j.getFileName();
             copy(j, lib.resolve(name));
             sharedNames.add("lib/" + name);
             id.add(name).add(Hash.sha256(j));
@@ -815,7 +849,7 @@ public final class Builder {
             int k = 0;
             for (String x : own) {
                 for (Path j : bundleJars(x, m)) {
-                    String jn = name + "/" + String.format("%03d-", k++) + j.getFileName();
+                    String jn = name + "/" + String.format(Locale.ROOT, "%03d-", k++) + j.getFileName();
                     copy(j, lib.resolve(jn));
                     jars.add("lib/" + jn);
                     id.add(jn).add(Hash.sha256(j));
@@ -844,7 +878,7 @@ public final class Builder {
         attrs.put("Main-Class", BundleLauncher.PACKAGE + ".Launcher");
         attrs.put("Implementation-Title", m.name());
         attrs.put("Implementation-Version", m.version());
-        Path out = m.dir.resolve("dist").resolve(m.name() + "-" + m.version() + "-bundle.jar");
+        Path out = bundlePath(m);
         Jars.write(out, List.of(stage, launcherClasses), attrs);
         Log.step("Bundled", m.dir.relativize(out) + Log.dim(" (" + sharedNames.size() + " shared jars"
                 + (isolated.isEmpty() ? "" : ", isolated: " + String.join(", ", isolated)) + ")"));
@@ -856,7 +890,7 @@ public final class Builder {
             Files.createDirectories(to.getParent());
             Files.copy(from, to, java.nio.file.StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new JpmException("Could not copy " + from + ": " + e.getMessage());
+            throw JpmException.io("Could not copy " + from, e);
         }
     }
 
@@ -874,7 +908,7 @@ public final class Builder {
                 out.add(slash < 0 ? "" : n.substring(0, slash).replace('/', '.'));
             }
         } catch (IOException e) {
-            throw new JpmException("Could not read " + jar + ": " + e.getMessage());
+            throw JpmException.archive("Could not read", jar, e);
         }
         return out;
     }
@@ -885,7 +919,7 @@ public final class Builder {
         if (owner == null) return jar;
         Path patch = owner.dir().resolve(owner.patches.get(p.id));
         if (!Files.exists(patch))
-            throw new JpmException(owner.file + ": patch file " + owner.patches.get(p.id) + " for " + p.id + " does not exist");
+            throw owner.error("patches", p.id, "the patch file " + owner.patches.get(p.id) + " of " + p.id + " does not exist");
         Manifest.PatchOptions options = owner.patchOptions.get(p.id);
         List<Path> patchDeps = new ArrayList<>();
         if (options != null && !options.dependencies().isEmpty()) {
@@ -894,7 +928,7 @@ public final class Builder {
                 roots.add(new Graph.Edge(ResolveInputs.idOf(d.key()), false, d.exclusions()));
             for (String id : graph.closure(roots, Graph.Walk.ALL)) {
                 if (graph.get(id) == null)
-                    throw new JpmException("Patch dependency " + id + " of " + p.id + " is not resolved. Run `jpm install`.");
+                    throw new JpmException("Patch dependency " + id + " of " + p.id + " is not resolved").withHint("run `jpm install`");
                 patchDeps.addAll(paths(id, consumer));
             }
         }
@@ -909,7 +943,7 @@ public final class Builder {
         Log.step("Patching", p.id + " " + p.version);
         Path sources = repo.fetch(p.group(), p.name(), p.version, "sources", "jar");
         if (sources == null)
-            throw new JpmException(p.id + " " + p.version + " has no sources jar, so the patch cannot be applied");
+            throw owner.error("patches", p.id, p.id + " " + p.version + " has no sources jar, so the patch cannot be applied");
         Path work = out.getParent().resolve("src");
         Fs.deleteTree(work);
         Jars.extract(sources, work);
@@ -930,7 +964,7 @@ public final class Builder {
                 try {
                     Files.copy(f, overlay.resolve(t), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
                 } catch (IOException e) {
-                    throw new JpmException(e.getMessage());
+                    throw JpmException.io("Could not copy " + f, e);
                 }
             }
         }
@@ -946,11 +980,11 @@ public final class Builder {
             int release = Math.max(8, Math.min(jdk.major(), own));
             if (options != null && options.release() != null) {
                 if (options.release() < own) {
-                    throw new JpmException(owner.file + ": patches." + p.id + ".release is " + options.release() + ", lower than "
+                    throw owner.error("patches", p.id, "patches." + p.id + ".release is " + options.release() + ", lower than "
                             + p.id + "'s own bytecode level (" + own + ")");
                 }
                 if (options.release() > jdk.major()) {
-                    throw new JpmException(owner.file + ": patches." + p.id + ".release is " + options.release() + ", newer than the JDK "
+                    throw owner.error("patches", p.id, "patches." + p.id + ".release is " + options.release() + ", newer than the JDK "
                             + jdk.id() + "; set \"java\" to " + options.release() + " or later");
                 }
                 release = options.release();
@@ -964,7 +998,7 @@ public final class Builder {
                 try {
                     Files.copy(f, target);
                 } catch (IOException e) {
-                    throw new JpmException(e.getMessage());
+                    throw JpmException.io("Could not copy " + f, e);
                 }
             }
             String module = jdk.major() >= 9 ? Modules.descriptorName(jar) : null;
@@ -998,7 +1032,7 @@ public final class Builder {
                         ? "\nThe patched classes are compiled for Java " + release + " (" + p.id + "'s own level); for newer language"
                         + " features set the patch's \"release\"."
                         : "";
-                throw new JpmException(e.getMessage() + hint + rel);
+                throw e.withMessage(e.getMessage() + hint + rel);
             }
         }
         Jars.rewrite(jar, out, name -> {
@@ -1226,7 +1260,8 @@ public final class Builder {
             Integer t = mod.manifest().targetMajor();
             int release = t == null ? jdk.major() : t;
             if (release > jdk.major()) {
-                throw new JpmException(p.id + " targets Java " + release + ", but this project builds with " + jdk.id());
+                throw new JpmException(p.id + " targets Java " + release + ", but this project builds with " + jdk.id())
+                        .withHint("set \"java\" to \"" + release + "\" or newer");
             }
 
             Hash kh = new Hash().add(Jars.FORMAT).add(p.id).add(p.commit).add(patchHash).add(jdk.id()).add(Integer.toString(release));

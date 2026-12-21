@@ -79,7 +79,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
             Graph eg = g.extensions.get(d.name());
             if (eg == null) {
-                throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.key() + ". Run `jpm install`.");
+                throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.key()).withHint("run `jpm install`");
             }
             InstalledExtension e = load(Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0);
             for (InstalledExtension o : out) {
@@ -102,7 +102,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
             try {
                 out.add(loadGlobal(dir, install));
             } catch (JpmException e) {
-                if (install) Log.warn("skipping the global extension in " + dir + ": " + e.getMessage());
+                if (install) Log.warn("skipping the global extension in " + dir + ": " + e.summary());
                 else Log.debug("skipping the global extension in " + dir + ": " + e.getMessage());
             }
         }
@@ -125,7 +125,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
                 }
             }
         } catch (IOException e) {
-            throw new JpmException("Could not read " + root + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + root, e);
         }
         return dirs;
     }
@@ -136,14 +136,15 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     public static InstalledExtension loadGlobal(Path dir, boolean install) {
         Project p = Project.load(dir);
         if (p.root.dependencies.size() != 1)
-            throw new JpmException(dir + " is not a global extension made by `jpm add -g`");
+            throw new JpmException(dir + " is not a global extension made by `jpm add -g`").withHint("delete the folder if nothing else needs it");
         Manifest.Dependency d = p.root.dependencies.getFirst();
         Graph g;
         if (install) {
             g = Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal());
         } else {
             Lockfile lock = Lockfile.read(p.lockFile());
-            if (lock == null) throw new JpmException(dir + " has no " + Manifest.LOCK);
+            if (lock == null)
+                throw new JpmException(dir + " has no " + Manifest.LOCK).withHint("`jpm update -g` writes it");
             g = lock.graph;
         }
         long added = 0;
@@ -163,7 +164,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
      */
     public static InstalledExtension load(Project project, Graph g, DepKey key, String spec, String source, long added) {
         Graph.Pkg pkg = g.get(key.toString());
-        if (pkg == null) throw new JpmException(key + " is not resolved. Run `jpm install`.");
+        if (pkg == null) throw new JpmException(key + " is not resolved").withHint("run `jpm install`");
         if (pkg.kind != Graph.Kind.GIT || pkg.commit == null) {
             throw new JpmException(key + " is not an extension: jpm reads an extension's manifest from its Git repository")
                     .withHint("declare extensions by their Git key, such as github:owner/repo");
@@ -171,7 +172,8 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         GitModule module = GitModule.locate(key, pkg.commit);
         Manifest.ExtensionDescriptor d = module.manifest().extension;
         if (d == null) {
-            throw new JpmException(key + " is not an extension: its " + Manifest.FILE + " has no \"extension\"");
+            throw new JpmException(key + " is not an extension: its " + Manifest.FILE + " has no \"extension\"")
+                    .withHint("add it as a dependency of a module instead, in \"runtime\", \"dev\" or \"test\"");
         }
         return new InstalledExtension(d, source, key, spec, pkg, project, g, module, added);
     }
@@ -363,7 +365,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         try {
             cp = classpath.get();
         } catch (JpmException e) {
-            Log.warn("Could not build " + id() + " natively (" + e.getMessage() + "); it runs on the JVM");
+            Log.warn("Could not build " + id() + " natively (" + e.summary() + "); it runs on the JVM");
             return;
         }
         JavaSpec java = JavaSpec.parse(module.manifest().java);

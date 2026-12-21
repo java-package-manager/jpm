@@ -20,7 +20,7 @@ public final class Commands {
                 new BuildCommand(cwd), new StartCommand(cwd, false), new StartCommand(cwd, true), new TestCommand(cwd), new CheckCommand(cwd),
                 new RunCommand(cwd), new CleanCommand(cwd), new PatchCommand(cwd), new JavaCommand(cwd),
                 new CacheCommand(cwd), new DoctorCommand(cwd), new UpgradeCommand(cwd), new VersionCommand(cwd), new HelpCommand(cwd),
-                new CompletionsCommand(cwd), new ApiCommand(cwd));
+                new CompletionsCommand(cwd), new ApiCommand(cwd), new LspCommand(cwd));
     }
 
     public static Command find(Path cwd, String name) {

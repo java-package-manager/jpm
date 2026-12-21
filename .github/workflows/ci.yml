@@ -113,9 +113,10 @@ jobs:
           bin/jpm build --frozen
           bin/jpm test --frozen --exclude-tag live --exclude-tag e2e
 
-      # The reproducible job compares these with the other platforms' jars. Not on Windows: its checkout turns
-      # line endings into CRLF, so its sources are not the same bytes.
-      - name: Checksums of the jars
+      # The reproducible job compares these with the other platforms': jpm's jars, and the bundles and published
+      # files of fixtures/reproducible-demo. Not on Windows: its checkout turns line endings into CRLF, so its
+      # sources are not the same bytes.
+      - name: Checksums of the outputs
         if: runner.os != 'Windows'
         run: checks/reproducible.sh --sums > "$RUNNER_TEMP/jars-${{ matrix.name }}.sha256"
 
@@ -382,8 +383,8 @@ jobs:
           "$PYTHON" -m pip install --quiet jsonschema
           bin/check --no-test
 
-  # The same sources and project.lock give the same jars on any machine (docs/building.md): this commit is
-  # built again in another folder and time zone, and its jars are compared with every platform's.
+  # The same sources and project.lock give the same outputs on any machine (docs/building.md): this commit is
+  # built again in another folder, time zone, language and umask, and its outputs are compared with every platform's.
   reproducible:
     name: reproducible
     needs: [version, build]

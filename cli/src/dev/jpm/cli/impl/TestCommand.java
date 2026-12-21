@@ -98,6 +98,7 @@ final class TestCommand extends Command {
         Builder b = c.builder(Env.Mode.DEVELOPMENT);
         List<Project.Module> mods = targets(c.project(), module != null ? List.of(module) : List.of(), filters);
         int worst = 0;
+        List<String> failed = new ArrayList<>();
         boolean matched = false;
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
             for (Project.Module m : mods) {
@@ -115,11 +116,18 @@ final class TestCommand extends Command {
                             + "; `jpm build --native` uses it");
                 }
                 matched = true;
-                if (code != 0) worst = code;
-                else Scripts.hooks(mb, m, m.manifest, "post", "test", null, Env.Mode.DEVELOPMENT);
+                if (code != 0) {
+                    worst = code;
+                    failed.add(m.name());
+                } else Scripts.hooks(mb, m, m.manifest, "post", "test", null, Env.Mode.DEVELOPMENT);
                 progress.advance();
             }
         }
+        if (mods.size() > 1 && !failed.isEmpty()) {
+            Log.info("Tests failed in " + String.join(", ", failed) + ". Run them again with `jpm test "
+                    + (failed.size() == 1 ? "--module " + failed.getFirst() : "--filter " + String.join(" --filter ", failed)) + "`.");
+        }
+        recommendCleaning(c.project(), c.graph());
         if (!matched && !args.isEmpty()) {
             throw new JpmException("No test class " + String.join(", ", args) + " in " + (mods.size() == 1 ? mods.getFirst().name()
                     : "any module")).withHint("name a class of the module's tests, such as com.example.FooTest, or a pattern such as 'com.example.*'");

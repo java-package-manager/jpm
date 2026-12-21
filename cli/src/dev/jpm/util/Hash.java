@@ -55,7 +55,7 @@ public final class Hash {
             md.update((byte) 0);
             return this;
         } catch (IOException e) {
-            throw new JpmException("Could not read " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + p, e);
         }
     }
 
@@ -89,7 +89,7 @@ public final class Hash {
             while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
             return this;
         } catch (IOException e) {
-            throw new JpmException("Could not read " + p + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + p, e);
         }
     }
 
@@ -110,7 +110,7 @@ public final class Hash {
             while ((n = in.read(buf)) > 0) md.update(buf, 0, n);
             return HexFormat.of().formatHex(md.digest());
         } catch (IOException e) {
-            throw new JpmException("Could not read " + file + ": " + e.getMessage());
+            throw JpmException.io("Could not read " + file, e);
         } catch (NoSuchAlgorithmException e) {
             throw new IllegalStateException(e);
         }

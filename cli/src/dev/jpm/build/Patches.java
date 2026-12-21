@@ -74,11 +74,11 @@ public final class Patches {
         String id = DepKey.parse(dep).toString();
         Graph.Pkg pkg = g.get(id);
         if (pkg == null || pkg.kind == Graph.Kind.LOCAL)
-            throw new JpmException(dep + " is not a dependency of this project");
+            throw new JpmException(dep + " is not a dependency of this project").withHint("`jpm info` lists them");
         Path work = workDir(p, id);
         if (Files.exists(work)) {
-            throw new JpmException(id + " is already unpacked at " + work + ".\nEdit it, then run `jpm patch --commit " + id
-                    + "`, or delete the folder to start over.");
+            throw new JpmException(id + " is already unpacked at " + work)
+                    .withHint("edit it, then run `jpm patch --commit " + id + "`, or delete the folder to start over");
         }
         GitRepo.requireGit();
         if (pkg.kind == Graph.Kind.GIT) {
@@ -88,7 +88,7 @@ public final class Patches {
         } else {
             Path sources = repo.fetch(pkg.group(), pkg.name(), pkg.version, "sources", "jar");
             if (sources == null) {
-                throw new JpmException(id + " " + pkg.version + " has no sources jar on Maven Central, so it cannot be patched from source");
+                throw new JpmException(id + " " + pkg.version + " has no sources jar, so it cannot be patched");
             }
             Jars.extract(sources, work);
             Fs.deleteTree(work.resolve("META-INF"));
@@ -119,7 +119,7 @@ public final class Patches {
         String id = DepKey.parse(dep).toString();
         Path work = workDir(p, id);
         if (!Files.isDirectory(work.resolve(".git"))) {
-            throw new JpmException("No patch in progress for " + id + ". Run `jpm patch " + id + "` first.");
+            throw new JpmException("No patch in progress for " + id).withHint("run `jpm patch " + id + "` first");
         }
         git(work, "add", "-A");
         Exec.Result diff = Exec.checked(work, cmd("diff", "--cached", "--no-color", "--no-ext-diff", "--binary", "--full-index", "HEAD"));
@@ -166,7 +166,7 @@ public final class Patches {
         Exec.Result r = Exec.capture(dir, cmd("apply", "--whitespace=nowarn", patch.toString()));
         if (!r.ok()) {
             throw new JpmException("Patch " + patch.getFileName() + " no longer applies to " + id + " " + version + ":\n"
-                    + r.err().strip() + "\nRun `jpm patch " + id + "` to redo it against this version.");
+                    + r.err().strip()).withHint("`jpm patch " + id + "` starts it again from this version's sources");
         }
     }
 

@@ -23,5 +23,6 @@ org.example_money.patch
 $ jpm start
     Patching org.example:money 1.0.0
     Compiled app 1.0.0 (<jdk>, release 21)
+hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 USD 12.34
 

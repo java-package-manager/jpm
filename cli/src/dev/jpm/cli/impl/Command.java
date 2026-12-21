@@ -1,11 +1,15 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
+import dev.jpm.build.ConfigRecord;
 import dev.jpm.build.Env;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
@@ -106,8 +110,14 @@ abstract class Command {
         return rest;
     }
 
-    static void noMoreFlags(List<String> args) {
-        for (String a : args) if (a.startsWith("-")) throw new JpmException("Unknown option " + a);
+    void noMoreFlags(List<String> args) {
+        for (String a : args) {
+            if (!a.startsWith("-")) continue;
+            List<String> known = flags().stream().filter(f -> f.startsWith("-")).toList();
+            String near = dev.jpm.util.Strings.closest(a, known);
+            throw new JpmException("Unknown option " + a).withHint(near != null ? "did you mean " + near + "?"
+                    : known.isEmpty() ? "`jpm " + name() + "` takes no options" : "`jpm " + name() + "` takes " + String.join(", ", known));
+        }
     }
 
     static List<String> options(List<String> args, String... names) {
@@ -132,6 +142,22 @@ abstract class Command {
         return new Ctx(p, repo, g);
     }
 
+    static void recommendCleaning(Project p, Graph g) {
+        Set<String> settings = new LinkedHashSet<>();
+        try {
+            for (InstalledExtension e : InstalledExtension.all(p, g, false)) {
+                Manifest.ExtensionSettings s = e.descriptor().settings();
+                if (s != null && s.affectsBuild()) settings.add(s.file());
+            }
+        } catch (JpmException e) {
+            Log.debug("the extensions' settings files are not compared with the last build: " + e.getMessage());
+        }
+        List<String> changed = ConfigRecord.update(p, settings);
+        if (changed.isEmpty()) return;
+        Log.info("hint: " + String.join(", ", changed) + " changed since the last build; if something in the output is not"
+                + " up to date, run `jpm clean` and build again");
+    }
+
     List<Project.Module> targets(Project p, List<String> names, List<String> filters) {
         if (filters.isEmpty()) return targets(p, names);
         Set<String> seen = new LinkedHashSet<>();
@@ -145,7 +171,7 @@ abstract class Command {
             List<Project.Module> out = new ArrayList<>();
             for (String n : names) {
                 Project.Module m = p.module(n);
-                if (m == null) throw new JpmException("No module named \"" + n + "\"");
+                if (m == null) throw noModule(p, n);
                 out.add(m);
             }
             return out;
@@ -153,6 +179,13 @@ abstract class Command {
         Project.Module here = p.moduleAt(cwd);
         if (here != null) return List.of(here);
         return p.buildOrder();
+    }
+
+    static JpmException noModule(Project p, String name) {
+        List<String> names = p.modules.stream().map(Project.Module::name).toList();
+        String near = dev.jpm.util.Strings.closest(name, names);
+        return new JpmException("No module named \"" + name + "\"")
+                .withHint(near != null ? "did you mean " + near + "?" : "the modules are " + String.join(", ", names));
     }
 
     Project.Module single(Project p, String what) {
