@@ -54,7 +54,7 @@ class ManifestAssistTest {
         List<String> top = labels("{\n  \"name\": \"a\",\n  |\n  \"java\": \"21\"\n}");
         assertTrue(top.containsAll(List.of("version", "runtime", "extension")), top.toString());
         assertFalse(top.contains("name") || top.contains("java"), top.toString());
-        assertEquals(List.of("file", "schema"), labels("{ \"extension\": { \"settings\": { | } } }"));
+        assertEquals(List.of("file", "schema", "affectsBuild"), labels("{ \"extension\": { \"settings\": { | } } }"));
         assertTrue(labels("{ \"extension\": { \"commands\": { \"lint\": { \"| } } } }").contains("requires"));
         assertEquals(List.of("argument", "repeatable", "description", "short", "breaks"),
                 labels("{ \"extension\": { \"commands\": { \"lint\": { \"options\": { \"--fix\": {|} } } } } }"));
