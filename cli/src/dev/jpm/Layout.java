@@ -1,6 +1,7 @@
 package dev.jpm;
 
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * Where a module keeps its files. The jpm layout is {@code src/} with resources in {@code src/assets/}, and
@@ -18,6 +19,44 @@ public record Layout(String name, String sources, String resources, String tests
         if (name == null || name.equals("jpm")) return JPM;
         if (name.equals("maven") || name.equals("gradle")) return MAVEN;
         return null;
+    }
+
+    /**
+     * The folder of the code that every target of a multiplatform module shares, relative to the module: the layout's
+     * one, or {@code src/commonMain/kotlin} as Gradle has it in the Maven layout.
+     *
+     * @param kind {@code Main} or {@code Test}
+     */
+    public String shared(String kind) {
+        if (this == MAVEN) return "src/common" + kind + "/kotlin";
+        return kind.equals("Main") ? sources : tests;
+    }
+
+    /**
+     * The folder of the resources that every target shares.
+     */
+    public Path sharedResources(Path dir, String kind) {
+        if (this == MAVEN) return dir.resolve("src/common" + kind + "/resources");
+        return dir.resolve(kind.equals("Main") ? resources : testResources);
+    }
+
+    /**
+     * The folders of one target's own code: {@code src-js} and {@code test-js}, or {@code src/jsMain/kotlin} and
+     * {@code src/jsTest/kotlin} in the Maven layout, where the JVM has a {@code java} folder next to it.
+     */
+    public List<Path> ownSources(Path dir, String target, String kind) {
+        if (this != MAVEN) return List.of(dir.resolve((kind.equals("Main") ? sources : tests) + "-" + target));
+        Path set = dir.resolve("src").resolve(target + kind);
+        return target.equals("jvm") ? List.of(set.resolve("kotlin"), set.resolve("java")) : List.of(set.resolve("kotlin"));
+    }
+
+    /**
+     * The folder of one target's own resources: {@code assets} in its source folder, or {@code src/jsMain/resources} in
+     * the Maven layout.
+     */
+    public Path ownResources(Path dir, String target, String kind) {
+        if (this == MAVEN) return dir.resolve("src").resolve(target + kind).resolve("resources");
+        return ownSources(dir, target, kind).getFirst().resolve("assets");
     }
 
     /**

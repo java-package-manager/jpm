@@ -54,7 +54,7 @@ public final class Signatures {
 
     private static void check(Map<String, List<String>> trusted, Graph.Pkg p, MavenRepo repo) {
         Path jar = p.artifact;
-        Path asc = repo.fetch(p.group(), p.name(), p.version, p.classifier(), "jar.asc");
+        Path asc = repo.fetch(p.group(), p.name(), p.version, p.classifier(), p.type + ".asc");
         String what = p.id + " " + p.version;
         if (asc == null) {
             Log.debug(what + " has no published signature");

@@ -47,8 +47,8 @@ public final class Install {
 
     /**
      * One package that {@link #update} added, moved or removed: {@code before} is null when it was added, {@code after}
-     * when it was removed. {@code where} names the graph outside the project's own: {@code isolated <module>} or
-     * {@code extension <name>}, else null.
+     * when it was removed. {@code where} names the graph outside the project's own: a key of
+     * {@link Graph#sections()}, else null.
      */
     public record Change(String id, String before, String after, String where) {
     }
@@ -87,6 +87,14 @@ public final class Install {
                 }
                 ResolveInputs.addLocal(iso, project.isolatedView(m));
             }
+            Set<String> targets = ResolveInputs.targets(project);
+            graph.targets.keySet().retainAll(targets);
+            for (String t : targets) {
+                Graph own = graph.targets.get(t);
+                if (own == null)
+                    throw new JpmException(Manifest.LOCK + " has no section for the target " + t + ". Run `jpm install`.");
+                ResolveInputs.addLocal(own, project, t);
+            }
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
             graph.ownDev.keySet().retainAll(project.sharedModules().stream().map(Project.Module::name).toList());
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
@@ -114,56 +122,34 @@ public final class Install {
                 Graph before = prev == null ? null : prev.isolated.get(m.name());
                 graph.isolated.put(m.name(), new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve());
             }
+            for (String t : ResolveInputs.targets(project)) {
+                Graph before = prev == null ? null : prev.targets.get(t);
+                graph.targets.put(t, Resolver.forTarget(project, t, repo, before, o.update(), o.updateAll()).resolve());
+            }
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph before = prev == null ? null : prev.extensions.get(d.name());
                 graph.extensions.put(d.name(), new Resolver(Extensions.project(project, d), repo, before, o.update(),
                         o.updateAll() || o.updateExtensions()).resolve());
             }
         }
-        fetch(graph, repo);
-        for (Graph iso : graph.isolated.values()) fetch(iso, repo);
-        for (Graph own : graph.ownDev.values()) fetch(own, repo);
-        for (Graph ext : graph.extensions.values()) fetch(ext, repo);
+        Map<String, Graph> sections = graph.sections();
+        Map<String, Graph> locked = lock == null ? Map.of() : lock.graph.sections();
+        for (Graph g : graph.withSections()) fetch(g, repo);
         origins(graph, lock == null ? null : lock.graph, repo);
-        for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
-            origins(e.getValue(), lock == null ? null : lock.graph.isolated.get(e.getKey()), repo);
-        for (Map.Entry<String, Graph> e : graph.ownDev.entrySet())
-            origins(e.getValue(), lock == null ? null : lock.graph.ownDev.get(e.getKey()), repo);
-        for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
-            origins(e.getValue(), lock == null ? null : lock.graph.extensions.get(e.getKey()), repo);
-        dev.jpm.signing.Signatures.check(project.root.trustedKeys, graph, repo);
-        for (Graph iso : graph.isolated.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, iso, repo);
-        for (Graph own : graph.ownDev.values()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, own, repo);
-        for (Graph ext : graph.extensions.values())
-            dev.jpm.signing.Signatures.check(project.root.trustedKeys, ext, repo);
+        sections.forEach((name, g) -> origins(g, locked.get(name), repo));
+        for (Graph g : graph.withSections()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, g, repo);
         Lockfile out = new Lockfile(inputs, graph);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);
             if (!fresh && changes != null) {
                 changes.addAll(diff(lock == null ? null : lock.graph, graph, null));
-                for (Map.Entry<String, Graph> e : graph.isolated.entrySet())
-                    changes.addAll(diff(lock == null ? null : lock.graph.isolated.get(e.getKey()), e.getValue(), "isolated " + e.getKey()));
-                for (Map.Entry<String, Graph> e : graph.ownDev.entrySet())
-                    changes.addAll(diff(lock == null ? null : lock.graph.ownDev.get(e.getKey()), e.getValue(), "dev of " + e.getKey()));
-                for (Map.Entry<String, Graph> e : graph.extensions.entrySet())
-                    changes.addAll(diff(lock == null ? null : lock.graph.extensions.get(e.getKey()), e.getValue(), "extension " + e.getKey()));
+                sections.forEach((name, g) -> changes.addAll(diff(locked.get(name), g, name)));
             } else if (!fresh) {
                 report(lock == null ? null : lock.graph, graph);
-                for (Map.Entry<String, Graph> e : graph.isolated.entrySet()) {
-                    Graph before = lock == null ? null : lock.graph.isolated.get(e.getKey());
-                    Log.info(Log.dim("  isolated " + e.getKey() + ":"));
-                    report(before, e.getValue());
-                }
-                for (Map.Entry<String, Graph> e : graph.ownDev.entrySet()) {
-                    Graph before = lock == null ? null : lock.graph.ownDev.get(e.getKey());
-                    Log.info(Log.dim("  dev of " + e.getKey() + ":"));
-                    report(before, e.getValue());
-                }
-                for (Map.Entry<String, Graph> e : graph.extensions.entrySet()) {
-                    Graph before = lock == null ? null : lock.graph.extensions.get(e.getKey());
-                    Log.info(Log.dim("  extension " + e.getKey() + ":"));
-                    report(before, e.getValue());
-                }
+                sections.forEach((name, g) -> {
+                    Log.info(Log.dim("  " + name + ":"));
+                    report(locked.get(name), g);
+                });
             }
         }
         return graph;
@@ -227,7 +213,7 @@ public final class Install {
         for (String id : g.closure(edges, Graph.Walk.RUNTIME)) {
             Graph.Pkg p = g.get(id);
             if (p != null && p.kind == Graph.Kind.MAVEN && p.hasJar) {
-                out.add(repo.require(p.group(), p.name(), p.version, p.classifier(), "jar"));
+                out.add(repo.require(p.group(), p.name(), p.version, p.classifier(), p.type));
             }
         }
         return out;
@@ -251,7 +237,7 @@ public final class Install {
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.MAVEN) continue;
             if (!p.hasJar) repo.fetch(p.group(), p.name(), p.version, null, "pom");
-            String from = repo.servedBy(p.group(), p.name(), p.version, p.classifier(), p.hasJar ? "jar" : "pom");
+            String from = repo.servedBy(p.group(), p.name(), p.version, p.classifier(), p.hasJar ? p.type : "pom");
             if (from == null && p.hasJar) from = repo.servedBy(p.group(), p.name(), p.version, null, "pom");
             Graph.Pkg before = locked == null ? null : locked.pkgs.get(p.id);
             if (from == null && before != null && before.version.equals(p.version)) {
@@ -298,9 +284,9 @@ public final class Install {
             List<Future<?>> fs = new ArrayList<>();
             for (Graph.Pkg p : todo) {
                 fs.add(pool.submit(() -> {
-                    Path jar = repo.local(p.group(), p.name(), p.version, p.classifier(), "jar");
+                    Path jar = repo.local(p.group(), p.name(), p.version, p.classifier(), p.type);
                     boolean had = jar.toFile().exists();
-                    jar = repo.require(p.group(), p.name(), p.version, p.classifier(), "jar");
+                    jar = repo.require(p.group(), p.name(), p.version, p.classifier(), p.type);
                     if (!had) Log.debug("downloaded " + p);
                     String sha = Hash.sha256(jar);
                     if (p.sha256 != null && !p.sha256.equals(sha)) {

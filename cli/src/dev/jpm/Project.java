@@ -100,10 +100,10 @@ public final class Project {
         }
 
         /**
-         * The layout's test resource folder.
+         * The test resource folders.
          */
-        public Path testResourcesDir() {
-            return manifest.layout.testResources(dir);
+        public List<Path> testResourcesDirs() {
+            return manifest.testResourceDirs(dir);
         }
 
         /**
@@ -196,29 +196,41 @@ public final class Project {
             if (!names.add(m.name())) throw new JpmException("Two workspace modules are named \"" + m.name() + "\"");
         }
         for (Module m : modules) {
-            for (var it = m.manifest.dependencies.listIterator(); it.hasNext(); ) {
-                Manifest.Dependency d = it.next();
-                if (!d.key().isWorkspace()) continue;
-                Module target = p.module(d.key().artifact());
-                if (target == null) {
-                    throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
-                }
-                if (!target.name().equals(d.key().artifact())) {
-                    it.set(new Manifest.Dependency(DepKey.parse("workspace:" + target.name()), d.spec(), d.scope(), d.line(),
-                            d.exclusions(), d.runtimeOnly(), d.api(), d.tests()));
-                }
-                if (m.manifest.isolated) {
-                    throw JpmException.at(m.manifest.file, d.line(), "an isolated module cannot depend on workspace modules"
-                            + " (it is resolved in a graph of its own)");
-                }
-                if (target.manifest.isolated) {
-                    throw JpmException.at(m.manifest.file, d.line(), target.name() + " is isolated, so no module can depend on it");
-                }
-            }
+            for (Manifest.KotlinTarget t : m.manifest.otherTargets()) link(p, m, t.dependencies());
+            link(p, m, m.manifest.dependencies);
         }
         if (root.isWorkspaceRoot() && root.isolated)
             throw new JpmException(root.file + ": \"isolated\" applies to workspace modules, not the root");
         return p;
+    }
+
+    private static void link(Project p, Module m, List<Manifest.Dependency> dependencies) {
+        for (var it = dependencies.listIterator(); it.hasNext(); ) {
+            Manifest.Dependency d = it.next();
+            if (!d.key().isWorkspace()) continue;
+            Module target = p.module(d.key().artifact());
+            if (target == null) {
+                throw JpmException.at(m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
+            }
+            if (!target.name().equals(d.key().artifact())) {
+                it.set(new Manifest.Dependency(DepKey.parse("workspace:" + target.name()), d.spec(), d.scope(), d.line(),
+                        d.exclusions(), d.runtimeOnly(), d.api(), d.tests(), d.target()));
+            }
+            if (m.manifest.isolated) {
+                throw JpmException.at(m.manifest.file, d.line(), "an isolated module cannot depend on workspace modules"
+                        + " (it is resolved in a graph of its own)");
+            }
+            if (target.manifest.isolated) {
+                throw JpmException.at(m.manifest.file, d.line(), target.name() + " is isolated, so no module can depend on it");
+            }
+            for (String t : m.manifest.targetsOf(d)) {
+                if (target.manifest.builds(t)) continue;
+                throw JpmException.at(m.manifest.file, d.line(), target.name() + " is not built for the target " + t + ", which "
+                        + m.name() + " needs it for").withHint("add \"" + t + "\": {} to the \"targets\" of its \"kotlin\""
+                        + (d.target() == null && m.manifest.targets.size() > 1 ? ", or move the dependency to the targets of "
+                                + m.name() + " that " + target.name() + " is built for" : ""));
+            }
+        }
     }
 
     /**
@@ -359,7 +371,7 @@ public final class Project {
         if (done.contains(m.name())) return;
         if (!stack.add(m.name()))
             throw new JpmException("Cycle between workspace modules: " + String.join(" -> ", stack) + " -> " + m.name());
-        for (Manifest.Dependency d : m.manifest.dependencies) {
+        for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
             if (d.key().isWorkspace()) visit(module(d.key().artifact()), byName, done, stack, out);
         }
         stack.remove(m.name());

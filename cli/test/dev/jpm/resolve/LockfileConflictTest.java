@@ -54,6 +54,24 @@ class LockfileConflictTest {
     }
 
     @Test
+    void theTargetsSectionIsMergedToo(@TempDir Path tmp) {
+        Path file = tmp.resolve("project.lock");
+        Fs.write(file, """
+                { "lockfileVersion": 1, "inputs": "x", "packages": {},
+                  "targets": { "js": { "packages": {
+                <<<<<<< HEAD
+                    "a:lib-js": { "version": "1.2.0", "type": "klib" }
+                =======
+                    "a:lib-js": { "version": "1.1.0", "type": "klib" }
+                >>>>>>> feature
+                  } } } }
+                """);
+        Graph.Pkg lib = Lockfile.read(file).graph.targets.get("js").get("a:lib-js");
+        assertEquals("1.2.0", lib.version);
+        assertEquals("klib", lib.type);
+    }
+
+    @Test
     void aFileWithoutMarkersIsNotConflicted(@TempDir Path tmp) {
         Path file = tmp.resolve("project.lock");
         Fs.write(file, "{ \"lockfileVersion\": 1, \"inputs\": \"x\", \"packages\": {} }");

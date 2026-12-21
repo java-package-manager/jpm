@@ -39,11 +39,11 @@ final class InfoCommand extends Command {
         Ctx c = open(false);
         for (Project.Module m : c.project().buildOrder()) {
             Log.out(Log.bold(m.name() + " " + m.version()) + "  " + m.dir);
-            Graph g = c.graph().forModule(m.name());
-            for (Manifest.Dependency d : m.manifest.dependencies) {
-                Graph.Pkg p = g.get(dev.jpm.resolve.ResolveInputs.idOf(d.key()));
+            if (!m.manifest.targets.isEmpty()) Log.out("  targets  " + String.join(", ", m.manifest.targets.keySet()));
+            for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
+                Graph.Pkg p = dev.jpm.resolve.ResolveInputs.graphOf(c.graph(), m, d).get(dev.jpm.resolve.ResolveInputs.idOf(d.key()));
                 String resolved = p != null && p.kind != Graph.Kind.LOCAL ? p.version : null;
-                Log.out("  " + d.scope().key + "  " + d.key() + " " + d.spec() + (resolved != null ? Log.dim(" -> " + resolved) : ""));
+                Log.out("  " + d.scopeName() + "  " + d.key() + " " + d.spec() + (resolved != null ? Log.dim(" -> " + resolved) : ""));
             }
         }
         return 0;

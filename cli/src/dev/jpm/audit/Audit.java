@@ -56,7 +56,7 @@ public final class Audit {
     public static List<Finding> run(Project project, Graph graph, String osvUrl, Set<String> ignore) {
         List<Graph.Pkg> pkgs = new ArrayList<>();
         List<Osv.Query> queries = new ArrayList<>();
-        for (Graph.Pkg p : graph.pkgs.values()) {
+        for (Graph.Pkg p : graph.packages()) {
             if (p.kind == Graph.Kind.MAVEN && p.version != null) {
                 String[] gac = p.id.split(":");
                 queries.add(new Osv.Query("Maven", gac[0] + ":" + gac[1], p.version, null));
@@ -69,7 +69,9 @@ public final class Audit {
         if (queries.isEmpty()) return List.of();
         Osv osv = new Osv(osvUrl);
         List<List<String>> ids = osv.ids(queries);
-        Map<String, Route> routes = routes(project, graph);
+        Map<String, Route> routes = routes(project, graph, null);
+        for (Map.Entry<String, Graph> t : graph.targets.entrySet())
+            routes(project, t.getValue(), t.getKey()).forEach(routes::putIfAbsent);
         List<Finding> out = new ArrayList<>();
         for (int i = 0; i < pkgs.size() && i < ids.size(); i++) {
             Graph.Pkg p = pkgs.get(i);
@@ -132,12 +134,14 @@ public final class Audit {
     private record Route(List<String> path, Manifest.Scope scope) {
     }
 
-    private static Map<String, Route> routes(Project project, Graph graph) {
+    private static Map<String, Route> routes(Project project, Graph graph, String target) {
         Map<String, Route> out = new LinkedHashMap<>();
         for (Project.Module m : project.modules) {
             Deque<Route> queue = new ArrayDeque<>();
             for (Manifest.Scope s : Manifest.Scope.values()) {
-                for (Graph.Edge e : ResolveInputs.rootEdges(m, s))
+                List<Graph.Edge> edges = target == null ? ResolveInputs.rootEdges(m, s)
+                        : s == Manifest.Scope.RUNTIME ? ResolveInputs.targetEdges(m, target) : List.of();
+                for (Graph.Edge e : edges)
                     queue.add(new Route(List.of(m.name(), e.target()), s));
             }
             while (!queue.isEmpty()) {

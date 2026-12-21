@@ -4,6 +4,7 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.maven.KotlinVariant;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Pom;
 import dev.jpm.resolve.impl.GitVersions;
@@ -61,7 +62,10 @@ public final class Resolver {
         }
     }
 
-    private record Expanded(List<EdgeReq> edges, boolean hasJar, Boolean isPublic) {
+    private record Expanded(List<EdgeReq> edges, boolean hasJar, Boolean isPublic, String type) {
+        Expanded(List<EdgeReq> edges, boolean hasJar, Boolean isPublic) {
+            this(edges, hasJar, isPublic, "jar");
+        }
     }
 
     /**
@@ -120,6 +124,7 @@ public final class Resolver {
     private final Map<String, Expanded> expandMemo = new HashMap<>();
     private final GitVersions gitVersions;
     private final ReleaseAge age;
+    private final String target;
 
     /**
      * A resolver for a project. Packages of {@code previous} keep their versions unless they are in {@code unlocked} or {@code unlockAll} is true.
@@ -134,7 +139,7 @@ public final class Resolver {
      */
     public Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll,
                     Map<String, Set<String>> ownDev) {
-        this(project, repo, previous, unlocked, unlockAll, true);
+        this(project, repo, previous, unlocked, unlockAll, true, null);
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
                 if (d.key().isWorkspace()) continue;
@@ -164,7 +169,7 @@ public final class Resolver {
      */
     public static Resolver ownDev(Project project, Project.Module m, Set<String> ids, MavenRepo repo, Graph previous,
                                   Set<String> unlocked, boolean unlockAll) {
-        Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false);
+        Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false, null);
         for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
             if (!splittable(d) || !ids.contains(ResolveInputs.idOf(d.key()))) continue;
             ResolveInputs.validateSpec(d);
@@ -173,11 +178,30 @@ public final class Resolver {
         return r;
     }
 
-    private Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll, boolean addLocal) {
+    /**
+     * The resolver for a Kotlin target other than the JVM: what the modules built for it use there, in one graph, each
+     * library in its variant for the target.
+     */
+    public static Resolver forTarget(Project project, String target, MavenRepo repo, Graph previous, Set<String> unlocked,
+                                     boolean unlockAll) {
+        Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, true, target);
+        for (Project.Module m : project.sharedModules()) {
+            for (Manifest.Dependency d : ResolveInputs.targetDeps(m, target)) {
+                if (d.key().isWorkspace()) continue;
+                ResolveInputs.validateSpec(d);
+                r.roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
+            }
+        }
+        return r;
+    }
+
+    private Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll, boolean addLocal,
+                     String target) {
         this.project = project;
         this.roots = new ArrayList<>();
         this.addLocal = addLocal;
         this.repo = repo;
+        this.target = target;
         this.poms = new Pom.Loader(repo, dev.jpm.maven.Profiles.Context.forJava(project.root.java));
         this.previous = previous;
         this.age = ReleaseAge.of(project.root, repo);
@@ -201,6 +225,7 @@ public final class Resolver {
         this.project = null;
         this.roots = roots;
         this.addLocal = false;
+        this.target = null;
         this.repo = repo;
         this.poms = new Pom.Loader(repo);
         this.previous = previous;
@@ -290,6 +315,7 @@ public final class Resolver {
             p.tag = s.tag;
             Expanded exp = expand(id, s);
             p.hasJar = exp.hasJar;
+            p.type = exp.type;
             if (p.kind == Graph.Kind.MAVEN) pinPom(p);
             for (EdgeReq e : exp.edges) {
                 if (!requests.containsKey(e.target)) continue;
@@ -298,7 +324,8 @@ public final class Resolver {
             g.put(p);
         }
         checkVisibility(g, requests);
-        if (addLocal) ResolveInputs.addLocal(g, project);
+        if (addLocal && target == null) ResolveInputs.addLocal(g, project);
+        else if (addLocal) ResolveInputs.addLocal(g, project, target);
         return g;
     }
 
@@ -513,6 +540,7 @@ public final class Resolver {
                 return new Expanded(edges, false, null);
             }
         }
+        if (target != null) return expandTarget(id, version, pom);
         dev.jpm.maven.GradleMetadata meta = null;
         if (pom.gradleMetadata) {
             java.nio.file.Path module = repo.fetch(ga[0], ga[1], version, null, "module");
@@ -551,9 +579,36 @@ public final class Resolver {
         return new Expanded(edges, !"pom".equals(pom.packaging), null);
     }
 
+    private Expanded expandTarget(String id, String version, Pom pom) {
+        String[] ga = id.split(":");
+        Path module = pom.gradleMetadata ? repo.fetch(ga[0], ga[1], version, null, "module") : null;
+        KotlinVariant variant = module == null ? null : KotlinVariant.read(module, id, target);
+        if (variant == null && KotlinVariant.onlyShared(id)) return new Expanded(List.of(), false, null, "klib");
+        if (variant == null) {
+            throw new JpmException(id + " " + version + " is not published for the Kotlin target " + target)
+                    .withHint("a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library brings along"
+                            + " can be left out with \"exclude\"");
+        }
+        List<EdgeReq> edges = new ArrayList<>();
+        for (KotlinVariant.Dep d : variant.dependencies()) {
+            Pom.Dep managed = pom.management.get(d.key());
+            String v = d.version() != null ? d.version() : managed == null ? null : managed.version();
+            if (v == null || v.contains("${")) {
+                Log.warn(id + ":" + version + " depends on " + d.key() + " without a usable version; skipping it");
+                continue;
+            }
+            edges.add(new EdgeReq(d.key(), Graph.Kind.MAVEN, v, false, d.exclusions()));
+        }
+        return new Expanded(edges, variant.klib(), null, "klib");
+    }
+
     private Expanded expandGit(String id, Selected sel) {
         DepKey key = DepKey.parse(id);
         GitModule mod = GitModule.locate(key, sel.commit);
+        if (!mod.manifest().jvm()) {
+            throw new JpmException(id + " " + sel.version + " is not built for the JVM, only for "
+                    + String.join(" and ", mod.manifest().targets.keySet()));
+        }
         repo.addRepositories(mod.root().repositories);
         repo.addRepositories(mod.manifest().repositories);
         List<EdgeReq> edges = new ArrayList<>();

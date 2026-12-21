@@ -6,6 +6,7 @@ import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Deque;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -85,6 +86,11 @@ public final class Graph {
          */
         public boolean hasJar = true;
         /**
+         * Maven only: the extension of its file, {@code jar} or, in the graph of a Kotlin target other than the JVM,
+         * {@code klib}.
+         */
+        public String type = "jar";
+        /**
          * Maven only: the repository the package's files came from, when it is not the first one searched (Maven
          * Central); jpm searches it first for the package next time.
          */
@@ -154,6 +160,12 @@ public final class Graph {
     public final Map<String, Graph> ownDev = new TreeMap<>();
 
     /**
+     * The graphs of the Kotlin targets other than the JVM, by the target's name: what the modules built for it use there,
+     * each package in its variant for the target.
+     */
+    public final Map<String, Graph> targets = new TreeMap<>();
+
+    /**
      * The graph a module's classpaths come from: its isolated graph, this one with the module's own dev versions laid
      * over it, or this one.
      */
@@ -170,14 +182,36 @@ public final class Graph {
     }
 
     /**
-     * This graph and the graphs of its sections (isolated modules, modules' own dev versions, extensions).
+     * This graph and the graphs of its {@link #sections()}.
      */
     public List<Graph> withSections() {
         List<Graph> all = new ArrayList<>(List.of(this));
-        all.addAll(isolated.values());
-        all.addAll(ownDev.values());
-        all.addAll(extensions.values());
+        all.addAll(sections().values());
         return all;
+    }
+
+    /**
+     * The packages of this graph and of its {@link #targets}, each version once, without the project's own modules.
+     */
+    public List<Pkg> packages() {
+        Map<String, Pkg> out = new LinkedHashMap<>();
+        for (Pkg p : pkgs.values()) if (p.kind != Kind.LOCAL) out.put(p.toString(), p);
+        for (Graph t : targets.values())
+            for (Pkg p : t.pkgs.values()) if (p.kind != Kind.LOCAL) out.putIfAbsent(p.toString(), p);
+        return new ArrayList<>(out.values());
+    }
+
+    /**
+     * The graphs resolved apart from this one, by what they are for: {@code isolated <module>}, {@code dev of <module>},
+     * {@code target <target>} and {@code extension <name>}.
+     */
+    public Map<String, Graph> sections() {
+        Map<String, Graph> out = new LinkedHashMap<>();
+        isolated.forEach((name, g) -> out.put("isolated " + name, g));
+        ownDev.forEach((name, g) -> out.put("dev of " + name, g));
+        targets.forEach((name, g) -> out.put("target " + name, g));
+        extensions.forEach((name, g) -> out.put("extension " + name, g));
+        return out;
     }
 
     /**

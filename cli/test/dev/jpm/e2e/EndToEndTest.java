@@ -1015,7 +1015,7 @@ class EndToEndTest {
      * A Git extension in {@code tmp/git/me/<name>}, tagged 1.0.0: a class {@code <name>.Main} that prints what it got
      * (and fails when it got --fail), a class {@code <name>.After}, and {@code extension} as its manifest.
      */
-    private static void extension(Path tmp, String name, String extension) {
+    static void extension(Path tmp, String name, String extension) {
         Path dir = tmp.resolve("git/me/" + name);
         Fs.write(dir.resolve("src/" + name + "/Main.java"), "package " + name + "; public class Main { public static void main(String[] a) {"
                 + " if (java.util.List.of(a).contains(\"--silent\")) return;"

@@ -102,6 +102,11 @@ final class TestCommand extends Command {
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
             for (Project.Module m : mods) {
                 progress.item(m.name());
+                if (TargetSupport.untestable(m, mods.size() == 1)) {
+                    matched |= args.isEmpty();
+                    progress.advance();
+                    continue;
+                }
                 Builder mb = b.forModule(m);
                 Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
                 Path dir = reports == null ? null : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
@@ -115,6 +120,7 @@ final class TestCommand extends Command {
                             + "; `jpm build --native` uses it");
                 }
                 matched = true;
+                TargetSupport.warnAboutTests(m);
                 if (code != 0) worst = code;
                 else Scripts.hooks(mb, m, m.manifest, "post", "test", null, Env.Mode.DEVELOPMENT);
                 progress.advance();

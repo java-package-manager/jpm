@@ -98,7 +98,8 @@ public final class KotlinCompiler {
         List<Path> plugins = new ArrayList<>();
         for (String coords : r.kotlin.pluginCoordinates()) plugins.add(plugin(b, coords));
 
-        if (before != null && before.key().equals(key) && java.isEmpty() && incremental(r, compiler, plugins, before, hashes)) {
+        if (before != null && before.key().equals(key) && java.isEmpty() && !r.kotlin.args().contains(Fragments.MULTIPLATFORM)
+                && incremental(r, compiler, plugins, before, hashes)) {
             return true;
         }
         full(r, compiler, plugins, kt, java, key, hashes);
@@ -345,7 +346,7 @@ public final class KotlinCompiler {
         Fs.write(file, Jsonc.write(root) + "\n");
     }
 
-    private static Path plugin(Builder b, String coords) {
+    static Path plugin(Builder b, String coords) {
         String[] p = coords.split(":");
         List<Path> jars = b.resolveTool(List.of(new Resolver.Root("kotlin plugin " + coords, DepKey.maven(p[0], p[1]), p[2])), null,
                 dev.jpm.resolve.Graph.Walk.RUNTIME);
@@ -364,7 +365,7 @@ public final class KotlinCompiler {
         }
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         if (s.isEmpty() || s.chars().anyMatch(c -> c == ' ' || c == '"' || c == '\'' || c == '\\' || c == '\t')) {
             return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
         }

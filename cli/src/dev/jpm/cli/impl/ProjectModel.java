@@ -73,7 +73,7 @@ final class ProjectModel {
         folders.put("sources", paths(m.srcDirs()));
         folders.put("resources", paths(m.assetsDirs()));
         folders.put("tests", paths(m.testDirs()));
-        folders.put("testResources", List.of(m.testResourcesDir().toString()));
+        folders.put("testResources", paths(m.testResourcesDirs()));
         List<String> generated = new ArrayList<>();
         try {
             Path gen = b.generateSources(m);

@@ -76,7 +76,7 @@ final class AuditCommand extends Command {
             }
             Log.out(Jsonc.write(out));
         } else if (findings.isEmpty()) {
-            long n = g.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).count();
+            long n = g.packages().size();
             Log.step("Audited", n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
                     + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
         } else {

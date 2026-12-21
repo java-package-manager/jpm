@@ -32,7 +32,8 @@ their own (*Other projects*).
 
 ## Kotlin Multiplatform
 
-- [ ] Kotlin Multiplatform builds with targets other than the JVM.
+- [ ] Kotlin Multiplatform for WebAssembly and native targets, as further `kotlin.targets`.
+- [ ] Kotlin/JS: running tests, installing the npm packages of klibs, and publishing multiplatform libraries.
 
 ## Documentation
 

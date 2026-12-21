@@ -74,22 +74,25 @@ final class Checker {
         list("license", "the license is an SPDX id and agrees with the license file", () -> ProjectChecks.license(p));
         if (g == null) return skipRest("the dependencies do not resolve");
         Builder b = new Builder(p, g, repo, Env.Mode.DEVELOPMENT);
-        List<Project.Module> compiled = new ArrayList<>();
+        List<Project.Module> compiled = new ArrayList<>(), jvm = p.modules.stream().filter(m -> m.manifest.jvm()).toList();
         list("compile", "the sources compile", () -> {
             List<Problem> out = new ArrayList<>();
             for (Project.Module m : p.buildOrder()) {
                 try {
                     Builder mb = b.forModule(m);
-                    mb.compileMain(m);
-                    mb.compileTests(m);
-                    compiled.add(m);
+                    if (m.manifest.jvm()) {
+                        mb.compileMain(m);
+                        mb.compileTests(m);
+                    }
+                    mb.compileTargets(m);
+                    if (m.manifest.jvm()) compiled.add(m);
                 } catch (JpmException e) {
                     out.add(problem("compile", e));
                 }
             }
             return out;
         });
-        boolean any = !compiled.isEmpty();
+        boolean any = !compiled.isEmpty() || jvm.isEmpty();
         list("unused-dependencies", "every declared dependency is used", any ? () -> {
             List<Problem> out = new ArrayList<>();
             for (Project.Module m : compiled) out.addAll(ProjectChecks.unusedDependencies(b.forModule(m), m));
@@ -112,7 +115,7 @@ final class Checker {
         extensionChecks(p, g);
         listedExtensions = true;
         if (o.tests()) {
-            list("tests", "the tests pass", compiled.size() == p.modules.size() ? () -> tests(p, b) : null);
+            list("tests", "the tests pass", compiled.size() == jvm.size() ? () -> tests(p, b) : null);
         }
         return results;
     }
@@ -175,6 +178,16 @@ final class Checker {
     private List<Problem> tests(Project p, Builder b) {
         List<Problem> out = new ArrayList<>();
         for (Project.Module m : p.modules) {
+            if (!m.manifest.jvm()) {
+                try {
+                    TargetSupport.untestable(m, true);
+                } catch (JpmException e) {
+                    out.add(problem("tests", e));
+                }
+                continue;
+            }
+            String skippedTests = TargetSupport.skippedTests(m);
+            if (skippedTests != null) out.add(Problem.warning("tests", skippedTests, null, null));
             Path reports = p.dir.resolve(".cache").resolve("check").resolve("tests").resolve(m.name());
             Builder mb = b.forModule(m);
             int code = TestRunner.run(mb, m, new TestRunner.Selection(List.of(), List.of(), o.excludedTags()), reports);

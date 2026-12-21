@@ -266,7 +266,7 @@ public final class ProjectChecks {
                 Path file = root.file;
                 Integer at = null;
                 for (Project.Module m : p.modules) {
-                    for (Manifest.Dependency d : m.manifest.dependencies) {
+                    for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                         if (d.key().toString().equals(pkg.id) && at == null) {
                             file = m.manifest.file;
                             at = d.line();

@@ -176,6 +176,7 @@ public final class TestRepo {
         private final Map<String, byte[]> sources = new LinkedHashMap<>();
         private final List<String> dependencies = new ArrayList<>();
         private String pomExtra = "";
+        private String type = "jar", module;
 
         private Artifact(String group, String name, String version) {
             this.group = group;
@@ -268,6 +269,22 @@ public final class TestRepo {
         }
 
         /**
+         * Gradle Module Metadata: the text of the {@code .module} file next to the POM, which then names it.
+         */
+        public Artifact module(String json) {
+            module = json;
+            return pom("<!-- do_not_remove: published-with-gradle-metadata -->");
+        }
+
+        /**
+         * Publishes a klib, the library format of Kotlin targets other than the JVM, in place of the jar.
+         */
+        public Artifact klib() {
+            type = "klib";
+            return this;
+        }
+
+        /**
          * Writes the POM, the jar and the artifact's {@code maven-metadata.xml}.
          */
         public void publish() {
@@ -276,7 +293,8 @@ public final class TestRepo {
             Fs.write(v.resolve(name + "-" + version + ".pom"), "<project><modelVersion>4.0.0</modelVersion><groupId>" + group
                     + "</groupId><artifactId>" + name + "</artifactId><version>" + version + "</version>" + pomExtra
                     + "<dependencies>" + String.join("", dependencies) + "</dependencies></project>");
-            writeJar(v.resolve(name + "-" + version + ".jar"), entries);
+            writeJar(v.resolve(name + "-" + version + "." + type), entries);
+            if (module != null) Fs.write(v.resolve(name + "-" + version + ".module"), module);
             if (!sources.isEmpty()) writeJar(v.resolve(name + "-" + version + "-sources.jar"), sources);
             writeMetadata(dir);
         }

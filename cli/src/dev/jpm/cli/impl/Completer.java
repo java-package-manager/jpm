@@ -236,8 +236,8 @@ public final class Completer {
         Project p = project(cwd);
         if (p == null) return Values.NONE;
         List<Candidate> out = new ArrayList<>();
-        for (Manifest.Dependency d : here(p, cwd).manifest.dependencies) {
-            out.add(new Candidate(d.key().toString(), d.spec() + (d.scope() == Manifest.Scope.RUNTIME ? "" : " (" + d.scope().key + ")")));
+        for (Manifest.Dependency d : here(p, cwd).manifest.declaredDependencies()) {
+            out.add(new Candidate(d.key().toString(), d.spec() + (d.target() == null && d.scope() == Manifest.Scope.RUNTIME ? "" : " (" + d.scopeName() + ")")));
         }
         return Values.of(out);
     }
@@ -249,7 +249,12 @@ public final class Completer {
         Path lock = p.lockFile();
         if (Files.isRegularFile(lock)) {
             Graph g = quietly(() -> Lockfile.read(lock).graph, null);
-            if (g != null) for (Graph.Pkg pkg : g.pkgs.values()) out.add(new Candidate(pkg.id, pkg.version));
+            if (g != null) {
+                for (Graph.Pkg pkg : g.pkgs.values()) out.add(new Candidate(pkg.id, pkg.version));
+                for (Graph target : g.targets.values())
+                    for (Graph.Pkg pkg : target.pkgs.values())
+                        if (g.get(pkg.id) == null) out.add(new Candidate(pkg.id, pkg.version));
+            }
         }
         return Values.of(out);
     }
