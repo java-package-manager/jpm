@@ -149,7 +149,8 @@ public final class ProjectChecks {
 
     /**
      * Licenses: published modules (with a {@code "group"}) say which, every id is on the SPDX license list, and the
-     * project's license file and {@code "license"} agree (or the one that is missing is suggested from the other).
+     * project's license file and {@code "license"} agree (or the one that is missing is suggested from the other), and
+     * the file has no placeholders left.
      */
     public static List<Problem> license(Project p) {
         List<Problem> out = new ArrayList<>();
@@ -181,7 +182,17 @@ public final class ProjectChecks {
         Manifest owner = p.root.license != null || p.modules.size() != 1 ? p.root : p.modules.getFirst().manifest;
         Path file = Licenses.file(p.dir);
         if (file != null) {
-            List<String> detected = Licenses.detect(Fs.read(file));
+            String text = Fs.read(file);
+            List<Licenses.Placeholder> left = Licenses.placeholders(text);
+            if (!left.isEmpty()) {
+                boolean known = license != null && Licenses.ids(license).size() == 1 && Licenses.unknown(license).isEmpty()
+                        && left.stream().allMatch(Licenses::fills);
+                out.add(Problem.warning("license", "the license still has " + (left.size() == 1 ? "a placeholder" : "placeholders") + ": "
+                        + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()), file, left.getFirst().line()).withHint("replace "
+                        + (left.size() == 1 ? "it" : "them") + " in the file" + (known ? ", or run `jpm license " + license + " --force`, which writes it"
+                                + " again with the year and the author" : "")));
+            }
+            List<String> detected = Licenses.detect(text);
             if (license == null) {
                 out.add(Problem.warning("license", p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.getFirst())
                                 + ", but " + p.dir.relativize(owner.file) + " has no \"license\"", owner.file, null)

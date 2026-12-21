@@ -1694,6 +1694,25 @@ class EndToEndTest {
     }
 
     @Test
+    void placeholdersInLicenses(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path spdx = tmp.resolve("spdx");
+        Fs.write(spdx.resolve("Hippocratic-2.1.json"), "{ \"licenseId\": \"Hippocratic-2.1\", \"licenseText\": \"[SOFTWARE NAME]\\n\\nCopyright <copyright holder>\\n\" }");
+        Fs.write(spdx.resolve("Apache-2.0.json"), "{ \"licenseId\": \"Apache-2.0\", \"licenseText\": \"Apache License\\nVersion 2.0, January 2004\\n\\n"
+                + "END OF TERMS AND CONDITIONS\\n\\nAPPENDIX: How to apply the Apache License to your work.\\n\\nLicensed by [name of project]\\n\" }");
+        s.env("JPM_SPDX_BASE", spdx.toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
+        s.jpm("license", "Hippocratic-2.1", "--author", "Ann Smith");
+        s.jpm("check", "--no-test", "license");
+        s.jpm("license", "Apache-2.0", "--author", "Ann Smith", "--force");
+        s.jpm("check", "--no-test", "license");
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+        Fs.write(s.project.resolve("LICENSE"), "MIT License\n\nCopyright (c) <year> <copyright holders>\n");
+        s.jpm("check", "--no-test", "license");
+        s.verify("license-placeholders");
+    }
+
+    @Test
     void checkReportsEveryProblem(@TempDir Path tmp) {
         Session s = new Session(tmp);
         money(s.repo);

@@ -128,6 +128,12 @@ final class LicenseCommand extends Command {
         Log.step("Wrote", dir.relativize(target) + Log.dim(" (" + value + (holder == null ? "" : ", " + holder) + ")"));
         if (holder == null)
             Log.warn("no author to name in " + dir.relativize(target) + "; pass --author, or set git's user.name");
+        List<Licenses.Placeholder> left = Licenses.placeholders(text).stream().filter(x -> holder != null || !Licenses.fills(x)).toList();
+        if (!left.isEmpty()) {
+            Log.warn(dir.relativize(target) + ":" + left.getFirst().line() + " has " + (left.size() == 1 ? "a placeholder" : "placeholders")
+                    + " that jpm does not fill in: " + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()));
+            Log.info("  hint: replace " + (left.size() == 1 ? "it" : "them") + " in " + dir.relativize(target) + " before you publish the project");
+        }
     }
 
     private static String gitUser(Path dir) {

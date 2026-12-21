@@ -78,6 +78,36 @@ class LicensesTest {
     }
 
     @Test
+    void findsThePlaceholdersLeft() {
+        assertEquals(List.of(new Licenses.Placeholder("<year>", 3), new Licenses.Placeholder("<copyright holders>", 3)),
+                Licenses.placeholders("MIT License\n\nCopyright (c) <year> <copyright holders>\n\n<year>"));
+        for (String p : List.of("{year}", "{project}", "{name of author}", "{fullname}", "[fullname]", "[yyyy]", "{{ organization }}", "${licensor name}",
+                "<Owner Organization Name>", "[SOFTWARE NAME]", "<COPYRIGHT HOLDER>", "[xxxx]"))
+            assertEquals(List.of(p), Licenses.placeholders("Copyright " + p + " and others").stream().map(Licenses.Placeholder::text).toList());
+        for (String p : List.of("<https://fsf.org/>", "<ann@example.org>", "[1]", "[the two-clause BSD license]", "[Project name](https://example.org)",
+                "[required/not required]", "(year)", "[Software]"))
+            assertEquals(List.of(), Licenses.placeholders("Copyright " + p + " and others"), p);
+    }
+
+    @Test
+    void placeholdersOfTheOfficialTextStay() {
+        assertEquals(List.of(), Licenses.placeholders("Apache License\n END OF TERMS AND CONDITIONS\n APPENDIX: How to apply the Apache License to your work.\n"
+                + " Copyright [yyyy] [name of copyright owner]"));
+        assertEquals(List.of(), Licenses.placeholders("GNU GENERAL PUBLIC LICENSE\n How to Apply These Terms to Your New Programs\n"
+                + " Copyright (C) <year>  <name of author>\n <program>  Copyright (C) <year>  <name of author>"));
+        assertEquals(List.of(), Licenses.placeholders("Educational Community License\n include this notice:\n Copyright (c) <year> <copyright holders>"));
+        assertEquals(List.of("{fullname}"), Licenses.placeholders("Copyright {fullname}\n\nGNU GENERAL PUBLIC LICENSE\n How to Apply These Terms\n <year>")
+                .stream().map(Licenses.Placeholder::text).toList(), "a notice above the terms is the project's");
+    }
+
+    @Test
+    void knowsWhichPlaceholdersItFills() {
+        assertTrue(Licenses.fills(new Licenses.Placeholder("<year>", 1)));
+        assertTrue(Licenses.fills(new Licenses.Placeholder("<copyright holders>", 1)));
+        assertFalse(Licenses.fills(new Licenses.Placeholder("[SOFTWARE NAME]", 1)));
+    }
+
+    @Test
     @SuppressWarnings("unchecked")
     void theSchemaListsEveryCurrentId() {
         Map<String, Object> schema = (Map<String, Object>) Jsonc.parse(Fs.read(Checkout.root().resolve("cli/src/assets/dev/jpm/project.schema.json")));
