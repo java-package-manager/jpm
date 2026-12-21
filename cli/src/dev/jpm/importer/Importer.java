@@ -38,7 +38,8 @@ public final class Importer {
      */
     public static Imported run(Path dir, MavenRepo repo, boolean noExecution) {
         String tool = detect(dir);
-        if (tool == null) throw new JpmException("No pom.xml or Gradle build found in " + dir);
+        if (tool == null)
+            throw new JpmException("No pom.xml or Gradle build found in " + dir).withHint("`jpm init` creates a new project");
         Imported imported = switch (tool) {
             case "maven" -> MavenImport.run(dir, repo);
             default -> noExecution ? GradleScripts.runStatic(dir, repo) : GradleImport.run(dir, repo);

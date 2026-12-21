@@ -29,6 +29,7 @@ $ jpm java --version
 jvm (jpm <jpm-version>)
 
 $ jpm java frobnicate
-error: Unknown command `jvm frobnicate`. Run `jvm help`.
+error: Unknown command `jvm frobnicate`
+  hint: `jvm help` lists the commands
 [exit 1]
 

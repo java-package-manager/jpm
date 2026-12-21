@@ -142,7 +142,7 @@ final class InitCommand extends Command {
                 throw new JpmException("The folder " + folder + " already exists and is not empty")
                         .withHint("pick another name, or run `jpm init` inside " + folder + " to create the project there");
         } catch (java.io.IOException e) {
-            throw new JpmException("Cannot read " + folder + ": " + e.getMessage(), e);
+            throw JpmException.io("Could not read " + folder, e);
         }
     }
 

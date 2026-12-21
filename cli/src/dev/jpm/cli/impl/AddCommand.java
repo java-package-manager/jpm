@@ -101,14 +101,14 @@ final class AddCommand extends Command {
             for (String a : args) {
                 DepArgs.DepArg d = DepArgs.parse(a);
                 if (d.key().isWorkspace() && p.module(d.key().artifact()) == null) {
-                    throw new JpmException("No workspace module named \"" + d.key().artifact() + "\"");
+                    throw noModule(p, d.key().artifact());
                 }
                 String spec = d.spec() != null ? d.spec() : d.key().isWorkspace() ? "*" : DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
                 if (d.key().isMaven()) {
                     try {
                         VersionSpecs.parse(spec);
                     } catch (IllegalArgumentException e) {
-                        throw new JpmException(e.getMessage());
+                        throw new JpmException(d.key() + ": " + e.getMessage());
                     }
                 }
                 Manifest.ExtensionDescriptor ext = scope == Manifest.Scope.RUNTIME ? extension(p, d.key(), spec, repo) : null;
@@ -143,8 +143,11 @@ final class AddCommand extends Command {
             if (!rootFile.equals(moduleFile)) Fs.write(rootFile, rootOriginal);
             if (lockOriginal != null) Fs.write(lockFile, lockOriginal);
             else Fs.deleteTree(lockFile);
-            String msg = e instanceof JpmException ? e.getMessage() : "unexpected failure: " + e;
-            throw new JpmException(msg + "\n" + Manifest.FILE + " was left unchanged.", e);
+            String unchanged = "\n" + Manifest.FILE + " was left unchanged.";
+            if (!(e instanceof JpmException j)) throw new JpmException("unexpected failure: " + e + unchanged, e);
+            String msg = j.getMessage() + unchanged;
+            boolean undone = rootFile.equals(j.file()) || moduleFile.equals(j.file());
+            throw undone ? new JpmException(msg, e).withHint(j.hint()) : j.withMessage(msg);
         }
         ExtensionSet.warnAboutSettings(installed, installedGraph);
         ExtensionSet.buildNative(installed, installedGraph, NativeExtensions.standard());

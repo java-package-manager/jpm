@@ -154,18 +154,21 @@ final class StartCommand extends Command {
         return readers;
     }
 
-    private static String mainClass(Project.Module m, String entry) {
+    private String mainClass(Project.Module m, String entry) {
         Map<String, String> mains = m.manifest.mains;
         if (entry != null) {
             if (mains.containsKey(entry)) return mains.get(entry);
             if (entry.contains(".")) return entry;
-            throw new JpmException("No entry point named \"" + entry + "\" in " + m.manifest.file
-                    + (mains.isEmpty() ? "" : ". Entry points: " + String.join(", ", mains.keySet())));
+            if (mains.isEmpty()) throw m.manifest.noMain(null);
+            throw m.manifest.error("main", null, "no entry point named \"" + entry + "\"")
+                    .withHint((mains.size() == 1 ? "there is only " : "there are ") + String.join(", ", mains.keySet()) + "; arguments for the app go after --, as in `jpm "
+                            + (development ? "dev" : "start") + " -- " + entry + "`");
         }
-        if (mains.isEmpty()) throw new JpmException(m.manifest.file + " has no \"main\"");
+        if (mains.isEmpty()) throw m.manifest.noMain(null);
         if (mains.size() == 1) return mains.values().iterator().next();
         if (mains.containsKey("main")) return mains.get("main");
-        throw new JpmException(m.name() + " has several entry points; pick one: jpm start <" + String.join("|", mains.keySet()) + ">");
+        throw new JpmException(m.name() + " has several entry points: " + String.join(", ", mains.keySet()))
+                .withHint("name one, such as `jpm start " + mains.keySet().iterator().next() + "`");
     }
 
     Ctx openForDev() {

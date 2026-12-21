@@ -6,7 +6,6 @@ import dev.jpm.util.JpmException;
 
 import java.io.IOException;
 import java.io.Reader;
-import java.io.UncheckedIOException;
 import java.math.BigDecimal;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.FileSystems;
@@ -73,7 +72,7 @@ public final class Resources {
                 changed = true;
             }
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw JpmException.io("Could not copy the resources to " + out, e);
         }
         String list = String.join("\n", new ArrayList<>(now.keySet()));
         if (!Files.isRegularFile(stateFile) || !Fs.read(stateFile).equals(list)) Fs.write(stateFile, list);
@@ -114,7 +113,7 @@ public final class Resources {
         try (var s = Files.list(dir)) {
             files = s.filter(f -> f.getFileName().toString().endsWith(".properties") && Files.isRegularFile(f)).sorted().toList();
         } catch (IOException e) {
-            throw new UncheckedIOException(e);
+            throw JpmException.io("Could not read " + dir, e);
         }
         for (Path f : files) {
             Properties p = new Properties();

@@ -40,8 +40,10 @@ public final class Scripts {
     public static int run(Builder b, Project.Module m, String name, List<String> args, Env.Mode mode) {
         String value = m.manifest.scripts.get(name);
         if (value == null) {
-            throw new JpmException("No script named \"" + name + "\" in " + m.manifest.file
-                    + (m.manifest.scripts.isEmpty() ? "" : ". Scripts: " + String.join(", ", m.manifest.scripts.keySet())));
+            JpmException e = JpmException.at(m.manifest.file, m.manifest.lineOf("scripts", null), "no script named \"" + name + "\"");
+            String near = dev.jpm.util.Strings.closest(name, m.manifest.scripts.keySet());
+            throw m.manifest.scripts.isEmpty() ? e.withHint("add it, such as \"scripts\": {\"" + name + "\": \"echo hello\"}") : e.withHint(near != null ? "did you mean " + near + "?"
+                    : "the scripts are " + String.join(", ", m.manifest.scripts.keySet()));
         }
         return exec(b, m, name, value, args, mode, new LinkedHashSet<>(), Map.of());
     }
@@ -103,7 +105,10 @@ public final class Scripts {
         }
         if (javaScript) {
             Jdk jdk = b.jdk(m.manifest);
-            if (jdk.major() < 11) throw new JpmException("Java scripts need JDK 11 or newer");
+            if (jdk.major() < 11) {
+                throw m.manifest.error("scripts", name, "a Java script needs JDK 11 or newer, but " + jdk.id() + " was selected")
+                        .withHint("set \"java\" to \"11\" or newer; \"target\" can stay lower");
+            }
             cmd.add(jdk.java());
             List<Path> own = scriptClasspath(b, m, name);
             String cp = env.get("JPM_CLASSPATH");
@@ -160,7 +165,7 @@ public final class Scripts {
             Files.writeString(f, sb.toString());
             return f;
         } catch (java.io.IOException e) {
-            throw new JpmException("Could not write a script to " + dir + ": " + e.getMessage());
+            throw JpmException.io("Could not write a script to " + dir, e);
         }
     }
 

@@ -73,7 +73,7 @@ public final class GradleImport {
         try {
             tmp = Files.createTempDirectory("jpm-gradle");
         } catch (IOException e) {
-            throw new JpmException("Could not create a temporary directory: " + e.getMessage());
+            throw JpmException.io("Could not create a temporary directory", e);
         }
         try {
             Path script = tmp.resolve("jpm-model.gradle");
@@ -90,11 +90,14 @@ public final class GradleImport {
             Log.step("Reading", "the Gradle build with " + launcher.getFileName() + Log.dim(" (runs the build scripts)"));
             Map<String, String> env = new LinkedHashMap<>();
             env.put("JAVA_HOME", jdk.home().toString());
-            Exec.Result r = Exec.capture(dir, cmd, env);
+            Exec.Result r;
+            try (Log.Progress ignored = Log.working("Reading", "the Gradle build")) {
+                r = Exec.capture(dir, cmd, env);
+            }
             List<Path> reports = Fs.files(out, ".json");
             if (!r.ok() || reports.isEmpty()) {
                 throw new JpmException("Gradle could not evaluate the build:\n" + (r.err() + r.out()).strip()
-                        + "\nFix the build, or import without running Gradle: `jpm import --static`.");
+                ).withHint("fix the build, or import without running Gradle: `jpm import --static`");
             }
             List<Map<String, Object>> models = new ArrayList<>();
             for (Path f : reports) models.add((Map<String, Object>) Jsonc.parse(Fs.read(f)));

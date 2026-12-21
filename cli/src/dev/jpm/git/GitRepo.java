@@ -10,6 +10,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Instant;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -50,7 +51,8 @@ public final class GitRepo {
      */
     public static void requireGit() {
         if (Exec.which("git") == null) {
-            throw new JpmException("Git dependencies need the `git` command, which was not found on PATH");
+            throw new JpmException("Git dependencies and patches need the `git` command, which was not found on PATH")
+                    .withHint("install Git (https://git-scm.com/downloads)");
         }
     }
 
@@ -62,29 +64,48 @@ public final class GitRepo {
         if (fetched) return;
         requireGit();
         if (Fs.offline()) {
-            if (!Files.isDirectory(mirror)) throw new JpmException("Offline and " + key + " is not cached");
+            if (!Files.isDirectory(mirror))
+                throw new JpmException("Offline and " + key + " is not cached").withHint(Fs.offlineHint());
             fetched = true;
             return;
         }
         if (!Files.isDirectory(mirror)) {
             Log.step("Cloning", url);
             Fs.mkdirs(mirror.getParent());
-            Exec.Result r = Exec.capture(mirror.getParent(), Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()),
-                    Map.of("GIT_TERMINAL_PROMPT", "0"));
+            Exec.Result r = remotely("Cloning", mirror.getParent(),
+                    Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()));
             if (!r.ok()) {
                 Fs.deleteTree(mirror);
-                throw new JpmException("Could not clone " + url + ":\n" + r.err().strip());
+                throw remote("Could not clone " + url, r);
             }
         } else {
             Log.step("Fetching", url);
             Exec.Result set = Exec.capture(mirror, Exec.cmd("git", "remote", "set-url", "origin", url));
             if (!set.ok())
                 throw new JpmException("Could not point " + mirror + " at " + url + ":\n" + set.err().strip());
-            Exec.Result r = Exec.capture(mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"),
-                    Map.of("GIT_TERMINAL_PROMPT", "0"));
-            if (!r.ok()) throw new JpmException("Could not fetch " + url + ":\n" + r.err().strip());
+            Exec.Result r = remotely("Fetching", mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"));
+            if (!r.ok()) throw remote("Could not fetch " + url, r);
         }
         fetched = true;
+    }
+
+    private Exec.Result remotely(String verb, Path dir, List<String> cmd) {
+        try (Log.Progress ignored = Log.working(verb, url)) {
+            return Exec.capture(dir, cmd, Map.of("GIT_TERMINAL_PROMPT", "0"));
+        }
+    }
+
+    private JpmException remote(String what, Exec.Result r) {
+        return new JpmException(what + ":\n" + r.err().strip()).withHint(hint(url, r.err()));
+    }
+
+    static String hint(String url, String err) {
+        if (err.contains("Could not resolve host") || err.contains("Failed to connect") || err.contains("Connection timed out"))
+            return "check the network connection; what is cached works with --offline";
+        if (err.contains("terminal prompts disabled") || err.contains("Authentication failed") || err.contains("Permission denied")
+                || err.contains("not found") || err.contains("Could not read from remote repository") || err.contains("does not exist"))
+            return "check the name, and that Git may read it without asking for a password: `git ls-remote " + url + "`";
+        return null;
     }
 
     /**
@@ -93,7 +114,10 @@ public final class GitRepo {
     public void ensureCommit(String commit) {
         if (Files.isDirectory(mirror) && hasCommit(commit)) return;
         fetch();
-        if (!hasCommit(commit)) throw new JpmException(key + ": commit " + commit + " not found in " + url);
+        if (!hasCommit(commit)) {
+            throw new JpmException(key + ": commit " + commit + " not found in " + url)
+                    .withHint("its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there");
+        }
     }
 
     private boolean hasCommit(String commit) {

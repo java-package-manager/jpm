@@ -23,7 +23,7 @@ public final class Strings {
                 bestDistance = d;
             }
         }
-        return best != null && bestDistance <= Math.min(3, Math.max(1, s.length() / 3)) ? best : null;
+        return best != null && bestDistance < s.length() && bestDistance <= Math.min(3, Math.max(1, s.length() / 3)) ? best : null;
     }
 
     static int distance(String a, String b) {

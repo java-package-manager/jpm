@@ -8,8 +8,8 @@ $ jpm install
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm update --check
-    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
     Fetching <tmp>/git/me/jpm-hello
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
     Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
   newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
 Run `jpm update` to install the updates.
@@ -60,8 +60,8 @@ $ jpm hello
 hello 2.0.0
 
 $ jpm update --check
-    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
     Fetching <tmp>/git/me/jpm-hello
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
 Run `jpm update` to install the update.
 
 $ jpm update --extensions --check

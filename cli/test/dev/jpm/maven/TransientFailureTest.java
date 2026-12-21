@@ -36,6 +36,8 @@ class TransientFailureTest {
      */
     private final List<Integer> statuses = new ArrayList<>();
 
+    private String content = "content";
+
     private final AtomicInteger requests = new AtomicInteger();
 
     @BeforeEach
@@ -45,7 +47,7 @@ class TransientFailureTest {
         server.createContext("/", ex -> {
             int i = requests.getAndIncrement();
             int status = statuses.isEmpty() ? 404 : statuses.get(Math.min(i, statuses.size() - 1));
-            byte[] body = status == 200 ? "content".getBytes(StandardCharsets.UTF_8) : new byte[0];
+            byte[] body = status == 200 ? content.getBytes(StandardCharsets.UTF_8) : new byte[0];
             ex.sendResponseHeaders(status, body.length == 0 ? -1 : body.length);
             try (OutputStream out = ex.getResponseBody()) {
                 out.write(body);
@@ -66,6 +68,24 @@ class TransientFailureTest {
 
     private static Path missing(Path local) {
         return local.resolveSibling(local.getFileName() + ".missing");
+    }
+
+    @Test
+    void aRefusalNamesTheLoginAndNotTheNetwork() {
+        statuses.add(401);
+        JpmException e = assertThrows(JpmException.class, () -> repo().require("g", "a", "1.0", null, "jar"));
+        assertTrue(e.getMessage().contains("_USERNAME"), e.getMessage());
+        assertNull(e.hint());
+    }
+
+    @Test
+    void aLoginPageIsNoJar() {
+        statuses.add(200);
+        content = "<html>Sign in</html>";
+        MavenRepo r = repo();
+        JpmException e = assertThrows(JpmException.class, () -> r.require("g", "a", "1.0", null, "jar"));
+        assertTrue(e.getMessage().contains("web page"), e.getMessage());
+        assertFalse(Files.exists(r.local("g", "a", "1.0", null, "jar")));
     }
 
     @Test

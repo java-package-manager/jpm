@@ -1,0 +1,109 @@
+$ jpm build
+error: No project.jsonc found in <project> or any parent directory
+  hint: `jpm init` creates a project here
+[exit 1]
+
+$ jpm build
+error: No project.jsonc found in <project> or any parent directory
+  hint: there is a pom.xml: `jpm import` makes a project.jsonc from it
+[exit 1]
+
+$ jpm install --frozn
+error: Unknown option --frozn
+  hint: did you mean --frozen?
+[exit 1]
+
+$ jpm clean --all
+error: Unknown option --all
+  hint: `jpm clean` takes no options
+[exit 1]
+
+$ jpm start
+   Resolving dependencies
+      Locked 0 packages
+error: app has no "main"
+  --> <project>/project.jsonc
+  hint: add the class to start, such as "main": "com.example.App"
+[exit 1]
+
+$ jpm -q start
+error: app has no "main"
+  --> <project>/project.jsonc
+  hint: add the class to start, such as "main": "com.example.App"
+[exit 1]
+
+$ jpm run helo
+error: no script named "helo"
+  --> <project>/project.jsonc:5
+  hint: did you mean hello?
+[exit 1]
+
+$ jpm start server
+error: no entry point named "server"
+  --> <project>/project.jsonc:5
+  hint: there is only main; arguments for the app go after --, as in `jpm start -- server`
+[exit 1]
+
+$ jpm install
+   Resolving dependencies
+error: org.example:money: "1.0[" is not a version
+  --> <project>/project.jsonc:6
+[exit 1]
+
+$ jpm --offline install
+   Resolving dependencies
+error: Could not find org.example:money in <repo>/ (offline)
+  hint: run it once without --offline
+[exit 1]
+
+$ jpm install
+   Resolving dependencies
+  + org.example:money 1.2.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm remove org.example:mony
+error: org.example:mony is not a dependency of app
+  --> <project>/project.jsonc
+  hint: did you mean org.example:money?
+[exit 1]
+
+$ jpm install
+error: project.lock is corrupt: not JSON: Expected property name
+  --> <project>/project.lock:4
+  hint: restore it (`git checkout project.lock`), or delete it and run `jpm install`, which picks every version again
+[exit 1]
+
+$ jpm install
+error: project.lock has lockfileVersion 99, which a newer jpm wrote
+  --> <project>/project.lock
+  hint: `jpm upgrade` installs the newest jpm; or delete the file and run `jpm install`
+[exit 1]
+
+$ jpm build
+error: workspace module "a" has no project.jsonc
+  --> <project>/project.jsonc:3
+  hint: the folder does not exist: correct the path, or take it out of "workspace"
+[exit 1]
+
+$ jpm build
+   Resolving dependencies
+      Locked 0 packages
+error: the workspace modules depend on each other in a circle: a -> b -> a
+  --> <project>/b/project.jsonc:3
+  hint: move what they share into a module that depends on none of them
+[exit 1]
+
+$ jpm test --module c
+   Resolving dependencies
+      Locked 0 packages
+error: No module named "c"
+  hint: the modules are a, b
+[exit 1]
+
+$ jpm test x.ATest#a() x.*
+b: no tests
+a: no tests
+error: No test class x.ATest#a(), x.* in any module
+  hint: name a class of the module's tests, such as com.example.FooTest, or a pattern such as 'com.example.*'
+[exit 1]
+
