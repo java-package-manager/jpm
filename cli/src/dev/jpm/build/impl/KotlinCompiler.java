@@ -231,7 +231,7 @@ public final class KotlinCompiler {
         run(r, compiler, plugins, kt, java, tmp);
         Fs.deleteTree(r.outDir);
         try {
-            Files.move(tmp, r.outDir);
+            Fs.replace(tmp, r.outDir);
         } catch (IOException e) {
             throw JpmException.io("Could not move " + tmp + " to " + r.outDir, e);
         }

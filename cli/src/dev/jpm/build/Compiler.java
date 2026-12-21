@@ -15,7 +15,6 @@ import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
@@ -226,6 +225,7 @@ public final class Compiler {
                 for (String cls : now.classes.keySet()) {
                     if (old.ownerOf(cls, gone) != null) return cls + " is declared twice";
                     if (moduleInfo != null && newPackage(old, cls)) return "the module has a new package";
+                    if (renamedInCase(old, cls)) return "the case of a package changed to " + packageOf(cls);
                 }
                 for (CompileState.Source s : now.sources.values())
                     for (String f : s.files) if (moved.exists(f)) return f + " is generated twice";
@@ -304,6 +304,14 @@ public final class Compiler {
     }
 
     /**
+     * Whether only the case of a package's name changed. Windows and macOS keep the folder of the old name then.
+     */
+    private static boolean renamedInCase(CompileState old, String cls) {
+        String now = packageOf(cls);
+        return old.classes.keySet().stream().map(Compiler::packageOf).anyMatch(p -> p.equalsIgnoreCase(now) && !p.equals(now));
+    }
+
+    /**
      * Sources that have to be compiled again because of {@code changes}: those that use a changed class or the name of
      * a new one, and of those an annotation processor read, also the ones that use a class with a changed declaration.
      */
@@ -350,7 +358,7 @@ public final class Compiler {
             if (moved.containsKey(f) || !Files.isRegularFile(f)) return;
             Path to = aside.resolve(Integer.toString(moved.size()));
             Files.createDirectories(aside);
-            Files.move(f, to);
+            Fs.replace(f, to);
             moved.put(f, to);
         }
 
@@ -446,7 +454,7 @@ public final class Compiler {
     private static void moveInto(Path from, Path to) {
         try {
             Files.createDirectories(to.getParent());
-            Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
+            Fs.replace(from, to);
         } catch (IOException e) {
             throw JpmException.io("Could not move " + from + " to " + to, e);
         }
@@ -466,9 +474,11 @@ public final class Compiler {
 
     /**
      * A hash per source of what it declares, everything but the bodies of methods and initializers: while it stays the
-     * same, a compiler of another language that reads the source (kotlinc) sees no difference. Empty if javac failed.
+     * same, a compiler of another language that reads the source (kotlinc) sees no difference. Empty if javac failed or
+     * is too old for the driver.
      */
     public static List<String> declarations(Jdk jdk, List<Path> files, Path list) {
+        if (jdk.major() < 9) return List.of();
         Fs.write(list, String.join("\n", files.stream().map(f -> f.toAbsolutePath().toString()).toList()) + "\n");
         List<String> cmd = new ArrayList<>(List.of(jdk.java(), "-cp", join(driver(jdk)), JavacDriver.CLASS, JavacDriver.DECLARATIONS, list.toString()));
         Exec.Result res = Exec.capture(null, cmd);
@@ -684,6 +694,9 @@ public final class Compiler {
         CompileState st = new CompileState();
         for (String k : keyOf.values()) st.sources.put(k, new CompileState.Source());
         CompileState.Source s = new CompileState.Source();
+        Map<String, String> byPath = new HashMap<>();
+        keyOf.forEach((path, k) -> byPath.put(Path.of(path).normalize().toString(), k));
+        Path generated = gen.toAbsolutePath().normalize(), written = tmp.toAbsolutePath().normalize();
         for (String line : text.split("\n")) {
             int tab = line.indexOf('\t');
             if (tab < 0) continue;
@@ -692,7 +705,7 @@ public final class Compiler {
                 case "full" -> st.alwaysFull = value;
                 case "aggregating" -> st.aggregating = true;
                 case "source" ->
-                        s = st.sources.computeIfAbsent(keyOf.getOrDefault(value, JavacDriver.AGGREGATING), k -> new CompileState.Source());
+                        s = st.sources.computeIfAbsent(byPath.getOrDefault(value, JavacDriver.AGGREGATING), k -> new CompileState.Source());
                 case "decl" -> s.declarations = value;
                 case "generated" -> s.generated = value;
                 case "processed" -> s.processed = true;
@@ -702,10 +715,10 @@ public final class Compiler {
                 case "name" -> s.names.add(value);
                 case "file" -> {
                     Path f = Path.of(value);
-                    if (f.startsWith(gen.toAbsolutePath())) {
-                        s.files.add(GENERATED_SOURCE + Fs.slash(gen.toAbsolutePath().relativize(f)));
-                    } else if (f.startsWith(tmp.toAbsolutePath())) {
-                        String rel = Fs.slash(tmp.toAbsolutePath().relativize(f));
+                    if (f.startsWith(generated)) {
+                        s.files.add(GENERATED_SOURCE + Fs.slash(generated.relativize(f)));
+                    } else if (f.startsWith(written)) {
+                        String rel = Fs.slash(written.relativize(f));
                         if (rel.endsWith(".class")) s.classes.add(rel.substring(0, rel.length() - ".class".length()));
                         else s.files.add(OUTPUT_FILE + rel);
                     } else {

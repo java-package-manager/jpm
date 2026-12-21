@@ -464,6 +464,28 @@ class IncrementalTest {
     }
 
     /**
+     * On Windows and macOS the folder of the old name would stay, and the jar would have the class under it.
+     */
+    @Test
+    void packageThatChangesItsCase(@TempDir Path dir) {
+        Module m = new Module(dir).write("p/A.java", "package pkg; class A { }").write("q/B.java", "package q; class B { }");
+        m.build();
+        m.write("p/A.java", "package Pkg; class A { }");
+        assertTrue(m.build().contains("Pkg/A"));
+        m.write("p/A.java", "package Pkg; class a { }");
+        assertTrue(m.build().contains("Pkg/a"));
+    }
+
+    @Test
+    void sourceFolderOutsideTheModule(@TempDir Path dir) {
+        Fs.mkdirs(dir.resolve("m"));
+        Module m = new Module(dir.resolve("m").resolve("..")).write("p/A.java", "package p; class A { }").write("p/B.java", "package p; class B { }");
+        m.build();
+        m.write("p/A.java", "package p; class A { int a; }");
+        assertEquals(Set.of("p/A"), m.build());
+    }
+
+    /**
      * The driver needs JDK 9. This runs the JDK at hand as if it were a JDK 8, since the tests have none.
      */
     @Test

@@ -22,14 +22,19 @@ public final class Helpers {
         Hash h = new Hash().add("helper-v1").add(jdk.id()).add(name).add(source);
         for (Path p : libraries) h.add(p.getFileName().toString());
         Path out = Fs.home().resolve("cache").resolve("helpers").resolve(h.hex().substring(0, 24));
-        if (!Files.isDirectory(out)) build(jdk, name, source, libraries, out);
+        if (!Files.isRegularFile(out.resolve(mainClass(name)))) build(jdk, name, source, libraries, out);
         List<Path> all = new ArrayList<>(List.of(out));
         all.addAll(libraries);
         return all;
     }
 
+    private static String mainClass(String name) {
+        return name.replace('.', '/') + ".class";
+    }
+
     private static void build(Jdk jdk, String name, String source, List<Path> cp, Path out) {
         Log.debug("compiling " + name + " for " + jdk.id());
+        String main = mainClass(name);
         Fs.mkdirs(out.getParent());
         Path tmp;
         try {
@@ -49,13 +54,18 @@ public final class Helpers {
             if (!r.ok())
                 throw new JpmException("Could not compile jpm's " + name + " with " + jdk.id() + ":\n" + (r.out() + r.err()).strip());
             try {
-                Files.move(classes, out);
+                if (Files.isDirectory(out) && !Files.isRegularFile(out.resolve(main))) Fs.deleteTree(out);
+                Fs.replace(classes, out);
             } catch (IOException e) {
-                if (!Files.isDirectory(out))
+                if (!Files.isRegularFile(out.resolve(main)))
                     throw JpmException.io("Could not move " + classes + " to " + out, e);
             }
         } finally {
-            Fs.deleteTree(tmp);
+            try {
+                Fs.deleteTree(tmp);
+            } catch (JpmException e) {
+                Log.debug(e.getMessage());
+            }
         }
     }
 }

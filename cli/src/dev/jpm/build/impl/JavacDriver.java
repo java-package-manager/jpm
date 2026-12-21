@@ -163,12 +163,12 @@ public final class JavacDriver {
                 }
 
                 private static String absolute(String file) {
-                    return Paths.get(file).toAbsolutePath().toString();
+                    return Paths.get(file).toAbsolutePath().normalize().toString();
                 }
 
                 private static String path(FileObject f) {
                     try {
-                        return Paths.get(f.toUri()).toAbsolutePath().toString();
+                        return absolute(Paths.get(f.toUri()).toString());
                     } catch (RuntimeException e) {
                         return f.getName();
                     }

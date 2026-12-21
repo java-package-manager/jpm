@@ -97,7 +97,12 @@ public final class KotlinDriver {
                     Files.createDirectories(to.getParentFile().toPath());
                     Path tmp = Files.createTempFile(to.getParentFile().toPath(), "snapshot", ".tmp");
                     s.saveSnapshot(tmp.toFile());
-                    Files.move(tmp, to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    try {
+                        Files.move(tmp, to.toPath(), StandardCopyOption.REPLACE_EXISTING);
+                    } catch (FileSystemException e) {
+                        Files.deleteIfExists(tmp);
+                        if (!to.isFile()) throw e;
+                    }
                 }
 
                 /** Prints messages as kotlinc does on the command line. */
@@ -138,7 +143,14 @@ public final class KotlinDriver {
                         }
                         String file = m.group(1);
                         if (file.matches("/[A-Za-z]:.*")) file = file.substring(1);
-                        Path path = Paths.get(file), here = Paths.get("").toAbsolutePath();
+                        Path path;
+                        try {
+                            path = Paths.get(file);
+                        } catch (InvalidPathException e) {
+                            System.err.println(severity + ": " + message);
+                            return;
+                        }
+                        Path here = Paths.get("").toAbsolutePath();
                         System.err.println((path.startsWith(here) ? here.relativize(path) : path) + ":" + m.group(2) + ":" + m.group(3)
                                 + ": " + severity + ": " + Character.toLowerCase(m.group(4).charAt(0)) + m.group(4).substring(1));
                         try {
