@@ -21,7 +21,6 @@ import java.util.stream.Collectors;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
-import static org.junit.jupiter.api.Assertions.assertNotEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
@@ -126,10 +125,7 @@ class KotlinTest {
         try (URLClassLoader cl = new URLClassLoader(b.runtimeClasspath(m).stream().map(KotlinTest::url).toArray(java.net.URL[]::new), null)) {
             assertEquals("hi JPM 42", cl.loadClass("app.UsesKotlin").getMethod("run").invoke(null));
         }
-        Path stamp = m.cacheDir().resolve("kotlin-classes.key");
-        long before = Files.getLastModifiedTime(stamp).toMillis();
         assertFalse(new Builder(project, b.graph, r, Env.Mode.PRODUCTION).compileMain(m));
-        assertEquals(before, Files.getLastModifiedTime(stamp).toMillis());
 
         Fs.write(p.resolve("src/test/kotlin/app/SecretCheck.kt"), "package app\nobject SecretCheck { fun value() = secret() }\n");
         Fs.write(p.resolve("project.jsonc"), Fs.read(p.resolve("project.jsonc")).replace("\"defineClass\"",
@@ -141,50 +137,93 @@ class KotlinTest {
     }
 
     /**
-     * A change to one Kotlin file recompiles that file and the files that use its classes, not the module; a file
-     * with top-level functions rebuilds the module, since kotlinc lists those in the module's .kotlin_module.
+     * A module that mixes Kotlin and Java and uses another module: after every edit the classes are those of a clean
+     * build, and the classes of files the edit does not affect were not written again.
      */
     private static void compilesKotlinIncrementally(Path dir) throws Exception {
         Path p = dir.resolve("p");
         Fs.write(p.resolve("project.jsonc"), """
-                { "name": "inc", "version": "1.0.0", "java": "21", "kotlin": "2.2.20",
-                  "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "2.2.20" } }
+                { "name": "ws", "version": "1.0.0", "java": "21", "kotlin": "2.2.20", "workspace": ["lib", "app"] }
                 """);
-        Fs.write(p.resolve("src/app/A.kt"), "package app\nclass A { fun a() = 1 }\n");
-        Fs.write(p.resolve("src/app/B.kt"), "package app\nclass B { fun b() = A().a() + 1 }\n");
-        Fs.write(p.resolve("src/app/C.kt"), "package app\nclass C { fun c() = 3 }\n");
-        Fs.write(p.resolve("src/app/Top.kt"), "package app\nfun top() = C().c()\n");
+        Fs.write(p.resolve("lib/project.jsonc"), """
+                { "name": "lib", "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "2.2.20" } }
+                """);
+        Fs.write(p.resolve("app/project.jsonc"), """
+                { "name": "app", "runtime": { "workspace:lib": "*", "org.jetbrains.kotlin:kotlin-stdlib": "2.2.20" } }
+                """);
+        Fs.write(p.resolve("lib/src/lib/Lib.kt"), "package lib\nclass Lib { fun n() = 1 }\n");
+        Path src = p.resolve("app/src/app");
+        Fs.write(src.resolve("Top.kt"), "package app\nconst val X = 1\nfun top() = X + 1\n");
+        Fs.write(src.resolve("UsesTop.kt"), "package app\nclass UsesTop { fun x() = X }\n");
+        Fs.write(src.resolve("UsesJava.kt"), "package app\nclass UsesJava { fun j() = J.twice(2) }\n");
+        Fs.write(src.resolve("UsesLib.kt"), "package app\nclass UsesLib { fun l() = lib.Lib().n() }\n");
+        Fs.write(src.resolve("Alone.kt"), "package app\nclass Alone { fun a() = 3 }\n");
+        Fs.write(src.resolve("J.java"), "package app; public class J { public static int twice(int i) { return i * 2; } }\n");
+        Fs.write(src.resolve("K.java"), "package app; public class K { int x() { return TopKt.X; } }\n");
+        assertEquals(Set.of("TopKt", "UsesTop", "UsesJava", "UsesLib", "Alone", "J", "K"), rebuild(p));
+        assertEquals(Set.of(), rebuild(p));
+
+        Fs.write(src.resolve("J.java"), "package app; public class J { public static int twice(int i) { return i + i; } }\n");
+        assertEquals(Set.of("J"), rebuild(p), "the body of a Java method");
+        Fs.write(src.resolve("J.java"), "package app; public class J { public static long twice(int i) { return i + i; } }\n");
+        assertEquals(Set.of("J", "UsesJava"), rebuild(p), "the signature of a Java method");
+        Fs.write(src.resolve("Top.kt"), "package app\nconst val X = 2\nfun top() = X + 1\n");
+        assertEquals(Set.of("TopKt", "UsesTop", "K"), rebuild(p), "a Kotlin constant");
+        Fs.write(src.resolve("Alone.kt"), "package app\nclass Alone { fun a() = nope }\n");
+        dev.jpm.testing.Logs.quietly(() -> assertThrows(JpmException.class, () -> builds(p)));
+        Fs.write(src.resolve("Alone.kt"), "package app\nclass Alone { fun a() = 4 }\n");
+        assertEquals(Set.of("Alone"), rebuild(p), "a fixed error");
+        Fs.write(p.resolve("lib/src/lib/Lib.kt"), "package lib\nclass Lib { fun n() = 1L }\n");
+        Set<String> afterLib = rebuild(p);
+        assertTrue(afterLib.contains("UsesLib"), afterLib.toString());
+        assertFalse(afterLib.contains("Alone"), afterLib.toString());
+        Fs.deleteTree(src.resolve("Alone.kt"));
+        Fs.write(src.resolve("Alone.java"), "package app; public class Alone { public int a() { return 5; } }\n");
+        assertEquals(Set.of("Alone"), rebuild(p), "a Kotlin class that became a Java class");
+        Fs.deleteTree(src.resolve("UsesTop.kt"));
+        assertEquals(Set.of(), rebuild(p), "a deleted file");
+    }
+
+    private static Path builds(Path p) {
         Project project = Project.load(p);
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
-        Project.Module m = project.modules.get(0);
-        assertTrue(b.compileMain(m));
-        Path kt = m.cacheDir().resolve("kotlin-classes");
-        java.util.function.Function<String, Long> time = c -> {
-            try {
-                return Files.getLastModifiedTime(kt.resolve("app/" + c + ".class")).toMillis();
-            } catch (java.io.IOException e) {
-                throw new java.io.UncheckedIOException(e);
-            }
-        };
-        long a = time.apply("A"), bb = time.apply("B"), c = time.apply("C"), top = time.apply("TopKt");
-        Thread.sleep(1100);
-        Fs.write(p.resolve("src/app/A.kt"), "package app\nclass A { fun a() = 2 }\n");
-        assertTrue(new Builder(project, b.graph, r, Env.Mode.PRODUCTION).compileMain(m));
-        assertNotEquals(a, time.apply("A"));
-        assertNotEquals(bb, time.apply("B"));
-        assertEquals(c, time.apply("C"));
-        assertEquals(top, time.apply("TopKt"));
-        assertTrue(Files.isRegularFile(kt.resolve("META-INF/inc.kotlin_module")));
-        try (URLClassLoader cl = new URLClassLoader(b.runtimeClasspath(m).stream().map(KotlinTest::url).toArray(java.net.URL[]::new), null)) {
-            Class<?> bc = cl.loadClass("app.B");
-            assertEquals(3, bc.getMethod("b").invoke(bc.getConstructor().newInstance()));
+        b.compileMain(project.module("app"));
+        return Builder.classesDir(project.module("app"));
+    }
+
+    /**
+     * Builds and returns the classes of the app module that were written, after comparing it with a clean build.
+     */
+    private static Set<String> rebuild(Path p) throws java.io.IOException {
+        Project.Module app = Project.load(p).module("app");
+        Path classes = Builder.classesDir(app), kotlin = app.cacheDir().resolve("kotlin-classes");
+        for (Path f : Fs.files(classes, null)) touch(f);
+        for (Path f : Fs.files(kotlin, null)) touch(f);
+        builds(p);
+        Set<String> fromKotlin = Fs.files(kotlin, ".class").stream().map(f -> f.getFileName().toString()).collect(Collectors.toSet());
+        Set<String> written = java.util.stream.Stream.concat(Fs.files(kotlin, ".class").stream(),
+                        Fs.files(classes, ".class").stream().filter(f -> !fromKotlin.contains(f.getFileName().toString())))
+                .filter(f -> f.toFile().lastModified() != 0)
+                .map(f -> f.getFileName().toString().replace(".class", "")).collect(Collectors.toSet());
+        Path clean = p.resolveSibling("clean");
+        Fs.deleteTree(clean);
+        for (Path f : Fs.files(p, null)) {
+            String name = Fs.slash(p.relativize(f));
+            if (name.contains(".cache/")) continue;
+            Fs.mkdirs(clean.resolve(name).getParent());
+            Files.copy(f, clean.resolve(name));
         }
-        Thread.sleep(1100);
-        Fs.write(p.resolve("src/app/Top.kt"), "package app\nfun top() = C().c() + 1\n");
-        assertTrue(new Builder(project, b.graph, r, Env.Mode.PRODUCTION).compileMain(m));
-        assertNotEquals(c, time.apply("C"));
-        assertTrue(Fs.read(kt.resolve("META-INF/inc.kotlin_module")).contains("TopKt"));
+        assertEquals(contents(builds(clean)), contents(classes));
+        return written;
+    }
+
+    private static void touch(Path f) {
+        assertTrue(f.toFile().setLastModified(0));
+    }
+
+    private static java.util.Map<String, String> contents(Path root) {
+        return Fs.files(root, null).stream().collect(Collectors.toMap(f -> Fs.slash(root.relativize(f)), dev.jpm.util.Hash::sha256));
     }
 
     /**
@@ -250,22 +289,6 @@ class KotlinTest {
                 "{ \"name\": \"p\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"nope\"] } }"));
         assertTrue(plugin.getMessage().startsWith("kotlin.plugins: \"nope\" is neither group:artifact[:version] nor one of Kotlin's own: "),
                 plugin.getMessage());
-    }
-
-    @Test
-    void kotlinOnlyModulesGetTheirDefinesAsKotlin() {
-        String src = Defines.kotlinSource("app.Config", List.of(new Defines.Value("GREETING", dev.jpm.Manifest.DefineType.STRING, "hi $you \"x\""),
-                new Defines.Value("RETRIES", dev.jpm.Manifest.DefineType.INT, 3)), "app", "1.0.0");
-        assertEquals("""
-                package app
-
-                object Config {
-                    const val NAME: String = "app"
-                    const val VERSION: String = "1.0.0"
-                    const val GREETING: String = "hi \\$you \\"x\\""
-                    const val RETRIES: Int = 3
-                }
-                """, src);
     }
 
     private static void kotlinOnlyModuleWithDefines(Path dir) throws Exception {

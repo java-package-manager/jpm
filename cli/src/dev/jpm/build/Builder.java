@@ -392,13 +392,13 @@ public final class Builder {
             Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
             boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name(), m.name(),
                     Fragments.ofMain(m.manifest, m.dir, Manifest.KotlinTarget.JVM, roots), jdk, release,
-                    roots, m.assetsDirs(), cp, List.of(), kotlinOut, m.cacheDir().resolve("kotlin-classes.key")));
+                    roots, m.assetsDirs(), cp, List.of(), kotlinOut, m.cacheDir().resolve("kotlin-classes.key"),
+                    m.cacheDir().resolve("classes.state.json")));
             List<Path> javaCp = cp;
             String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
             if (Files.isDirectory(kotlinOut)) {
                 javaCp = new ArrayList<>(cp);
                 javaCp.addFirst(kotlinOut);
-                key += treeKey(List.of(kotlinOut));
             }
             List<Path> otherOut = new ArrayList<>();
             for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
@@ -410,15 +410,15 @@ public final class Builder {
             if (!otherOut.isEmpty()) {
                 javaCp = new ArrayList<>(javaCp);
                 javaCp.addAll(0, otherOut);
-                key += treeKey(otherOut);
             }
-            boolean ran = Compiler.compile(new Compiler.Request(m.name(), jdk, release, roots, javaCp, proc,
-                    classesDir(m), m.cacheDir().resolve("classes.state.json"), m.manifest.javacArgs, key,
-                    m.assetsDirs(), processorFiles));
-            ran |= kotlinRan;
             List<Path> outs = new ArrayList<>();
             if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
             outs.addAll(otherOut);
+            Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
+            boolean ran = Compiler.compile(new Compiler.Request(m.name(), jdk, release, roots, javaCp, proc,
+                    classesDir(m), m.cacheDir().resolve("classes.state.json"), m.manifest.javacArgs, key,
+                    m.assetsDirs(), processorFiles, outs));
+            ran |= kotlinRan;
             Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
             Resources.sync(resourceDirs, classesDir(m), m.cacheDir().resolve("resources.list"),
                     m.manifest.filter, filterValues(m));
@@ -562,13 +562,12 @@ public final class Builder {
         Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
         boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name() + " tests", m.name() + "_test",
                 Fragments.ofTests(m.manifest, m.dir, Manifest.KotlinTarget.JVM, testDirs), jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
-                m.cacheDir().resolve("test-kotlin-classes.key")));
+                m.cacheDir().resolve("test-kotlin-classes.key"), m.cacheDir().resolve("test-classes.state.json")));
         List<Path> javaCp = cp;
         String key = inputsKey(cp, proc);
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
             javaCp.addFirst(kotlinOut);
-            key += treeKey(List.of(kotlinOut));
         }
         List<Path> otherOut = new ArrayList<>();
         for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
@@ -580,15 +579,15 @@ public final class Builder {
         if (!otherOut.isEmpty()) {
             javaCp = new ArrayList<>(javaCp);
             javaCp.addAll(0, otherOut);
-            key += treeKey(otherOut);
         }
-        boolean ran = Compiler.compile(new Compiler.Request(m.name() + " tests", jdk, release, testDirs,
-                javaCp, proc, testClassesDir(m), m.cacheDir().resolve("test-classes.state.json"), m.manifest.javacArgs,
-                key, excludes));
-        ran |= kotlinRan;
         List<Path> outs = new ArrayList<>();
         if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
         outs.addAll(otherOut);
+        Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
+        boolean ran = Compiler.compile(new Compiler.Request(m.name() + " tests", jdk, release, testDirs,
+                javaCp, proc, testClassesDir(m), m.cacheDir().resolve("test-classes.state.json"), m.manifest.javacArgs,
+                key, excludes, null, outs));
+        ran |= kotlinRan;
         Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
         Resources.sync(excludes, testClassesDir(m), m.cacheDir().resolve("test-resources.list"));
         if (ran) Log.step("Compiled", m.name() + " tests");
@@ -1322,7 +1321,7 @@ public final class Builder {
             Path kotlinOut = buildDir.resolve("kotlin-classes");
             KotlinCompiler.compile(this, new KotlinCompiler.Request(p.id, mod.manifest().name,
                     Fragments.ofMain(mod.manifest(), src, Manifest.KotlinTarget.JVM, roots), jdk, release,
-                    roots, mod.manifest().resourceDirs(src), cp, List.of(), kotlinOut, buildDir.resolve("kotlin-classes.key")));
+                    roots, mod.manifest().resourceDirs(src), cp, List.of(), kotlinOut, buildDir.resolve("kotlin-classes.key"), null));
             List<Path> javaCp = cp;
             if (Files.isDirectory(kotlinOut)) {
                 javaCp = new ArrayList<>(cp);

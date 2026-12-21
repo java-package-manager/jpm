@@ -11,17 +11,6 @@ their own (*Other projects*).
       between two builds (their bytes depend on each JDK's zlib); Windows, whose checkout converts line
       endings; and jars that do not depend on which build of a Java version compresses them (JDKs of the same
       version come with different zlibs).
-- [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
-      with annotation processors or a `module-info.java` (today javac then compiles every source, see
-      [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
-      kotlinc then compiles everything).
-
-## Tests
-
-- [ ] Finish the audit of the test classes: remove tests that only check implementation details, repeat other
-      tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
-      feature they cover. Left: `BuildTest` (a grab-bag of env files, defines and the compiler), `KotlinTest`
-      and `IncrementalTest`.
 
 ## Kotlin Multiplatform
 
