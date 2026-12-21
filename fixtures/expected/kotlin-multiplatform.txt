@@ -57,6 +57,7 @@ on the JVM
 
 $ jpm build
 warning: hello uses npm packages for js, which jpm does not install: ws@8.18.0. Install them where it runs, such as with `npm install ws@8.18.0`
+   Unchanged dist/hello-1.0.0.jar
 
 $ jpm info
 hello 1.0.0  <project>
@@ -261,6 +262,7 @@ $ jpm add org.example:jvm-only@1.0.0
    Resolving dependencies
 error: org.example:jvm-only 1.0.0 is not published for the Kotlin target js
 project.jsonc was left unchanged.
+  hint: a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library brings along can be left out with "exclude"
 [exit 1]
 
 $ jpm test
