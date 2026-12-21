@@ -4,6 +4,7 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -74,5 +75,16 @@ class ManifestTest {
         assertEquals("unknown field \"dependencies\"", unknown.getMessage());
         JpmException typo = assertThrows(JpmException.class, () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"x\", \"runtim\": {} }"));
         assertEquals("did you mean \"runtime\"?", typo.hint());
+    }
+
+    @Test
+    void anArtifactNameMustBeAFileName() {
+        assertEquals("MyPlugin+mc", Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"a\", \"artifactName\": \"MyPlugin+mc\" }").artifactName);
+        for (String bad : List.of("../x", "a/b", "a\\\\b", "", " ", ".hidden", "-x", "a:b")) {
+            JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(Path.of("project.jsonc"),
+                    "{\n  \"name\": \"a\",\n  \"artifactName\": \"" + bad + "\"\n}"), bad);
+            assertTrue(e.getMessage().contains("invalid artifactName"), e.getMessage());
+            assertEquals(3, e.line());
+        }
     }
 }
