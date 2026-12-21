@@ -12,13 +12,6 @@ their own (*Other projects*).
       endings; and jars that do not depend on which build of a Java version compresses them (JDKs of the same
       version come with different zlibs).
 
-## Tests
-
-- [ ] Finish the audit of the test classes: remove tests that only check implementation details, repeat other
-      tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
-      feature they cover. Left: `BuildTest` (a grab-bag of env files, defines and the compiler), `KotlinTest`
-      and `IncrementalTest`.
-
 ## Kotlin Multiplatform
 
 - [ ] Kotlin Multiplatform builds with targets other than the JVM.

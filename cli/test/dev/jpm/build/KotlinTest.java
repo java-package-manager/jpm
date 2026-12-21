@@ -123,10 +123,7 @@ class KotlinTest {
         try (URLClassLoader cl = new URLClassLoader(b.runtimeClasspath(m).stream().map(KotlinTest::url).toArray(java.net.URL[]::new), null)) {
             assertEquals("hi JPM 42", cl.loadClass("app.UsesKotlin").getMethod("run").invoke(null));
         }
-        Path stamp = m.cacheDir().resolve("kotlin-classes.key");
-        long before = Files.getLastModifiedTime(stamp).toMillis();
         assertFalse(new Builder(project, b.graph, r, Env.Mode.PRODUCTION).compileMain(m));
-        assertEquals(before, Files.getLastModifiedTime(stamp).toMillis());
 
         Fs.write(p.resolve("src/test/kotlin/app/SecretCheck.kt"), "package app\nobject SecretCheck { fun value() = secret() }\n");
         Fs.write(p.resolve("project.jsonc"), Fs.read(p.resolve("project.jsonc")).replace("\"defineClass\"",
@@ -244,22 +241,6 @@ class KotlinTest {
                 "{ \"name\": \"p\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"nope\"] } }"));
         assertTrue(plugin.getMessage().startsWith("kotlin.plugins: \"nope\" is neither group:artifact[:version] nor one of Kotlin's own: "),
                 plugin.getMessage());
-    }
-
-    @Test
-    void kotlinOnlyModulesGetTheirDefinesAsKotlin() {
-        String src = Defines.kotlinSource("app.Config", List.of(new Defines.Value("GREETING", dev.jpm.Manifest.DefineType.STRING, "hi $you \"x\""),
-                new Defines.Value("RETRIES", dev.jpm.Manifest.DefineType.INT, 3)), "app", "1.0.0");
-        assertEquals("""
-                package app
-
-                object Config {
-                    const val NAME: String = "app"
-                    const val VERSION: String = "1.0.0"
-                    const val GREETING: String = "hi \\$you \\"x\\""
-                    const val RETRIES: Int = 3
-                }
-                """, src);
     }
 
     private static void kotlinOnlyModuleWithDefines(Path dir) throws Exception {

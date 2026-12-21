@@ -1,5 +1,9 @@
 package dev.jpm.build;
 
+import dev.jpm.Project;
+import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.Graph;
+import dev.jpm.resolve.Install;
 import dev.jpm.testing.Logs;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
@@ -203,6 +207,13 @@ class IncrementalTest {
         Fs.deleteTree(dir.resolve("out/state.json"));
         Fs.deleteTree(dir.resolve("out/classes/p/B.class"));
         assertEquals(Set.of("p/A", "p/B", "p/C"), m.build(), "an interrupted build leaves no state");
+
+        m.delete("p/A.java");
+        m.fails();
+        m.fails();
+        m.write("p/B.java", "package p; public class B { }");
+        assertEquals(Set.of("p/B"), m.build(), "nothing uses the deleted class any more");
+        assertFalse(Files.exists(dir.resolve("out/classes/p/A.class")));
     }
 
     @Test
@@ -241,6 +252,7 @@ class IncrementalTest {
                 .write("p/Plain.java", "package p; class Plain { Base b; }");
         assertTrue(m.build().containsAll(Set.of("p/A", "p/AMaker", "p/B", "p/BMaker", "p/User")));
         assertEquals("p.A x hidden", Fs.read(dir.resolve("out/files/make/p.A.txt")));
+        assertFalse(Files.exists(dir.resolve("out/classes/make/p.A.txt")), "with a files folder, not next to the classes");
 
         m.write("p/Plain.java", "package p; class Plain { Base b; int i() { return 1; } }");
         assertEquals(Set.of("p/Plain"), m.build(), "a source without annotations");
@@ -372,6 +384,55 @@ class IncrementalTest {
             Fs.write(a, source.replace(change[0], change[1]));
             assertFalse(before.equals(Compiler.declarations(jdk, List.of(a), list)), change[1]);
         }
+    }
+
+    /**
+     * A workspace module compiled against a sibling's classes is recompiled when the sibling's constants or
+     * signatures change (javac inlines constants, and a call links to the exact signature), and not when only a
+     * method body or a private member does.
+     */
+    @Test
+    void siblingModuleChangesRecompileDependents(@TempDir Path tmp) throws Exception {
+        System.setProperty("jpm.home", tmp.resolve("home").toString());
+        Path ws = tmp.resolve("ws");
+        Fs.write(ws.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"a\", \"b\"] }");
+        Fs.write(ws.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
+        Fs.write(ws.resolve("b/project.jsonc"), "{ \"name\": \"b\", \"runtime\": { \"workspace:a\": \"*\" } }");
+        Path a = ws.resolve("a/src/a/A.java");
+        String source = "package a; public class A { public static final String V = \"v1\";"
+                + " public static int twice(int x) { return helper(x); } private static int helper(int x) { return 2 * x; } }";
+        Fs.write(a, source);
+        Fs.write(ws.resolve("b/src/b/B.java"), "package b; public class B { public static String v() { return a.A.V + a.A.twice(2); } }");
+        Project p = Project.load(ws);
+        Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, Set.of(), true));
+        Path bClass = Builder.classesDir(p.module("b")).resolve("b/B.class");
+        assertTrue(compileB(p, g));
+        assertTrue(bytes(bClass).contains("v1"));
+        assertFalse(compileB(p, g), "nothing changed");
+
+        source = source.replace("\"v1\"", "\"v2\"");
+        Fs.write(a, source);
+        assertTrue(compileB(p, g), "a constant b inlines changed");
+        assertTrue(bytes(bClass).contains("v2") && !bytes(bClass).contains("v1"), "b has the new constant");
+
+        source = source.replace("2 * x", "x + x").replace("helper", "doubled");
+        Fs.write(a, source);
+        assertFalse(compileB(p, g), "only a method body and a private method of a changed");
+
+        source = source.replace("int x", "long x").replace("return x + x", "return (int) (x + x)");
+        Fs.write(a, source);
+        assertTrue(compileB(p, g), "a signature b calls changed");
+        assertTrue(bytes(bClass).contains("(J)I"), "b links to the new signature");
+    }
+
+    private static String bytes(Path classFile) throws java.io.IOException {
+        return new String(Files.readAllBytes(classFile), java.nio.charset.StandardCharsets.ISO_8859_1);
+    }
+
+    private static boolean compileB(Project p, Graph g) {
+        boolean[] ran = new boolean[1];
+        Logs.quietly(() -> ran[0] = new Builder(p, g, new MavenRepo(p.root.repositories), Env.Mode.DEVELOPMENT).compileMain(p.module("b")));
+        return ran[0];
     }
 
     private static void other(Jdk jdk, Path dir, Path out, String source) {

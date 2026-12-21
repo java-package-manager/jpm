@@ -170,7 +170,7 @@ public final class CompileState {
     private static ClassInfo info(String name, Map<?, ?> v) {
         Set<String> abiRefs = new TreeSet<>();
         strings(v.get("abiRefs"), abiRefs);
-        return new ClassInfo(name, null, Set.of(), abiRefs, (String) v.get("abi"), (String) v.get("constants"));
+        return new ClassInfo(name, Set.of(), abiRefs, (String) v.get("abi"), (String) v.get("constants"));
     }
 
     private static void strings(Object list, Set<String> out) {

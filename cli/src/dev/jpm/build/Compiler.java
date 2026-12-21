@@ -58,15 +58,6 @@ public final class Compiler {
                           List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs,
                           String inputsKey, List<Path> excludes, Path filesDir, List<Path> otherClasses) {
         /**
-         * A request for a module without classes from other languages.
-         */
-        public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
-                       List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs, String inputsKey,
-                       List<Path> excludes, Path filesDir) {
-            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, excludes, filesDir, List.of());
-        }
-
-        /**
          * A request that puts the files processors write with the classes.
          */
         public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,

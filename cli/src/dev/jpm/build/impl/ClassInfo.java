@@ -12,7 +12,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record ClassInfo(String name, String sourceFile, Set<String> refs, Set<String> abiRefs, String abi,
+public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, String abi,
                         String constants) {
 
     private static final Pattern DESC_REF = Pattern.compile("L([^;<:()\\[]+)[;<]");
@@ -136,13 +136,11 @@ public record ClassInfo(String name, String sourceFile, Set<String> refs, Set<St
             Hash values = new Hash();
             for (String s : constants) values.add(s);
 
-            String sourceFile = null;
             List<String> own = new ArrayList<>();
             for (int i = in.readUnsignedShort(); i > 0; i--) {
                 String name = utf8();
                 int length = in.readInt();
                 switch (name) {
-                    case "SourceFile" -> sourceFile = utf8();
                     case "InnerClasses" -> {
                         for (int n = in.readUnsignedShort(); n > 0; n--) {
                             String inner = cls(), outer = cls(), simple = utf8();
@@ -177,7 +175,7 @@ public record ClassInfo(String name, String sourceFile, Set<String> refs, Set<St
             abiRefs.removeIf(r -> r.isEmpty() || r.startsWith("java/") || r.equals(self));
             refs.removeIf(String::isEmpty);
             refs.remove(self);
-            return new ClassInfo(self, sourceFile, refs, abiRefs, abi.hex(), values.hex());
+            return new ClassInfo(self, refs, abiRefs, abi.hex(), values.hex());
         }
 
         private void member(List<String> members, String signature, String desc, List<String> attributes) {
