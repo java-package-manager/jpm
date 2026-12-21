@@ -9,6 +9,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -77,5 +78,17 @@ class JavaCommandTest {
         assertEquals("microsoft-25.0.3", JavaCommand.closestJdk("microsft-25.0.3", List.of(ms)));
         assertEquals("microsoft-25.0.3", JavaCommand.closestJdk("ms-25.0.2", List.of(ms)));
         assertNull(JavaCommand.closestJdk("zulu-99", List.of(ms)));
+    }
+
+    @Test
+    void tellsJdksFromCommands() {
+        assertTrue(JavaCommand.looksLikeSpec("21"));
+        assertTrue(JavaCommand.looksLikeSpec("temurin-17"));
+        assertTrue(JavaCommand.looksLikeSpec("graalvm"));
+        assertFalse(JavaCommand.looksLikeSpec("java"));
+        assertFalse(JavaCommand.looksLikeSpec("javac"));
+        assertFalse(JavaCommand.looksLikeSpec("-jar"));
+        assertFalse(JavaCommand.looksLikeSpec("dist/app.jar"));
+        assertFalse(JavaCommand.looksLikeSpec("mvn"));
     }
 }
