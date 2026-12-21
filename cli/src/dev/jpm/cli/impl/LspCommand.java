@@ -34,8 +34,19 @@ final class LspCommand extends Command {
         args.remove("--stdio");
         noMoreFlags(args);
         if (!args.isEmpty()) throw new JpmException("Usage: jpm lsp", 2);
+        surviveBrokenPipes();
         return LanguageServer.run(System.in, Log.claimStdout(), cwd,
                 new LanguageServer.Host(Main.VERSION, ManifestSchema::text, LspCommand::providers), LanguageServer.Limits.standard());
+    }
+
+    @SuppressWarnings("restriction")
+    private static void surviveBrokenPipes() {
+        try {
+            sun.misc.Signal.handle(new sun.misc.Signal("PIPE"), signal -> {
+            });
+        } catch (IllegalArgumentException e) {
+            Log.debug("no SIGPIPE here: " + e.getMessage());
+        }
     }
 
     private static List<LanguageServer.Provider> providers(Path folder) {

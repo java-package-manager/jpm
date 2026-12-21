@@ -124,7 +124,11 @@ class LspTest {
         assertEquals("1:2-1:7", LspClient.place(((List<?>) changes.get(notes)).getFirst()));
 
         editor.change(notes, 2, "crash");
-        editor.log("the language server of me/todo stopped: it ended (exit 7); starting it again");
+        try {
+            editor.log("the language server of me/todo stopped: it ended (exit 7); starting it again");
+        } catch (AssertionError e) {
+            throw new AssertionError("jpm lsp " + (process.waitFor(5, TimeUnit.SECONDS) ? "ended with exit code " + process.exitValue() : "still runs"), e);
+        }
         editor.change(notes, 3, "TODO again");
         editor.diagnostics(notes, "TODO found");
 
