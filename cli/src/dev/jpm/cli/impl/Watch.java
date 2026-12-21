@@ -57,7 +57,7 @@ final class Watch {
             roots.add(m.dir.resolve("patches"));
             if (tests) {
                 roots.addAll(m.testDirs());
-                roots.add(m.testResourcesDir());
+                roots.addAll(m.testResourcesDirs());
             }
         }
         StringBuilder sb = new StringBuilder();

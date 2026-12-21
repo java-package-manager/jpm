@@ -1,0 +1,103 @@
+$ jpm build --bundle
+   Resolving dependencies
+     Cloning <tmp>/git/me/store
+      Locked 0 packages
+  target js:
+  + org.jetbrains.kotlin:kotlin-stdlib 2.5.0
+  + org.jetbrains.kotlin:kotlin-stdlib-js 2.5.0
+      Locked 2 packages (2 added, 0 changed, 0 removed)
+  extension store:
+  + github:me/store 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+    Compiled web 1.0.0 for js (Kotlin 2.5.0)
+      Linked dist/web-js/web.mjs
+    Compiled tool 1.0.0 (<jdk>, release 21)
+    Packaged dist/tool-1.0.0.jar
+     Bundled dist/tool-1.0.0-bundle.jar (flat: 0 dependencies merged, 1 files)
+
+--- files in .
+project.jsonc
+project.lock
+tool/dist/tool-1.0.0-bundle.jar
+tool/dist/tool-1.0.0.jar
+tool/project.jsonc
+tool/src/Tool.java
+web/dist/web-js/web.mjs
+web/dist/web-js/web.mjs.map
+web/project.jsonc
+web/src/Main.kt
+
+$ (cd web) jpm start
+error: `jpm start` runs programs on the JVM, but web is only built for js
+  hint: run `jpm build`, then `node dist/web-js/web.mjs`, or load that file in a web page
+[exit 1]
+
+$ (cd web) jpm dev
+error: `jpm dev` runs programs on the JVM, but web is only built for js
+  hint: run `jpm build`, then `node dist/web-js/web.mjs`, or load that file in a web page
+[exit 1]
+
+$ (cd web) jpm build --bundle
+error: `jpm build --bundle` packages JVM programs, but web is only built for js
+  hint: `jpm build` alone builds it into dist/
+[exit 1]
+
+$ (cd web) jpm build --native
+error: `jpm build --native` packages JVM programs, but web is only built for js
+  hint: `jpm build` alone builds it into dist/
+[exit 1]
+
+$ (cd web) jpm test
+web: no tests
+
+$ (cd web) jpm test
+error: web has tests in test, but jpm cannot run tests on js yet
+  hint: with "jvm": {} in kotlin.targets, the tests in test run on the JVM
+[exit 1]
+
+$ jpm test
+warning: web has tests in test, but jpm cannot run tests on js yet, so they were not run
+tool: no tests
+
+$ jpm check
+    Checking project.jsonc loads (manifest)
+    Checking dependencies resolve (dependencies)
+    Checking every listed repository serves a locked package (repositories)
+    Checking files and folders the manifests name exist (paths)
+    Checking the license is an SPDX id and agrees with the license file (license)
+warning: web/project.jsonc: web has a "group" but no "license"
+  hint: set one with `jpm license <SPDX id>`, such as `jpm license MIT`, which also writes the license file
+warning: tool/project.jsonc: tool has a "group" but no "license"
+  hint: set one with `jpm license <SPDX id>`, such as `jpm license MIT`, which also writes the license file
+    Checking the sources compile (compile)
+    Checking every declared dependency is used (unused-dependencies)
+    Checking no class is on a runtime classpath twice (duplicate-classes)
+    Checking the tests pass (tests)
+tool: no tests
+error: web has tests in test, but jpm cannot run tests on js yet
+  hint: with "jvm": {} in kotlin.targets, the tests in test run on the JVM
+error: jpm check found problems (9 checks: 1 error, 2 warnings)
+[exit 1]
+
+$ jpm publish
+error: jpm cannot publish web to a Maven repository yet: only a module's JVM jar can be published, and it is built for js
+  --> <project>/web/project.jsonc:2
+  hint: publish the other modules by name, with --module <name>
+[exit 1]
+
+$ jpm maven-publish --module web
+error: jpm cannot publish web to a Maven repository yet: only a module's JVM jar can be published, and it is built for js
+  --> <project>/web/project.jsonc:2
+  hint: publish the other modules by name, with --module <name>
+[exit 1]
+
+$ jpm publish -m tool
+    Building github:me/store 1.0.0 (<commit>)
+     Running jpm maven-publish (java-package-manager/maven-publish)
+store got [--module tool]
+
+$ jpm build
+error: jpm cannot build for the Kotlin target wasmJs yet, only for jvm and js
+  --> <project>/web/project.jsonc:2
+[exit 1]
+

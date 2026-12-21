@@ -267,9 +267,18 @@ The module has Kotlin sources: kotlinc of this version compiles them (before jav
 
 Type: a string, or an object. Workspace modules inherit it from the root.
 
-- `version` (a string): The Kotlin version, exact, such as 2.2.20.
+- `version` (a string): The Kotlin version, exact, such as 2.2.20. A workspace module may leave it out when the root has one.
 - `plugins` (a list of strings): Compiler plugins: group:artifact (the Kotlin version) or group:artifact:version, or the short name of one of Kotlin's own (assignment, sam-with-receiver, allopen, noarg, serialization, lombok, power-assert, parcelize, atomicfu, js-plain-objects, compose). Their options go in args as -P plugin:<id>:<option>=<value>.
 - `args` (a list of strings): Extra arguments for kotlinc, e.g. -Xjsr305=strict; -J entries go to the JVM running it, e.g. -J-Xmx2g.
+- `targets` (an object): The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it: src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM.
+  - `jvm` (an object): The JVM: built, run, tested and packaged like a module without targets. Its tests are in test and test-jvm.
+    - `runtime` (an object): Dependencies of the JVM code alone, like the module's runtime.
+    - `dev` (an object): Compile-time-only dependencies of the JVM code, like the module's dev, which a module with another target cannot have.
+    - `test` (an object): Dependencies for the tests on the JVM only, like the module's test.
+    - `args` (a list of strings): Extra arguments for kotlinc when it compiles for the JVM, after the ones for every target.
+  - `js` (an object): JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. jpm does not run it, test it or install npm packages for it.
+    - `runtime` (an object): Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for js.
+    - `args` (a list of strings): Extra arguments for kotlinc when it compiles and links for JavaScript, after the ones for every target, e.g. -Xes-generators.
 
 ### `exclude`
 

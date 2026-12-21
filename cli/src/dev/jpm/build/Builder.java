@@ -5,8 +5,10 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
+import dev.jpm.build.impl.Fragments;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
+import dev.jpm.build.impl.KotlinJs;
 import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
@@ -59,6 +61,7 @@ public final class Builder {
     private final Env.Mode mode;
     private final Map<String, Builder> isolatedBuilders = new HashMap<>();
     private final Builder parent;
+    private KotlinJs kotlinJs;
 
     /**
      * A builder for a resolved project, with the environment of {@code mode} for defines and hooks.
@@ -335,11 +338,39 @@ public final class Builder {
     }
 
     /**
+     * Builds what a module is besides its JVM classes: for the target {@code js}, a program in
+     * {@code dist/<artifactName>-js/}, compiled again only when something changed.
+     */
+    public void buildTargets(Project.Module m) {
+        if (m.manifest.builds(Manifest.KotlinTarget.JS)) kotlinJs().link(m, filterValues(m));
+    }
+
+    /**
+     * Compiles a module's sources for its targets other than the JVM, without building the programs.
+     */
+    public void compileTargets(Project.Module m) {
+        if (m.manifest.builds(Manifest.KotlinTarget.JS)) kotlinJs().compile(m);
+    }
+
+    private KotlinJs kotlinJs() {
+        if (parent != null) return parent.kotlinJs();
+        if (kotlinJs == null) kotlinJs = new KotlinJs(this);
+        return kotlinJs;
+    }
+
+    private static void requireJvm(Project.Module m) {
+        if (m.manifest.jvm()) return;
+        throw new JpmException(m.name() + " is not built for the JVM, only for " + String.join(" and ", m.manifest.targets.keySet()))
+                .withHint("add \"jvm\": {} to kotlin.targets in " + m.manifest.file + " to build it for the JVM too");
+    }
+
+    /**
      * Compiles a module's main sources (and its workspace dependencies first).
      */
     public boolean compileMain(Project.Module m) {
         Builder owner = forModule(m);
         if (owner != this) return owner.compileMain(m);
+        requireJvm(m);
         Boolean done = compiledModules.get(m.name());
         if (done != null) return done;
         if (!building.add(m.id())) throw new JpmException("Cycle between workspace modules at " + m.name());
@@ -359,7 +390,8 @@ public final class Builder {
             Path processorFiles = m.cacheDir().resolve("processor-files");
             resourceDirs.add(processorFiles);
             Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
-            boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name(), m.name(), m.manifest.kotlin, jdk, release,
+            boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name(), m.name(),
+                    Fragments.ofMain(m.manifest, m.dir, Manifest.KotlinTarget.JVM, roots), jdk, release,
                     roots, m.assetsDirs(), cp, List.of(), kotlinOut, m.cacheDir().resolve("kotlin-classes.key"),
                     m.cacheDir().resolve("classes.state.json")));
             List<Path> javaCp = cp;
@@ -488,7 +520,7 @@ public final class Builder {
             return null;
         }
         String fqcn = Defines.className(m.manifest);
-        boolean kotlinOnly = m.manifest.kotlin != null
+        boolean kotlinOnly = !m.manifest.targets.isEmpty() || m.manifest.kotlin != null
                 && m.srcDirs().stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
         Path java = gen.resolve(fqcn.replace('.', '/') + ".java"), kotlin = gen.resolve(fqcn.replace('.', '/') + ".kt");
         if (kotlinOnly) {
@@ -511,10 +543,10 @@ public final class Builder {
      */
     public boolean compileTests(Project.Module m) {
         List<Path> testDirs = m.testDirs();
-        List<Path> excludes = List.of(m.testResourcesDir());
+        List<Path> excludes = m.testResourcesDirs();
         boolean anyJava = false;
         for (Path d : testDirs)
-            anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> !f.startsWith(m.testResourcesDir()));
+            anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> excludes.stream().noneMatch(f::startsWith));
         if (!anyJava && KotlinCompiler.sources(testDirs, excludes).isEmpty() && !hasOtherLanguage(testDirs))
             return false;
         compileMain(m);
@@ -529,7 +561,7 @@ public final class Builder {
         checkTargets(m, true, jdk, release);
         Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
         boolean kotlinRan = KotlinCompiler.compile(this, new KotlinCompiler.Request(m.name() + " tests", m.name() + "_test",
-                m.manifest.kotlin, jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
+                Fragments.ofTests(m.manifest, m.dir, Manifest.KotlinTarget.JVM, testDirs), jdk, release, testDirs, excludes, cp, List.of(classesDir(m)), kotlinOut,
                 m.cacheDir().resolve("test-kotlin-classes.key"), m.cacheDir().resolve("test-classes.state.json")));
         List<Path> javaCp = cp;
         String key = inputsKey(cp, proc);
@@ -557,7 +589,7 @@ public final class Builder {
                 key, excludes, null, outs));
         ran |= kotlinRan;
         Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
-        Resources.sync(List.of(m.testResourcesDir()), testClassesDir(m), m.cacheDir().resolve("test-resources.list"));
+        Resources.sync(excludes, testClassesDir(m), m.cacheDir().resolve("test-resources.list"));
         if (ran) Log.step("Compiled", m.name() + " tests");
         return true;
     }
@@ -1278,7 +1310,7 @@ public final class Builder {
             if (!defs.isEmpty() || mod.manifest().defineClass != null) {
                 String fqcn = Defines.className(mod.manifest());
                 Path gen = buildDir.resolve("generated");
-                boolean kotlinOnly = mod.manifest().kotlin != null
+                boolean kotlinOnly = !mod.manifest().targets.isEmpty() || mod.manifest().kotlin != null
                         && mod.manifest().sourceDirs(src).stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
                 Fs.write(gen.resolve(fqcn.replace('.', '/') + (kotlinOnly ? ".kt" : ".java")), kotlinOnly
                         ? Defines.kotlinSource(fqcn, defs, mod.manifest().name, p.version)
@@ -1287,7 +1319,8 @@ public final class Builder {
             }
             Path classes = buildDir.resolve("classes");
             Path kotlinOut = buildDir.resolve("kotlin-classes");
-            KotlinCompiler.compile(this, new KotlinCompiler.Request(p.id, mod.manifest().name, mod.manifest().kotlin, jdk, release,
+            KotlinCompiler.compile(this, new KotlinCompiler.Request(p.id, mod.manifest().name,
+                    Fragments.ofMain(mod.manifest(), src, Manifest.KotlinTarget.JVM, roots), jdk, release,
                     roots, mod.manifest().resourceDirs(src), cp, List.of(), kotlinOut, buildDir.resolve("kotlin-classes.key"), null));
             List<Path> javaCp = cp;
             if (Files.isDirectory(kotlinOut)) {

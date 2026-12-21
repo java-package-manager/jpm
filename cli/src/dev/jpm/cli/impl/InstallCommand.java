@@ -50,7 +50,7 @@ final class InstallCommand extends Command {
         String before = Files.exists(p.lockFile()) ? Fs.read(p.lockFile()) : null;
         Graph g = Install.run(p, new MavenRepo(p.repositories()), new Install.Options(frozen, false, Set.of(), false));
         if (before != null && before.equals(Fs.read(p.lockFile()))) {
-            long n = g.pkgs.values().stream().filter(x -> x.kind != Graph.Kind.LOCAL).count();
+            long n = g.packages().size();
             int e = g.extensions.size();
             Log.step("Up to date", n + " package" + (n == 1 ? "" : "s") + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s"))
                     + " in " + Manifest.LOCK);

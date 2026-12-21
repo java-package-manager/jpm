@@ -3,6 +3,7 @@ package dev.jpm;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.impl.ManifestReader;
 import dev.jpm.impl.ScopeChecks;
+import dev.jpm.impl.TargetReader;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
@@ -108,10 +109,43 @@ public final class Manifest {
      *
      * <p>{@code tests}: a {@code test} dependency on a workspace module that brings that module's compiled tests too
      * (Gradle's test fixtures), so tests can share base classes and helpers.
+     *
+     * <p>{@code target}: the one of the module's {@link #targets} that the dependency is for, in whose section it is
+     * declared; null for a dependency in the manifest's own sections, which every target has.
      */
     public record Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions,
                              boolean runtimeOnly, boolean api,
-                             boolean tests) {
+                             boolean tests, String target) {
+        /**
+         * A dependency in the manifest's own sections.
+         */
+        public Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions, boolean runtimeOnly,
+                          boolean api, boolean tests) {
+            this(key, spec, scope, line, exclusions, runtimeOnly, api, tests, null);
+        }
+
+        /**
+         * This dependency, declared for one target.
+         */
+        public Dependency forTarget(String name) {
+            return new Dependency(key, spec, scope, line, exclusions, runtimeOnly, api, tests, name);
+        }
+
+        /**
+         * Where the manifest declares it: the names of the objects down to its section, such as {@code runtime}, or
+         * {@code kotlin}, {@code targets}, {@code js}, {@code runtime}.
+         */
+        public List<String> section() {
+            return target == null ? List.of(scope.key) : List.of("kotlin", "targets", target, scope.key);
+        }
+
+        /**
+         * How messages name its section: {@code runtime}, or {@code js runtime} for a target's own.
+         */
+        public String scopeName() {
+            return target == null ? scope.key : target + " " + scope.key;
+        }
+
         /**
          * A dependency with no options.
          */
@@ -159,6 +193,29 @@ public final class Manifest {
             }
             return out;
         }
+    }
+
+    /**
+     * A platform the module's Kotlin is built for ({@code "kotlin": {"targets": {...}}}).
+     *
+     * @param name         Kotlin's name for it: {@link #JVM} or {@link #JS}
+     * @param args         arguments of the compiler for this target, after the module's
+     * @param dependencies dependencies of this target alone
+     * @param line         its line in the manifest
+     */
+    public record KotlinTarget(String name, List<String> args, List<Dependency> dependencies, int line) {
+        /**
+         * The JVM: what a module without {@code "targets"} is built for.
+         */
+        public static final String JVM = "jvm";
+        /**
+         * JavaScript.
+         */
+        public static final String JS = "js";
+        /**
+         * The targets jpm builds.
+         */
+        public static final List<String> KNOWN = List.of(JVM, JS);
     }
 
     public final Path file;
@@ -246,6 +303,11 @@ public final class Manifest {
      * Kotlin settings, or null for a module without Kotlin.
      */
     public final Kotlin kotlin;
+    /**
+     * The platforms the module's Kotlin is built for, by name, in the manifest's order; empty for a module that does not
+     * list any, which is built for the JVM.
+     */
+    public final Map<String, KotlinTarget> targets;
     /**
      * {@code "groovy"}: the Groovy version that compiles the module's .groovy sources (joint with its Java), or null.
      */
@@ -565,6 +627,8 @@ public final class Manifest {
                 deps.add(reader.dependency(key, e, s, exclude));
             }
         }
+        this.targets = TargetReader.read(reader, root, exclude, parent != null);
+        if (targets.containsKey(KotlinTarget.JVM)) deps.addAll(targets.get(KotlinTarget.JVM).dependencies());
         this.dependencies = ScopeChecks.dedupe(file, deps);
 
         Map<String, Define> defs = new LinkedHashMap<>();
@@ -661,7 +725,7 @@ public final class Manifest {
         this.javacArgs = parent == null ? reader.stringList("javacArgs") : concat(parent.javacArgs, reader.stringList("javacArgs"));
         this.nativeArgs = parent == null ? reader.stringList("nativeArgs") : concat(parent.nativeArgs, reader.stringList("nativeArgs"));
         this.testJvmArgs = parent == null ? reader.stringList("testJvmArgs") : concat(parent.testJvmArgs, reader.stringList("testJvmArgs"));
-        Kotlin ownKotlin = reader.parseKotlin();
+        Kotlin ownKotlin = reader.parseKotlin(parent == null ? null : parent.kotlin);
         this.kotlin = ownKotlin != null || parent == null ? ownKotlin : parent.kotlin;
         String ownGroovy = reader.languageVersion("groovy"), ownScala = reader.languageVersion("scala");
         this.groovy = ownGroovy != null || parent == null ? ownGroovy : parent.groovy;
@@ -734,6 +798,72 @@ public final class Manifest {
         relocations.putAll(ownRelocate);
         this.relocate = Collections.unmodifiableMap(relocations);
         this.minify = minify(root.get("minify"));
+        TargetReader.check(reader, this);
+    }
+
+    /**
+     * Whether the module is built for the JVM: it lists no targets, or {@code jvm} is one of them.
+     */
+    public boolean jvm() {
+        return targets.isEmpty() || targets.containsKey(KotlinTarget.JVM);
+    }
+
+    /**
+     * Whether the module is built for a target.
+     */
+    public boolean builds(String target) {
+        return target.equals(KotlinTarget.JVM) ? jvm() : targets.containsKey(target);
+    }
+
+    /**
+     * The targets the module is built for other than the JVM.
+     */
+    public List<KotlinTarget> otherTargets() {
+        return targets.values().stream().filter(t -> !t.name().equals(KotlinTarget.JVM)).toList();
+    }
+
+    /**
+     * What a target depends on: the dependencies every target has, and its own.
+     */
+    public List<Dependency> dependencies(String target) {
+        if (target.equals(KotlinTarget.JVM)) return dependencies;
+        List<Dependency> out = new ArrayList<>(dependencies.stream().filter(d -> d.target() == null).toList());
+        KotlinTarget t = targets.get(target);
+        if (t != null) out.addAll(t.dependencies());
+        return out;
+    }
+
+    /**
+     * Every dependency the manifest declares: {@link #dependencies}, and those of the other targets.
+     */
+    public List<Dependency> declaredDependencies() {
+        if (otherTargets().isEmpty()) return dependencies;
+        List<Dependency> out = new ArrayList<>(dependencies);
+        for (KotlinTarget t : otherTargets()) out.addAll(t.dependencies());
+        return out;
+    }
+
+    /**
+     * The sections dependencies can be declared in, each as the names of the objects down to it.
+     */
+    public List<List<String>> dependencySections() {
+        List<List<String>> out = new ArrayList<>();
+        for (Scope s : Scope.values()) out.add(List.of(s.key));
+        for (String t : targets.keySet())
+            for (Scope s : Scope.values()) out.add(List.of("kotlin", "targets", t, s.key));
+        return out;
+    }
+
+    /**
+     * The targets a declared dependency is for: its own, or every target of the module (only the JVM for one of
+     * {@code dev} or {@code test}, which the others do not have).
+     */
+    public List<String> targetsOf(Dependency d) {
+        if (d.target() != null) return List.of(d.target());
+        List<String> out = new ArrayList<>();
+        if (jvm()) out.add(KotlinTarget.JVM);
+        if (d.scope() == Scope.RUNTIME) for (KotlinTarget t : otherTargets()) out.add(t.name());
+        return out;
     }
 
     /**
@@ -1295,9 +1425,56 @@ public final class Manifest {
     }
 
     /**
-     * The module's source folders: {@code "sources"}, or the layout's one.
+     * The target whose folders {@link #sourceDirs(Path)} and the others name: the JVM, or the first one of a module that
+     * is not built for it.
+     */
+    private String mainTarget() {
+        return jvm() ? KotlinTarget.JVM : targets.keySet().iterator().next();
+    }
+
+    /**
+     * The source folders of a target: those every target shares, then its own.
+     */
+    public List<Path> sourceDirs(Path moduleDir, String target) {
+        List<Path> out = new ArrayList<>(sources.isEmpty() ? List.of(moduleDir.resolve(layout.shared("Main")))
+                : sources.stream().map(moduleDir::resolve).toList());
+        out.addAll(layout.ownSources(moduleDir, target, "Main"));
+        return out;
+    }
+
+    /**
+     * The resource folders of a target: its own, whose files win, then those every target shares.
+     */
+    public List<Path> resourceDirs(Path moduleDir, String target) {
+        List<Path> out = new ArrayList<>(List.of(layout.ownResources(moduleDir, target, "Main")));
+        if (resources.isEmpty()) out.add(layout.sharedResources(moduleDir, "Main"));
+        else for (String r : resources) out.add(moduleDir.resolve(r));
+        return out;
+    }
+
+    /**
+     * The test source folders of a target: those every target shares, then its own.
+     */
+    public List<Path> testSourceDirs(Path moduleDir, String target) {
+        List<Path> out = new ArrayList<>(List.of(moduleDir.resolve(layout.shared("Test"))));
+        out.addAll(layout.ownSources(moduleDir, target, "Test"));
+        return out;
+    }
+
+    /**
+     * The module's test resource folders: the layout's one, and before it the JVM's own for a module that lists its targets.
+     */
+    public List<Path> testResourceDirs(Path moduleDir) {
+        if (targets.isEmpty()) return List.of(layout.testResources(moduleDir));
+        return List.of(layout.ownResources(moduleDir, mainTarget(), "Test"), layout.sharedResources(moduleDir, "Test"));
+    }
+
+    /**
+     * The module's source folders: {@code "sources"}, or the layout's one; with the JVM's own for a module that lists its
+     * targets.
      */
     public List<Path> sourceDirs(Path moduleDir) {
+        if (!targets.isEmpty()) return sourceDirs(moduleDir, mainTarget());
         if (!sources.isEmpty()) return sources.stream().map(moduleDir::resolve).toList();
         List<Path> out = new ArrayList<>(List.of(layout.sources(moduleDir)));
         if (layout == Layout.MAVEN) {
@@ -1312,6 +1489,7 @@ public final class Manifest {
      * The module's test source folders: the layout's, and {@code src/test/kotlin}, {@code groovy} or {@code scala} for those languages in the Maven layout.
      */
     public List<Path> testSourceDirs(Path moduleDir) {
+        if (!targets.isEmpty()) return testSourceDirs(moduleDir, mainTarget());
         List<Path> out = new ArrayList<>(List.of(layout.tests(moduleDir)));
         if (layout == Layout.MAVEN) {
             if (kotlin != null) out.add(moduleDir.resolve("src/test/kotlin"));
@@ -1325,6 +1503,7 @@ public final class Manifest {
      * The module's resource folders: {@code "resources"}, or the layout's one.
      */
     public List<Path> resourceDirs(Path moduleDir) {
+        if (!targets.isEmpty()) return resourceDirs(moduleDir, mainTarget());
         if (resources.isEmpty()) return List.of(layout.resources(moduleDir));
         return resources.stream().map(moduleDir::resolve).toList();
     }

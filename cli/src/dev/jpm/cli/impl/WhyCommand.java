@@ -38,6 +38,9 @@ final class WhyCommand extends Command {
         return positional.isEmpty() ? Completer.lockedPackages(cwd) : Completer.Values.NONE;
     }
 
+    private record Tree(Graph graph, Map<String, Collection<Graph.Edge>> roots) {
+    }
+
     @Override
     int run(List<String> args) {
         noMoreFlags(args);
@@ -47,16 +50,24 @@ final class WhyCommand extends Command {
         Set<String> versions = new LinkedHashSet<>();
         List<String> lines = new ArrayList<>();
         Graph.Pkg target = null;
+        List<Tree> trees = new ArrayList<>();
         for (Project.Module m : c.project().modules) {
-            Graph g = c.graph().forModule(m.name());
-            Graph.Pkg here = g.get(id);
-            if (here == null) continue;
-            Map<String, Collection<Graph.Edge>> roots = new LinkedHashMap<>();
+            Map<String, Collection<Graph.Edge>> jvm = new LinkedHashMap<>();
             for (Manifest.Scope s : Manifest.Scope.values()) {
                 List<Graph.Edge> e = ResolveInputs.rootEdges(m, s);
-                if (!e.isEmpty()) roots.put(m.name() + " (" + s.key + ")", e);
+                if (!e.isEmpty()) jvm.put(m.name() + " (" + s.key + ")", e);
             }
-            List<List<String>> paths = g.paths(roots, id);
+            trees.add(new Tree(c.graph().forModule(m.name()), jvm));
+            for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
+                trees.add(new Tree(c.graph().targets.get(t.name()), Map.of(m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
+                        ResolveInputs.targetEdges(m, t.name()))));
+            }
+        }
+        for (Tree tree : trees) {
+            Graph g = tree.graph();
+            Graph.Pkg here = g.get(id);
+            if (here == null) continue;
+            List<List<String>> paths = g.paths(tree.roots(), id);
             if (paths.isEmpty()) continue;
             if (target == null) target = here;
             versions.add(here.version);

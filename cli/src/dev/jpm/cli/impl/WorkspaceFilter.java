@@ -94,7 +94,7 @@ final class WorkspaceFilter {
         while (!queue.isEmpty()) {
             String name = queue.poll();
             for (Project.Module m : p.modules) {
-                for (Manifest.Dependency d : m.manifest.dependencies) {
+                for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                     if (!d.key().isWorkspace()) continue;
                     String next = dependencies ? (m.name().equals(name) ? d.key().artifact() : null)
                             : (d.key().artifact().equals(name) ? m.name() : null);

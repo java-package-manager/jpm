@@ -13,6 +13,8 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 
 /**
  * What resolution starts from: each module's root edges, the hash of everything that feeds resolution, and package ids.
@@ -55,9 +57,11 @@ public final class ResolveInputs {
     }
 
     /**
-     * Effective dependencies of a module, including implicit ones (JUnit for tests).
+     * Effective dependencies of a module on the JVM, including implicit ones (JUnit for tests); none for a module that is
+     * not built for it.
      */
     public static List<Manifest.Dependency> effectiveDeps(Project.Module m) {
+        if (!m.manifest.jvm()) return List.of();
         List<Manifest.Dependency> deps = new ArrayList<>(m.manifest.dependencies);
         boolean hasTests = m.testDirs().stream().anyMatch(Files::isDirectory);
         boolean hasFramework = deps.stream().anyMatch(d -> d.scope() == Manifest.Scope.TEST && d.key().isMaven()
@@ -81,6 +85,11 @@ public final class ResolveInputs {
             h.add("module " + m.name() + (m.manifest.isolated ? " isolated" : ""));
             for (Manifest.Dependency d : effectiveDeps(m)) {
                 h.add(d.scope().key + " " + d.key() + " " + d.spec() + " " + d.exclusions() + (d.runtimeOnly() ? " rt" : ""));
+            }
+            for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
+                h.add("target " + t.name());
+                for (Manifest.Dependency d : targetDeps(m, t.name()))
+                    h.add(d.key() + " " + d.spec() + " " + d.exclusions());
             }
         }
         for (Manifest.ExtensionDecl d : project.root.declaredExtensions) h.add("extension " + d.key() + " " + d.spec());
@@ -107,6 +116,54 @@ public final class ResolveInputs {
     }
 
     /**
+     * What a module uses in a Kotlin target other than the JVM; none for a module that is not built for it.
+     */
+    public static List<Manifest.Dependency> targetDeps(Project.Module m, String target) {
+        if (!m.manifest.builds(target)) return List.of();
+        return m.manifest.dependencies(target).stream().filter(d -> d.scope() == Manifest.Scope.RUNTIME).toList();
+    }
+
+    /**
+     * The edges of {@link #targetDeps}: what a module's build for the target starts from.
+     */
+    public static List<Graph.Edge> targetEdges(Project.Module m, String target) {
+        return targetDeps(m, target).stream().map(d -> new Graph.Edge(idOf(d.key()), d.runtimeOnly(), d.exclusions())).toList();
+    }
+
+    /**
+     * The graph that a declared dependency of a module is resolved in: the module's JVM one, or that of the target it is
+     * for.
+     */
+    public static Graph graphOf(Graph g, Project.Module m, Manifest.Dependency d) {
+        String target = m.manifest.targetsOf(d).stream().findFirst().orElse(Manifest.KotlinTarget.JVM);
+        return target.equals(Manifest.KotlinTarget.JVM) ? g.forModule(m.name()) : g.targets.getOrDefault(target, g);
+    }
+
+    /**
+     * The Kotlin targets other than the JVM that a project's modules are built for.
+     */
+    public static Set<String> targets(Project project) {
+        Set<String> out = new TreeSet<>();
+        for (Project.Module m : project.sharedModules())
+            for (Manifest.KotlinTarget t : m.manifest.otherTargets()) out.add(t.name());
+        return out;
+    }
+
+    /**
+     * Adds LOCAL packages for the modules built for a target to its graph.
+     */
+    static void addLocal(Graph g, Project project, String target) {
+        for (Project.Module m : project.sharedModules()) {
+            if (!m.manifest.builds(target)) continue;
+            Graph.Pkg p = new Graph.Pkg(m.id(), Graph.Kind.LOCAL);
+            p.version = m.version();
+            p.dir = m.dir;
+            for (Graph.Edge e : targetEdges(m, target)) p.deps.put(e.target(), e);
+            g.put(p);
+        }
+    }
+
+    /**
      * The package id of a key in the dependency graph.
      */
     public static String idOf(DepKey k) {
@@ -122,6 +179,7 @@ public final class ResolveInputs {
      */
     public static void addLocal(Graph g, Project project) {
         for (Project.Module m : project.sharedModules()) {
+            if (!m.manifest.jvm()) continue;
             Graph.Pkg p = new Graph.Pkg(m.id(), Graph.Kind.LOCAL);
             p.version = m.version();
             p.dir = m.dir;

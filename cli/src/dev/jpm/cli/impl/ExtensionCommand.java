@@ -77,6 +77,7 @@ final class ExtensionCommand extends Command {
                 return 0;
             }
             List<String> passed = Calls.validate(action.command(), rest);
+            TargetSupport.requirePublishable(project, List.of(action), passed);
             int code = requires(set.combine(List.of(action)));
             if (code != 0) return code;
             InstalledExtension.Launch launch = action.extension().launch(action.command().run(), passed);
@@ -170,6 +171,7 @@ final class ExtensionCommand extends Command {
                         + String.join(", ", serial) + (serial.size() == 1 ? " does" : " do") + " not", 2);
             }
         }
+        TargetSupport.requirePublishable(project, actions, rest);
         int code = requires(set.combine(actions));
         if (code != 0) return code;
         Map<String, String> env = env(cwd, project);

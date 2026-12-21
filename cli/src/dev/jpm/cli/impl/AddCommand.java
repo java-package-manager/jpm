@@ -122,13 +122,15 @@ final class AddCommand extends Command {
                 Manifest.Scope pair = scope == Manifest.Scope.DEV ? Manifest.Scope.TEST : scope == Manifest.Scope.TEST ? Manifest.Scope.DEV : null;
                 for (Manifest.Scope s : Manifest.Scope.values()) {
                     if (s == scope) continue;
-                    if (s == pair && declared.stream().anyMatch(x -> x.key().equals(d.key()) && x.scope() == pair)) {
-                        src = DepArgs.setSpec(src, s.key, d.key().toString(), spec);
+                    if (s == pair && declared.stream().anyMatch(x -> x.target() == null && x.key().equals(d.key()) && x.scope() == pair)) {
+                        src = DepArgs.setSpec(src, List.of(s.key), d.key().toString(), spec);
                     } else {
                         src = JsoncEdit.remove(src, List.of(s.key), d.key().toString());
                     }
                 }
-                src = JsoncEdit.set(src, List.of(scope.key), d.key().toString(), Jsonc.quote(spec));
+                List<String> section = scope == Manifest.Scope.DEV && m.manifest.jvm() && !m.manifest.otherTargets().isEmpty()
+                        ? List.of("kotlin", "targets", Manifest.KotlinTarget.JVM, scope.key) : List.of(scope.key);
+                src = JsoncEdit.set(src, section, d.key().toString(), Jsonc.quote(spec));
                 Log.step("Adding", d.key() + " " + spec + (scope == Manifest.Scope.RUNTIME ? "" : " (" + scope.key + ")"));
             }
             Fs.write(moduleFile, src);

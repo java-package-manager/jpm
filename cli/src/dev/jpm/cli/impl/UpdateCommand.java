@@ -12,6 +12,7 @@ import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.ReleaseAge;
+import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -84,13 +85,13 @@ final class UpdateCommand extends Command {
         if (latest) {
             for (Project.Module m : extensionsOnly ? List.<Project.Module>of() : p.modules) {
                 String src = Fs.read(m.manifest.file);
-                for (Manifest.Dependency d : m.manifest.dependencies) {
+                for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                     if (d.key().isWorkspace() || (!only.isEmpty() && !only.contains(d.key().toString()))) continue;
                     if (pinned(d.key(), d.spec())) continue;
                     String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), d.spec());
                     if (!spec.equals(d.spec())) {
                         ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(m.manifest.file) + ")"));
-                        src = DepArgs.setSpec(src, d.scope().key, d.key().toString(), spec);
+                        src = DepArgs.setSpec(src, d.section(), d.key().toString(), spec);
                     }
                 }
                 Fs.write(m.manifest.file, src);
@@ -146,11 +147,12 @@ final class UpdateCommand extends Command {
         c.repo().setRefreshMetadata(true);
         Map<String, Checked> found = new LinkedHashMap<>();
         for (Project.Module m : extensionsOnly ? List.<Project.Module>of() : c.project().modules) {
-            for (Manifest.Dependency d : m.manifest.dependencies) {
+            for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                 String key = d.key().toString();
                 if (d.key().isWorkspace() || (!only.isEmpty() && !only.contains(key))) continue;
-                Checked k = found.computeIfAbsent(key, x -> new Checked(d.key(), d.spec(), c.graph().get(key), key, new ArrayList<>()));
-                k.usedBy().add(m.name() + " " + d.scope().key);
+                Checked k = found.computeIfAbsent(key, x -> new Checked(d.key(), d.spec(),
+                        d.target() == null && m.manifest.jvm() ? c.graph().get(key) : ResolveInputs.graphOf(c.graph(), m, d).get(key), key, new ArrayList<>()));
+                k.usedBy().add(m.name() + " " + d.scopeName());
             }
         }
         for (Manifest.ExtensionDecl d : c.project().root.declaredExtensions) {

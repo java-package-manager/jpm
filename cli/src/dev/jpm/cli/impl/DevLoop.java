@@ -67,6 +67,7 @@ final class DevLoop {
                         Graph g = Install.run(project, repo, new Install.Options(false, false, Set.of(), true));
                         Builder b = new Builder(project, g, repo, Env.Mode.DEVELOPMENT);
                         Project.Module m = commands.singleForRun(project);
+                        TargetSupport.requireJvm(m, "dev");
                         builder = b.forModule(m);
                         fresh = () -> new Builder(project, g, repo, Env.Mode.DEVELOPMENT).forModule(m);
                         module = m;
@@ -102,6 +103,14 @@ final class DevLoop {
 
     private boolean lastCompileFailed;
     private java.util.function.Supplier<Builder> fresh;
+
+    static Project.Module singleOrNull(StartCommand commands) {
+        try {
+            return commands.singleForRun(commands.findProject());
+        } catch (JpmException e) {
+            return null;
+        }
+    }
 
     private Project.Module singleOrNull(Project project) {
         try {

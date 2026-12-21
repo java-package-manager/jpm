@@ -66,17 +66,21 @@ final class BuildCommand extends Command {
             for (Project.Module m : mods) {
                 progress.item(m.name());
                 Builder mb = b.forModule(m);
+                boolean jvm = m.manifest.jvm();
+                if (mods.size() == 1 && (bundleFlag || flat || nativeImage))
+                    TargetSupport.requireJvmOutput(m, nativeImage ? "--native" : flat ? "--flat" : "--bundle");
                 Scripts.hooks(mb, m, m.manifest, "pre", "build", profile, Env.Mode.PRODUCTION);
-                mb.jar(m);
-                if (bundleFlag || flat || m.manifest.packaging.equals("bundle")) {
+                if (jvm) mb.jar(m);
+                if (jvm && (bundleFlag || flat || m.manifest.packaging.equals("bundle"))) {
                     if (flat || m.manifest.mains.isEmpty()) mb.flatBundle(m);
                     else mb.bundle(m);
                 }
-                if (nativeImage) {
+                if (jvm && nativeImage) {
                     if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
                     else if (mods.size() == 1)
                         throw m.manifest.noMain("so there is nothing to build natively");
                 }
+                mb.buildTargets(m);
                 Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
                 progress.advance();
             }

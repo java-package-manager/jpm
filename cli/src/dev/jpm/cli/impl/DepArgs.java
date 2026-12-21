@@ -113,11 +113,13 @@ final class DepArgs {
         }
     }
 
-    static String setSpec(String src, String scope, String key, String spec) {
-        Jsonc.Node scopeNode = Jsonc.parseNode(src).get(scope);
-        Jsonc.Node value = scopeNode == null ? null : scopeNode.get(key);
-        return value != null && value.isObject()
-                ? JsoncEdit.set(src, List.of(scope, key), "version", Jsonc.quote(spec))
-                : JsoncEdit.set(src, List.of(scope), key, Jsonc.quote(spec));
+    static String setSpec(String src, List<String> section, String key, String spec) {
+        Jsonc.Node value = Jsonc.parseNode(src);
+        for (String s : section) value = value == null ? null : value.get(s);
+        if (value != null) value = value.get(key);
+        if (value == null || !value.isObject()) return JsoncEdit.set(src, section, key, Jsonc.quote(spec));
+        List<String> path = new ArrayList<>(section);
+        path.add(key);
+        return JsoncEdit.set(src, path, "version", Jsonc.quote(spec));
     }
 }

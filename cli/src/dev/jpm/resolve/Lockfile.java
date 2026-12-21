@@ -97,6 +97,12 @@ public final class Lockfile {
                 g.ownDev.put((String) e.getKey(), readPackages(pk));
             }
         }
+        if (root.get("targets") instanceof Map<?, ?> targets) {
+            for (Map.Entry<?, ?> e : targets.entrySet()) {
+                Object pk = e.getValue() instanceof Map<?, ?> tm ? tm.get("packages") : null;
+                g.targets.put((String) e.getKey(), readPackages(pk));
+            }
+        }
         if (root.get("extensions") instanceof Map<?, ?> ext) {
             for (Map.Entry<?, ?> e : ext.entrySet()) {
                 Object pk = e.getValue() instanceof Map<?, ?> em ? em.get("packages") : null;
@@ -137,6 +143,9 @@ public final class Lockfile {
         }
         for (String name : union(ours.graph.ownDev.keySet(), theirs.graph.ownDev.keySet())) {
             g.ownDev.put(name, merge(ours.graph.ownDev.getOrDefault(name, new Graph()), theirs.graph.ownDev.getOrDefault(name, new Graph())));
+        }
+        for (String name : union(ours.graph.targets.keySet(), theirs.graph.targets.keySet())) {
+            g.targets.put(name, merge(ours.graph.targets.getOrDefault(name, new Graph()), theirs.graph.targets.getOrDefault(name, new Graph())));
         }
         for (String name : union(ours.graph.extensions.keySet(), theirs.graph.extensions.keySet())) {
             g.extensions.put(name, merge(ours.graph.extensions.getOrDefault(name, new Graph()), theirs.graph.extensions.getOrDefault(name, new Graph())));
@@ -221,6 +230,7 @@ public final class Lockfile {
                 p.sha256 = (String) entry.get("sha256");
                 p.pomSha256 = (String) entry.get("pom");
                 if (Boolean.FALSE.equals(entry.get("jar"))) p.hasJar = false;
+                if (entry.get("type") instanceof String type) p.type = type;
                 p.repository = (String) entry.get("repository");
                 Object deps = entry.get("dependencies");
                 if (deps instanceof Map<?, ?> dm) {
@@ -247,6 +257,7 @@ public final class Lockfile {
         packages(sb, graph, "  ");
         section(sb, "isolated", graph.isolated);
         section(sb, "dev", graph.ownDev);
+        section(sb, "targets", graph.targets);
         section(sb, "extensions", graph.extensions);
         sb.append("\n");
         sb.append("}\n");
@@ -278,6 +289,7 @@ public final class Lockfile {
             if (p.sha256 != null) entry.put("sha256", p.sha256);
             if (p.pomSha256 != null) entry.put("pom", p.pomSha256);
             if (!p.hasJar) entry.put("jar", Boolean.FALSE);
+            if (!p.type.equals("jar")) entry.put("type", p.type);
             if (p.repository != null) entry.put("repository", p.repository);
             if (!p.deps.isEmpty()) {
                 Map<String, Object> deps = new LinkedHashMap<>();

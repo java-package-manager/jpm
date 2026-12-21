@@ -42,7 +42,7 @@ public final class Sbom {
      * The bill of materials for a project and its resolved graph.
      *
      * @param project    the project
-     * @param graph      its resolved graph, with the graphs of isolated modules
+     * @param graph      its resolved graph, with the graphs of isolated modules and of Kotlin targets
      * @param poms       reads the cached POMs of Maven packages, for their licenses; null leaves licenses out
      * @param jpmVersion the version of jpm, named as the tool that wrote it
      * @return the document, as nested maps and lists for {@link Jsonc#write(Object)}
@@ -94,6 +94,9 @@ public final class Sbom {
             refs.put(p.id, (String) c.get("bom-ref"));
             components.add(c);
         }
+        Map<String, Set<String>> targetEdges = new LinkedHashMap<>();
+        for (Map.Entry<String, Graph> t : graph.targets.entrySet())
+            targetComponents(project, t.getValue(), t.getKey(), poms, refs, components, targetEdges);
         bom.put("components", components);
 
         List<Object> dependencies = new ArrayList<>();
@@ -108,14 +111,17 @@ public final class Sbom {
                 for (Graph.Edge e : ResolveInputs.rootEdges(m, s))
                     if (refs.containsKey(e.target())) on.add(refs.get(e.target()));
             }
+            on.addAll(remove(targetEdges, refs.get(m.id())));
             dependencies.add(dependency(refs.get(m.id()), new ArrayList<>(on)));
         }
         for (Graph.Pkg p : pkgs.values()) {
             if (!refs.containsKey(p.id)) continue;
-            List<String> on = new ArrayList<>();
+            Set<String> on = new LinkedHashSet<>();
             for (String d : p.deps.keySet()) if (refs.containsKey(d)) on.add(refs.get(d));
-            dependencies.add(dependency(refs.get(p.id), on));
+            on.addAll(remove(targetEdges, refs.get(p.id)));
+            dependencies.add(dependency(refs.get(p.id), new ArrayList<>(on)));
         }
+        targetEdges.forEach((ref, on) -> dependencies.add(dependency(ref, new ArrayList<>(on))));
         bom.put("dependencies", dependencies);
 
         String serial = "urn:uuid:" + UUID.nameUUIDFromBytes(Jsonc.write(bom).getBytes(StandardCharsets.UTF_8));
@@ -125,6 +131,43 @@ public final class Sbom {
             if (e.getKey().equals("specVersion")) out.put("serialNumber", serial);
         }
         return out;
+    }
+
+    private static Set<String> remove(Map<String, Set<String>> edges, String ref) {
+        Set<String> on = edges.remove(ref);
+        return on == null ? Set.of() : on;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static void targetComponents(Project project, Graph g, String target, Pom.Loader poms, Map<String, String> moduleRefs,
+                                         List<Object> components, Map<String, Set<String>> edges) {
+        Map<String, Map<String, Object>> known = new LinkedHashMap<>();
+        for (Object c : components)
+            known.put((String) ((Map<String, Object>) c).get("bom-ref"), (Map<String, Object>) c);
+        List<Project.Module> modules = project.modules.stream().filter(m -> m.manifest.builds(target)).toList();
+        Set<String> used = new LinkedHashSet<>();
+        for (Project.Module m : modules)
+            used.addAll(g.closure(ResolveInputs.targetEdges(m, target), Graph.Walk.RUNTIME));
+        Map<String, String> refs = new LinkedHashMap<>();
+        for (Project.Module m : modules) refs.put(m.id(), moduleRefs.get(m.id()));
+        for (Graph.Pkg p : g.pkgs.values()) {
+            if (p.kind == Graph.Kind.LOCAL || !used.contains(p.id)) continue;
+            Map<String, Object> c = component(p, poms);
+            Map<String, Object> before = known.get((String) c.get("bom-ref"));
+            if (before == null) components.add(c);
+            (before == null ? c : before).put("scope", "required");
+            refs.put(p.id, (String) c.get("bom-ref"));
+        }
+        for (Project.Module m : modules) {
+            Set<String> on = edges.computeIfAbsent(refs.get(m.id()), k -> new LinkedHashSet<>());
+            for (Graph.Edge e : ResolveInputs.targetEdges(m, target))
+                if (refs.containsKey(e.target())) on.add(refs.get(e.target()));
+        }
+        for (Graph.Pkg p : g.pkgs.values()) {
+            if (p.kind == Graph.Kind.LOCAL || !refs.containsKey(p.id)) continue;
+            Set<String> on = edges.computeIfAbsent(refs.get(p.id), k -> new LinkedHashSet<>());
+            for (String d : p.deps.keySet()) if (refs.containsKey(d)) on.add(refs.get(d));
+        }
     }
 
     private static Map<String, Object> obj(Object... keysAndValues) {

@@ -29,22 +29,34 @@ public final class ManifestReader {
         return Jsonc.lineOf(source, offset);
     }
 
+    Path file() {
+        return file;
+    }
+
     public JpmException err(Jsonc.Node n, String msg) {
         return JpmException.at(file, n == null ? 1 : line(n.start), msg);
     }
 
-    public Manifest.Kotlin parseKotlin() {
+    public Manifest.Kotlin parseKotlin(Manifest.Kotlin inherited) {
         Jsonc.Node n = root.get("kotlin");
         if (n == null) return null;
         if (n.isString()) return new Manifest.Kotlin(checkKotlinVersion(n, (String) n.value), List.of(), List.of());
         if (!n.isObject())
             throw err(n, "kotlin must be a Kotlin version or {\"version\": ..., \"plugins\": [...], \"args\": [...]}");
         for (String k : n.members.keySet()) {
-            if (!Set.of("version", "plugins", "args").contains(k))
+            if (!Set.of("version", "plugins", "args", "targets").contains(k))
                 throw err(n.get(k), "unknown kotlin option \"" + k + "\"");
         }
         Jsonc.Node v = n.get("version");
+        if (v == null && inherited != null) {
+            return new Manifest.Kotlin(inherited.version(), n.get("plugins") == null ? inherited.plugins() : plugins(n),
+                    n.get("args") == null ? inherited.args() : strings(n.get("args"), "kotlin.args"));
+        }
         if (v == null || !v.isString()) throw err(n, "kotlin needs a \"version\", such as \"2.2.20\"");
+        return new Manifest.Kotlin(checkKotlinVersion(v, (String) v.value), plugins(n), strings(n.get("args"), "kotlin.args"));
+    }
+
+    private List<String> plugins(Jsonc.Node n) {
         List<String> plugins = strings(n.get("plugins"), "kotlin.plugins");
         for (String p : plugins) {
             boolean coords = p.matches("[^:\\s]+:[^:\\s]+(:[^:\\s]+)?");
@@ -53,7 +65,7 @@ public final class ManifestReader {
                         + String.join(", ", new TreeSet<>(Manifest.Kotlin.BUILT_IN)));
             }
         }
-        return new Manifest.Kotlin(checkKotlinVersion(v, (String) v.value), plugins, strings(n.get("args"), "kotlin.args"));
+        return plugins;
     }
 
     public String languageVersion(String key) {

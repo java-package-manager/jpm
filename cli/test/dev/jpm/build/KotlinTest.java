@@ -91,6 +91,8 @@ class KotlinTest {
     void compilesKotlinAndJavaTogether(@TempDir Path dir) throws Exception {
         kotlinOnlyModuleWithDefines(dir.resolve("kotlin-only"));
         compilesKotlinIncrementally(dir.resolve("incremental"));
+        for (String version : List.of("2.0.0", "2.5.0"))
+            buildsForTheJvmAndJavaScript(dir.resolve("js-" + version), version);
         Path p = dir.resolve("p");
         Fs.write(p.resolve("project.jsonc"), """
                 { "name": "mixed", "version": "1.0.0", "java": "21", "layout": "maven",
@@ -222,6 +224,52 @@ class KotlinTest {
 
     private static java.util.Map<String, String> contents(Path root) {
         return Fs.files(root, null).stream().collect(Collectors.toMap(f -> Fs.slash(root.relativize(f)), dev.jpm.util.Hash::sha256));
+    }
+
+    /**
+     * A module with expect and actual declarations and a library from Maven Central, built for both targets. The program
+     * for JavaScript runs when there is a Node.js.
+     */
+    private static void buildsForTheJvmAndJavaScript(Path dir, String version) throws Exception {
+        Path p = dir.resolve("p");
+        Fs.write(p.resolve("project.jsonc"), """
+                { "name": "both", "version": "1.0.0", "group": "com.example", "java": "21", "main": "app.MainKt",
+                  "kotlin": { "version": "VERSION", "targets": { "jvm": {}, "js": {} } },
+                  "define": { "GREETING": "hi" },
+                  "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "VERSION", "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.8.1" } }
+                """.replace("VERSION", version));
+        Fs.write(p.resolve("src/Greeting.kt"), """
+                package app
+                expect fun platform(): String
+                suspend fun greeting(): String { kotlinx.coroutines.delay(1); return "hello from " + platform() }
+                """);
+        Fs.write(p.resolve("src-jvm/Name.java"), "package app; class Name { static String get() { return \"Java\"; } }");
+        Fs.write(p.resolve("src-jvm/Main.kt"), """
+                package app
+                actual fun platform() = Name.get()
+                fun main() = kotlinx.coroutines.runBlocking { println(greeting()) }
+                """);
+        Fs.write(p.resolve("src-js/Main.kt"), """
+                package app
+                import kotlinx.coroutines.*
+                actual fun platform() = "JavaScript"
+                fun main() { MainScope().launch { println(greeting()) } }
+                """);
+        Project project = Project.load(p);
+        MavenRepo r = new MavenRepo(List.of());
+        Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
+        Project.Module m = project.modules.get(0);
+        b.compileMain(m);
+        Exec.Result jvm = Exec.capture(p, List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt"));
+        assertEquals("hello from Java", jvm.out().strip(), jvm.err());
+        b.buildTargets(m);
+        Path program = p.resolve("dist/both-js/both.mjs");
+        assertTrue(Files.isRegularFile(program));
+        assertTrue(Files.isRegularFile(p.resolve("dist/both-js/both.mjs.map")));
+        Path node = Exec.which("node");
+        if (node == null) return;
+        Exec.Result js = Exec.capture(p, List.of(node.toString(), program.toString()));
+        assertEquals("hello from JavaScript", js.out().strip(), js.err());
     }
 
     private static java.net.URL url(Path p) {

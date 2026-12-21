@@ -69,6 +69,7 @@ final class StartCommand extends Command {
         if (!development) {
             Ctx c = open(false);
             Project.Module m = single(c.project(), "run");
+            TargetSupport.requireJvm(m, "start");
             Builder b = c.builder(mode).forModule(m);
             Scripts.hooks(b, m, m.manifest, "pre", "start", null, mode);
             List<String> cmd = javaCommand(b, m, entry, appArgs, trace);
@@ -81,6 +82,8 @@ final class StartCommand extends Command {
             if (code == 0) AfterRuns.run(cwd, c.project(), c.graph(), "start", null);
             return code;
         }
+        Project.Module here = DevLoop.singleOrNull(this);
+        if (here != null) TargetSupport.requireJvm(here, "dev");
         return new DevLoop(this, entry, appArgs, !restart).run();
     }
 

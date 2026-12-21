@@ -83,8 +83,8 @@ final class RemoveCommand extends Command {
         for (String a : deps) {
             DepKey key = DepArgs.parse(a).key();
             boolean found = false;
-            for (Manifest.Scope s : Manifest.Scope.values()) {
-                String next = JsoncEdit.remove(src, List.of(s.key), key.toString());
+            for (List<String> section : m.manifest.dependencySections()) {
+                String next = JsoncEdit.remove(src, section, key.toString());
                 if (!next.equals(src)) {
                     found = true;
                     src = next;

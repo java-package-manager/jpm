@@ -1100,15 +1100,13 @@
         },
         {
           "type": "object",
-          "required": [
-            "version"
-          ],
+          "minProperties": 1,
           "additionalProperties": false,
           "properties": {
             "version": {
               "type": "string",
               "pattern": "^\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?$",
-              "description": "The Kotlin version, exact, such as 2.2.20."
+              "description": "The Kotlin version, exact, such as 2.2.20. A workspace module may leave it out when the root has one."
             },
             "plugins": {
               "type": "array",
@@ -1122,6 +1120,58 @@
               "description": "Extra arguments for kotlinc, e.g. -Xjsr305=strict; -J entries go to the JVM running it, e.g. -J-Xmx2g.",
               "items": {
                 "type": "string"
+              }
+            },
+            "targets": {
+              "type": "object",
+              "description": "The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it: src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM.",
+              "minProperties": 1,
+              "additionalProperties": false,
+              "properties": {
+                "jvm": {
+                  "type": "object",
+                  "description": "The JVM: built, run, tested and packaged like a module without targets. Its tests are in test and test-jvm.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "runtime": {
+                      "description": "Dependencies of the JVM code alone, like the module's runtime.",
+                      "$ref": "#/definitions/dependencies"
+                    },
+                    "dev": {
+                      "description": "Compile-time-only dependencies of the JVM code, like the module's dev, which a module with another target cannot have.",
+                      "$ref": "#/definitions/devOnlyDependencies"
+                    },
+                    "test": {
+                      "description": "Dependencies for the tests on the JVM only, like the module's test.",
+                      "$ref": "#/definitions/testDependencies"
+                    },
+                    "args": {
+                      "type": "array",
+                      "description": "Extra arguments for kotlinc when it compiles for the JVM, after the ones for every target.",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "js": {
+                  "type": "object",
+                  "description": "JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. jpm does not run it, test it or install npm packages for it.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "runtime": {
+                      "description": "Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for js.",
+                      "$ref": "#/definitions/dependencies"
+                    },
+                    "args": {
+                      "type": "array",
+                      "description": "Extra arguments for kotlinc when it compiles and links for JavaScript, after the ones for every target, e.g. -Xes-generators.",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                }
               }
             }
           }

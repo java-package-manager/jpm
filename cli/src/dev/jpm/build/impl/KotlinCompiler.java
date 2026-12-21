@@ -128,7 +128,8 @@ public final class KotlinCompiler {
     }
 
     private static List<Path> driver(Builder b, Request r, List<Path> java) {
-        if (r.javaState == null || java.stream().anyMatch(p -> p.toString().contains(","))) return null;
+        if (r.javaState == null || r.kotlin.args().contains(Fragments.MULTIPLATFORM) || java.stream().anyMatch(p -> p.toString().contains(",")))
+            return null;
         String version = r.kotlin.version();
         if (version.startsWith("0.") || version.startsWith("1.")) return null;
         try {
@@ -327,7 +328,7 @@ public final class KotlinCompiler {
         Fs.write(file, Jsonc.write(root) + "\n");
     }
 
-    private static Path plugin(Builder b, String coords) {
+    static Path plugin(Builder b, String coords) {
         String[] p = coords.split(":");
         List<Path> jars = b.resolveTool(List.of(new Resolver.Root("kotlin plugin " + coords, DepKey.maven(p[0], p[1]), p[2])), null,
                 dev.jpm.resolve.Graph.Walk.RUNTIME);
@@ -346,7 +347,7 @@ public final class KotlinCompiler {
         }
     }
 
-    private static String quote(String s) {
+    static String quote(String s) {
         if (s.isEmpty() || s.chars().anyMatch(c -> c == ' ' || c == '"' || c == '\'' || c == '\\' || c == '\t')) {
             return "\"" + s.replace("\\", "\\\\").replace("\"", "\\\"") + "\"";
         }
