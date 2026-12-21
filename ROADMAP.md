@@ -20,7 +20,6 @@ their own (*Other projects*).
       kotlinc then compiles everything).
 - [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
       after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
-- [ ] add project.jsonc option to rename the artifact base name
 
 ## Errors and supply chain
 

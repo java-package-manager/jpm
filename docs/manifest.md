@@ -310,6 +310,12 @@ What `jpm build` produces: a jar, or a bundle with the runtime dependencies (a r
 
 Type: one of `"jar"`, `"bundle"`.
 
+### `artifactName`
+
+The base name of the files `jpm build` writes to `dist/`: `<artifactName>-<version>.jar`, `<artifactName>-<version>-bundle.jar` and the native binary `<artifactName>`. Default: the module's name. Published coordinates and file names keep the module's name.
+
+Type: a string.
+
 ### `extensions`
 
 The extensions this project uses, by Git dependency key, with their versions; in the workspace root only. jpm pins each in project.lock and runs the commands its manifest declares (its "extension"). An extension reads its settings from its own files, never from project.jsonc.

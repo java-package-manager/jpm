@@ -414,6 +414,37 @@ class EndToEndTest {
     }
 
     @Test
+    void artifactName(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Fs.write(s.project.resolve("project.jsonc"), """
+                { "name": "shop", "version": "1.0.0", "java": "21", "workspace": ["core", "app"] }
+                """);
+        Fs.write(s.project.resolve("core/project.jsonc"), """
+                { "name": "core", "artifactName": "ShopCore" }
+                """);
+        Fs.write(s.project.resolve("core/src/shop/core/Core.java"),
+                "package shop.core;\npublic class Core { public static String name() { return \"core\"; } }\n");
+        String app = """
+                {
+                  "name": "app",
+                  "artifactName": "%s",
+                  "main": "shop.app.Main",
+                  "runtime": { "workspace:core": "*" }
+                }
+                """;
+        Fs.write(s.project.resolve("app/project.jsonc"), app.formatted("Shop"));
+        Fs.write(s.project.resolve("app/src/shop/app/Main.java"),
+                "package shop.app;\npublic class Main { public static void main(String[] a) { System.out.println(shop.core.Core.name()); } }\n");
+        s.jpm("build", "--bundle");
+        s.tree("core/dist").tree("app/dist");
+        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "app/dist/Shop-1.0.0-bundle.jar");
+        s.jpmIn("app", "start");
+        Fs.write(s.project.resolve("app/project.jsonc"), app.formatted("../Shop"));
+        s.jpm("build");
+        s.verify("artifact-name");
+    }
+
+    @Test
     void minify(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.repo.artifact("org.example:lib:1.0.0")

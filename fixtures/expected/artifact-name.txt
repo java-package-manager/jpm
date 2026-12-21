@@ -1,0 +1,29 @@
+$ jpm build --bundle
+   Resolving dependencies
+      Locked 0 packages
+    Compiled core 1.0.0 (<jdk>, release 21)
+    Packaged dist/ShopCore-1.0.0.jar
+     Bundled dist/ShopCore-1.0.0-bundle.jar (flat: 0 dependencies merged, 1 files)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/Shop-1.0.0.jar
+     Bundled dist/Shop-1.0.0-bundle.jar (2 shared jars)
+
+--- files in core/dist
+ShopCore-1.0.0-bundle.jar
+ShopCore-1.0.0.jar
+
+--- files in app/dist
+Shop-1.0.0-bundle.jar
+Shop-1.0.0.jar
+
+$ <java-home>/bin/java -jar app/dist/Shop-1.0.0-bundle.jar
+core
+
+$ (cd app) jpm start
+core
+
+$ jpm build
+error: invalid artifactName "../Shop": it is the start of a file name in dist/, such as "my-app" (letters, digits, '.', '_', '+' and '-', starting with a letter or digit)
+  --> <project>/app/project.jsonc:3
+[exit 1]
+
