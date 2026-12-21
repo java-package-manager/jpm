@@ -14,10 +14,6 @@ their own (*Other projects*).
 - [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
       machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
       and compares the outputs.
-- [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
-      with annotation processors or a `module-info.java` (today javac then compiles every source, see
-      [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
-      kotlinc then compiles everything).
 - [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
       after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
 - [ ] add project.jsonc option to rename the artifact base name

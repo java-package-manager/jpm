@@ -252,6 +252,77 @@ class EndToEndTest {
         s.verify("newer-target");
     }
 
+    /**
+     * A named module with an annotation processor: after each edit the build compiles what the edit affects, and the
+     * result runs as if everything had been compiled.
+     */
+    @Test
+    void incrementalBuild(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:label-ap:1.0.0").javaClass("org.example.ap.LabelProcessor", """
+                package org.example.ap;
+                import java.io.Writer;
+                import java.util.Set;
+                import javax.annotation.processing.*;
+                import javax.lang.model.SourceVersion;
+                import javax.lang.model.element.Element;
+                import javax.lang.model.element.TypeElement;
+                @SupportedAnnotationTypes("java.lang.Deprecated")
+                public class LabelProcessor extends AbstractProcessor {
+                    public SourceVersion getSupportedSourceVersion() { return SourceVersion.latestSupported(); }
+                    public boolean process(Set<? extends TypeElement> a, RoundEnvironment env) {
+                        for (Element e : env.getElementsAnnotatedWith(Deprecated.class)) {
+                            StringBuilder fields = new StringBuilder();
+                            for (Element f : e.getEnclosedElements()) if (f.getKind().isField()) fields.append(" ").append(f);
+                            try (Writer w = processingEnv.getFiler().createSourceFile(e + "Label", e).openWriter()) {
+                                w.write("package app; class " + e.getSimpleName() + "Label { static final String TEXT = \\"" + e.getSimpleName() + ":" + fields + "\\"; }");
+                            } catch (java.io.IOException ex) {
+                                throw new java.io.UncheckedIOException(ex);
+                            }
+                        }
+                        return false;
+                    }
+                }
+                """).entry("META-INF/services/javax.annotation.processing.Processor", "org.example.ap.LabelProcessor\n")
+                .entry("META-INF/gradle/incremental.annotation.processors", "org.example.ap.LabelProcessor,isolating\n").publish();
+        Fs.write(s.project.resolve("src/module-info.java"), "module app { }\n");
+        Fs.write(s.project.resolve("src/app/User.java"), "package app;\n@Deprecated class User { int name; }\n");
+        Fs.write(s.project.resolve("src/app/Limits.java"), "package app;\nclass Limits { static final int MAX = 1; }\n");
+        Fs.write(s.project.resolve("src/app/Main.java"), """
+                package app;
+                public class Main {
+                    public static void main(String[] a) {
+                        System.out.println(UserLabel.TEXT + ", max " + Limits.MAX);
+                    }
+                }
+                """);
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "dev": {
+                    "org.example:label-ap": "1.0.0"
+                  }
+                }
+                """);
+        String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
+        s.jpm("build");
+        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        Fs.write(s.project.resolve("src/app/Limits.java"), "package app;\nclass Limits { static final int MAX = 2; }\n");
+        Fs.write(s.project.resolve("src/app/User.java"), "package app;\n@Deprecated class User { int name; int age; }\n");
+        s.jpm("build");
+        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        Fs.write(s.project.resolve("src/app/User.java"), "package app;\nclass User { int name; int age; }\n");
+        s.jpm("build");
+        Fs.write(s.project.resolve("src/app/User.java"), "package app;\n@Deprecated class User { int age; }\n");
+        s.jpm("build");
+        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        s.jpm("build");
+        s.verify("incremental-build");
+    }
+
     @Test
     void annotationProcessorWritesAResource(@TempDir Path tmp) {
         Session s = new Session(tmp);

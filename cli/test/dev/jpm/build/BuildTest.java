@@ -153,6 +153,9 @@ class BuildTest {
             throw new RuntimeException(e);
         }
         dev.jpm.testing.Logs.quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req)));
+        dev.jpm.testing.Logs.quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req), "B still uses A"));
+        Fs.write(src.resolve("p/B.java"), "package p; public class B { }");
+        assertTrue(Compiler.compile(req));
         assertFalse(Files.exists(dir.resolve("classes/p/A.class")));
     }
 
