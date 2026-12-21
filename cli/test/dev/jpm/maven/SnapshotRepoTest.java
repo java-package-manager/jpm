@@ -9,6 +9,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * Snapshot repositories name files with timestamps; jpm finds them through maven-metadata.xml.
@@ -47,5 +48,12 @@ class SnapshotRepoTest {
         String meta = "<metadata><versioning><snapshot><timestamp>20240101.000000</timestamp><buildNumber>7</buildNumber></snapshot></versioning></metadata>";
         assertEquals("1.0-20240101.000000-7", MavenRepo.snapshotVersion(meta, "1.0-SNAPSHOT", null, "jar"));
         assertNotNull(MavenRepo.snapshotVersion(meta, "1.0-SNAPSHOT", "sources", "jar"));
+    }
+
+    @Test
+    void timestampedSnapshotsLiveInTheirSnapshotFolder() {
+        assertEquals("0.1-SNAPSHOT", MavenRepo.snapshotBase("0.1-20240720.200737-2"));
+        assertNull(MavenRepo.snapshotBase("0.1-SNAPSHOT"));
+        assertNull(MavenRepo.snapshotBase("1.2.3"));
     }
 }
