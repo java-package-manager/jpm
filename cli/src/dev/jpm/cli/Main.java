@@ -8,6 +8,7 @@ import dev.jpm.cli.impl.Shims;
 import dev.jpm.cli.impl.Upgrade;
 import dev.jpm.util.JpmException;
 
+import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -37,24 +38,42 @@ public final class Main {
             report(e);
             Log.stackTrace(e.getCause());
             code = e.exitCode();
-        } catch (RuntimeException e) {
-            Log.error("unexpected failure: " + e);
-            if (Log.verbose()) Log.stackTrace(e);
-            else Log.info("Run with -v for details.");
+        } catch (UncheckedIOException e) {
+            report(JpmException.io("A file or network operation failed", e.getCause()));
+            Log.stackTrace(e);
             code = 70;
+        } catch (RuntimeException e) {
+            unexpected(e);
+            code = 70;
+        } catch (OutOfMemoryError e) {
+            report(new JpmException("jpm ran out of memory", e).withHint("JAVA_TOOL_OPTIONS=-Xmx2g gives it more, when it runs on a JVM"));
+            Log.stackTrace(e);
+            code = 1;
+        } catch (Error e) {
+            unexpected(e);
+            code = 1;
         }
         Log.flush();
         System.exit(code);
     }
 
     /**
-     * Prints a failure: what went wrong, where, and what to do next.
+     * Prints a failure: what went wrong, where, and what to do next, all of it with {@code --quiet} too.
      */
     public static void report(JpmException e) {
         Log.error(e.getMessage(), e.file(), e.line());
-        if (e.location() != null) Log.info("  --> " + e.location());
-        if (e.hint() != null) Log.info("  hint: " + e.hint());
+        if (e.location() != null) Log.tool("  --> " + e.location());
+        if (e.hint() != null) Log.tool("  hint: " + e.hint());
     }
+
+    private static void unexpected(Throwable e) {
+        Log.error("unexpected failure: " + e);
+        Log.stackTrace(e);
+        Log.tool("  hint: this is a bug in jpm " + VERSION + "; report it with the command and "
+                + (Log.verbose() ? "the stack trace above" : "what it prints with -v") + ": " + ISSUES);
+    }
+
+    private static final String ISSUES = "https://github.com/java-package-manager/jpm/issues";
 
     /**
      * True when started as {@code jvm}: a link or copy of the binary.

@@ -152,7 +152,7 @@ public final class CompileState {
                     ClassInfo info = ClassInfo.read(b);
                     out.putIfAbsent(info.name(), new Other(info, Hash.sha256(b)));
                 } catch (IOException e) {
-                    throw new JpmException("Could not read " + f + ": " + e.getMessage());
+                    throw JpmException.io("Could not read " + f, e);
                 }
             }
         }

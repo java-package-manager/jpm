@@ -1,5 +1,6 @@
 package dev.jpm.util;
 
+import java.io.IOException;
 import java.nio.file.Path;
 
 /**
@@ -48,10 +49,53 @@ public class JpmException extends RuntimeException {
     }
 
     /**
+     * A file, network or process operation that failed: {@code what}, then why in words, and what to do about it when
+     * that is known.
+     *
+     * @param what what jpm could not do, such as {@code Could not read project.jsonc}
+     */
+    public static JpmException io(String what, IOException e) {
+        Path file = Reasons.file(e);
+        String at = file == null || what.contains(file.toString()) || file.toString().endsWith(".tmp") ? "" : " (" + file + ")";
+        return new JpmException(what + ": " + Reasons.reason(e) + at, e, 1, null, Reasons.hint(e));
+    }
+
+    /**
+     * Like {@link #io(String, IOException)} for a jar or another archive: a broken one in jpm's cache can be deleted.
+     */
+    public static JpmException archive(String what, Path archive, IOException e) {
+        JpmException x = io(what + " " + archive, e);
+        String corrupt = Reasons.corrupt(archive, e);
+        return corrupt == null ? x : x.withHint(corrupt);
+    }
+
+    /**
+     * The same failure in other words, for example with what it was for; the location, the hint and the cause stay.
+     */
+    public JpmException withMessage(String message) {
+        return new JpmException(message, getCause() == null ? this : getCause(), exitCode, location, hint);
+    }
+
+    /**
+     * The same failure at a line of a file, unless it has a location already.
+     */
+    public JpmException in(Path file, int line) {
+        return location != null ? this
+                : new JpmException(getMessage(), getCause(), exitCode, at(file, line, "").location, hint);
+    }
+
+    /**
      * The same failure with what to do next, for example the command that fixes it.
      */
     public JpmException withHint(String hint) {
         return new JpmException(getMessage(), getCause(), exitCode, location, hint);
+    }
+
+    /**
+     * The message and, in parentheses, the hint: for a warning that goes on without what failed.
+     */
+    public String summary() {
+        return getMessage() + (hint == null ? "" : " (" + hint + ")");
     }
 
     /**

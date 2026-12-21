@@ -192,7 +192,7 @@ public final class KotlinCompiler {
                 + " Kotlin and " + java.size() + " Java file(s)");
         List<String> command = command(r, driver, KotlinDriver.CLASS);
         command.add(argFile.toString());
-        Exec.Result res = Exec.capture(null, command);
+        Exec.Result res = kotlinc(r, command);
         String out = (res.out() + res.err()).strip();
         if (res.ok()) {
             Log.tool(out);
@@ -233,7 +233,7 @@ public final class KotlinCompiler {
         try {
             Files.move(tmp, r.outDir);
         } catch (IOException e) {
-            throw new JpmException("Could not move " + tmp + " to " + r.outDir + ": " + e.getMessage());
+            throw JpmException.io("Could not move " + tmp + " to " + r.outDir, e);
         }
     }
 
@@ -284,7 +284,7 @@ public final class KotlinCompiler {
         Path argFile = r.stateFile.resolveSibling(r.outDir.getFileName() + ".args");
         Fs.write(argFile, String.join("\n", args.stream().map(KotlinCompiler::quote).toList()) + "\n");
         command.add("@" + argFile);
-        Exec.Result res = Exec.capture(null, command);
+        Exec.Result res = kotlinc(r, command);
         String out = (res.out() + res.err()).strip();
         if (!res.ok()) {
             Fs.deleteTree(tmp);
@@ -292,6 +292,12 @@ public final class KotlinCompiler {
             throw new JpmException(r.label + ": Kotlin compilation failed");
         }
         Log.tool(out);
+    }
+
+    private static Exec.Result kotlinc(Request r, List<String> command) {
+        try (Log.Progress ignored = Log.working("Compiling", r.label + " with kotlinc " + r.kotlin.version())) {
+            return Exec.capture(null, command);
+        }
     }
 
     private static State readState(Path file) {

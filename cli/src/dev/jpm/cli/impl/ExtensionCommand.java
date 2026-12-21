@@ -253,7 +253,7 @@ final class ExtensionCommand extends Command {
                 err.join();
                 exit = p.waitFor();
             } catch (IOException e) {
-                throw new JpmException("Could not run " + cmd.getFirst() + ": " + e.getMessage());
+                throw JpmException.io("Could not run " + cmd.getFirst(), e);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 exit = 130;
@@ -368,6 +368,11 @@ final class ExtensionCommand extends Command {
         Map<String, String> env = with(env(cwd, project), launch);
         env.putAll(extraEnv);
         return Exec.inherit(cwd, launch.command(), env);
+    }
+
+    static InstalledExtension.Launch prepared(Path cwd, Project project, InstalledExtension e, List<String> run) {
+        InstalledExtension.Launch launch = e.launch(run, List.of());
+        return new InstalledExtension.Launch(launch.command(), with(env(cwd, project), launch));
     }
 
     private static Map<String, String> with(Map<String, String> env, InstalledExtension.Launch launch) {

@@ -20,7 +20,8 @@ $ jpm update
 }
 
 $ jpm install --frozen
-error: project.lock has merge conflicts and --frozen was given. Run `jpm install`, which resolves them, and commit the lockfile.
+error: project.lock has merge conflicts and --frozen was given
+  hint: run `jpm install`, which resolves them, and commit project.lock
 [exit 1]
 
 $ jpm install

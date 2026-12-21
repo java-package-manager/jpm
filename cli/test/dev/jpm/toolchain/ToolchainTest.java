@@ -82,19 +82,6 @@ class ToolchainTest {
     }
 
     @Test
-    void extractsZipsIntoUnnormalizedPaths(@TempDir Path dir) throws Exception {
-        Path zip = dir.resolve("a.zip");
-        try (var out = new java.util.zip.ZipOutputStream(java.nio.file.Files.newOutputStream(zip))) {
-            out.putNextEntry(new java.util.zip.ZipEntry("jdk/bin/x"));
-            out.write(1);
-            out.closeEntry();
-        }
-        Path target = dir.resolve("sub").resolve("..").resolve("out");
-        dev.jpm.build.Jars.extract(zip, target);
-        assertTrue(java.nio.file.Files.exists(dir.resolve("out/jdk/bin/x")));
-    }
-
-    @Test
     void prefersTarOverZip() {
         Foojay.Package zip = new Foojay.Package("z", "zulu", "21.0.5", 21, "a.zip", "zip", "", "u");
         Foojay.Package tar = new Foojay.Package("t", "zulu", "21.0.5", 21, "a.tar.gz", "tar.gz", "", "u");

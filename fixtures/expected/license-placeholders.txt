@@ -1,0 +1,28 @@
+$ jpm license Hippocratic-2.1 --author Ann Smith
+     License Hippocratic-2.1 (project.jsonc)
+       Wrote LICENSE (Hippocratic-2.1, Ann Smith)
+warning: LICENSE:1 has a placeholder that jpm does not fill in: [SOFTWARE NAME]
+  hint: replace it in LICENSE before you publish the project
+
+$ jpm check --no-test license
+   Resolving dependencies
+      Locked 0 packages
+    Checking the license is an SPDX id and agrees with the license file (license)
+warning: LICENSE:1: the license still has a placeholder: [SOFTWARE NAME]
+  hint: replace it in the file
+     Checked 1 check: 0 errors, 1 warning
+
+$ jpm license Apache-2.0 --author Ann Smith --force
+     License Apache-2.0 (project.jsonc)
+       Wrote LICENSE (Apache-2.0, Ann Smith)
+
+$ jpm check --no-test license
+    Checking the license is an SPDX id and agrees with the license file (license)
+     Checked 1 check: 0 errors, 0 warnings
+
+$ jpm check --no-test license
+    Checking the license is an SPDX id and agrees with the license file (license)
+warning: LICENSE:3: the license still has placeholders: <year>, <copyright holders>
+  hint: replace them in the file, or run `jpm license MIT --force`, which writes it again with the year and the author
+     Checked 1 check: 0 errors, 1 warning
+

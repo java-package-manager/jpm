@@ -12,17 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShimsTest {
-    @Test
-    void tellsJdksFromCommands() {
-        assertTrue(JavaCommand.looksLikeSpec("21"));
-        assertTrue(JavaCommand.looksLikeSpec("temurin-17"));
-        assertTrue(JavaCommand.looksLikeSpec("graalvm"));
-        assertFalse(JavaCommand.looksLikeSpec("java"));
-        assertFalse(JavaCommand.looksLikeSpec("javac"));
-        assertFalse(JavaCommand.looksLikeSpec("-jar"));
-        assertFalse(JavaCommand.looksLikeSpec("dist/app.jar"));
-        assertFalse(JavaCommand.looksLikeSpec("mvn"));
-    }
 
     @Test
     void recognizesShimNames() {

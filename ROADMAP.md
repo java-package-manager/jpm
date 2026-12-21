@@ -4,34 +4,20 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-- [ ] warn when an unnamed but used dependency isnt marked as required in a module info
-- [ ] warn for undefined variables in licenses (e.g.: {year} {project} {name of author} {fullname})
-- [ ] provide own lsp for jpm where extensions can hook into and provide their own lsp endpoints (specifically for jpm-format)
-- [ ] workspace dependencies show as unknown when resolving from submodules
-
 ## Build
 
-- [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
-      machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
-      and compares the outputs.
-- [ ] when the project.jsonc hash changes (or any config for any extension that opts into it)
-      after jpm builds the project, it should recommend cleaning the cache so no change goes unapplied unnoticed
-- [ ] add project.jsonc option to rename the artifact base name
-
-## Errors and supply chain
-
-- [ ] **Actionable errors:** every error says what went wrong, where (file and line for manifest
-      errors), and what to do next; no stack traces unless `--verbose`.
-- [ ] **Helpful messages everywhere:** revamp every user-facing message, not only errors, to be more
-      informative: progress while tests run (per test, today the bar counts modules and hides while the
-      test JVM prints); what jpm is doing and why when it takes a while; summaries that say what changed
-      and what to run next.
+- [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
+      across Linux and macOS. Still to come: the contents of javadoc jars compared across platforms, not only
+      between two builds (their bytes depend on each JDK's zlib); Windows, whose checkout converts line
+      endings; and jars that do not depend on which build of a Java version compresses them (JDKs of the same
+      version come with different zlibs).
 
 ## Tests
 
-- [ ] Audit the test classes one by one: remove tests that only check implementation details, repeat other
+- [ ] Finish the audit of the test classes: remove tests that only check implementation details, repeat other
       tests, or exist for a bug in code that no longer exists, and merge grab-bag tests into the tests of the
-      feature they cover.
+      feature they cover. Left: `BuildTest` (a grab-bag of env files, defines and the compiler), `KotlinTest`
+      and `IncrementalTest`.
 
 ## Kotlin Multiplatform
 

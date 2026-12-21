@@ -5,13 +5,17 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.build.Builder;
+import dev.jpm.build.Modules;
 import dev.jpm.check.impl.ClassFiles;
+import dev.jpm.check.impl.ModuleRequires;
 import dev.jpm.license.Licenses;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ReleaseAge;
+import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Reasons;
 
 import java.io.IOException;
 import java.nio.file.FileSystems;
@@ -112,7 +116,7 @@ public final class ProjectChecks {
             try (var files = Files.walk(dir)) {
                 files.filter(Files::isRegularFile).forEach(f -> resources.add(dir.relativize(f).toString().replace('\\', '/')));
             } catch (IOException e) {
-                out.add(Problem.error("paths", m.name() + ": could not read " + dir + ": " + e.getMessage(), mf.file, null));
+                out.add(Problem.error("paths", m.name() + ": could not read " + dir + ": " + Reasons.reason(e), mf.file, null));
                 return;
             }
         }
@@ -146,7 +150,8 @@ public final class ProjectChecks {
 
     /**
      * Licenses: published modules (with a {@code "group"}) say which, every id is on the SPDX license list, and the
-     * project's license file and {@code "license"} agree (or the one that is missing is suggested from the other).
+     * project's license file and {@code "license"} agree (or the one that is missing is suggested from the other), and
+     * the file has no placeholders left.
      */
     public static List<Problem> license(Project p) {
         List<Problem> out = new ArrayList<>();
@@ -178,7 +183,17 @@ public final class ProjectChecks {
         Manifest owner = p.root.license != null || p.modules.size() != 1 ? p.root : p.modules.getFirst().manifest;
         Path file = Licenses.file(p.dir);
         if (file != null) {
-            List<String> detected = Licenses.detect(Fs.read(file));
+            String text = Fs.read(file);
+            List<Licenses.Placeholder> left = Licenses.placeholders(text);
+            if (!left.isEmpty()) {
+                boolean known = license != null && Licenses.ids(license).size() == 1 && Licenses.unknown(license).isEmpty()
+                        && left.stream().allMatch(Licenses::fills);
+                out.add(Problem.warning("license", "the license still has " + (left.size() == 1 ? "a placeholder" : "placeholders") + ": "
+                        + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()), file, left.getFirst().line()).withHint("replace "
+                        + (left.size() == 1 ? "it" : "them") + " in the file" + (known ? ", or run `jpm license " + license + " --force`, which writes it"
+                                + " again with the year and the author" : "")));
+            }
+            List<String> detected = Licenses.detect(text);
             if (license == null) {
                 out.add(Problem.warning("license", p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.getFirst())
                                 + ", but " + p.dir.relativize(owner.file) + " has no \"license\"", owner.file, null)
@@ -311,7 +326,7 @@ public final class ProjectChecks {
                 }
             }
         } catch (IOException | JpmException e) {
-            out.add(Problem.error("unused-dependencies", m.name() + ": could not read its classes: " + e.getMessage(), m.manifest.file, null));
+            out.add(Problem.error("unused-dependencies", m.name() + ": could not read its classes: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), m.manifest.file, null));
         }
         return out;
     }
@@ -395,6 +410,36 @@ public final class ProjectChecks {
     }
 
     /**
+     * Dependencies a named module's classes use but its {@code module-info.java} does not require. They compile, because
+     * jpm lets the module read the class path, but not for anyone who runs or builds it with plain module semantics. What
+     * it reads through another module's {@code requires transitive} is required; a workspace module without a
+     * {@code module-info.java}, a jar whose file name makes no module name, and one with a package that another module
+     * or the JDK has too, cannot be.
+     */
+    public static List<Problem> moduleRequires(Builder b, Project.Module m) {
+        Path moduleInfo = Modules.moduleInfo(m.srcDirs());
+        if (moduleInfo == null) return List.of();
+        List<Problem> out = new ArrayList<>();
+        try {
+            Jdk jdk = b.jdk(m.manifest);
+            Integer target = m.manifest.targetMajor();
+            Map<Path, String> ids = new LinkedHashMap<>();
+            for (String id : b.classpathIds(m, Builder.Cp.COMPILE))
+                for (Path p : b.paths(id, m)) ids.putIfAbsent(p, id);
+            Set<Path> runtime = new HashSet<>(b.classpath(m, Builder.Cp.RUNTIME));
+            for (ModuleRequires.Missing x : ModuleRequires.missing(Modules.declaration(jdk, moduleInfo), Builder.classesDir(m),
+                    List.copyOf(ids.keySet()), jdk, target == null ? jdk.major() : target)) {
+                out.add(Problem.warning("module-requires", m.name() + " uses " + ids.get(x.jar()) + " (" + x.usedClass()
+                                + "), which its module-info.java does not require", moduleInfo, null)
+                        .withHint("add `requires " + (runtime.contains(x.jar()) ? "" : "static ") + x.module() + ";`"));
+            }
+        } catch (IOException | JpmException e) {
+            out.add(Problem.error("module-requires", m.name() + ": could not read its classes: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), moduleInfo, null));
+        }
+        return out;
+    }
+
+    /**
      * Classes that two entries of the module's runtime classpath both have, so which one loads depends on the order.
      */
     public static List<Problem> duplicateClasses(Builder b, Project.Module m) {
@@ -417,7 +462,7 @@ public final class ProjectChecks {
                         m.manifest.file, null).withHint("exclude one of them, or drop the dependency that brings the second copy"));
             }
         } catch (IOException | JpmException e) {
-            out.add(Problem.error("duplicate-classes", m.name() + ": could not read its classpath: " + e.getMessage(), m.manifest.file, null));
+            out.add(Problem.error("duplicate-classes", m.name() + ": could not read its classpath: " + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()), m.manifest.file, null));
         }
         return out;
     }
@@ -464,7 +509,7 @@ public final class ProjectChecks {
                 }
             }
         } catch (IOException e) {
-            out.add(Problem.error("tests", m.name() + ": could not read the test reports: " + e.getMessage(), null, null));
+            out.add(Problem.error("tests", m.name() + ": could not read the test reports: " + Reasons.reason(e), null, null));
         }
         return out;
     }

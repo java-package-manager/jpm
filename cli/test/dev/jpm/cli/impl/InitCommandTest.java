@@ -65,4 +65,18 @@ class InitCommandTest {
         Fs.write(dir.resolve("file"), "");
         assertThrows(JpmException.class, () -> init(dir, "file"));
     }
+
+    @Test
+    void anExistingGitignoreGetsTheMissingEntries(@TempDir Path dir) {
+        Fs.write(dir.resolve(".gitignore"), ".idea/\nout\n/dist\n");
+        assertEquals(List.of(".cache/", ".env.local"), InitCommand.ignoreJpmFolders(dir));
+        assertEquals(".idea/\nout\n/dist\n\n# jpm\n.cache/\n.env.local\n", Fs.read(dir.resolve(".gitignore")));
+        assertEquals(List.of(), InitCommand.ignoreJpmFolders(dir));
+    }
+
+    @Test
+    void aNewGitignoreHasThemAll(@TempDir Path dir) {
+        InitCommand.ignoreJpmFolders(dir);
+        assertEquals(".cache/\ndist/\n.env.local\n", Fs.read(dir.resolve(".gitignore")));
+    }
 }

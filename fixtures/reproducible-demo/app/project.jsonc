@@ -1,0 +1,10 @@
+// A runnable jar-in-jar bundle.
+{
+  "name": "app",
+  "artifactName": "Demo",
+  "main": "demo.app.Main",
+  "runtime": {
+    "workspace:demo-LIB": "*",
+    "workspace:impl": { "version": "*", "runtimeOnly": true }
+  }
+}

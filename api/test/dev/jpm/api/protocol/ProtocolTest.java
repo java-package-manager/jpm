@@ -37,4 +37,35 @@ class ProtocolTest {
         assertThrows(IOException.class, () -> Frames.read(new ByteArrayInputStream("Content-Type: x\r\n\r\n{}".getBytes())));
         assertThrows(IOException.class, () -> Frames.read(new ByteArrayInputStream("Content-Length: 9\r\n\r\n{}".getBytes())));
     }
+
+    @Test
+    void aStreamNobodyReadsBlocksOnlyItself() throws Exception {
+        java.util.concurrent.CountDownLatch blocked = new java.util.concurrent.CountDownLatch(1), release = new java.util.concurrent.CountDownLatch(1);
+        Thread stuck = new Thread(() -> {
+            try {
+                Frames.write(new java.io.OutputStream() {
+                    @Override
+                    public void write(int b) {
+                        blocked.countDown();
+                        try {
+                            release.await();
+                        } catch (InterruptedException e) {
+                            Thread.currentThread().interrupt();
+                        }
+                    }
+                }, "{}");
+            } catch (IOException e) {
+                throw new java.io.UncheckedIOException(e);
+            }
+        });
+        stuck.start();
+        blocked.await();
+        try {
+            org.junit.jupiter.api.Assertions.assertTimeoutPreemptively(java.time.Duration.ofSeconds(20),
+                    () -> Frames.write(new ByteArrayOutputStream(), "{}"));
+        } finally {
+            release.countDown();
+            stuck.join();
+        }
+    }
 }

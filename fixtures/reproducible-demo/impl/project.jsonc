@@ -1,0 +1,6 @@
+// Loaded in a class loader of its own inside the app's bundle.
+{
+  "name": "impl",
+  "visibility": "internal",
+  "runtime": { "workspace:demo-LIB": "*", "org.apache.commons:commons-text": "1.12.0" }
+}

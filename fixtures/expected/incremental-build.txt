@@ -33,4 +33,5 @@ $ <java-home>/bin/java -jar dist/app-1.0.0.jar
 User: age, max 2
 
 $ jpm build
+   Unchanged dist/app-1.0.0.jar
 

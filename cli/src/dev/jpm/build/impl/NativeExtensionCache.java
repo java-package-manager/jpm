@@ -8,6 +8,7 @@ import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Reasons;
 import dev.jpm.util.Releases;
 
 import java.io.IOException;
@@ -53,7 +54,7 @@ public final class NativeExtensionCache implements NativeExtensions {
             graalvm = image.graalvm(java, !failedBefore);
         } catch (JpmException e) {
             if (failedBefore) return Optional.empty();
-            return fail(noGraalvm, extension, mainClass, e.getMessage());
+            return fail(noGraalvm, extension, mainClass, e.summary());
         }
         if (graalvm == null) {
             if (failedBefore) return Optional.empty();
@@ -80,7 +81,7 @@ public final class NativeExtensionCache implements NativeExtensions {
             Log.step("Built", extension + " " + mainClass + " natively");
             return Optional.of(binary);
         } catch (JpmException | IOException e) {
-            return fail(failed, extension, mainClass, e.getMessage());
+            return fail(failed, extension, mainClass, e instanceof IOException io ? Reasons.reason(io) : e.getMessage());
         } finally {
             Fs.deleteTree(tmp);
         }
@@ -100,7 +101,7 @@ public final class NativeExtensionCache implements NativeExtensions {
         try {
             sums = Releases.readIfFound(release.url() + "/" + Releases.SUMS);
         } catch (JpmException e) {
-            Log.warn("Could not read the release of " + extension + " (" + e.getMessage() + "); it is built from source");
+            Log.warn("Could not read the release of " + extension + " (" + e.summary() + "); it is built from source");
             return Optional.empty();
         }
         if (sums == null) {
@@ -125,7 +126,7 @@ public final class NativeExtensionCache implements NativeExtensions {
                     + " release's " + Releases.SUMS + " (expected " + e.expected() + ", got " + e.actual() + "); it was deleted")
                     .withHint("tell the extension's author; " + DOWNLOADS + "=0 builds it from source instead");
         } catch (JpmException | IOException e) {
-            Log.warn("Could not download the binary of " + mainClass + " of " + extension + " (" + e.getMessage() + "); it is built from source");
+            Log.warn("Could not download the binary of " + mainClass + " of " + extension + " (" + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()) + "); it is built from source");
             return Optional.empty();
         } finally {
             try {

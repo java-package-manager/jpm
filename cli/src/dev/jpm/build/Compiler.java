@@ -259,7 +259,7 @@ public final class Compiler {
             old.write(r.stateFile);
             return null;
         } catch (IOException e) {
-            throw new JpmException("Could not update " + r.outDir + ": " + e.getMessage());
+            throw JpmException.io("Could not update " + r.outDir, e);
         } finally {
             if (!installing) {
                 moved.restore();
@@ -376,7 +376,7 @@ public final class Compiler {
             install(r, c);
             st.write(r.stateFile);
         } catch (IOException e) {
-            throw new JpmException("Could not delete " + r.stateFile + ": " + e.getMessage());
+            throw JpmException.io("Could not delete " + r.stateFile, e);
         } finally {
             Fs.deleteTree(temporary(r.outDir));
             Fs.deleteTree(temporary(generatedDir(r)));
@@ -448,7 +448,7 @@ public final class Compiler {
             Files.createDirectories(to.getParent());
             Files.move(from, to, StandardCopyOption.REPLACE_EXISTING);
         } catch (IOException e) {
-            throw new JpmException("Could not move " + from + " to " + to + ": " + e.getMessage());
+            throw JpmException.io("Could not move " + from + " to " + to, e);
         }
     }
 
@@ -662,7 +662,10 @@ public final class Compiler {
     }
 
     private static void run(Request r, List<String> command) {
-        Exec.Result res = Exec.capture(null, command);
+        Exec.Result res;
+        try (Log.Progress ignored = Log.working("Compiling", r.label)) {
+            res = Exec.capture(null, command);
+        }
         Log.tool((res.out() + res.err()).strip());
         if (!res.ok()) throw new JpmException(r.label + ": compilation failed");
     }
@@ -755,7 +758,7 @@ public final class Compiler {
         try {
             return ClassInfo.read(Files.readAllBytes(file));
         } catch (IOException e) {
-            throw new JpmException("Could not read class " + file + ": " + e.getMessage());
+            throw JpmException.io("Could not read class " + file, e);
         }
     }
 

@@ -35,7 +35,7 @@ public final class Helpers {
         try {
             tmp = Files.createTempDirectory(out.getParent(), "build-");
         } catch (IOException e) {
-            throw new JpmException("Could not create a folder in " + out.getParent() + ": " + e.getMessage());
+            throw JpmException.io("Could not create a folder in " + out.getParent(), e);
         }
         try {
             Path java = tmp.resolve("src").resolve(name.substring(name.lastIndexOf('.') + 1) + ".java");
@@ -52,7 +52,7 @@ public final class Helpers {
                 Files.move(classes, out);
             } catch (IOException e) {
                 if (!Files.isDirectory(out))
-                    throw new JpmException("Could not move " + classes + " to " + out + ": " + e.getMessage());
+                    throw JpmException.io("Could not move " + classes + " to " + out, e);
             }
         } finally {
             Fs.deleteTree(tmp);
