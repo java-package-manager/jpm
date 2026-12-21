@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -117,7 +118,7 @@ final class ProjectModel {
             Map<String, Object> dep = new LinkedHashMap<>();
             DepKey k = d.key();
             dep.put("key", k.toString());
-            dep.put("kind", k.kind().name().toLowerCase());
+            dep.put("kind", k.kind().name().toLowerCase(Locale.ROOT));
             dep.put("scope", d.scope().key);
             dep.put("spec", d.spec());
             Graph.Pkg p = graph.get(k.toString());
@@ -193,7 +194,7 @@ final class ProjectModel {
             d.put("jars", List.of());
             d.put("classes", Builder.classesDir(sib).toString());
         } else {
-            d.put("kind", b.isPatched(p.id) ? "patched" : p.kind.name().toLowerCase());
+            d.put("kind", b.isPatched(p.id) ? "patched" : p.kind.name().toLowerCase(Locale.ROOT));
             d.put("version", p.version);
             if (p.commit != null) d.put("commit", p.commit);
             d.put("jars", b.paths(p.id, m).stream().map(Path::toString).toList());
@@ -224,7 +225,7 @@ final class ProjectModel {
         for (Defines.Value v : b.defineValues(m)) {
             Map<String, Object> d = new LinkedHashMap<>();
             d.put("name", v.name());
-            d.put("type", v.type().name().toLowerCase());
+            d.put("type", v.type().name().toLowerCase(Locale.ROOT));
             d.put("value", v.value());
             d.put("class", cls);
             out.add(d);

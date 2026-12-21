@@ -34,6 +34,7 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.zip.ZipEntry;
@@ -799,7 +800,7 @@ public final class Builder {
         sharedJars.add(appJar);
         for (String sid : shared) sharedJars.addAll(bundleJars(sid, m));
         for (Path j : Compiler.distinct(sharedJars)) {
-            String name = "shared/" + String.format("%03d-", n++) + j.getFileName();
+            String name = "shared/" + String.format(Locale.ROOT, "%03d-", n++) + j.getFileName();
             copy(j, lib.resolve(name));
             sharedNames.add("lib/" + name);
             id.add(name).add(Hash.sha256(j));
@@ -828,7 +829,7 @@ public final class Builder {
             int k = 0;
             for (String x : own) {
                 for (Path j : bundleJars(x, m)) {
-                    String jn = name + "/" + String.format("%03d-", k++) + j.getFileName();
+                    String jn = name + "/" + String.format(Locale.ROOT, "%03d-", k++) + j.getFileName();
                     copy(j, lib.resolve(jn));
                     jars.add("lib/" + jn);
                     id.add(jn).add(Hash.sha256(j));

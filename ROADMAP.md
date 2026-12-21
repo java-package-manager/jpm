@@ -11,9 +11,10 @@ their own (*Other projects*).
 
 ## Build
 
-- [ ] **Reproducible builds:** the same sources and `project.lock` give byte-identical outputs on any
-      machine, not only jars: bundles, published artifacts and their POMs and checksums. CI builds twice
-      and compares the outputs.
+- [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
+      across Linux and macOS. Still to come: javadoc jars compared across platforms, not only between two
+      builds; Windows; and published sources and javadoc jars that do not depend on which JDK runs
+      maven-publish (it is the machine's default JDK, whose zlib compresses them).
 - [ ] **Incremental builds for Java and Kotlin:** only what changed is recompiled, also for modules
       with annotation processors or a `module-info.java` (today javac then compiles every source, see
       [ADR 0003](docs/adr/0003-incremental-builds.md)) and for Kotlin modules that mix in Java (today
