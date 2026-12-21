@@ -68,18 +68,20 @@ public final class Exec {
     }
 
     /**
-     * Runs with inherited stdio and returns the exit code.
+     * Runs with inherited stdio and returns the exit code. While a protocol has jpm's stdin and stdout
+     * ({@link Log#sunk()}), the command gets an empty input and its output goes to stderr.
      */
     public static int inherit(Path dir, List<String> cmd, Map<String, String> env) {
         Log.debug("$ " + String.join(" ", cmd));
         ProcessBuilder pb = new ProcessBuilder(cmd).inheritIO();
-        if (Log.sunk()) pb.redirectOutput(ProcessBuilder.Redirect.PIPE);
+        if (Log.sunk()) pb.redirectInput(ProcessBuilder.Redirect.PIPE).redirectOutput(ProcessBuilder.Redirect.PIPE);
         if (dir != null) pb.directory(dir.toFile());
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try (Log.Paused ignored = Log.pause()) {
             Process p = pb.start();
             Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            if (Log.sunk()) p.getOutputStream().close();
             if (Log.sunk()) p.getInputStream().transferTo(Log.stderr());
             return p.waitFor();
         } catch (IOException e) {
