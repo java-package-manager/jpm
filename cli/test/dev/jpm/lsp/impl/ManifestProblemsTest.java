@@ -66,7 +66,7 @@ class ManifestProblemsTest {
         Fs.write(dir.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
         Fs.write(dir.resolve("b/project.jsonc"), "{ \"name\": \"b\" }");
         Document module = doc("a/project.jsonc", "{\n\"name\": \"a\",\n\"runtime\": { \"workspace:b\": \"*\" }\n}");
-        assertEquals(List.of("\"workspace:b\": \"*\" | no workspace module named \"b\""), problems(module));
+        assertEquals(List.of("\"workspace:b\": \"*\" | no workspace module named \"b\" (the modules are a)"), problems(module));
         Document root = doc("project.jsonc", "{ \"name\": \"root\", \"workspace\": [\"a\", \"b\"] }");
         assertEquals(List.of(), problems(module, root));
         assertEquals(List.of(), problems(root, module));
