@@ -472,13 +472,18 @@ public final class Builder {
                 && m.srcDirs().stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
         Path java = gen.resolve(fqcn.replace('.', '/') + ".java"), kotlin = gen.resolve(fqcn.replace('.', '/') + ".kt");
         if (kotlinOnly) {
-            Fs.deleteTree(java);
+            deleteOthers(gen, kotlin);
             Fs.writeIfChanged(kotlin, Defines.kotlinSource(fqcn, defs, m.name(), m.version()));
         } else {
-            Fs.deleteTree(kotlin);
+            deleteOthers(gen, java);
             Fs.writeIfChanged(java, Defines.source(fqcn, defs, m.name(), m.version()));
         }
         return gen;
+    }
+
+    private static void deleteOthers(Path dir, Path keep) {
+        for (String suffix : List.of(".java", ".kt"))
+            for (Path f : Fs.files(dir, suffix)) if (!f.equals(keep)) Fs.deleteTree(f);
     }
 
     /**
@@ -722,7 +727,7 @@ public final class Builder {
         if (minify != null && minify.includeIgnored())
             Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
         Hash key = new Hash().add("flat-v1").add(Jars.FORMAT).add(attrs.toString()).add(new java.util.TreeMap<>(m.manifest.relocate).toString())
-                .add("minify " + minify);
+                .add("minify " + minify + (minify == null ? "" : " " + m.manifest.mains.values()));
         for (Path in : inputs)
             key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
         Path stamp = m.cacheDir().resolve("bundle.key");
