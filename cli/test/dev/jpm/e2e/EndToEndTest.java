@@ -1763,6 +1763,31 @@ class EndToEndTest {
     }
 
     @Test
+    void modulesRequireWhatTheyUse(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        money(s.repo);
+        s.repo.artifact("org.example:text-marks:1.0.0").javaClass("org.example.marks.Mark", "package org.example.marks; public @interface Mark {}").publish();
+        Fs.write(s.project.resolve("project.jsonc"), """
+                {
+                  "name": "app",
+                  "version": "1.0.0",
+                  "java": "21",
+                  "main": "app.Main",
+                  "runtime": { "org.example:money": "1.0.0" },
+                  "dev": { "org.example:text-marks": "1.0.0" }
+                }
+                """);
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n}\n");
+        Fs.write(s.project.resolve("src/app/Main.java"), "package app; @org.example.marks.Mark public class Main { public static void main(String[] a) {"
+                + " System.out.println(org.example.money.Money.format(1234)); } }");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        Fs.write(s.project.resolve("src/module-info.java"), "module app {\n    requires money;\n    requires static text.marks;\n}\n");
+        s.jpm("check", "--no-test", "compile", "module-requires");
+        s.jpm("start");
+        s.verify("module-requires");
+    }
+
+    @Test
     void patchADependency(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.repo.artifact("org.example:money:1.0.0").javaClass("org.example.money.Money", MONEY_V1)

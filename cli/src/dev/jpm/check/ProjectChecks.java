@@ -5,11 +5,14 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.build.Builder;
+import dev.jpm.build.Modules;
 import dev.jpm.check.impl.ClassFiles;
+import dev.jpm.check.impl.ModuleRequires;
 import dev.jpm.license.Licenses;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ReleaseAge;
+import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -392,6 +395,36 @@ public final class ProjectChecks {
     private static List<Path> workspaceClasses(Builder b, Manifest.Dependency d) {
         Project.Module sib = b.project.module(d.key().artifact());
         return sib == null ? List.of() : List.of(Builder.classesDir(sib));
+    }
+
+    /**
+     * Dependencies a named module's classes use but its {@code module-info.java} does not require. They compile, because
+     * jpm lets the module read the class path, but not for anyone who runs or builds it with plain module semantics. What
+     * it reads through another module's {@code requires transitive} is required; a workspace module without a
+     * {@code module-info.java}, a jar whose file name makes no module name, and one with a package that another module
+     * or the JDK has too, cannot be.
+     */
+    public static List<Problem> moduleRequires(Builder b, Project.Module m) {
+        Path moduleInfo = Modules.moduleInfo(m.srcDirs());
+        if (moduleInfo == null) return List.of();
+        List<Problem> out = new ArrayList<>();
+        try {
+            Jdk jdk = b.jdk(m.manifest);
+            Integer target = m.manifest.targetMajor();
+            Map<Path, String> ids = new LinkedHashMap<>();
+            for (String id : b.classpathIds(m, Builder.Cp.COMPILE))
+                for (Path p : b.paths(id, m)) ids.putIfAbsent(p, id);
+            Set<Path> runtime = new HashSet<>(b.classpath(m, Builder.Cp.RUNTIME));
+            for (ModuleRequires.Missing x : ModuleRequires.missing(Modules.declaration(jdk, moduleInfo), Builder.classesDir(m),
+                    List.copyOf(ids.keySet()), jdk, target == null ? jdk.major() : target)) {
+                out.add(Problem.warning("module-requires", m.name() + " uses " + ids.get(x.jar()) + " (" + x.usedClass()
+                                + "), which its module-info.java does not require", moduleInfo, null)
+                        .withHint("add `requires " + (runtime.contains(x.jar()) ? "" : "static ") + x.module() + ";`"));
+            }
+        } catch (IOException | JpmException e) {
+            out.add(Problem.error("module-requires", m.name() + ": could not read its classes: " + e.getMessage(), moduleInfo, null));
+        }
+        return out;
     }
 
     /**

@@ -1,0 +1,23 @@
+$ jpm check --no-test compile module-requires
+   Resolving dependencies
+  + org.example:money 1.0.0
+  + org.example:text-marks 1.0.0
+      Locked 2 packages (2 added, 0 changed, 0 removed)
+    Checking the sources compile (compile)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Checking modules require the dependencies they use (module-requires)
+warning: src/module-info.java: app uses org.example:money (org.example.money.Money), which its module-info.java does not require
+  hint: add `requires money;`
+warning: src/module-info.java: app uses org.example:text-marks (org.example.marks.Mark), which its module-info.java does not require
+  hint: add `requires static text.marks;`
+     Checked 2 checks: 0 errors, 2 warnings
+
+$ jpm check --no-test compile module-requires
+    Checking the sources compile (compile)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Checking modules require the dependencies they use (module-requires)
+     Checked 2 checks: 0 errors, 0 warnings
+
+$ jpm start
+EUR 12.34
+
