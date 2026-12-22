@@ -50,6 +50,11 @@ If `java` on PATH is jpm's shim and `bin/jpm` fails, set `JAVA_HOME` to a JDK 21
 - An end-to-end transcript in `fixtures/expected/` changes only for an intended behavior change, which the
   commit message names.
 - Do not push, tag, or file issues without being asked. Work on a local branch and merge it into `main`.
+- A commit whose files cannot affect the build, tests or a release (in practice Markdown: `ROADMAP.md`, `AGENTS.md`,
+  ADRs, most of `docs/`) ends its subject with `[ci skip]`, so that pushing it starts no CI run. Not for:
+  - `.changeset/*.md` and `CHANGELOG.md`, which releases are made from
+  - `docs/commands.md`, `docs/manifest.md` and `docs/extensions.md`, which tests read
+  - a push that also has other commits: GitHub reads only the last commit's message and would skip CI for all of them
 
 ## Done means
 
