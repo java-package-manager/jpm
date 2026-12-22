@@ -1,5 +1,29 @@
 # jpm
 
+## 0.35.0
+
+### Minor Changes
+
+- On a terminal, `jpm test` shows how far it is, test by test, below the output of the tests: how many are done, how many failed and which one runs now. Cloning, unpacking, compiling before the tests, reading a Gradle build and `jpm audit` say what they do and for how long. In logs and CI the output has no such lines.
+- `"artifactName"` in `project.jsonc` sets the base name of the files in `dist/`: the jar, the bundle and the native binary. Published coordinates and file names keep the module's name.
+- Incremental builds for modules with a module-info.java, with annotation processors that declare themselves incremental (as Gradle defines it, Lombok, MapStruct and AutoService among them), and for modules that mix Kotlin 2 and Java: only the sources a change affects are compiled again, and a failed build keeps the last output.
+- Editors get a language server from jpm: `jpm lsp` shows the problems of `project.jsonc` while you type, completes its fields, values and cached dependency versions, and explains fields on hover.
+- `jpm license <id>` warns about placeholders jpm does not fill in, such as `[SOFTWARE NAME]`, and `jpm check` about any left in the license file, such as `<year>` or `{fullname}`; those in the instructions of the Apache License and the GPL are left alone.
+- `jpm check` has a new check, `module-requires`: it warns about a dependency that a module with a `module-info.java` uses but does not require, and names the `requires` line to add.
+- Kotlin Multiplatform modules can be built for JavaScript: `"kotlin": { "version": "2.5.0", "targets": { "jvm": {}, "js": {} } }` compiles `src` for both targets, `src-jvm` and `src-js` for one, and links `dist/<name>-js/<name>.mjs`
+- Extensions can declare a language server (`"lsp"` in their manifest) with the files it is for and what it does: diagnostics, formatting, range formatting or code actions. `jpm lsp` starts it when such a file is opened and passes its results on to the editor.
+- The first build after a change to `project.jsonc` recommends `jpm clean`, in case something in the output is not up to date. An extension's settings file counts too when its manifest says `"affectsBuild": true` in `"settings"`.
+
+### Patch Changes
+
+- Scripts that jpm runs while it serves a protocol on its stdin (`jpm api`, `jpm lsp`) get an empty input instead of reading the protocol's messages.
+- Commands run inside a workspace module whose folder is in another module's folder (`providers/citizens` next to the module `providers`) find the workspace, instead of failing with "no workspace module named ..." or making a project of its own; a pinned `"jpm"` version applies there too.
+- Three changes to `project.jsonc` now reach the output without `jpm clean`: another `defineClass` no longer leaves the old class in the jar, another entry point in `main` is kept when `minify` is on, and generators run again when the version changes.
+- Errors say why a file, network or process operation failed ("permission denied", "the host was not found", "no space left") instead of only repeating the file's name or printing null, name the file and line for everything that is wrong in a manifest or in project.lock, and show what to do next as a hint, also with `--quiet`: the closest option, script, module or dependency for a typo, `jpm import` in a folder with a Maven or Gradle build, the login variables of a repository that refuses. `jpm test` takes class names and patterns together.
+- Builds give the same bytes in every language: in a locale with digits of its own, bundles named their nested jars with those, and in a Turkish one, the generated class of a module with an `I` in its name landed in another package.
+- An extension runs on the JDK its own `"java"` names, the one it is built with, instead of any JDK on the machine: one for Java 25 no longer fails with `UnsupportedClassVersionError` where the default JDK is older, and the sources and javadoc jars `jpm maven-publish` writes no longer depend on the default JDK's version. When that JDK is missing and cannot be installed, the error names the extension and the JDK.
+- `jpm build` says `Unchanged dist/app-1.0.0.jar` when there was nothing to do, instead of nothing, and `jpm test` in a workspace ends with the modules whose tests failed and the command that runs just those again.
+
 ## 0.34.0
 
 ### Minor Changes

@@ -1,5 +1,15 @@
 # jpm-api
 
+## 0.35.0
+
+### Minor Changes
+
+- `Log.working` shows a progress line with the elapsed time for something that takes a while and has nothing to count, `Log.child` passes a child process's output on above the progress line, and `Log.interactive` says whether progress lines are drawn.
+
+### Patch Changes
+
+- Frames.write only waits for other writers to the same stream, no longer for every stream in the process.
+
 ## 0.34.0
 
 ## 0.33.1
