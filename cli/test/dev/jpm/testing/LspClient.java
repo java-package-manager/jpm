@@ -86,7 +86,8 @@ public final class LspClient {
                 }
                 long left = deadline - System.currentTimeMillis();
                 if (ended || left <= 0)
-                    throw new AssertionError("no " + what + (broken == null ? "" : " (" + broken + ")") + " in " + received);
+                    throw new AssertionError(
+                            "no " + what + (broken == null ? "" : " (" + broken + ")") + " in " + received);
                 try {
                     received.wait(left);
                 } catch (InterruptedException e) {
@@ -124,7 +125,9 @@ public final class LspClient {
     }
 
     public Map<String, Object> response(int id) {
-        return await("response " + id, m -> !m.containsKey("method") && m.get("id") instanceof Number n && n.intValue() == id);
+        return await(
+                "response " + id,
+                m -> !m.containsKey("method") && m.get("id") instanceof Number n && n.intValue() == id);
     }
 
     /**
@@ -155,20 +158,36 @@ public final class LspClient {
         Map<String, Object> params = new LinkedHashMap<>();
         params.put("processId", null);
         params.put("rootUri", rootUri);
-        params.put("capabilities", Map.of("textDocument", Map.of(
-                "codeAction", Map.of("codeActionLiteralSupport", Map.of("codeActionKind", Map.of("valueSet", List.of("quickfix"))),
-                        "resolveSupport", Map.of("properties", List.of("edit"))))));
+        params.put(
+                "capabilities",
+                Map.of(
+                        "textDocument",
+                        Map.of(
+                                "codeAction",
+                                Map.of(
+                                        "codeActionLiteralSupport",
+                                        Map.of("codeActionKind", Map.of("valueSet", List.of("quickfix"))),
+                                        "resolveSupport",
+                                        Map.of("properties", List.of("edit"))))));
         Map<String, Object> result = (Map<String, Object>) call("initialize", params);
         notify("initialized", Map.of());
         return (Map<String, Object>) result.get("capabilities");
     }
 
     public void open(String uri, String language, String text) {
-        notify("textDocument/didOpen", Map.of("textDocument", Map.of("uri", uri, "languageId", language, "version", 1, "text", text)));
+        notify(
+                "textDocument/didOpen",
+                Map.of("textDocument", Map.of("uri", uri, "languageId", language, "version", 1, "text", text)));
     }
 
     public void change(String uri, int version, String text) {
-        notify("textDocument/didChange", Map.of("textDocument", Map.of("uri", uri, "version", version), "contentChanges", List.of(Map.of("text", text))));
+        notify(
+                "textDocument/didChange",
+                Map.of(
+                        "textDocument",
+                        Map.of("uri", uri, "version", version),
+                        "contentChanges",
+                        List.of(Map.of("text", text))));
     }
 
     /**
@@ -178,8 +197,11 @@ public final class LspClient {
         Map<String, Object> m = await("diagnostics " + List.of(messages) + " for " + uri, x -> {
             if (!"textDocument/publishDiagnostics".equals(x.get("method"))) return false;
             Map<String, Object> params = (Map<String, Object>) x.get("params");
-            return uri.equals(params.get("uri")) && List.of(messages).equals(
-                    ((List<Map<String, Object>>) params.get("diagnostics")).stream().map(d -> d.get("message")).toList());
+            return uri.equals(params.get("uri"))
+                    && List.of(messages).equals(((List<Map<String, Object>>) params.get("diagnostics"))
+                            .stream()
+                            .map(d -> d.get("message"))
+                            .toList());
         });
         return (List<Object>) ((Map<String, Object>) m.get("params")).get("diagnostics");
     }
@@ -188,7 +210,8 @@ public final class LspClient {
      * Waits for a log message that contains a text.
      */
     public String log(String part) {
-        Map<String, Object> m = await("log message with \"" + part + "\"", x -> "window/logMessage".equals(x.get("method"))
+        Map<String, Object> m = await("log message with \"" + part + "\"", x -> "window/logMessage"
+                .equals(x.get("method"))
                 && String.valueOf(((Map<String, Object>) x.get("params")).get("message")).contains(part));
         return (String) ((Map<String, Object>) m.get("params")).get("message");
     }

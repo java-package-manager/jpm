@@ -39,8 +39,7 @@ public final class BuildLock {
 
     private static final Map<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
 
-    private BuildLock() {
-    }
+    private BuildLock() {}
 
     /**
      * Runs {@code work} while holding {@code file}, waiting first for the jpm that holds it; {@code what} names what
@@ -76,7 +75,11 @@ public final class BuildLock {
      */
     public static Map<String, String> childEnv() {
         Map<String, String> out = new TreeMap<>();
-        List<String> mine = LOCKS.entrySet().stream().filter(e -> e.getValue().isHeldByCurrentThread()).map(e -> e.getKey().toString()).sorted().toList();
+        List<String> mine = LOCKS.entrySet().stream()
+                .filter(e -> e.getValue().isHeldByCurrentThread())
+                .map(e -> e.getKey().toString())
+                .sorted()
+                .toList();
         if (mine.isEmpty()) return out;
         String before = System.getenv(HELD);
         String all = String.join(File.pathSeparator, mine);

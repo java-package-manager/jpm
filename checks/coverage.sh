@@ -28,6 +28,6 @@ JPM_TEST_JVM_ARGS="-javaagent:$agent=destfile=$exec_file,append=true,includes=de
   --sourcefiles cli/src --sourcefiles api/src --sourcefiles .cache/build/jpm/generated \
   --html "$out/html" --xml "$out/coverage.xml" --name "jpm" >/dev/null
 
-"$JAVA" checks/CoverageSummary.java "$out/coverage.xml" > "$out/summary.md"
+"$JAVA" checks/CoverageSummary.java "$out/coverage.xml" >"$out/summary.md"
 cat "$out/summary.md"
 exit $status

@@ -25,8 +25,7 @@ import java.util.TreeMap;
 public final class ConfigRecord {
     private static final String MISSING = "missing";
 
-    private ConfigRecord() {
-    }
+    private ConfigRecord() {}
 
     /**
      * Records the configuration a build has just used, and returns the files that are not as the build before it had

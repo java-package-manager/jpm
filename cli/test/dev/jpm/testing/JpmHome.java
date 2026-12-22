@@ -4,6 +4,7 @@ import dev.jpm.util.Fs;
 import org.junit.jupiter.api.extension.AfterEachCallback;
 import org.junit.jupiter.api.extension.BeforeEachCallback;
 import org.junit.jupiter.api.extension.ExtensionContext;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -39,8 +40,10 @@ public final class JpmHome implements BeforeEachCallback, AfterEachCallback {
     }
 
     private static boolean concurrent(ExtensionContext context) {
-        return context.getTestClass().map(c -> c.getAnnotation(org.junit.jupiter.api.parallel.Execution.class))
-                .map(e -> e.value() == org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT).orElse(false);
+        return context.getTestClass()
+                .map(c -> c.getAnnotation(org.junit.jupiter.api.parallel.Execution.class))
+                .map(e -> e.value() == ExecutionMode.CONCURRENT)
+                .orElse(false);
     }
 
     private static boolean live(ExtensionContext context) {

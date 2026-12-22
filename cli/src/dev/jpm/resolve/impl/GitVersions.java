@@ -41,7 +41,9 @@ public final class GitVersions {
 
     String branchCommit(String id, GitRepo git, String branch, Request r) {
         Graph.Pkg prev = previous == null ? null : previous.get(id);
-        return locked.test(id) && prev.tag == null && prev.commit != null && r.direct() ? prev.commit : git.branchHead(branch);
+        return locked.test(id) && prev.tag == null && prev.commit != null && r.direct()
+                ? prev.commit
+                : git.branchHead(branch);
     }
 
     public Selected choose(String id, List<Request> reqs) {
@@ -101,7 +103,8 @@ public final class GitVersions {
             }
             for (Selected s : pins) {
                 if (!s.commit().equals(chosen.commit())) {
-                    Log.warn(id + " is pinned to several commits; using " + chosen.commit().substring(0, 7) + " (" + chosen.version() + ")");
+                    Log.warn(id + " is pinned to several commits; using " + chosen.commit().substring(0, 7)
+                            + " (" + chosen.version() + ")");
                     break;
                 }
             }
@@ -137,7 +140,9 @@ public final class GitVersions {
                 }
             }
             if (ok && (best == null || v.compareTo(best) > 0)) best = v;
-            if (ok && (oldEnough == null || v.compareTo(oldEnough) > 0) && age.allowsTag(key, byVersion.get(v), v.toString()))
+            if (ok
+                    && (oldEnough == null || v.compareTo(oldEnough) > 0)
+                    && age.allowsTag(key, byVersion.get(v), v.toString()))
                 oldEnough = v;
         }
         if (best != null && age.active() && !best.equals(oldEnough)) {
@@ -149,10 +154,15 @@ public final class GitVersions {
             }
         }
         if (best == null) {
-            StringBuilder sb = new StringBuilder("No tag of " + key.repoKey() + " matches every requirement for " + id + ":");
+            StringBuilder sb =
+                    new StringBuilder("No tag of " + key.repoKey() + " matches every requirement for " + id + ":");
             for (Request r : reqs) sb.append("\n  ").append(r.spec()).append("  required by ").append(r.from());
-            List<String> avail = byVersion.keySet().stream().sorted().map(Version::toString).toList();
-            sb.append("\nAvailable versions: ").append(avail.isEmpty() ? "(no version tags)" : String.join(", ", avail));
+            List<String> avail = byVersion.keySet().stream()
+                    .sorted()
+                    .map(Version::toString)
+                    .toList();
+            sb.append("\nAvailable versions: ")
+                    .append(avail.isEmpty() ? "(no version tags)" : String.join(", ", avail));
             throw new JpmException(sb.toString());
         }
         String tag = byVersion.get(best);
@@ -173,9 +183,10 @@ public final class GitVersions {
         String declared = mod.version();
         String fromTag = Tags.version(key.module(), tag, tags(key).keySet());
         if (fromTag != null && !Version.of(fromTag).equals(Version.of(declared))) {
-            throw new JpmException(key + ": tag " + tag + " points to a commit whose " + Manifest.FILE
-                    + " says version " + declared)
-                    .withHint("tags must match the manifest's version: tell its author, or depend on the commit " + commit.substring(0, 7));
+            throw new JpmException(
+                    key + ": tag " + tag + " points to a commit whose " + Manifest.FILE + " says version " + declared)
+                    .withHint("tags must match the manifest's version: tell its author, or depend on the commit "
+                            + commit.substring(0, 7));
         }
         return new Selected(fromTag != null ? fromTag : declared, commit, tag);
     }

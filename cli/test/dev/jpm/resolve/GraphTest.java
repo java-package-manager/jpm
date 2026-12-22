@@ -2,6 +2,7 @@ package dev.jpm.resolve;
 
 import org.junit.jupiter.api.Test;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Collection;
 import java.util.LinkedHashMap;
@@ -45,7 +46,8 @@ class GraphTest {
         pkg(g, "a:a", "x:x");
         pkg(g, "b:b", "x:x");
         pkg(g, "x:x");
-        List<Graph.Edge> roots = List.of(new Graph.Edge("a:a", false, Set.of("x:x")), new Graph.Edge("b:b", false, Set.of()));
+        List<Graph.Edge> roots =
+                List.of(new Graph.Edge("a:a", false, Set.of("x:x")), new Graph.Edge("b:b", false, Set.of()));
         assertTrue(g.closure(roots, Graph.Walk.RUNTIME).contains("x:x"));
     }
 
@@ -76,7 +78,7 @@ class GraphTest {
         g.put(git);
         pkg(g, "b:b");
         pkg(g, "c:c");
-        Path f = java.nio.file.Files.createTempFile("jpm", ".lock");
+        Path f = Files.createTempFile("jpm", ".lock");
         new Lockfile("inputs1", g).write(f);
         Lockfile back = Lockfile.read(f);
         assertEquals("inputs1", back.inputs);

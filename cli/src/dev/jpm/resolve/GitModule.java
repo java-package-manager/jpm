@@ -9,13 +9,14 @@ import dev.jpm.util.JpmException;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * A module of a Git repository at a given commit, read without checking it out.
  */
-public record GitModule(DepKey key, String commit, Manifest root, Manifest manifest, String subdir,
-                        Map<String, String> siblings) {
-
+public record GitModule(
+        DepKey key, String commit, Manifest root, Manifest manifest, String subdir, Map<String, String> siblings) {
     /**
      * The version the module's manifest declares (lockstep: the workspace version).
      */
@@ -32,7 +33,7 @@ public record GitModule(DepKey key, String commit, Manifest root, Manifest manif
         return "public".equals(manifest.visibility);
     }
 
-    private static final Map<String, GitModule> MEMO = new java.util.concurrent.ConcurrentHashMap<>();
+    private static final Map<String, GitModule> MEMO = new ConcurrentHashMap<>();
 
     /**
      * The module a Git dependency names, at a commit: its manifest, workspace root and sibling modules.
@@ -49,10 +50,11 @@ public record GitModule(DepKey key, String commit, Manifest root, Manifest manif
     private static GitModule locateUncached(DepKey key, String commit) {
         GitRepo repo = GitRepo.of(key);
         repo.ensureCommit(commit);
-        java.util.function.Function<String, String> read = rel -> repo.show(commit, rel.isEmpty() ? Manifest.FILE : rel + "/" + Manifest.FILE);
+        Function<String, String> read = rel -> repo.show(
+                commit, rel.isEmpty() ? Manifest.FILE : rel + "/" + Manifest.FILE);
         String rootText = read.apply("");
         if (rootText == null) {
-            java.util.Map<String, String> imported = ImportedRepo.manifests(key, commit);
+            Map<String, String> imported = ImportedRepo.manifests(key, commit);
             read = imported::get;
             rootText = read.apply("");
         }
@@ -63,7 +65,8 @@ public record GitModule(DepKey key, String commit, Manifest root, Manifest manif
             for (String rel : root.workspace) {
                 String text = read.apply(rel);
                 if (text == null)
-                    throw new JpmException(key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
+                    throw new JpmException(
+                            key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
                 Manifest m = Manifest.parse(Path.of(label(key, commit), rel, Manifest.FILE), text, root);
                 siblings.put(m.name, rel);
                 manifests.put(m.name, m);
@@ -72,18 +75,21 @@ public record GitModule(DepKey key, String commit, Manifest root, Manifest manif
         if (key.module() == null) {
             if (root.isWorkspaceRoot()) {
                 throw new JpmException(key + " is a workspace; depend on one of its modules instead: "
-                        + String.join(", ", manifests.keySet().stream().map(n -> key.withModule(n).toString()).toList()));
+                        + String.join(
+                                ", ", manifests.keySet().stream().map(n -> key.withModule(n).toString()).toList()));
             }
             return new GitModule(key, commit, root, root, "", siblings);
         }
         if (!root.isWorkspaceRoot()) {
             if (key.module().equals(root.name)) return new GitModule(key, commit, root, root, "", siblings);
-            throw new JpmException(key + ": " + key.repoKey() + " is not a workspace, so it has no module \"" + key.module() + "\"");
+            throw new JpmException(
+                    key + ": " + key.repoKey() + " is not a workspace, so it has no module \"" + key.module() + "\"");
         }
         String name = key.module();
         Manifest m = manifests.get(name);
         if (m == null) {
-            throw new JpmException(key + ": no module \"" + key.module() + "\" in " + key.repoKey() + " (modules: " + String.join(", ", manifests.keySet()) + ")");
+            throw new JpmException(key + ": no module \"" + key.module() + "\" in " + key.repoKey()
+                    + " (modules: " + String.join(", ", manifests.keySet()) + ")");
         }
         return new GitModule(key, commit, root, m, siblings.get(name), siblings);
     }

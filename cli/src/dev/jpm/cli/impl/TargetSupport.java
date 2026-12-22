@@ -13,8 +13,7 @@ import java.util.List;
 final class TargetSupport {
     private static final String MAVEN_PUBLISH = "java-package-manager/maven-publish";
 
-    private TargetSupport() {
-    }
+    private TargetSupport() {}
 
     static String others(Project.Module m) {
         return String.join(" and ", m.manifest.otherTargets().stream().map(Manifest.KotlinTarget::name).toList());
@@ -23,13 +22,15 @@ final class TargetSupport {
     static void requireJvm(Project.Module m, String command) {
         if (m.manifest.jvm()) return;
         String program = "dist/" + m.manifest.artifactName + "-js/" + m.manifest.artifactName + ".mjs";
-        throw new JpmException("`jpm " + command + "` runs programs on the JVM, but " + m.name() + " is only built for " + others(m))
+        throw new JpmException(
+                "`jpm " + command + "` runs programs on the JVM, but " + m.name() + " is only built for " + others(m))
                 .withHint("run `jpm build`, then `node " + program + "`, or load that file in a web page");
     }
 
     static void requireJvmOutput(Project.Module m, String option) {
         if (m.manifest.jvm()) return;
-        throw new JpmException("`jpm build " + option + "` packages JVM programs, but " + m.name() + " is only built for " + others(m))
+        throw new JpmException(
+                "`jpm build " + option + "` packages JVM programs, but " + m.name() + " is only built for " + others(m))
                 .withHint("`jpm build` alone builds it into dist/");
     }
 
@@ -56,10 +57,12 @@ final class TargetSupport {
         for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
             for (Path own : m.manifest.layout.ownSources(m.dir, t.name(), "Test")) {
                 if (!Fs.files(own, ".kt").isEmpty())
-                    return "the tests in " + Fs.slash(m.dir.relativize(own)) + " were not run: jpm cannot run tests on " + t.name() + " yet";
+                    return "the tests in " + Fs.slash(m.dir.relativize(own))
+                            + " were not run: jpm cannot run tests on " + t.name() + " yet";
             }
         }
-        return Fs.files(m.dir.resolve(m.manifest.layout.shared("Test")), ".kt").isEmpty() ? null
+        return Fs.files(m.dir.resolve(m.manifest.layout.shared("Test")), ".kt").isEmpty()
+                ? null
                 : m.name() + "'s tests ran on the JVM only: jpm cannot run them on " + others(m) + " yet";
     }
 
@@ -81,13 +84,20 @@ final class TargetSupport {
             else if (a.startsWith("--module=")) named.add(a.substring("--module=".length()));
         }
         for (Project.Module m : project.modules) {
-            if (m.manifest.group == null || m.manifest.otherTargets().isEmpty() || !named.isEmpty() && !named.contains(m.name()))
+            if (m.manifest.group == null
+                    || m.manifest.otherTargets().isEmpty()
+                    || !named.isEmpty() && !named.contains(m.name()))
                 continue;
-            throw JpmException.at(m.manifest.file, m.manifest.otherTargets().getFirst().line(), "jpm cannot publish " + m.name()
-                            + " to a Maven repository yet: only a module's JVM jar can be published, and it is built for " + others(m)
-                            + (m.manifest.jvm() ? " too" : ""))
-                    .withHint(project.modules.size() == 1 ? "a library for more than one target needs a publication for each of them"
-                            : "publish the other modules by name, with --module <name>");
+            throw JpmException.at(
+                    m.manifest.file,
+                    m.manifest.otherTargets().getFirst().line(),
+                    "jpm cannot publish " + m.name()
+                            + " to a Maven repository yet: only a module's JVM jar can be published, and it is built "
+                            + "for " + others(m) + (m.manifest.jvm() ? " too" : ""))
+                    .withHint(
+                            project.modules.size() == 1
+                                    ? "a library for more than one target needs a publication for each of them"
+                                    : "publish the other modules by name, with --module <name>");
         }
     }
 }

@@ -33,9 +33,11 @@ class LockedRepositoryTest {
         TestRepo unused = new TestRepo(tmp.resolve("unused"));
         System.setProperty("jpm.mavenCentral", central.uri());
         Path dir = tmp.resolve("app");
-        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": ["
-                + Jsonc.quote(unused.uri()) + ", " + Jsonc.quote(used.uri()) + "],"
-                + " \"runtime\": { \"com.example:lib\": \"1.0.0\", \"org.central:lib\": \"1.0.0\" } }");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [" + Jsonc.quote(unused.uri())
+                        + ", " + Jsonc.quote(used.uri()) + "],"
+                        + " \"runtime\": { \"com.example:lib\": \"1.0.0\", \"org.central:lib\": \"1.0.0\" } }");
         Project p = Project.find(dir);
         MavenRepo repo = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, repo, Install.Options.normal());
@@ -52,7 +54,7 @@ class LockedRepositoryTest {
         Project again = Project.find(dir);
         MavenRepo second = new MavenRepo(again.root.repositories);
         Graph g2 = Install.run(again, second, Install.Options.normal());
-        assertEquals(used.uri(), second.order("com.example", "lib").get(0));
+        assertEquals(used.uri(), second.order("com.example", "lib").getFirst());
         assertEquals(used.uri(), g2.get("com.example:lib").repository);
     }
 }

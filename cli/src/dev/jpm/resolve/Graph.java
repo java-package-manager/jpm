@@ -19,7 +19,6 @@ import java.util.TreeSet;
  * modules, of modules' own dev versions and of extensions.
  */
 public final class Graph {
-
     /**
      * Where a package comes from; LOCAL is a module of this project.
      */
@@ -55,7 +54,8 @@ public final class Graph {
         public static Edge decode(String target, String s) {
             String[] parts = s.trim().split("\\s+");
             Set<String> ex = new LinkedHashSet<>();
-            for (int i = 1; i < parts.length; i++) if (parts[i].startsWith("!")) ex.add(parts[i].substring(1));
+            for (int i = 1; i < parts.length; i++)
+                if (parts[i].startsWith("!")) ex.add(parts[i].substring(1));
             return new Edge(target, parts[0].equals("runtime"), ex, parts[0].equals("provided"));
         }
     }
@@ -176,7 +176,8 @@ public final class Graph {
         if (own == null) return this;
         Graph view = new Graph();
         view.pkgs.putAll(pkgs);
-        for (Pkg p : own.pkgs.values()) if (p.kind != Kind.LOCAL) view.put(p);
+        for (Pkg p : own.pkgs.values())
+            if (p.kind != Kind.LOCAL) view.put(p);
         view.extensions.putAll(extensions);
         return view;
     }
@@ -195,9 +196,11 @@ public final class Graph {
      */
     public List<Pkg> packages() {
         Map<String, Pkg> out = new LinkedHashMap<>();
-        for (Pkg p : pkgs.values()) if (p.kind != Kind.LOCAL) out.put(p.toString(), p);
+        for (Pkg p : pkgs.values())
+            if (p.kind != Kind.LOCAL) out.put(p.toString(), p);
         for (Graph t : targets.values())
-            for (Pkg p : t.pkgs.values()) if (p.kind != Kind.LOCAL) out.putIfAbsent(p.toString(), p);
+            for (Pkg p : t.pkgs.values())
+                if (p.kind != Kind.LOCAL) out.putIfAbsent(p.toString(), p);
         return new ArrayList<>(out.values());
     }
 
@@ -284,7 +287,7 @@ public final class Graph {
         Deque<Object[]> queue = new ArrayDeque<>();
         for (Edge e : roots) {
             if (!walk.follows(e)) continue;
-            queue.add(new Object[]{e.target, new LinkedHashSet<>(e.exclusions)});
+            queue.add(new Object[] {e.target, new LinkedHashSet<>(e.exclusions)});
         }
         while (!queue.isEmpty()) {
             Object[] item = queue.poll();
@@ -308,7 +311,7 @@ public final class Graph {
                 if (excluded(e.target, ex)) continue;
                 Set<String> next = new LinkedHashSet<>(ex);
                 next.addAll(e.exclusions);
-                queue.add(new Object[]{e.target, next});
+                queue.add(new Object[] {e.target, next});
             }
         }
         return new ArrayList<>(order);
@@ -329,19 +332,21 @@ public final class Graph {
         return out;
     }
 
-    private void walk(String id, String target, Set<String> ex, List<String> path, Set<String> onPath, List<List<String>> out) {
+    private void walk(
+            String id, String target, Set<String> ex, List<String> path, Set<String> onPath, List<List<String>> out) {
         if (out.size() > 50 || !onPath.add(id)) return;
         path.add(id);
         if (id.equals(target)) {
             out.add(new ArrayList<>(path));
         } else {
             Pkg p = pkgs.get(id);
-            if (p != null) for (Edge e : p.deps.values()) {
-                if (excluded(e.target, ex)) continue;
-                Set<String> next = new LinkedHashSet<>(ex);
-                next.addAll(e.exclusions);
-                walk(e.target, target, next, path, onPath, out);
-            }
+            if (p != null)
+                for (Edge e : p.deps.values()) {
+                    if (excluded(e.target, ex)) continue;
+                    Set<String> next = new LinkedHashSet<>(ex);
+                    next.addAll(e.exclusions);
+                    walk(e.target, target, next, path, onPath, out);
+                }
         }
         path.removeLast();
         onPath.remove(id);
@@ -362,7 +367,8 @@ public final class Graph {
         if (done.contains(id) || !stack.add(id)) return;
         Pkg p = pkgs.get(id);
         if (p != null)
-            for (Edge e : p.deps.values()) if (want.contains(e.target)) visit(e.target, want, done, stack, out);
+            for (Edge e : p.deps.values())
+                if (want.contains(e.target)) visit(e.target, want, done, stack, out);
         stack.remove(id);
         done.add(id);
         if (p != null) out.add(p);

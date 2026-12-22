@@ -81,7 +81,12 @@ final class ManifestProblems {
 
     private void add(Problem p) {
         if (p.file() == null || !same(p.file())) return;
-        add(p.severity() == Problem.Severity.ERROR ? ERROR : WARNING, p.line() == null ? 0 : p.line(), p.check(), p.message(), p.hint());
+        add(
+                p.severity() == Problem.Severity.ERROR ? ERROR : WARNING,
+                p.line() == null ? 0 : p.line(),
+                p.check(),
+                p.message(),
+                p.hint());
     }
 
     private void add(int severity, int line, String code, String message, String hint) {
@@ -139,7 +144,8 @@ final class ManifestProblems {
         }
 
         private int named(Jsonc.Member m) {
-            if (message.contains("\"" + m.key + "\"") || message.contains("\"" + m.key.substring(m.key.lastIndexOf(':') + 1) + "\""))
+            if (message.contains("\"" + m.key + "\"")
+                    || message.contains("\"" + m.key.substring(m.key.lastIndexOf(':') + 1) + "\""))
                 return 3;
             if (m.key.length() > 2 && message.contains(m.key)) return 2;
             return m.value.value instanceof String s && !s.isEmpty() && message.contains(s) ? 1 : 0;

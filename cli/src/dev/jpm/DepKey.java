@@ -18,8 +18,8 @@ import java.util.Locale;
  *
  * @param module the Git module, or the Maven classifier
  */
-public record DepKey(Kind kind, String host, String group, String artifact,
-                     String module) implements Comparable<DepKey> {
+public record DepKey(Kind kind, String host, String group, String artifact, String module)
+        implements Comparable<DepKey> {
     /**
      * Where a dependency comes from: a Maven repository, Git, the workspace, a Gradle plugin or an extension.
      */
@@ -41,14 +41,16 @@ public record DepKey(Kind kind, String host, String group, String artifact,
             case "github", "gitlab", "codeberg" -> {
                 String[] parts = rest.split("/");
                 if (parts.length < 2 || parts.length > 3 || parts[0].isEmpty() || parts[1].isEmpty()) {
-                    throw new JpmException("Invalid Git dependency \"" + s + "\": expected " + prefix + ":user/repo or " + prefix + ":user/repo/module");
+                    throw new JpmException("Invalid Git dependency \"" + s + "\": expected " + prefix
+                            + ":user/repo or " + prefix + ":user/repo/module");
                 }
                 String repo = parts[1].endsWith(".git") ? parts[1].substring(0, parts[1].length() - 4) : parts[1];
                 return new DepKey(Kind.GIT, prefix, parts[0], repo, parts.length == 3 ? parts[2] : null);
             }
             case "gradle" -> {
                 if (!rest.equals("api")) {
-                    throw new JpmException("Invalid Gradle dependency \"" + s + "\": the only one is gradle:api, the Gradle API of a"
+                    throw new JpmException("Invalid Gradle dependency \"" + s
+                            + "\": the only one is gradle:api, the Gradle API of a"
                             + " Gradle distribution (the version is the Gradle version)");
                 }
                 return new DepKey(Kind.GRADLE, null, null, "api", null);
@@ -56,8 +58,11 @@ public record DepKey(Kind kind, String host, String group, String artifact,
             case "ext" -> {
                 if (!rest.contains("/")) return maven(s);
                 String[] parts = rest.split("/", -1);
-                if (parts.length != 2 || !parts[0].matches("[A-Za-z0-9][A-Za-z0-9_-]*") || !parts[1].matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
-                    throw new JpmException("Invalid extension dependency \"" + s + "\": expected ext:<extension>/<name>, e.g. ext:paperweight/server");
+                if (parts.length != 2
+                        || !parts[0].matches("[A-Za-z0-9][A-Za-z0-9_-]*")
+                        || !parts[1].matches("[A-Za-z0-9][A-Za-z0-9._-]*")) {
+                    throw new JpmException("Invalid extension dependency \"" + s
+                            + "\": expected ext:<extension>/<name>, e.g. ext:paperweight/server");
                 }
                 return new DepKey(Kind.EXTENSION, null, parts[0], parts[1], null);
             }
@@ -77,7 +82,8 @@ public record DepKey(Kind kind, String host, String group, String artifact,
         boolean ok = parts.length >= 2 && parts.length <= 3;
         for (String p : parts) ok &= !p.isEmpty();
         if (!ok || (parts.length == 3 && Character.isDigit(parts[2].charAt(0)))) {
-            throw new JpmException("Invalid Maven dependency \"" + s + "\": expected group:artifact or group:artifact:classifier"
+            throw new JpmException("Invalid Maven dependency \"" + s
+                    + "\": expected group:artifact or group:artifact:classifier"
                     + " (put the version on the right-hand side)");
         }
         return new DepKey(Kind.MAVEN, null, parts[0], parts[1], parts.length == 3 ? parts[2] : null);
@@ -94,7 +100,8 @@ public record DepKey(Kind kind, String host, String group, String artifact,
      * The key of a Maven package with a classifier, {@code group:artifact:classifier}; a null classifier means none.
      */
     public static DepKey maven(String group, String artifact, String classifier) {
-        return new DepKey(Kind.MAVEN, null, group, artifact, classifier == null || classifier.isEmpty() ? null : classifier);
+        return new DepKey(
+                Kind.MAVEN, null, group, artifact, classifier == null || classifier.isEmpty() ? null : classifier);
     }
 
     /**

@@ -7,6 +7,7 @@ import dev.jpm.cli.Main;
 import dev.jpm.lsp.LanguageServer;
 import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.JpmException;
+import sun.misc.Signal;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -24,9 +25,14 @@ final class LspCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.MAINTENANCE, "lsp", "Run the language server on stdin and stdout, for editors",
-                "Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`,"
-                        + " and what the project's extensions that declare `\"lsp\"` add for their files, such as formatting and lint"));
+        return List.of(new Usage(
+                Group.MAINTENANCE,
+                "lsp",
+                "Run the language server on stdin and stdout, for editors",
+                "Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation "
+                        + "in `project.jsonc`,"
+                        + " and what the project's extensions that declare `\"lsp\"` add for their files, such as "
+                        + "formatting and lint"));
     }
 
     @Override
@@ -35,15 +41,18 @@ final class LspCommand extends Command {
         noMoreFlags(args);
         if (!args.isEmpty()) throw new JpmException("Usage: jpm lsp", 2);
         surviveBrokenPipes();
-        return LanguageServer.run(System.in, Log.claimStdout(), cwd,
-                new LanguageServer.Host(Main.VERSION, ManifestSchema::text, LspCommand::providers), LanguageServer.Limits.standard());
+        return LanguageServer.run(
+                System.in,
+                Log.claimStdout(),
+                cwd,
+                new LanguageServer.Host(Main.VERSION, ManifestSchema::text, LspCommand::providers),
+                LanguageServer.Limits.standard());
     }
 
     @SuppressWarnings("restriction")
     private static void surviveBrokenPipes() {
         try {
-            sun.misc.Signal.handle(new sun.misc.Signal("PIPE"), signal -> {
-            });
+            Signal.handle(new Signal("PIPE"), signal -> {});
         } catch (IllegalArgumentException e) {
             Log.debug("no SIGPIPE here: " + e.getMessage());
         }
@@ -56,14 +65,16 @@ final class LspCommand extends Command {
         if (p != null) {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
                 if (set.all.stream().noneMatch(e -> e.key().equals(d.key())))
-                    Log.warn("the extension " + d.key() + " is not installed: run `jpm install`, then restart the language server");
+                    Log.warn("the extension " + d.key()
+                            + " is not installed: run `jpm install`, then restart the language server");
             }
         }
         List<LanguageServer.Provider> out = new ArrayList<>();
         for (InstalledExtension e : set.all) {
             Manifest.ExtensionLsp lsp = e.descriptor().lsp();
             if (lsp != null)
-                out.add(new LanguageServer.Provider(e.id(), root, lsp, () -> ExtensionCommand.prepared(root, p, e, lsp.run())));
+                out.add(new LanguageServer.Provider(
+                        e.id(), root, lsp, () -> ExtensionCommand.prepared(root, p, e, lsp.run())));
         }
         return out;
     }

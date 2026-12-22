@@ -5,20 +5,25 @@ import dev.jpm.cli.Main;
 import dev.jpm.toolchain.Foojay;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Releases;
 import dev.jpm.version.Version;
 
 import java.io.IOException;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
+import java.time.Duration;
+import java.util.ArrayList;
 import java.util.List;
 
 public final class Upgrade {
-    private Upgrade() {
-    }
+    private Upgrade() {}
 
     static boolean isCanary(String version) {
         return version.contains("-");
@@ -68,7 +73,7 @@ public final class Upgrade {
 
     static String updateNotice(String current, String latestUrl, String canaryUrl) {
         String latest = quickFetch(latestUrl);
-        java.util.List<String> lines = new java.util.ArrayList<>();
+        List<String> lines = new ArrayList<>();
         try {
             if (latest != null && !isCanary(latest) && compare(latest, current) > 0) {
                 lines.add("jpm " + latest + " is available. Run `jpm upgrade`.");
@@ -79,8 +84,7 @@ public final class Upgrade {
                     lines.add("jpm " + canary + " is the newest prerelease. Run `jpm upgrade --canary`.");
                 }
             }
-        } catch (RuntimeException ignored) {
-        }
+        } catch (RuntimeException ignored) {}
         return lines.isEmpty() ? null : String.join("\n", lines);
     }
 
@@ -90,12 +94,17 @@ public final class Upgrade {
                 Path p = Path.of(URI.create(url));
                 return Files.isRegularFile(p) ? Fs.read(p).strip() : null;
             }
-            java.net.http.HttpClient client = dev.jpm.util.Http.client(java.time.Duration.ofSeconds(2));
-            java.net.http.HttpRequest req = java.net.http.HttpRequest.newBuilder(URI.create(url))
-                    .timeout(java.time.Duration.ofSeconds(3)).header("User-Agent", "jpm").GET().build();
-            java.net.http.HttpResponse<String> r = client.send(req, java.net.http.HttpResponse.BodyHandlers.ofString());
+            HttpClient client = Http.client(Duration.ofSeconds(2));
+            HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofSeconds(3))
+                    .header("User-Agent", "jpm")
+                    .GET()
+                    .build();
+            HttpResponse<String> r = client.send(req, HttpResponse.BodyHandlers.ofString());
             String body = r.body() == null ? "" : r.body().strip();
-            return r.statusCode() == 200 && !body.isEmpty() && body.length() < 100 && !body.contains("\n") ? body : null;
+            return r.statusCode() == 200 && !body.isEmpty() && body.length() < 100 && !body.contains("\n")
+                    ? body
+                    : null;
         } catch (Exception e) {
             return null;
         }
@@ -121,8 +130,11 @@ public final class Upgrade {
             }
             base = base(latest);
             if (check) {
-                Log.info(latest.equals(current) ? "jpm " + current + " is the newest prerelease or release."
-                        : "jpm " + latest + " is the newest prerelease or release (you have " + current + "). Run `jpm upgrade --canary`.");
+                Log.info(
+                        latest.equals(current)
+                                ? "jpm " + current + " is the newest prerelease or release."
+                                : "jpm " + latest + " is the newest prerelease or release (you have " + current
+                                        + "). Run `jpm upgrade --canary`.");
                 return 0;
             }
             if (latest.equals(current) && !force) {
@@ -141,24 +153,29 @@ public final class Upgrade {
                 }
             }
             if (latest.equals(current) && !force) {
-                Log.info("jpm " + current + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
+                Log.info("jpm " + current
+                        + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
                 return 0;
             }
             boolean onCanary = isCanary(current) && wanted == null;
             int cmp = compare(latest, current);
             if (onCanary && cmp <= 0 && !force) {
-                Log.info("jpm " + current + " is a prerelease after the latest release (" + latest + "). Run `jpm upgrade --canary`"
+                Log.info("jpm " + current + " is a prerelease after the latest release (" + latest
+                        + "). Run `jpm upgrade --canary`"
                         + " for newer prereleases, or `jpm upgrade " + latest + "` to go back to the release.");
                 return 0;
             }
             if (check) {
                 if (cmp > 0) Log.info("jpm " + latest + " is available (you have " + current + "). Run `jpm upgrade`.");
                 else
-                    Log.info("jpm " + current + " is up to date" + (cmp < 0 ? " (newer than the latest release, " + latest + ")" : "") + ".");
+                    Log.info("jpm " + current
+                            + " is up to date" + (cmp < 0 ? " (newer than the latest release, " + latest + ")" : "")
+                            + ".");
                 return 0;
             }
             if (cmp == 0 && !force && !(wanted != null && !wanted.equals(current))) {
-                Log.info("jpm " + current + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
+                Log.info("jpm " + current
+                        + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
                 return 0;
             }
             if (cmp < 0 && wanted == null && !force) {
@@ -169,13 +186,13 @@ public final class Upgrade {
 
         Path self = Shims.self();
         if (self == null) {
-            throw new JpmException("`jpm upgrade` replaces the native jpm binary, but this is the jar build")
-                    .withHint("update the source (git pull) and run ./bootstrap.sh, or install the binary with the install script");
+            throw new JpmException("`jpm upgrade` replaces the native jpm binary, but this is the jar build").withHint(
+                    "update the source (git pull) and run ./bootstrap.sh, or install the binary with the install "
+                            + "script");
         }
         try {
             self = self.toRealPath();
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
 
         String asset = asset();
         Log.step("Upgrading", "jpm " + current + " -> " + latest + Log.dim(" (" + asset + ")"));
@@ -186,7 +203,8 @@ public final class Upgrade {
         try {
             Releases.downloadVerified(base, asset, expected, tmp, "jpm");
         } catch (Releases.ChecksumMismatch e) {
-            throw new JpmException(e.getMessage() + "; nothing was changed").withHint("try again; if it stays, the release or the connection is broken");
+            throw new JpmException(e.getMessage() + "; nothing was changed")
+                    .withHint("try again; if it stays, the release or the connection is broken");
         }
         tmp.toFile().setExecutable(true);
         replace(self, tmp);
@@ -205,8 +223,7 @@ public final class Upgrade {
                 Path old = self.resolveSibling(self.getFileName() + ".old");
                 try {
                     Files.deleteIfExists(old);
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
                 Files.move(self, old, StandardCopyOption.REPLACE_EXISTING);
                 Files.move(fresh, self);
             } else {
@@ -214,8 +231,10 @@ public final class Upgrade {
             }
         } catch (IOException e) {
             JpmException x = JpmException.io("Could not replace " + self, e);
-            throw Files.isWritable(self.getParent()) ? x : x.withHint("jpm needs write access to " + self.getParent()
-                    + "; if a package manager installed jpm there, upgrade it with that");
+            throw Files.isWritable(self.getParent())
+                    ? x
+                    : x.withHint("jpm needs write access to " + self.getParent()
+                            + "; if a package manager installed jpm there, upgrade it with that");
         }
     }
 }

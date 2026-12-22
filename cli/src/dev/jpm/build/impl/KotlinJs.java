@@ -41,8 +41,7 @@ public final class KotlinJs {
     private final Map<String, Library> libraries = new HashMap<>();
     private final Map<String, List<Path>> tools = new HashMap<>();
 
-    private record Library(Path klib, Collection<Path> dependencies) {
-    }
+    private record Library(Path klib, Collection<Path> dependencies) {}
 
     public KotlinJs(Builder b) {
         this.b = b;
@@ -89,24 +88,34 @@ public final class KotlinJs {
         for (Path root : roots) {
             for (Path java : Fs.files(root, ".java")) {
                 if (resources.stream().anyMatch(java::startsWith)) continue;
-                throw new JpmException(m.name() + " is built for " + KotlinTarget.JS + " from " + m.dir.relativize(root) + ", but "
-                        + m.dir.relativize(java) + " is Java, which only the JVM runs").withHint(m.manifest.jvm()
-                        ? "move it to " + m.dir.relativize(m.manifest.layout.ownSources(m.dir, KotlinTarget.JVM, "Main").getLast())
-                        : "write it in Kotlin");
+                throw new JpmException(m.name() + " is built for " + KotlinTarget.JS + " from " + m.dir.relativize(root)
+                        + ", but " + m.dir.relativize(java) + " is Java, which only the JVM runs")
+                        .withHint(
+                                m.manifest.jvm()
+                                        ? "move it to "
+                                                + m.dir.relativize(
+                                                        m.manifest.layout.ownSources(m.dir, KotlinTarget.JVM, "Main")
+                                                                .getLast())
+                                        : "write it in Kotlin");
             }
         }
         Path generated = b.generateSources(m);
         if (generated != null) roots.add(generated);
         roots.addAll(Scripts.generate(b, m, "sources"));
         List<Path> sources = KotlinCompiler.sources(roots, resources);
-        Path dir = cache(m), klib = dir.resolve("klib").resolve(m.manifest.artifactName + ".klib"), stamp = dir.resolve("klib.key");
+        Path dir = cache(m),
+                klib = dir.resolve("klib").resolve(m.manifest.artifactName + ".klib"),
+                stamp = dir.resolve("klib.key");
         if (sources.isEmpty()) {
             Fs.deleteTree(dir);
             return new Library(null, libs.values());
         }
-        if (!ids.contains("org.jetbrains.kotlin:kotlin-stdlib") && !ids.contains("org.jetbrains.kotlin:kotlin-stdlib-js")) {
-            throw new JpmException(m.name() + ": the Kotlin standard library is not among the dependencies for " + KotlinTarget.JS
-                    + ". Add \"org.jetbrains.kotlin:kotlin-stdlib\": \"" + m.manifest.kotlin.version() + "\" to \"runtime\"");
+        if (!ids.contains("org.jetbrains.kotlin:kotlin-stdlib")
+                && !ids.contains("org.jetbrains.kotlin:kotlin-stdlib-js")) {
+            throw new JpmException(m.name()
+                    + ": the Kotlin standard library is not among the dependencies for " + KotlinTarget.JS
+                    + ". Add \"org.jetbrains.kotlin:kotlin-stdlib\": \"" + m.manifest.kotlin.version()
+                    + "\" to \"runtime\"");
         }
 
         Manifest.Kotlin kotlin = Fragments.ofMain(m.manifest, m.dir, KotlinTarget.JS, roots);
@@ -130,7 +139,10 @@ public final class KotlinJs {
         run(m, "compilation", kotlin, jdk, libs.values(), klib.getParent(), args, sources);
         if (!Files.isRegularFile(klib)) throw new JpmException(m.name() + ": the Kotlin compiler wrote no " + klib);
         Fs.write(stamp, key);
-        Log.step("Compiled", m.name() + " " + m.version() + " for " + KotlinTarget.JS + Log.dim(" (Kotlin " + kotlin.version() + ")"));
+        Log.step(
+                "Compiled",
+                m.name() + " " + m.version() + " for " + KotlinTarget.JS
+                        + Log.dim(" (Kotlin " + kotlin.version() + ")"));
         return new Library(klib, libs.values());
     }
 
@@ -147,7 +159,11 @@ public final class KotlinJs {
         own.addAll(m.manifest.targets.get(KotlinTarget.JS).args());
         Manifest.Kotlin kotlin = new Manifest.Kotlin(base.version(), base.plugins(), own);
         Jdk jdk = b.jdk(m.manifest);
-        Hash h = new Hash().add("kotlin-js-link-v1").add(kotlin.toString()).add(jdk.id()).add(m.manifest.artifactName)
+        Hash h = new Hash()
+                .add("kotlin-js-link-v1")
+                .add(kotlin.toString())
+                .add(jdk.id())
+                .add(m.manifest.artifactName)
                 .add(Hash.sha256(library.klib()));
         for (Path p : library.dependencies()) h.add(p.toString()).add(Hash.sha256(p));
         String key = h.hex();
@@ -155,7 +171,8 @@ public final class KotlinJs {
         if (!fresh) {
             Fs.deleteTree(stamp);
             Fs.deleteTree(linked);
-            List<String> args = new ArrayList<>(List.of("-Xir-produce-js", "-Xinclude=" + library.klib(), "-Xir-dce", "-source-map"));
+            List<String> args = new ArrayList<>(
+                    List.of("-Xir-produce-js", "-Xinclude=" + library.klib(), "-Xir-dce", "-source-map"));
             if (!own.contains("-module-kind")) args.addAll(List.of("-module-kind", "es"));
             run(m, "linking", kotlin, jdk, library.dependencies(), linked, args, List.of());
             if (programs(linked).isEmpty())
@@ -163,19 +180,33 @@ public final class KotlinJs {
             Fs.write(stamp, key);
         }
         boolean changed = Resources.sync(List.of(linked), out, dir.resolve("dist.list"));
-        changed |= Resources.sync(m.manifest.resourceDirs(m.dir, KotlinTarget.JS), out, dir.resolve("resources.list"),
-                m.manifest.filter, filterValues);
+        changed |= Resources.sync(
+                m.manifest.resourceDirs(m.dir, KotlinTarget.JS),
+                out,
+                dir.resolve("resources.list"),
+                m.manifest.filter,
+                filterValues);
         Path program = out.resolve(programs(linked).getFirst().getFileName());
         if (changed) Log.step("Linked", Fs.slash(m.dir.relativize(program)));
         npm(m, library.dependencies(), program);
     }
 
     private static List<Path> programs(Path dir) {
-        return Fs.files(dir, null).stream().filter(p -> p.toString().endsWith(".mjs") || p.toString().endsWith(".js")).toList();
+        return Fs.files(dir, null)
+                .stream()
+                .filter(p -> p.toString().endsWith(".mjs") || p.toString().endsWith(".js"))
+                .toList();
     }
 
-    private void run(Project.Module m, String step, Manifest.Kotlin kotlin, Jdk jdk, Collection<Path> libs, Path out, List<String> args,
-                     List<Path> sources) {
+    private void run(
+            Project.Module m,
+            String step,
+            Manifest.Kotlin kotlin,
+            Jdk jdk,
+            Collection<Path> libs,
+            Path out,
+            List<String> args,
+            List<Path> sources) {
         List<String> command = new ArrayList<>(List.of(jdk.java())), lines = new ArrayList<>();
         for (String a : kotlin.args()) {
             if (a.startsWith("-J")) command.add(a.substring(2));
@@ -184,17 +215,27 @@ public final class KotlinJs {
         if (jdk.major() >= 24)
             command.addAll(List.of("--enable-native-access=ALL-UNNAMED", "--sun-misc-unsafe-memory-access=allow"));
         lines.addAll(args);
-        lines.addAll(List.of("-libraries", Compiler.join(List.copyOf(libs)), "-ir-output-dir", out.toString(), "-ir-output-name",
+        lines.addAll(List.of(
+                "-libraries",
+                Compiler.join(List.copyOf(libs)),
+                "-ir-output-dir",
+                out.toString(),
+                "-ir-output-name",
                 m.manifest.artifactName));
         for (Path p : sources) lines.add(p.toString());
         Path argFile = out.resolveSibling(out.getFileName() + ".args");
         Fs.write(argFile, String.join("\n", lines.stream().map(KotlinCompiler::quote).toList()) + "\n");
-        List<Path> compiler = tools.computeIfAbsent(kotlin.version(), v -> b.resolveTool(List.of(new Resolver.Root("kotlinc " + v,
-                DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"), v)), null, Graph.Walk.RUNTIME));
+        List<Path> compiler = tools.computeIfAbsent(kotlin.version(), v -> b.resolveTool(
+                List.of(new Resolver.Root(
+                        "kotlinc " + v, DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"), v)),
+                null,
+                Graph.Walk.RUNTIME));
         command.addAll(List.of("-Djava.awt.headless=true", "-cp", Compiler.join(compiler), MAIN, "@" + argFile));
         Log.debug(m.name() + ": Kotlin/JS " + step + " with kotlinc " + kotlin.version());
         Exec.Result res = Exec.capture(null, command);
-        Log.tool(String.join("\n", (res.out() + res.err()).lines().filter(l -> !l.startsWith("info: ")).toList()).strip());
+        Log.tool(
+                String.join("\n", (res.out() + res.err()).lines().filter(l -> !l.startsWith("info: ")).toList())
+                        .strip());
         if (res.ok()) return;
         Fs.deleteTree(out);
         throw new JpmException(m.name() + ": Kotlin " + step + " for " + KotlinTarget.JS + " failed");
@@ -211,8 +252,11 @@ public final class KotlinJs {
             }
         }
         if (needed.isEmpty()) return;
-        List<String> packages = needed.entrySet().stream().map(e -> e.getKey() + "@" + e.getValue()).toList();
-        Log.warn(m.name() + " uses npm packages for " + KotlinTarget.JS + ", which jpm does not install: " + String.join(", ", packages)
+        List<String> packages = needed.entrySet().stream()
+                .map(e -> e.getKey() + "@" + e.getValue())
+                .toList();
+        Log.warn(m.name() + " uses npm packages for " + KotlinTarget.JS
+                + ", which jpm does not install: " + String.join(", ", packages)
                 + ". Install them where it runs, such as with `npm install " + String.join(" ", packages) + "`");
     }
 

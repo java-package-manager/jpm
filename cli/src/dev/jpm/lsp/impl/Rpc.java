@@ -15,8 +15,7 @@ final class Rpc {
     static final int CONTENT_MODIFIED = -32801;
     static final int REQUEST_FAILED = -32803;
 
-    private Rpc() {
-    }
+    private Rpc() {}
 
     static final class Failure extends RuntimeException {
         final int code;

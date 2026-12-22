@@ -31,8 +31,7 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class NetworkSettings {
-    private NetworkSettings() {
-    }
+    private NetworkSettings() {}
 
     private static volatile SSLContext ssl;
 
@@ -60,14 +59,17 @@ public final class NetworkSettings {
         List<String> noProxy = new ArrayList<>();
         String np = get(env, "NO_PROXY");
         if (np != null) {
-            for (String s : np.split(",")) if (!s.isBlank()) noProxy.add(s.trim().toLowerCase(Locale.ROOT));
+            for (String s : np.split(","))
+                if (!s.isBlank()) noProxy.add(s.trim().toLowerCase(Locale.ROOT));
         }
         return new ProxySelector() {
             @Override
             public List<Proxy> select(URI uri) {
                 String host = uri.getHost() == null ? "" : uri.getHost().toLowerCase(Locale.ROOT);
                 if (bypass(host, noProxy)) return List.of(Proxy.NO_PROXY);
-                Proxy p = "https".equalsIgnoreCase(uri.getScheme()) ? (https != null ? https : http) : (http != null ? http : https);
+                Proxy p = "https".equalsIgnoreCase(uri.getScheme())
+                        ? (https != null ? https : http)
+                        : (http != null ? http : https);
                 return List.of(p == null ? Proxy.NO_PROXY : p);
             }
 
@@ -135,7 +137,7 @@ public final class NetworkSettings {
                 sys.init(ks);
                 X509TrustManager both = combine(trustManager(def), trustManager(sys));
                 SSLContext ctx = SSLContext.getInstance("TLS");
-                ctx.init(null, new TrustManager[]{both}, null);
+                ctx.init(null, new TrustManager[] {both}, null);
                 ssl = ctx;
                 return ctx;
             } catch (Exception e) {
@@ -185,7 +187,8 @@ public final class NetworkSettings {
     }
 
     private static X509TrustManager trustManager(TrustManagerFactory f) {
-        for (TrustManager t : f.getTrustManagers()) if (t instanceof X509TrustManager x) return x;
+        for (TrustManager t : f.getTrustManagers())
+            if (t instanceof X509TrustManager x) return x;
         throw new IllegalStateException("no X509 trust manager");
     }
 

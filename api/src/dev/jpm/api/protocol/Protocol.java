@@ -5,8 +5,7 @@ package dev.jpm.api.protocol;
  * adds methods, optional params, result fields or notifications, or fixes bugs.
  */
 public final class Protocol {
-    private Protocol() {
-    }
+    private Protocol() {}
 
     /**
      * The protocol version of this jpm and of this client jar.
@@ -39,7 +38,8 @@ public final class Protocol {
      */
     public static int major(String version) {
         if (version == null || !version.matches("\\d+(\\.\\d+)?")) {
-            throw new IllegalArgumentException("not a protocol version: \"" + version + "\" (expected <major> or <major>.<minor>)");
+            throw new IllegalArgumentException(
+                    "not a protocol version: \"" + version + "\" (expected <major> or <major>.<minor>)");
         }
         int dot = version.indexOf('.');
         return Integer.parseInt(dot < 0 ? version : version.substring(0, dot));

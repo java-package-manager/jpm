@@ -24,9 +24,14 @@ final class CheckCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.PROJECT, "check [check...]", "Run every check, then the tests, and report all problems (for CI)",
-                "Run jpm's checks (manifest, dependencies, release-age, paths, license, compile, unused-dependencies, module-requires, duplicate-classes), the checks"
-                        + " of the extensions the project declares, then the tests, and report every problem; `--no-test`, `--fail-on-warning`,"
+        return List.of(new Usage(
+                Group.PROJECT,
+                "check [check...]",
+                "Run every check, then the tests, and report all problems (for CI)",
+                "Run jpm's checks (manifest, dependencies, release-age, paths, license, compile, unused-dependencies, "
+                        + "module-requires, duplicate-classes), the checks"
+                        + " of the extensions the project declares, then the tests, and report every problem; "
+                        + "`--no-test`, `--fail-on-warning`,"
                         + " `--exclude-tag <tag>`, `--sarif <file>`, `--junit <file>`, `--frozen`"));
     }
 
@@ -68,8 +73,9 @@ final class CheckCommand extends Command {
         int errors = Checker.errors(results), warnings = Checker.warnings(results);
         long ran = results.stream().filter(r -> r.skipped() == null).count();
         long skipped = results.size() - ran;
-        String summary = ran + (ran == 1 ? " check" : " checks") + (skipped == 0 ? "" : ", " + skipped + " skipped") + ": "
-                + errors + (errors == 1 ? " error" : " errors") + ", " + warnings + (warnings == 1 ? " warning" : " warnings");
+        String summary = ran + (ran == 1 ? " check" : " checks") + (skipped == 0 ? "" : ", " + skipped + " skipped")
+                + ": " + errors + (errors == 1 ? " error" : " errors") + ", " + warnings
+                + (warnings == 1 ? " warning" : " warnings");
         if (errors > 0 || (failOnWarning && warnings > 0)) {
             throw new JpmException("jpm check found problems (" + summary + ")", 1);
         }

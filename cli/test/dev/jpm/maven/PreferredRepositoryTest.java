@@ -51,16 +51,22 @@ class PreferredRepositoryTest {
     void theLockedRepositoryThenItsHostThenTheRest() throws IOException {
         String other = serve("other", Map.of());
         String host = serve("host", Map.of("/beta/g/a/2.0-beta/a-2.0-beta.jar", "beta jar"));
-        MavenRepo repo = new MavenRepo(List.of(other + "/maven", host + "/releases", other + "/second", host + "/beta"), true);
-        assertEquals(List.of(other + "/maven/", host + "/releases/", other + "/second/", host + "/beta/"), repo.order("g", "a"));
+        MavenRepo repo =
+                new MavenRepo(List.of(other + "/maven", host + "/releases", other + "/second", host + "/beta"), true);
+        assertEquals(
+                List.of(other + "/maven/", host + "/releases/", other + "/second/", host + "/beta/"),
+                repo.order("g", "a"));
 
         repo.prefer("g", "a", host + "/releases");
-        assertEquals(List.of(host + "/releases/", host + "/beta/", other + "/maven/", other + "/second/"), repo.order("g", "a"));
+        assertEquals(
+                List.of(host + "/releases/", host + "/beta/", other + "/maven/", other + "/second/"),
+                repo.order("g", "a"));
         assertNotNull(repo.fetch("g", "a", "2.0-beta", null, "jar"));
-        assertEquals(List.of("host/releases/g/a/2.0-beta/a-2.0-beta.jar", "host/beta/g/a/2.0-beta/a-2.0-beta.jar"), asked);
+        assertEquals(
+                List.of("host/releases/g/a/2.0-beta/a-2.0-beta.jar", "host/beta/g/a/2.0-beta/a-2.0-beta.jar"), asked);
         assertEquals(host + "/beta/", repo.servedBy("g", "a", "2.0-beta", null, "jar"));
 
         repo.prefer("g", "a", "https://not.searched/");
-        assertTrue(repo.order("g", "a").get(0).startsWith(host));
+        assertTrue(repo.order("g", "a").getFirst().startsWith(host));
     }
 }

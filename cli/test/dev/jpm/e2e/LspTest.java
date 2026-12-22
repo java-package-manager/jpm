@@ -12,8 +12,12 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.TimeUnit;
@@ -34,7 +38,8 @@ class LspTest {
     private LspClient start(Session s) throws IOException {
         List<String> cmd = new ArrayList<>(Session.binary());
         cmd.addAll(List.of("lsp", "--stdio"));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(s.project.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
+        ProcessBuilder pb =
+                new ProcessBuilder(cmd).directory(s.project.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.environment().keySet().removeIf(k -> k.startsWith("JPM_"));
         pb.environment().putAll(s.env());
         process = pb.start();
@@ -55,11 +60,17 @@ class LspTest {
      */
     private static void extension(Path tmp, String name, String word, String version, String fields) {
         Path to = tmp.resolve("git/me").resolve(name), from = Session.FIXTURES.resolve("lsp-extension");
-        boolean first = !java.nio.file.Files.exists(to);
+        boolean first = !Files.exists(to);
         for (String file : List.of("src/words/Lsp.java", "src/words/Json.java", "project.jsonc")) {
-            String text = new String(bytes(from.resolve(file)), java.nio.charset.StandardCharsets.UTF_8);
-            Fs.write(to.resolve(file), file.equals("project.jsonc")
-                    ? text.replace("me/words", "me/" + name).replace("TODO", word).replace("1.0.0", version).replaceFirst("\\{", "{" + fields) : text);
+            String text = new String(bytes(from.resolve(file)), StandardCharsets.UTF_8);
+            Fs.write(
+                    to.resolve(file),
+                    file.equals("project.jsonc")
+                            ? text.replace("me/words", "me/" + name)
+                                    .replace("TODO", word)
+                                    .replace("1.0.0", version)
+                                    .replaceFirst("\\{", "{" + fields)
+                            : text);
         }
         if (first) git(to, "init", "-q", "-b", "main");
         git(to, "add", "-A");
@@ -68,8 +79,16 @@ class LspTest {
     }
 
     private static void git(Path dir, String... args) {
-        List<String> cmd = new ArrayList<>(List.of("git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.com",
-                "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"));
+        List<String> cmd = new ArrayList<>(List.of(
+                "git",
+                "-c",
+                "user.name=e2e",
+                "-c",
+                "user.email=e2e@example.com",
+                "-c",
+                "commit.gpgsign=false",
+                "-c",
+                "tag.gpgsign=false"));
         cmd.addAll(List.of(args));
         Exec.Result r = Exec.capture(dir, cmd);
         assertEquals(0, r.exit(), r.err());
@@ -77,20 +96,23 @@ class LspTest {
 
     private static byte[] bytes(Path file) {
         try {
-            return java.nio.file.Files.readAllBytes(file);
+            return Files.readAllBytes(file);
         } catch (IOException e) {
-            throw new java.io.UncheckedIOException(e);
+            throw new UncheckedIOException(e);
         }
     }
 
     private static Map<String, Object> at(String uri, Object... more) {
-        Map<String, Object> params = new java.util.LinkedHashMap<>(Map.of("textDocument", Map.of("uri", uri)));
+        Map<String, Object> params = new LinkedHashMap<>(Map.of("textDocument", Map.of("uri", uri)));
         for (int i = 0; i < more.length; i += 2) params.put((String) more[i], more[i + 1]);
         return params;
     }
 
     private static List<Object> titles(Object actions) {
-        return ((List<?>) actions).stream().map(a -> (Object) ((Map<?, ?>) a).get("title")).toList();
+        return ((List<?>) actions)
+                .stream()
+                .map(a -> (Object) ((Map<?, ?>) a).get("title"))
+                .toList();
     }
 
     @Test
@@ -100,7 +122,10 @@ class LspTest {
         extension(tmp, "fixme", "FIXME");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Path manifest = s.project.resolve("project.jsonc");
-        Fs.write(manifest, "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/todo\": \"1.0.0\", \"github:me/fixme\": \"1.0.0\" }\n}\n");
+        Fs.write(
+                manifest,
+                "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/todo\": \"1.0.0\", "
+                        + "\"github:me/fixme\": \"1.0.0\" }\n}\n");
         String installed = s.jpm("install");
         assertFalse(installed.contains("error"), installed);
 
@@ -116,8 +141,15 @@ class LspTest {
         assertEquals("2:2-2:13", LspClient.place(problem));
         editor.change(project, 2, "{\n  \"name\": \"app\",\n  \"ja\n}\n");
         editor.diagnostics(project, "Newline in string");
-        Map<?, ?> offered = editor.call("textDocument/completion", at(project, "position", Map.of("line", 2, "character", 5))) instanceof List<?> items
-                ? (Map<?, ?>) items.stream().filter(i -> "java".equals(((Map<?, ?>) i).get("label"))).findFirst().orElseThrow() : Map.of();
+        Map<?, ?> offered =
+                editor.call(
+                        "textDocument/completion",
+                        at(project, "position", Map.of("line", 2, "character", 5))) instanceof List<?> items
+                        ? (Map<?, ?>) items.stream()
+                                .filter(i -> "java".equals(((Map<?, ?>) i).get("label")))
+                                .findFirst()
+                                .orElseThrow()
+                        : Map.of();
         assertEquals("\"java\": \"\"", ((Map<?, ?>) offered.get("textEdit")).get("newText"));
 
         String notes = s.project.resolve("notes.txt").toUri().toString();
@@ -128,10 +160,15 @@ class LspTest {
 
         Map<String, Object> options = Map.of("tabSize", 4, "insertSpaces", true);
         assertEquals(2, ((List<?>) editor.call("textDocument/formatting", at(notes, "options", options))).size());
-        assertEquals(1, ((List<?>) editor.call("textDocument/rangeFormatting",
-                at(notes, "options", options, "range", LspClient.range(1, 0, 3)))).size());
+        assertEquals(
+                1,
+                ((List<?>) editor.call(
+                        "textDocument/rangeFormatting",
+                        at(notes, "options", options, "range", LspClient.range(1, 0, 3))))
+                        .size());
 
-        List<?> actions = (List<?>) editor.call("textDocument/codeAction",
+        List<?> actions = (List<?>) editor.call(
+                "textDocument/codeAction",
                 at(notes, "range", LspClient.range(1, 2, 2), "context", Map.of("diagnostics", List.of(found.get(1)))));
         assertEquals(List.of("Remove every TODO", "Remove FIXME", "Remove every FIXME"), titles(actions));
         Map<?, ?> resolved = (Map<?, ?>) editor.call("codeAction/resolve", actions.getLast());
@@ -142,7 +179,12 @@ class LspTest {
         try {
             editor.log("the language server of me/todo stopped: it ended (exit 7); starting it again");
         } catch (AssertionError e) {
-            throw new AssertionError("jpm lsp " + (process.waitFor(5, TimeUnit.SECONDS) ? "ended with exit code " + process.exitValue() : "still runs"), e);
+            throw new AssertionError(
+                    "jpm lsp "
+                            + (process.waitFor(5, TimeUnit.SECONDS)
+                                    ? "ended with exit code " + process.exitValue()
+                                    : "still runs"),
+                    e);
         }
         editor.change(notes, 3, "TODO again");
         editor.diagnostics(notes, "TODO found");
@@ -159,7 +201,10 @@ class LspTest {
     }
 
     private static void declares(Session s, String version) {
-        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/words\": \"" + version + "\" }\n}\n");
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/words\": \"" + version
+                        + "\" }\n}\n");
     }
 
     @Test
@@ -173,8 +218,11 @@ class LspTest {
         String notes = s.project.resolve("notes.txt").toUri().toString();
 
         LspClient before = start(s);
-        assertFalse(before.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"), "the global version does not stand in");
-        before.log("the extension github:me/words is not installed: run `jpm install`, then restart the language server");
+        assertFalse(
+                before.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"),
+                "the global version does not stand in");
+        before.log(
+                "the extension github:me/words is not installed: run `jpm install`, then restart the language server");
         Session.stop(process);
 
         s.jpm("install");
@@ -186,14 +234,21 @@ class LspTest {
 
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"java\": \"21\"\n}\n");
         LspClient none = start(s);
-        assertFalse(none.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"), "a global extension is for jpm x");
+        assertFalse(
+                none.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"),
+                "a global extension is for jpm x");
     }
 
     @Test
     void anExtensionsOwnRepositoriesHaveItsDependencies(@TempDir Path tmp) throws Exception {
         TestRepo repo = new TestRepo(tmp.resolve("own-repository")).publish("g:dep:1.0.0");
         Session s = new Session(tmp);
-        extension(tmp, "words", "TODO", "1.0.0", " \"repositories\": [\"" + repo.uri() + "\"], \"runtime\": { \"g:dep\": \"1.0.0\" },");
+        extension(
+                tmp,
+                "words",
+                "TODO",
+                "1.0.0",
+                " \"repositories\": [\"" + repo.uri() + "\"], \"runtime\": { \"g:dep\": \"1.0.0\" },");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         declares(s, "1.0.0");
         String installed = s.jpm("install");

@@ -13,7 +13,9 @@ import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CommandsTest {
-    private static final String START = "<!-- commands: generated from the command registry, `JPM_UPDATE_EXPECTED=1 bin/jpm test dev.jpm.cli.impl.CommandsTest` rewrites it -->\n";
+    private static final String START =
+            "<!-- commands: generated from the command registry, `JPM_UPDATE_EXPECTED=1 bin/jpm test "
+                    + "dev.jpm.cli.impl.CommandsTest` rewrites it -->\n";
     private static final String END = "<!-- /commands -->";
 
     @Test
@@ -22,10 +24,14 @@ class CommandsTest {
         String text = Fs.read(doc).replace("\r\n", "\n");
         int a = text.indexOf(START), b = text.indexOf(END);
         assertTrue(a >= 0 && b > a, "docs/commands.md has no command table markers");
-        String want = text.substring(0, a + START.length()) + "\n" + Commands.referenceTable() + "\n" + text.substring(b);
+        String want =
+                text.substring(0, a + START.length()) + "\n" + Commands.referenceTable() + "\n" + text.substring(b);
         if ("1".equals(System.getenv("JPM_UPDATE_EXPECTED"))) Fs.write(doc, want);
         else
-            assertEquals(want, text, "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+            assertEquals(
+                    want,
+                    text,
+                    "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
     }
 
     @Test

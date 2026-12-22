@@ -66,12 +66,13 @@ class NativeExtensionsTest {
         return build(n, "someone/format", version, List.of(Path.of("format.jar")), main);
     }
 
-    private static Optional<Path> build(NativeExtensions n, String extension, String version, List<Path> cp, String main) {
+    private static Optional<Path> build(
+            NativeExtensions n, String extension, String version, List<Path> cp, String main) {
         return build(n, extension, version, cp, main, List.of());
     }
 
-    private static Optional<Path> build(NativeExtensions n, String extension, String version, List<Path> cp, String main,
-                                        List<String> options) {
+    private static Optional<Path> build(
+            NativeExtensions n, String extension, String version, List<Path> cp, String main, List<String> options) {
         AtomicReference<Optional<Path>> out = new AtomicReference<>();
         Logs.quietly(() -> out.set(n.build(extension, version, cp, main, JAVA, options)));
         return out.get();
@@ -112,15 +113,24 @@ class NativeExtensionsTest {
         List<String> args = List.of("--add-modules=jdk.compiler", "-H:+AllowJRTFileSystem");
         Path plain = build(n, "someone/format", "1.0.0", cp, MAIN).orElseThrow();
         Path withArgs = build(n, "someone/format", "1.0.0", cp, MAIN, args).orElseThrow();
-        Path otherArgs = build(n, "someone/format", "1.0.0", cp, MAIN, List.of("--add-modules=jdk.compiler")).orElseThrow();
-        assertEquals(List.of(MAIN + " 21.0.5 [format.jar]", MAIN + " 21.0.5 [format.jar] " + args,
-                MAIN + " 21.0.5 [format.jar] [--add-modules=jdk.compiler]"), image.built, "native-image gets them, and other ones build again");
+        Path otherArgs =
+                build(n, "someone/format", "1.0.0", cp, MAIN, List.of("--add-modules=jdk.compiler")).orElseThrow();
+        assertEquals(
+                List.of(
+                        MAIN + " 21.0.5 [format.jar]",
+                        MAIN + " 21.0.5 [format.jar] " + args,
+                        MAIN + " 21.0.5 [format.jar] [--add-modules=jdk.compiler]"),
+                image.built,
+                "native-image gets them, and other ones build again");
         assertEquals(3, Stream.of(plain, withArgs, otherArgs).distinct().count());
         assertEquals(withArgs, build(n, "someone/format", "1.0.0", cp, MAIN, args).orElseThrow());
         assertEquals(3, image.built.size(), "the same ones reuse the binary");
         assertEquals(Optional.of(withArgs), n.find("someone/format", "1.0.0", MAIN, args));
         assertEquals(Optional.of(plain), n.find("someone/format", "1.0.0", MAIN, List.of()));
-        assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN, List.of("-O1")), "a binary built with other ones is not run");
+        assertEquals(
+                Optional.empty(),
+                n.find("someone/format", "1.0.0", MAIN, List.of("-O1")),
+                "a binary built with other ones is not run");
     }
 
     @Test
@@ -142,10 +152,16 @@ class NativeExtensionsTest {
         image.exit = 1;
         NativeExtensions n = NativeExtensions.of(root, true, image);
         List<Optional<Path>> out = new ArrayList<>();
-        String first = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
-        String second = Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
+        String first =
+                Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
+        String second =
+                Logs.capture(() -> out.add(n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
         assertEquals(List.of(Optional.empty(), Optional.empty()), out);
-        assertTrue(first.contains("someone/format") && first.contains("native-image exited with 1") && first.contains("JVM"), first);
+        assertTrue(
+                first.contains("someone/format")
+                        && first.contains("native-image exited with 1")
+                        && first.contains("JVM"),
+                first);
         assertFalse(second.contains("Could not build"), second);
         assertEquals(1, image.built.size());
         assertEquals(Optional.empty(), n.find("someone/format", "1.0.0", MAIN, List.of()));
@@ -160,8 +176,8 @@ class NativeExtensionsTest {
         NativeExtensions n = NativeExtensions.of(root, true, image);
         AtomicInteger warnings = new AtomicInteger();
         for (String main : List.of(MAIN, MAIN, "dev.example.format.Check")) {
-            String log = Logs.capture(() -> assertEquals(Optional.empty(),
-                    n.build("someone/format", "1.0.0", List.of(), main, JAVA, List.of())));
+            String log = Logs.capture(() -> assertEquals(
+                    Optional.empty(), n.build("someone/format", "1.0.0", List.of(), main, JAVA, List.of())));
             if (log.contains("Could not build")) {
                 warnings.incrementAndGet();
                 assertTrue(log.contains("someone/format") && log.contains("offline"), log);
@@ -178,8 +194,8 @@ class NativeExtensionsTest {
     void theSwitchTurnsItOffWithoutAWord(@TempDir Path root) {
         FakeImage image = new FakeImage();
         NativeExtensions n = NativeExtensions.of(root, false, image);
-        String log = Logs.capture(() -> assertEquals(Optional.empty(),
-                n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
+        String log = Logs.capture(() -> assertEquals(
+                Optional.empty(), n.build("someone/format", "1.0.0", List.of(), MAIN, JAVA, List.of())));
         assertEquals("", log);
         assertTrue(image.installs.isEmpty());
         build(NativeExtensions.of(root, true, image), "1.0.0", MAIN).orElseThrow();
@@ -200,14 +216,25 @@ class NativeExtensionsTest {
 
     @Test
     void noFallbackOnlyForGraalVmsThatStillHaveFallbackImages() {
-        for (int major : new int[]{21, 23, 24, 25}) {
+        for (int major : new int[] {21, 23, 24, 25}) {
             Jdk graal = new Jdk(Path.of("/graalvm-" + major), major, major + ".0.1", true, "graalvm_community", true);
             List<String> cmd = Builder.nativeImageCommand(
-                    graal, List.of("--add-modules=jdk.compiler"), List.of(Path.of("/a.jar")), Path.of("/out"), "a.Main");
+                    graal,
+                    List.of("--add-modules=jdk.compiler"),
+                    List.of(Path.of("/a.jar")),
+                    Path.of("/out"),
+                    "a.Main");
             assertEquals(major < 24, cmd.contains("--no-fallback"), "GraalVM " + major + ": " + cmd);
-            assertEquals(List.of("--add-modules=jdk.compiler", "-cp", Path.of("/a.jar").toString(), "-o",
-                            Path.of("/out").toString(), "a.Main"),
-                    cmd.subList(cmd.size() - 6, cmd.size()), cmd.toString());
+            assertEquals(
+                    List.of(
+                            "--add-modules=jdk.compiler",
+                            "-cp",
+                            Path.of("/a.jar").toString(),
+                            "-o",
+                            Path.of("/out").toString(),
+                            "a.Main"),
+                    cmd.subList(cmd.size() - 6, cmd.size()),
+                    cmd.toString());
         }
     }
 }

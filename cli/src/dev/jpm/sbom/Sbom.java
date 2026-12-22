@@ -30,8 +30,7 @@ import java.util.UUID;
  * always gives the same file.
  */
 public final class Sbom {
-    private Sbom() {
-    }
+    private Sbom() {}
 
     /**
      * The CycloneDX version written.
@@ -41,9 +40,9 @@ public final class Sbom {
     /**
      * The bill of materials for a project and its resolved graph.
      *
-     * @param project    the project
-     * @param graph      its resolved graph, with the graphs of isolated modules and of Kotlin targets
-     * @param poms       reads the cached POMs of Maven packages, for their licenses; null leaves licenses out
+     * @param project the project
+     * @param graph its resolved graph, with the graphs of isolated modules and of Kotlin targets
+     * @param poms reads the cached POMs of Maven packages, for their licenses; null leaves licenses out
      * @param jpmVersion the version of jpm, named as the tool that wrote it
      * @return the document, as nested maps and lists for {@link Jsonc#write(Object)}
      */
@@ -54,7 +53,8 @@ public final class Sbom {
         graphs.addAll(graph.ownDev.values());
         Map<String, Graph.Pkg> pkgs = new TreeMap<>();
         for (Graph g : graphs) {
-            for (Graph.Pkg p : g.pkgs.values()) if (p.kind != Graph.Kind.LOCAL) pkgs.putIfAbsent(p.id, p);
+            for (Graph.Pkg p : g.pkgs.values())
+                if (p.kind != Graph.Kind.LOCAL) pkgs.putIfAbsent(p.id, p);
         }
         Set<String> runtime = new LinkedHashSet<>(), any = new LinkedHashSet<>();
         for (Project.Module m : project.modules) {
@@ -76,7 +76,8 @@ public final class Sbom {
         tool.put("name", "jpm");
         tool.put("version", jpmVersion);
         metadata.put("tools", obj("components", List.of(tool)));
-        Map<String, Object> root = workspace ? workspaceComponent(project) : moduleComponent(project.modules.getFirst());
+        Map<String, Object> root =
+                workspace ? workspaceComponent(project) : moduleComponent(project.modules.getFirst());
         metadata.put("component", root);
         bom.put("metadata", metadata);
 
@@ -117,7 +118,8 @@ public final class Sbom {
         for (Graph.Pkg p : pkgs.values()) {
             if (!refs.containsKey(p.id)) continue;
             Set<String> on = new LinkedHashSet<>();
-            for (String d : p.deps.keySet()) if (refs.containsKey(d)) on.add(refs.get(d));
+            for (String d : p.deps.keySet())
+                if (refs.containsKey(d)) on.add(refs.get(d));
             on.addAll(remove(targetEdges, refs.get(p.id)));
             dependencies.add(dependency(refs.get(p.id), new ArrayList<>(on)));
         }
@@ -139,12 +141,20 @@ public final class Sbom {
     }
 
     @SuppressWarnings("unchecked")
-    private static void targetComponents(Project project, Graph g, String target, Pom.Loader poms, Map<String, String> moduleRefs,
-                                         List<Object> components, Map<String, Set<String>> edges) {
+    private static void targetComponents(
+            Project project,
+            Graph g,
+            String target,
+            Pom.Loader poms,
+            Map<String, String> moduleRefs,
+            List<Object> components,
+            Map<String, Set<String>> edges) {
         Map<String, Map<String, Object>> known = new LinkedHashMap<>();
         for (Object c : components)
             known.put((String) ((Map<String, Object>) c).get("bom-ref"), (Map<String, Object>) c);
-        List<Project.Module> modules = project.modules.stream().filter(m -> m.manifest.builds(target)).toList();
+        List<Project.Module> modules = project.modules.stream()
+                .filter(m -> m.manifest.builds(target))
+                .toList();
         Set<String> used = new LinkedHashSet<>();
         for (Project.Module m : modules)
             used.addAll(g.closure(ResolveInputs.targetEdges(m, target), Graph.Walk.RUNTIME));
@@ -166,7 +176,8 @@ public final class Sbom {
         for (Graph.Pkg p : g.pkgs.values()) {
             if (p.kind == Graph.Kind.LOCAL || !refs.containsKey(p.id)) continue;
             Set<String> on = edges.computeIfAbsent(refs.get(p.id), k -> new LinkedHashSet<>());
-            for (String d : p.deps.keySet()) if (refs.containsKey(d)) on.add(refs.get(d));
+            for (String d : p.deps.keySet())
+                if (refs.containsKey(d)) on.add(refs.get(d));
         }
     }
 
@@ -243,8 +254,14 @@ public final class Sbom {
                     case "codeberg" -> "codeberg.org";
                     default -> "github.com";
                 };
-                c.put("externalReferences", List.of(obj("type", "vcs", "url", "https://" + host + "/" + k.group() + "/" + k.artifact()
-                        + ".git" + (p.commit != null ? "#" + p.commit : ""))));
+                c.put(
+                        "externalReferences",
+                        List.of(obj(
+                                "type",
+                                "vcs",
+                                "url",
+                                "https://" + host + "/" + k.group() + "/" + k.artifact()
+                                        + ".git" + (p.commit != null ? "#" + p.commit : ""))));
             }
             default -> {
                 c.put("bom-ref", p.id + "@" + p.version);
@@ -269,8 +286,8 @@ public final class Sbom {
         if (k.host().equals("github") || k.host().equals("gitlab")) {
             return "pkg:" + k.host() + "/" + enc(k.group()) + "/" + enc(k.artifact()) + "@" + enc(version) + sub;
         }
-        return "pkg:generic/" + enc(k.artifact()) + "@" + enc(version) + "?vcs_url="
-                + enc("git+https://codeberg.org/" + k.group() + "/" + k.artifact() + ".git") + sub;
+        return "pkg:generic/" + enc(k.artifact()) + "@" + enc(version)
+                + "?vcs_url=" + enc("git+https://codeberg.org/" + k.group() + "/" + k.artifact() + ".git") + sub;
     }
 
     private static String enc(String s) {
@@ -292,7 +309,8 @@ public final class Sbom {
             for (Node n = ls.getFirstChild(); n != null; n = n.getNextSibling()) {
                 if (!(n instanceof Element l) || !l.getTagName().equals("license")) continue;
                 Element ne = child(l, "name"), ue = child(l, "url");
-                String name = ne == null ? null : ne.getTextContent().strip(), url = ue == null ? null : ue.getTextContent().strip();
+                String name = ne == null ? null : ne.getTextContent().strip(),
+                        url = ue == null ? null : ue.getTextContent().strip();
                 String id = Licenses.forNameOrUrl(name, url);
                 Map<String, Object> lic = new LinkedHashMap<>();
                 if (id != null) lic.put("id", id);

@@ -19,24 +19,36 @@ import java.util.Set;
 public final class TargetReader {
     private static final Set<String> JVM_FIELDS = Set.of("runtime", "dev", "test", "args");
     private static final Set<String> OTHER_FIELDS = Set.of("runtime", "args");
-    private static final List<String> ONLY_FOR_THE_JVM = List.of("main", "package", "target", "javacArgs", "nativeArgs",
-            "testJvmArgs", "groovy", "scala", "relocate", "minify", "patches", "extension");
+    private static final List<String> ONLY_FOR_THE_JVM = List.of(
+            "main",
+            "package",
+            "target",
+            "javacArgs",
+            "nativeArgs",
+            "testJvmArgs",
+            "groovy",
+            "scala",
+            "relocate",
+            "minify",
+            "patches",
+            "extension");
     private static final String LATER = "wasm(Js|Wasi)|(android|ios|linux|macos|mingw|tvos|watchos)[A-Z][A-Za-z0-9]*";
     private static final Version FIRST_KOTLIN = Version.of("2.0.0");
 
-    private TargetReader() {
-    }
+    private TargetReader() {}
 
-    public static Map<String, KotlinTarget> read(ManifestReader reader, Jsonc.Node root, Set<String> exclude, boolean module) {
+    public static Map<String, KotlinTarget> read(
+            ManifestReader reader, Jsonc.Node root, Set<String> exclude, boolean module) {
         Jsonc.Node kotlin = root.get("kotlin");
         Jsonc.Node n = kotlin == null || !kotlin.isObject() ? null : kotlin.get("targets");
         if (n == null) return Map.of();
         if (!module && root.get("workspace") != null) {
-            throw reader.err(n, "the workspace root builds nothing, so it has no targets").withHint("set \"targets\" in the \"kotlin\" of the"
-                    + " modules; they still take the version from the root");
+            throw reader.err(n, "the workspace root builds nothing, so it has no targets").withHint(
+                    "set \"targets\" in the \"kotlin\" of the" + " modules; they still take the version from the root");
         }
         if (!n.isObject() || n.members.isEmpty()) {
-            throw reader.err(n, "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}");
+            throw reader.err(
+                    n, "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}");
         }
         Map<String, KotlinTarget> out = new LinkedHashMap<>();
         for (Jsonc.Member t : n.members.values()) out.put(t.key, target(reader, t, exclude));
@@ -49,9 +61,13 @@ public final class TargetReader {
         if (!KotlinTarget.KNOWN.contains(t.key)) {
             String known = String.join(" and ", KotlinTarget.KNOWN);
             if (t.key.matches(LATER))
-                throw JpmException.at(reader.file(), line, "jpm cannot build for the Kotlin target " + t.key + " yet, only for " + known);
+                throw JpmException.at(
+                        reader.file(),
+                        line,
+                        "jpm cannot build for the Kotlin target " + t.key + " yet, only for " + known);
             String near = Strings.closest(t.key.toLowerCase(Locale.ROOT), KotlinTarget.KNOWN);
-            throw JpmException.at(reader.file(), line, "unknown Kotlin target \"" + t.key + "\"; jpm builds for " + known)
+            throw JpmException.at(
+                    reader.file(), line, "unknown Kotlin target \"" + t.key + "\"; jpm builds for " + known)
                     .withHint(near == null ? null : "did you mean \"" + near + "\"?");
         }
         boolean jvm = t.key.equals(KotlinTarget.JVM);
@@ -59,11 +75,14 @@ public final class TargetReader {
             throw reader.err(t.value, where + " must be an object, such as {} or {\"runtime\": {...}}");
         for (Jsonc.Member f : t.value.members.values()) {
             if ((jvm ? JVM_FIELDS : OTHER_FIELDS).contains(f.key)) continue;
-            JpmException e = JpmException.at(reader.file(), reader.line(f.keyStart), "unknown field \"" + f.key + "\" in " + where);
+            JpmException e = JpmException.at(
+                    reader.file(), reader.line(f.keyStart), "unknown field \"" + f.key + "\" in " + where);
             if (f.key.equals("test")) throw e.withHint("jpm cannot run tests on " + t.key + " yet");
             if (f.key.equals("dev"))
-                throw e.withHint("only the JVM has compile-only dependencies; everything a " + t.key + " program uses is in \"runtime\"");
-            throw e.withHint("it has " + (jvm ? "\"runtime\", \"dev\", \"test\" and \"args\"" : "\"runtime\" and \"args\""));
+                throw e.withHint("only the JVM has compile-only dependencies; everything a " + t.key
+                        + " program uses is in \"runtime\"");
+            throw e.withHint(
+                    "it has " + (jvm ? "\"runtime\", \"dev\", \"test\" and \"args\"" : "\"runtime\" and \"args\""));
         }
         List<Manifest.Dependency> deps = new ArrayList<>();
         for (Manifest.Scope s : Manifest.Scope.values()) {
@@ -87,8 +106,9 @@ public final class TargetReader {
     public static void check(ManifestReader reader, Manifest m) {
         if (m.targets.isEmpty()) return;
         for (Manifest.Dependency d : m.dependencies) {
-            if (d.target() == null || m.dependencies.stream().noneMatch(o -> o.target() == null && o.key().equals(d.key())
-                    && o.scope() == d.scope()))
+            if (d.target() == null
+                    || m.dependencies.stream()
+                            .noneMatch(o -> o.target() == null && o.key().equals(d.key()) && o.scope() == d.scope()))
                 continue;
             throw twice(m, d);
         }
@@ -96,42 +116,65 @@ public final class TargetReader {
         if (others.isEmpty()) return;
         String names = String.join(" and ", others.stream().map(KotlinTarget::name).toList());
         if (Version.of(m.kotlin.version()).compareTo(FIRST_KOTLIN) < 0) {
-            throw JpmException.at(m.file, others.getFirst().line(), "the target " + names + " needs Kotlin 2.0.0 or later, not "
-                    + m.kotlin.version());
+            throw JpmException.at(
+                    m.file,
+                    others.getFirst().line(),
+                    "the target " + names + " needs Kotlin 2.0.0 or later, not " + m.kotlin.version());
         }
         if (m.isolated)
-            throw reader.err(m.root.get("isolated"), "an isolated module can only be built for the JVM, not for " + names);
+            throw reader.err(
+                    m.root.get("isolated"), "an isolated module can only be built for the JVM, not for " + names);
         if (!m.jvm()) {
             for (String field : ONLY_FOR_THE_JVM) {
                 Jsonc.Member f = m.root.members.get(field);
                 if (f == null) continue;
-                throw JpmException.at(m.file, reader.line(f.keyStart), "\"" + field + "\" is for the JVM, which is not one of the module's"
-                        + " targets (" + names + ")").withHint("remove it, or add \"jvm\": {} to kotlin.targets");
+                throw JpmException.at(
+                        m.file,
+                        reader.line(f.keyStart),
+                        "\"" + field + "\" is for the JVM, which is not one of the module's"
+                                + " targets (" + names + ")")
+                        .withHint("remove it, or add \"jvm\": {} to kotlin.targets");
             }
         }
         for (Manifest.Dependency d : m.dependencies) {
             if (d.target() == null && d.scope() == Manifest.Scope.DEV) {
-                throw JpmException.at(m.file, d.line(), "\"dev\" dependencies are for the JVM only, but the module is built for " + names + " too")
-                        .withHint(m.jvm() ? "move them to kotlin.targets.jvm.dev" : "move what the code uses to \"runtime\"");
+                throw JpmException.at(
+                        m.file,
+                        d.line(),
+                        "\"dev\" dependencies are for the JVM only, but the module is built for " + names + " too")
+                        .withHint(
+                                m.jvm()
+                                        ? "move them to kotlin.targets.jvm.dev"
+                                        : "move what the code uses to \"runtime\"");
             }
         }
         for (KotlinTarget t : others) {
             for (Manifest.Dependency d : t.dependencies()) {
-                if (m.dependencies.stream().anyMatch(o -> o.target() == null && o.scope() == Manifest.Scope.RUNTIME && o.key().equals(d.key())))
+                if (m.dependencies.stream().anyMatch(
+                        o -> o.target() == null && o.scope() == Manifest.Scope.RUNTIME && o.key().equals(d.key())))
                     throw twice(m, d);
             }
             for (Manifest.Dependency d : m.dependencies(t.name())) {
                 if (d.scope() != Manifest.Scope.RUNTIME || d.key().isWorkspace()) continue;
                 if (d.key().isMaven() && d.key().classifier() == null) continue;
-                String what = d.key().isGit() ? "a Git dependency" : d.key().isMaven() ? "a jar with a classifier" : "a dependency";
-                throw JpmException.at(m.file, d.line(), d.key() + " is " + what + " only the JVM can use, but the module is built for "
-                        + t.name() + " too").withHint(m.jvm() ? "move it to kotlin.targets.jvm.runtime" : null);
+                String what = d.key().isGit()
+                        ? "a Git dependency"
+                        : d.key().isMaven() ? "a jar with a classifier" : "a dependency";
+                throw JpmException.at(
+                        m.file,
+                        d.line(),
+                        d.key() + " is " + what + " only the JVM can use, but the module is built for " + t.name()
+                                + " too")
+                        .withHint(m.jvm() ? "move it to kotlin.targets.jvm.runtime" : null);
             }
         }
     }
 
     private static JpmException twice(Manifest m, Manifest.Dependency d) {
-        return JpmException.at(m.file, d.line(), d.key() + " is declared for every target and again in " + String.join(".", d.section()))
+        return JpmException.at(
+                m.file,
+                d.line(),
+                d.key() + " is declared for every target and again in " + String.join(".", d.section()))
                 .withHint("keep one of them");
     }
 }

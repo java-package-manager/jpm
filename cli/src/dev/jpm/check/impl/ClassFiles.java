@@ -19,8 +19,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class ClassFiles {
-    private ClassFiles() {
-    }
+    private ClassFiles() {}
 
     private static final Pattern DESCRIPTOR_TYPE = Pattern.compile("L([A-Za-z_$][\\w$]*(?:/[A-Za-z_$][\\w$]*)+)[;<]");
 
@@ -91,7 +90,9 @@ public final class ClassFiles {
     }
 
     private static boolean isClass(String entry) {
-        return entry.endsWith(".class") && !entry.startsWith("META-INF/") && !entry.endsWith("module-info.class")
+        return entry.endsWith(".class")
+                && !entry.startsWith("META-INF/")
+                && !entry.endsWith("module-info.class")
                 && !entry.endsWith("package-info.class");
     }
 

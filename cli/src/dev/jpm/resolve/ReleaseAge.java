@@ -158,7 +158,8 @@ public final class ReleaseAge {
      * The highest of {@code candidates} jpm may pick, by asking {@code best} again without each one that is too
      * young; the first answer when none is old enough, with a warning. Empty only when {@code best} gives nothing.
      */
-    public Optional<Version> pick(String id, List<Version> candidates, Function<List<Version>, Optional<Version>> best) {
+    public Optional<Version> pick(
+            String id, List<Version> candidates, Function<List<Version>, Optional<Version>> best) {
         Optional<Version> first = best.apply(candidates);
         if (!active() || first.isEmpty()) return first;
         List<Version> left = new ArrayList<>(candidates);
@@ -180,6 +181,7 @@ public final class ReleaseAge {
     public void warnTooYoung(String id, Version v) {
         if (!warned.add(id + "@" + v)) return;
         Log.warn(id + " " + v + " is younger than the minimum release age (" + describe(minimum)
-                + "), and no version that fits is older; `jpm check` fails until it is old enough or excepted in releaseAgeExceptions");
+                + "), and no version that fits is older; `jpm check` fails until it is old enough or excepted in "
+                + "releaseAgeExceptions");
     }
 }

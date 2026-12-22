@@ -25,9 +25,14 @@ final class LicenseCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.PROJECT, "license [id]", "Show the license, or set it (an SPDX id) and write LICENSE",
-                "Show the project's license and license file; `license <SPDX id>` sets `\"license\"` and writes `LICENSE` from SPDX's"
-                        + " text with the year and the author (`--author`, else git's `user.name`) filled in; `--force` replaces a license file"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "license [id]",
+                "Show the license, or set it (an SPDX id) and write LICENSE",
+                "Show the project's license and license file; `license <SPDX id>` sets `\"license\"` and writes "
+                        + "`LICENSE` from SPDX's"
+                        + " text with the year and the author (`--author`, else git's `user.name`) filled in; "
+                        + "`--force` replaces a license file"));
     }
 
     @Override
@@ -67,14 +72,17 @@ final class LicenseCommand extends Command {
     }
 
     private static void show(Project p) {
-        String license = p.root.license != null ? p.root.license : p.modules.size() == 1 ? p.modules.getFirst().manifest.license : null;
+        String license = p.root.license != null
+                ? p.root.license
+                : p.modules.size() == 1 ? p.modules.getFirst().manifest.license : null;
         Path file = Licenses.file(p.dir);
         Log.out("license: " + (license == null ? "(none)" : license));
         if (file == null) {
             Log.out("file:    (none)");
         } else {
             List<String> detected = Licenses.detect(Fs.read(file));
-            Log.out("file:    " + p.dir.relativize(file) + (detected.isEmpty() ? "" : " (" + detected.getFirst() + ")"));
+            Log.out("file:    " + p.dir.relativize(file)
+                    + (detected.isEmpty() ? "" : " (" + detected.getFirst() + ")"));
         }
     }
 
@@ -83,8 +91,10 @@ final class LicenseCommand extends Command {
         if (!unknown.isEmpty()) {
             String id = unknown.getFirst();
             String suggestion = Licenses.suggest(id);
-            throw new JpmException("\"" + id + "\" is not an SPDX license id", 2).withHint(suggestion != null
-                    ? "did you mean " + suggestion + "?" : "see https://spdx.org/licenses/ (SPDX license list " + Licenses.listVersion() + ")");
+            throw new JpmException("\"" + id + "\" is not an SPDX license id", 2).withHint(
+                    suggestion != null
+                            ? "did you mean " + suggestion + "?"
+                            : "see https://spdx.org/licenses/ (SPDX license list " + Licenses.listVersion() + ")");
         }
         if (Licenses.ids(expression).isEmpty()) throw new JpmException("\"" + expression + "\" names no license", 2);
     }
@@ -92,7 +102,9 @@ final class LicenseCommand extends Command {
     static void set(Path dir, Path manifest, String expression, String author, boolean force) {
         validate(expression);
         List<String> ids = Licenses.ids(expression);
-        String value = ids.size() == 1 && ids.getFirst().equals(expression.strip()) ? Licenses.find(ids.getFirst()).id() : expression.strip();
+        String value = ids.size() == 1 && ids.getFirst().equals(expression.strip())
+                ? Licenses.find(ids.getFirst()).id()
+                : expression.strip();
         String src = Fs.read(manifest);
         String next = JsoncEdit.set(src, List.of(), "license", Jsonc.quote(value));
         boolean changed = !next.equals(src);
@@ -108,10 +120,11 @@ final class LicenseCommand extends Command {
         if (existing != null && !force) {
             List<String> detected = Licenses.detect(Fs.read(existing));
             if (!detected.isEmpty() && !Licenses.names(value, detected)) {
-                Log.warn(dir.relativize(existing) + " is " + detected.getFirst() + ", not " + value + "; `jpm license " + value
-                        + " --force` replaces it");
+                Log.warn(dir.relativize(existing) + " is " + detected.getFirst() + ", not " + value
+                        + "; `jpm license " + value + " --force` replaces it");
             } else if (!changed) {
-                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing) + " exists"
+                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing)
+                        + " exists"
                         + " (`--force` writes it again).");
             }
             return;
@@ -121,18 +134,24 @@ final class LicenseCommand extends Command {
         String text = Licenses.text(value, Year.now().getValue(), holder);
         if (existing != null && text.equals(Fs.read(existing))) {
             if (!changed)
-                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing) + " has its text.");
+                Log.info("Nothing changed: the license is already " + value + " and " + dir.relativize(existing)
+                        + " has its text.");
             return;
         }
         Fs.write(target, text);
         Log.step("Wrote", dir.relativize(target) + Log.dim(" (" + value + (holder == null ? "" : ", " + holder) + ")"));
         if (holder == null)
             Log.warn("no author to name in " + dir.relativize(target) + "; pass --author, or set git's user.name");
-        List<Licenses.Placeholder> left = Licenses.placeholders(text).stream().filter(x -> holder != null || !Licenses.fills(x)).toList();
+        List<Licenses.Placeholder> left = Licenses.placeholders(text)
+                .stream()
+                .filter(x -> holder != null || !Licenses.fills(x))
+                .toList();
         if (!left.isEmpty()) {
-            Log.warn(dir.relativize(target) + ":" + left.getFirst().line() + " has " + (left.size() == 1 ? "a placeholder" : "placeholders")
-                    + " that jpm does not fill in: " + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()));
-            Log.info("  hint: replace " + (left.size() == 1 ? "it" : "them") + " in " + dir.relativize(target) + " before you publish the project");
+            Log.warn(dir.relativize(target) + ":" + left.getFirst().line()
+                    + " has " + (left.size() == 1 ? "a placeholder" : "placeholders") + " that jpm does not fill in: "
+                    + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()));
+            Log.info("  hint: replace " + (left.size() == 1 ? "it" : "them") + " in " + dir.relativize(target)
+                    + " before you publish the project");
         }
     }
 

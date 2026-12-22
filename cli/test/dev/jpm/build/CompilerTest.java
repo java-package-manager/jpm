@@ -1,5 +1,6 @@
 package dev.jpm.build;
 
+import dev.jpm.testing.Logs;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
@@ -9,6 +10,7 @@ import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.ToolProvider;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -51,12 +53,23 @@ class CompilerTest {
                 """);
         Fs.write(procSrc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Check\n");
         Path proc = dir.resolve("proc");
-        assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", proc.toString(),
-                procSrc.resolve("proc/Check.java").toString()));
+        assertEquals(
+                0,
+                ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Check.java").toString()));
         Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Check\n");
         Fs.write(dir.resolve("src/p/A.java"), "package p; public class A { }");
-        assertTrue(Compiler.compile(new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
-                dir.resolve("classes"), dir.resolve("state.json"), List.of("-J-Djpm.test.marker=yes", "-Xlint:all"), "k")));
+        assertTrue(Compiler.compile(new Compiler.Request(
+                "t",
+                jdk,
+                jdk.major(),
+                List.of(dir.resolve("src")),
+                List.of(),
+                List.of(proc),
+                dir.resolve("classes"),
+                dir.resolve("state.json"),
+                List.of("-J-Djpm.test.marker=yes", "-Xlint:all"),
+                "k")));
         assertTrue(Files.exists(dir.resolve("classes/p/A.class")));
         assertFalse(Fs.read(dir.resolve("classes.args")).contains("-J"), "javac refuses -J in an argfile");
     }
@@ -71,14 +84,25 @@ class CompilerTest {
         Path proc = metaProcessor(dir);
         Fs.write(dir.resolve("src/p/Main.java"), "package p; public class Main { }");
         Fs.write(dir.resolve("src/p/Other.java"), "package p; public class Other { }");
-        Compiler.Request req = new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(proc),
-                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k");
+        Compiler.Request req = new Compiler.Request(
+                "t",
+                jdk,
+                jdk.major(),
+                List.of(dir.resolve("src")),
+                List.of(),
+                List.of(proc),
+                dir.resolve("classes"),
+                dir.resolve("state.json"),
+                List.of(),
+                "k");
         assertTrue(Compiler.compile(req));
         assertEquals("p.Main", Fs.read(dir.resolve("classes/META-INF/plugin.txt")));
         assertTrue(Files.exists(dir.resolve("classes/p/Other.class")));
         Files.delete(dir.resolve("src/p/Main.java"));
         assertTrue(Compiler.compile(req));
-        assertFalse(Files.exists(dir.resolve("classes/META-INF/plugin.txt")), "a file the processor no longer writes is removed");
+        assertFalse(
+                Files.exists(dir.resolve("classes/META-INF/plugin.txt")),
+                "a file the processor no longer writes is removed");
         assertFalse(Files.exists(dir.resolve("classes.tmp")));
     }
 
@@ -115,8 +139,10 @@ class CompilerTest {
                 }
                 """);
         Path proc = dir.resolve("proc");
-        assertEquals(0, javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", proc.toString(),
-                procSrc.resolve("proc/Meta.java").toString()));
+        assertEquals(
+                0,
+                ToolProvider.getSystemJavaCompiler()
+                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Meta.java").toString()));
         Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Meta\n");
         return proc;
     }
@@ -128,8 +154,17 @@ class CompilerTest {
     void exportsFromJdkModulesWorkWhenTheJdkIsTheTarget(@TempDir Path dir) {
         Jdk jdk = Toolchain.require(JavaSpec.any());
         Fs.write(dir.resolve("src/p/A.java"), "package p; public class A { com.sun.tools.javac.tree.JCTree t; }");
-        assertTrue(Compiler.compile(new Compiler.Request("t", jdk, jdk.major(), List.of(dir.resolve("src")), List.of(), List.of(),
-                dir.resolve("classes"), dir.resolve("state.json"), EXPORT_JAVAC_TREE, "k")));
+        assertTrue(Compiler.compile(new Compiler.Request(
+                "t",
+                jdk,
+                jdk.major(),
+                List.of(dir.resolve("src")),
+                List.of(),
+                List.of(),
+                dir.resolve("classes"),
+                dir.resolve("state.json"),
+                EXPORT_JAVAC_TREE,
+                "k")));
         assertTrue(Files.exists(dir.resolve("classes/p/A.class")));
     }
 
@@ -138,8 +173,17 @@ class CompilerTest {
         Jdk jdk = Toolchain.require(JavaSpec.any());
         Assumptions.assumeTrue(jdk.major() >= 21, "needs JDK 21+ to target 17");
         Fs.write(dir.resolve("src/p/A.java"), "package p; public class A { java.util.SequencedCollection<String> s; }");
-        Compiler.Request req = new Compiler.Request("t", jdk, 17, List.of(dir.resolve("src")), List.of(), List.of(),
-                dir.resolve("classes"), dir.resolve("state.json"), List.of(), "k");
+        Compiler.Request req = new Compiler.Request(
+                "t",
+                jdk,
+                17,
+                List.of(dir.resolve("src")),
+                List.of(),
+                List.of(),
+                dir.resolve("classes"),
+                dir.resolve("state.json"),
+                List.of(),
+                "k");
         quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req)));
     }
 
@@ -148,8 +192,17 @@ class CompilerTest {
         Jdk jdk = Toolchain.require(JavaSpec.any());
         Assumptions.assumeTrue(jdk.major() >= 18, "needs a JDK newer than the target 17");
         Fs.write(dir.resolve("src/p/A.java"), "package p; public class A { }");
-        Compiler.Request req = new Compiler.Request("t", jdk, 17, List.of(dir.resolve("src")), List.of(), List.of(),
-                dir.resolve("classes"), dir.resolve("state.json"), EXPORT_JAVAC_TREE, "k");
+        Compiler.Request req = new Compiler.Request(
+                "t",
+                jdk,
+                17,
+                List.of(dir.resolve("src")),
+                List.of(),
+                List.of(),
+                dir.resolve("classes"),
+                dir.resolve("state.json"),
+                EXPORT_JAVAC_TREE,
+                "k");
         quietly(() -> {
             JpmException e = assertThrows(JpmException.class, () -> Compiler.compile(req));
             assertTrue(e.getMessage().contains("build with JDK 17"), e.getMessage());
@@ -158,9 +211,12 @@ class CompilerTest {
 
     @Test
     void argumentsJavacRefusesWithRelease() {
-        assertEquals("--add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
-                Compiler.refusedWithRelease(List.of("--add-exports", "jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED")));
-        assertEquals("--add-exports java.base/sun.nio.ch=ALL-UNNAMED",
+        assertEquals(
+                "--add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
+                Compiler.refusedWithRelease(
+                        List.of("--add-exports", "jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED")));
+        assertEquals(
+                "--add-exports java.base/sun.nio.ch=ALL-UNNAMED",
                 Compiler.refusedWithRelease(List.of("--add-exports=java.base/sun.nio.ch=ALL-UNNAMED")));
         assertEquals("--system", Compiler.refusedWithRelease(List.of("--system", "/opt/jdk")));
         assertNull(Compiler.refusedWithRelease(List.of("--add-exports", "my.module/my.pkg=ALL-UNNAMED", "-Xlint:all")));
@@ -168,6 +224,6 @@ class CompilerTest {
     }
 
     private static void quietly(Runnable r) {
-        dev.jpm.testing.Logs.quietly(r);
+        Logs.quietly(r);
     }
 }

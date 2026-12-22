@@ -9,6 +9,8 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -21,7 +23,7 @@ class InitCommandTest {
     }
 
     private static String name(Path project) {
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile("\"name\": \"([^\"]*)\"").matcher(Fs.read(project.resolve("project.jsonc")));
+        Matcher m = Pattern.compile("\"name\": \"([^\"]*)\"").matcher(Fs.read(project.resolve("project.jsonc")));
         return m.find() ? m.group(1) : null;
     }
 

@@ -1,6 +1,6 @@
 package dev.jpm.cli.impl;
 
-
+import dev.jpm.BuildConfig;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
@@ -14,14 +14,18 @@ import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Strings;
+import dev.jpm.version.Version;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 public final class JavaCommand extends Command {
     private final String self = "jvm";
@@ -43,14 +47,27 @@ public final class JavaCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.TOOLCHAIN, "jvm use <java> [--project]", "Choose the JDK `java` runs outside projects, or the project's \"java\"",
-                        "Choose the JDK that `java` runs outside projects (shims in `~/.jpm/bin`); `--project` sets `\"java\"` in the"
-                                + " manifest instead. Installs it if needed. `jvm …`, `jpm jvm …` and `jpm java …` are the same commands"),
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "jvm use <java> [--project]",
+                        "Choose the JDK `java` runs outside projects, or the project's \"java\"",
+                        "Choose the JDK that `java` runs outside projects (shims in `~/.jpm/bin`); `--project` sets "
+                                + "`\"java\"` in the"
+                                + " manifest instead. Installs it if needed. `jvm …`, `jpm jvm …` and `jpm java …` are "
+                                + "the same commands"),
                 new Usage(Group.TOOLCHAIN, "jvm current", "Show which JDK `java` runs here, and why"),
-                new Usage(Group.TOOLCHAIN, "jvm list [--available]", "List installed JDKs, or what can be installed",
-                        "Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available [vendor]`)"),
-                new Usage(Group.TOOLCHAIN, "jvm install <java> [--debug-symbols]", "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
-                        "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); `--debug-symbols`"
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "jvm list [--available]",
+                        "List installed JDKs, or what can be installed",
+                        "Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available "
+                                + "[vendor]`)"),
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "jvm install <java> [--debug-symbols]",
+                        "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
+                        "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); "
+                                + "`--debug-symbols`"
                                 + " adds the vendor's native debug symbols for debuggers and profilers"),
                 new Usage(Group.TOOLCHAIN, "jvm remove <java>", "Remove a JDK jpm installed"),
                 new Usage(Group.TOOLCHAIN, "jvm exec [java] <cmd>", "Run one command with a JDK"));
@@ -58,7 +75,20 @@ public final class JavaCommand extends Command {
 
     @Override
     List<String> flags() {
-        return List.of("list", "install", "remove", "use", "current", "exec", "setup", "--available", "--debug-symbols", "--project", "--unset", "--remove", "--no-shims");
+        return List.of(
+                "list",
+                "install",
+                "remove",
+                "use",
+                "current",
+                "exec",
+                "setup",
+                "--available",
+                "--debug-symbols",
+                "--project",
+                "--unset",
+                "--remove",
+                "--no-shims");
     }
 
     public static final String JVM_HELP = """
@@ -94,7 +124,8 @@ public final class JavaCommand extends Command {
     @Override
     Completer.Values completeArgument(List<String> positional, String current) {
         if (positional.isEmpty()) {
-            return Completer.Values.words(List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help"));
+            return Completer.Values.words(
+                    List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help"));
         }
         boolean first = positional.size() == 1;
         return switch (positional.getFirst()) {
@@ -142,8 +173,10 @@ public final class JavaCommand extends Command {
         try (var files = Files.list(j.home().resolve("bin"))) {
             return files.filter(f -> Files.isRegularFile(f) && Files.isExecutable(f))
                     .map(f -> f.getFileName().toString().replaceFirst("(?i)\\.(exe|cmd|bat)$", ""))
-                    .sorted().distinct().toList();
-        } catch (java.io.IOException | RuntimeException e) {
+                    .sorted()
+                    .distinct()
+                    .toList();
+        } catch (IOException | RuntimeException e) {
             return Shims.TOOLS;
         }
     }
@@ -152,7 +185,7 @@ public final class JavaCommand extends Command {
     public int run(List<String> args) {
         String sub = args.isEmpty() ? "help" : args.removeFirst();
         if ((sub.equals("--version") || sub.equals("-V"))) {
-            Log.out("jvm (jpm " + dev.jpm.BuildConfig.VERSION + ")");
+            Log.out("jvm (jpm " + BuildConfig.VERSION + ")");
             return 0;
         }
         return switch (sub) {
@@ -169,14 +202,16 @@ public final class JavaCommand extends Command {
                 Log.print(JVM_HELP);
                 yield 0;
             }
-            default ->
-                    throw new JpmException("Unknown command `" + self + " " + sub + "`").withHint("`" + self + " help` lists the commands");
+            default -> throw new JpmException("Unknown command `" + self + " " + sub + "`")
+                    .withHint("`" + self + " help` lists the commands");
         };
     }
 
     private int list(List<String> args) {
         if (args.remove("--available")) {
-            String dist = args.isEmpty() ? JavaSpec.DEFAULT_DISTRIBUTION : JavaSpec.parse(args.getFirst()).installDistribution();
+            String dist = args.isEmpty()
+                    ? JavaSpec.DEFAULT_DISTRIBUTION
+                    : JavaSpec.parse(args.getFirst()).installDistribution();
             List<String> versions = Foojay.available(dist);
             Log.out(Log.bold(dist + " for " + Foojay.os() + "/" + Foojay.arch()));
             for (String v : versions) Log.out("  " + v);
@@ -193,8 +228,7 @@ public final class JavaCommand extends Command {
             Shims.Choice c = Shims.choose(cwd, "java");
             current = c.jdk();
             reason = c.reason();
-        } catch (JpmException ignored) {
-        }
+        } catch (JpmException ignored) {}
         String def = Shims.defaultSpec();
         Jdk defJdk = def == null ? null : Toolchain.find(JavaSpec.parse(def));
         for (String row : listRows(all, current, defJdk)) Log.out(row);
@@ -208,8 +242,8 @@ public final class JavaCommand extends Command {
             if (j.managed()) groups.computeIfAbsent(j.folder().getParent(), k -> new ArrayList<>()).add(j);
         for (Jdk j : all)
             if (!j.managed()) groups.computeIfAbsent(j.folder().getParent(), k -> new ArrayList<>()).add(j);
-        groups.values().forEach(g -> g.sort(java.util.Comparator.comparing((Jdk j) -> dev.jpm.version.Version.of(j.version()))
-                .thenComparing(Jdk::name)));
+        groups.values().forEach(
+                g -> g.sort(Comparator.comparing((Jdk j) -> Version.of(j.version())).thenComparing(Jdk::name)));
         int nameWidth = 0, tagWidth = 0;
         for (Jdk j : all) {
             nameWidth = Math.max(nameWidth, j.name().length());
@@ -227,15 +261,22 @@ public final class JavaCommand extends Command {
                 String tags = tags(j, defJdk);
                 String branch = i == g.getValue().size() - 1 ? "└── " : "├── ";
                 String cells = pad(j.name(), nameWidth) + (tagWidth > 0 ? "  " + pad(tags, tagWidth) : "");
-                rows.add(branch + (j.equals(current) ? "* " : "  ") + cells + "  " + Log.dim(j.folder().getFileName().toString()));
+                rows.add(branch + (j.equals(current) ? "* " : "  ") + cells
+                        + "  " + Log.dim(j.folder().getFileName().toString()));
             }
         }
         return rows;
     }
 
     private static String tags(Jdk j, Jdk defJdk) {
-        return String.join(" ", java.util.stream.Stream.of(j.graal() ? "native-image" : "", j.debugSymbols() ? "debug-symbols" : "",
-                j.equals(defJdk) ? "(default)" : "").filter(t -> !t.isEmpty()).toList());
+        return String.join(
+                " ",
+                Stream.of(
+                        j.graal() ? "native-image" : "",
+                        j.debugSymbols() ? "debug-symbols" : "",
+                        j.equals(defJdk) ? "(default)" : "")
+                        .filter(t -> !t.isEmpty())
+                        .toList());
     }
 
     private static String pad(String s, int width) {
@@ -272,7 +313,9 @@ public final class JavaCommand extends Command {
                 hits = Toolchain.select(a, all);
             } catch (JpmException e) {
                 String near = closestJdk(a, all);
-                throw near == null ? e : new JpmException("No JDK on this machine is " + a).withHint("did you mean " + near + "?");
+                throw near == null
+                        ? e
+                        : new JpmException("No JDK on this machine is " + a).withHint("did you mean " + near + "?");
             }
             List<Jdk> removed = Toolchain.remove(hits);
             if (removed.isEmpty()) throw notRemovable(a, hits, all);
@@ -284,8 +327,8 @@ public final class JavaCommand extends Command {
     static JpmException notRemovable(String a, List<Jdk> hits, List<Jdk> all) {
         if (hits.isEmpty()) {
             String near = closestJdk(a, all);
-            return new JpmException("No JDK on this machine matches " + a)
-                    .withHint(near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine");
+            return new JpmException("No JDK on this machine matches " + a).withHint(
+                    near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine");
         }
         Jdk j = hits.getFirst();
         String more = hits.size() > 1 ? " (and " + (hits.size() - 1) + " more)" : "";
@@ -297,15 +340,16 @@ public final class JavaCommand extends Command {
             default -> "";
         };
         String how = switch (origin == null ? "" : origin) {
-            case "IntelliJ" ->
-                    "remove it in IntelliJ (Project Structure > SDKs), or delete " + j.folder() + " yourself";
+            case "IntelliJ" -> "remove it in IntelliJ (Project Structure > SDKs), or delete " + j.folder()
+                    + " yourself";
             case "SDKMAN" -> "run `sdk uninstall java " + j.folder().getFileName() + "`";
             case "system" -> "uninstall it with your system's package manager";
             default -> "delete " + j.folder() + " yourself";
         };
         String what = a.equalsIgnoreCase(j.name()) ? j.name() : a + " (" + j.name() + ")";
         return new JpmException(what + " in " + j.folder() + more + " was not installed by jpm" + from
-                + "; jpm only removes JDKs in " + Jdk.managedRoot()).withHint(how);
+                + "; jpm only removes JDKs in " + Jdk.managedRoot())
+                .withHint(how);
     }
 
     static String closestJdk(String a, List<Jdk> all) {
@@ -325,8 +369,7 @@ public final class JavaCommand extends Command {
             JavaSpec spec = JavaSpec.any();
             try {
                 spec = JavaSpec.parse(Project.find(cwd).modules.getFirst().manifest.java);
-            } catch (JpmException ignored) {
-            }
+            } catch (JpmException ignored) {}
             j = Toolchain.require(spec);
         } else {
             j = Toolchain.require(JavaSpec.parse(args.getFirst()));
@@ -340,7 +383,8 @@ public final class JavaCommand extends Command {
         env.put("JAVA_HOME", j.home().toString());
         String path = System.getenv("PATH");
         String pathKey = "PATH";
-        for (String k : System.getenv().keySet()) if (k.equalsIgnoreCase("PATH")) pathKey = k;
+        for (String k : System.getenv().keySet())
+            if (k.equalsIgnoreCase("PATH")) pathKey = k;
         env.put(pathKey, j.home().resolve("bin") + (path == null || path.isEmpty() ? "" : File.pathSeparator + path));
         if (j.graal()) env.put("GRAALVM_HOME", j.home().toString());
         return env;
@@ -348,7 +392,8 @@ public final class JavaCommand extends Command {
 
     private int exec(List<String> args) {
         if (args.isEmpty()) {
-            throw new JpmException("Usage: " + self + " exec [java] <command...>, e.g. `jvm exec 21 -jar app.jar` or `jvm exec java -version`");
+            throw new JpmException("Usage: " + self
+                    + " exec [java] <command...>, e.g. `jvm exec 21 -jar app.jar` or `jvm exec java -version`");
         }
         JavaSpec spec = null;
         if (looksLikeSpec(args.getFirst())) spec = JavaSpec.parse(args.removeFirst());
@@ -390,7 +435,8 @@ public final class JavaCommand extends Command {
         }
         Log.info(Log.dim("chosen by " + c.reason()));
         if (!Shims.installed()) {
-            Log.warn("the java shim is not installed, so `java` in your shell does not follow this yet. Run `jvm setup`.");
+            Log.warn("the java shim is not installed, so `java` in your shell does not follow this yet. Run `jvm "
+                    + "setup`.");
         }
         return 0;
     }
@@ -423,15 +469,17 @@ public final class JavaCommand extends Command {
             if (dir.equals(ours)) return;
             if (Files.exists(dir.resolve(win ? "java.exe" : "java"))) {
                 if (win) {
-                    Log.warn(dir + " comes before " + ours + " on PATH, so its java wins. Entries in the system PATH come"
-                            + " before the user PATH on Windows; remove " + dir + " from the system PATH (System Properties"
+                    Log.warn(dir + " comes before " + ours
+                            + " on PATH, so its java wins. Entries in the system PATH come"
+                            + " before the user PATH on Windows; remove " + dir
+                            + " from the system PATH (System Properties"
                             + " > Environment Variables), or move it after " + ours + ".");
                 } else if (ShellSetup.configured() && System.getenv("JPM_NO_MODIFY_PATH") == null) {
                     Log.info("In this shell " + dir + " still comes before " + ours + ". New terminals put jpm first,"
                             + " and so does your next prompt; to fix this one now, run:  . " + ShellSetup.envFile());
                 } else {
-                    Log.warn(dir + " comes before " + ours + " on PATH, so its java wins. Run `jvm setup` to keep "
-                            + ours + " first.");
+                    Log.warn(dir + " comes before " + ours
+                            + " on PATH, so its java wins. Run `jvm setup` to keep " + ours + " first.");
                 }
                 return;
             }
@@ -460,7 +508,7 @@ public final class JavaCommand extends Command {
         if (unset && !project) {
             try {
                 Files.deleteIfExists(Shims.defaultFile());
-            } catch (java.io.IOException e) {
+            } catch (IOException e) {
                 throw JpmException.io("Could not remove the default JDK", e);
             }
             Log.step("Default", "removed; outside projects `java` is the one next on PATH");
@@ -476,13 +524,16 @@ public final class JavaCommand extends Command {
             Project.Module m = p.moduleAt(cwd) != null ? p.moduleAt(cwd) : p.rootModule();
             String src = Fs.read(m.manifest.file);
             Fs.write(m.manifest.file, JsoncEdit.set(src, List.of(), "java", Jsonc.quote(value)));
-            Log.step("Using", value + " (" + j.id() + ") in " + p.dir.relativize(m.manifest.file).toString().replace('\\', '/'));
+            Log.step(
+                    "Using",
+                    value + " (" + j.id() + ") in " + p.dir.relativize(m.manifest.file).toString().replace('\\', '/'));
         } else {
             Fs.write(Shims.defaultFile(), value + "\n");
             Log.step("Default", value + " (" + j.id() + ") for java, javac, ... outside jpm projects");
             Manifest here = Shims.projectManifest(cwd);
             if (here != null && here.java != null) {
-                Log.info(Log.dim("Here the project's \"java\": \"" + here.java + "\" still wins; `jvm use --project " + value + "` changes it."));
+                Log.info(Log.dim("Here the project's \"java\": \"" + here.java
+                        + "\" still wins; `jvm use --project " + value + "` changes it."));
             }
         }
         if (!Shims.installed()) {

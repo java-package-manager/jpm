@@ -48,8 +48,10 @@ class ReleaseAgeTest {
 
     private static Project project(Path dir, String runtime, String more) {
         Path p = dir.resolve("p");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"p\", \"version\": \"1.0.0\", \"minimumReleaseAge\": \"7 days\"" + more
-                + ", \"runtime\": { " + runtime + " } }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"p\", \"version\": \"1.0.0\", \"minimumReleaseAge\": \"7 days\"" + more
+                        + ", \"runtime\": { " + runtime + " } }");
         return Project.load(p);
     }
 
@@ -66,7 +68,10 @@ class ReleaseAgeTest {
     @Test
     void anExceptionLetsItsVersionBeYounger(@TempDir Path dir) throws Exception {
         repo(dir, 30, 10, 1);
-        assertEquals("1.2", install(project(dir, "\"g:lib\": \"^1.0\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.2\" }")).get("g:lib").version);
+        assertEquals(
+                "1.2",
+                install(project(dir, "\"g:lib\": \"^1.0\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.2\" }"))
+                        .get("g:lib").version);
     }
 
     @Test
@@ -83,10 +88,14 @@ class ReleaseAgeTest {
         assertEquals(1, problems.size(), problems.toString());
         Problem e = problems.getFirst();
         assertEquals(Problem.Severity.ERROR, e.severity());
-        assertTrue(e.message().startsWith("g:lib 1.1 was released 1 day ago, less than the minimum release age (7 days)"), e.message());
+        assertTrue(
+                e.message().startsWith("g:lib 1.1 was released 1 day ago, less than the minimum release age (7 days)"),
+                e.message());
         assertTrue(e.hint().contains("\"releaseAgeExceptions\": {\"g:lib\": \"1.1\"}"), e.hint());
         assertEquals(1, e.line());
-        assertTrue(Files.exists(dir.resolve("home/repository/g/lib/1.1/lib-1.1.pom.released")), "the release time is cached");
+        assertTrue(
+                Files.exists(dir.resolve("home/repository/g/lib/1.1/lib-1.1.pom.released")),
+                "the release time is cached");
         assertTrue(Files.exists(repo));
     }
 
@@ -95,12 +104,17 @@ class ReleaseAgeTest {
         repo(dir, 30, 1);
         Project p = project(dir, "\"g:lib\": \"1.1\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.1\" }");
         assertEquals(List.of(), ProjectChecks.releaseAge(p, install(p), new MavenRepo(p.root.repositories)));
-        Project old = project(dir, "\"g:lib\": \"1.0\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.0\", \"g:gone\": \"2.0\" }");
+        Project old = project(
+                dir, "\"g:lib\": \"1.0\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.0\", \"g:gone\": \"2.0\" }");
         List<Problem> problems = ProjectChecks.releaseAge(old, install(old), new MavenRepo(old.root.repositories));
         assertEquals(2, problems.size(), problems.toString());
         assertTrue(problems.stream().allMatch(x -> x.severity() == Problem.Severity.WARNING), problems.toString());
-        assertTrue(problems.getFirst().message().contains("g:lib 1.0 is not needed: it was released 30 days ago"), problems.toString());
-        assertTrue(problems.get(1).message().contains("g:gone 2.0 is not needed: it is not a dependency"), problems.toString());
+        assertTrue(
+                problems.getFirst().message().contains("g:lib 1.0 is not needed: it was released 30 days ago"),
+                problems.toString());
+        assertTrue(
+                problems.get(1).message().contains("g:gone 2.0 is not needed: it is not a dependency"),
+                problems.toString());
     }
 
     @Test
@@ -108,7 +122,10 @@ class ReleaseAgeTest {
         repo(dir, 30, 1);
         Project p = project(dir, "\"g:lib\": \"1.1\"", ", \"releaseAgeExceptions\": { \"g:lib\": \"1.0\" }");
         List<Problem> problems = ProjectChecks.releaseAge(p, install(p), new MavenRepo(p.root.repositories));
-        assertEquals(List.of(Problem.Severity.ERROR, Problem.Severity.WARNING), problems.stream().map(Problem::severity).toList(), problems.toString());
+        assertEquals(
+                List.of(Problem.Severity.ERROR, Problem.Severity.WARNING),
+                problems.stream().map(Problem::severity).toList(),
+                problems.toString());
         assertTrue(problems.get(1).message().contains("the locked version is 1.1"), problems.toString());
     }
 
@@ -133,7 +150,8 @@ class ReleaseAgeTest {
         Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"p\", \"workspace\": [\"a\"] }");
         Fs.write(p.resolve("a/project.jsonc"), "{ \"name\": \"a\", \"minimumReleaseAge\": \"7 days\" }");
         JpmException e = assertThrows(JpmException.class, () -> Project.load(p));
-        assertTrue(e.getMessage().contains("set minimumReleaseAge in the workspace root's project.jsonc"), e.getMessage());
+        assertTrue(
+                e.getMessage().contains("set minimumReleaseAge in the workspace root's project.jsonc"), e.getMessage());
         Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"p\", \"minimumReleaseAge\": \"soon\" }");
         e = assertThrows(JpmException.class, () -> Project.load(p));
         assertTrue(e.getMessage().contains("minimumReleaseAge must be a number and a unit"), e.getMessage());

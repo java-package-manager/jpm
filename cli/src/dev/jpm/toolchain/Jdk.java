@@ -19,10 +19,9 @@ import java.util.stream.Stream;
  *
  * @param distribution Foojay distribution name ({@code temurin}, {@code graalvm_community}, ...),
  *                     or {@code openjdk} when the vendor is not recognized
- * @param managed      installed by jpm (and removable with {@code jpm jvm remove})
+ * @param managed installed by jpm (and removable with {@code jpm jvm remove})
  */
 public record Jdk(Path home, int major, String version, boolean graal, String distribution, boolean managed) {
-
     public static final String METADATA = ".jpm-jdk";
 
     static boolean windows() {
@@ -35,7 +34,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
     public Path bin(String tool) {
         Path base = home.resolve("bin");
         if (!windows()) return base.resolve(tool);
-        for (String ext : new String[]{".exe", ".cmd", ".bat"}) {
+        for (String ext : new String[] {".exe", ".cmd", ".bat"}) {
             Path p = base.resolve(tool + ext);
             if (Files.exists(p)) return p;
         }
@@ -112,8 +111,11 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
      */
     public Path folder() {
         Path p = home;
-        if (p.getFileName() != null && p.getFileName().toString().equals("Home") && p.getParent() != null
-                && p.getParent().getFileName() != null && p.getParent().getFileName().toString().equals("Contents")
+        if (p.getFileName() != null
+                && p.getFileName().toString().equals("Home")
+                && p.getParent() != null
+                && p.getParent().getFileName() != null
+                && p.getParent().getFileName().toString().equals("Contents")
                 && p.getParent().getParent() != null) {
             p = p.getParent().getParent();
         }
@@ -123,8 +125,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
                 for (Path q = home.toRealPath(); q.getParent() != null; q = q.getParent()) {
                     if (q.getParent().equals(root)) return q;
                 }
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
         }
         return p;
     }
@@ -161,8 +162,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
         if (onPath != null) {
             try {
                 homes.add(onPath.toRealPath().getParent().getParent());
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
         }
         String uh = System.getProperty("user.home");
         homes.addAll(children(Path.of("/usr/lib/jvm")));
@@ -186,8 +186,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
                         found.put(real, j);
                         break;
                     }
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
             }
         }
         cached = new ArrayList<>(found.values());
@@ -197,7 +196,10 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
     private static List<Path> children(Path dir) {
         if (!Files.isDirectory(dir)) return List.of();
         try (Stream<Path> s = Files.list(dir)) {
-            return s.filter(Files::isDirectory).filter(p -> !p.getFileName().toString().startsWith(".")).sorted().toList();
+            return s.filter(Files::isDirectory)
+                    .filter(p -> !p.getFileName().toString().startsWith("."))
+                    .sorted()
+                    .toList();
         } catch (IOException e) {
             return List.of();
         }

@@ -40,8 +40,11 @@ class BuildLockTest {
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\" }");
         for (int round = 1; round <= 2; round++) {
             for (int i = 0; i < CLASSES; i++)
-                Fs.write(s.project.resolve("src/app/C" + i + ".java"), "package app;\n\npublic class C" + i + " {\n    public static int f" + round
-                        + "(int x) {\n        return " + (i == 0 ? "x" : "C" + (i - 1) + ".f" + round + "(x)") + ";\n    }\n}\n");
+                Fs.write(
+                        s.project.resolve("src/app/C" + i + ".java"),
+                        "package app;\n\npublic class C" + i + " {\n    public static int f" + round
+                                + "(int x) {\n        return " + (i == 0 ? "x" : "C" + (i - 1) + ".f" + round + "(x)")
+                                + ";\n    }\n}\n");
             List<Path> outputs = new ArrayList<>();
             List<Process> running = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
@@ -50,7 +53,9 @@ class BuildLockTest {
             }
             for (int i = 0; i < running.size(); i++) finish(running.get(i), outputs.get(i));
             for (int i = 0; i < CLASSES; i++)
-                assertTrue(Files.isRegularFile(s.project.resolve(".cache/build/app/classes/app/C" + i + ".class")), "round " + round + ": C" + i);
+                assertTrue(
+                        Files.isRegularFile(s.project.resolve(".cache/build/app/classes/app/C" + i + ".class")),
+                        "round " + round + ": C" + i);
         }
     }
 
@@ -71,7 +76,9 @@ class BuildLockTest {
             } catch (IOException | InterruptedException e) {
                 throw new IllegalStateException(e);
             } finally {
-                assertFalse(Files.exists(s.project.resolve(".cache/build/app/classes")), "nothing is written before the lock is free");
+                assertFalse(
+                        Files.exists(s.project.resolve(".cache/build/app/classes")),
+                        "nothing is written before the lock is free");
             }
         });
         String message = "Waiting for another jpm that is building app (PID " + ProcessHandle.current().pid() + ")";
@@ -85,14 +92,22 @@ class BuildLockTest {
     void aGeneratorCanCallJpmInTheProjectItIsBuilding(@TempDir Path tmp) throws Exception {
         Session s = new Session(tmp);
         Path jpm = tmp.resolve("bin/jpm"), out = tmp.resolve("out.txt");
-        Fs.write(jpm, "#!/bin/sh\nexec " + String.join(" ", Session.binary().stream().map(a -> "'" + a + "'").toList()) + " \"$@\"\n");
+        Fs.write(
+                jpm,
+                "#!/bin/sh\nexec " + String.join(" ", Session.binary().stream().map(a -> "'" + a + "'").toList())
+                        + " \"$@\"\n");
         assertTrue(jpm.toFile().setExecutable(true));
         s.env("JPM_EXE", jpm.toString());
-        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"app\", \"lib\"] }");
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"app\", \"lib\"] }");
         Fs.write(s.project.resolve("lib/project.jsonc"), "{ \"name\": \"lib\" }");
         Fs.write(s.project.resolve("lib/src/lib/L.java"), "package lib;\n\npublic class L {\n}\n");
-        Fs.write(s.project.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"scripts\": { \"gen\": {"
-                + " \"run\": \"\\\"$JPM_EXE\\\" build lib && echo made > $JPM_GENERATED/made.txt\", \"generates\": \"resources\" } } }");
+        Fs.write(
+                s.project.resolve("app/project.jsonc"),
+                "{ \"name\": \"app\", \"scripts\": { \"gen\": {"
+                        + " \"run\": \"\\\"$JPM_EXE\\\" build lib && echo made > $JPM_GENERATED/made.txt\", "
+                        + "\"generates\": \"resources\" } } }");
         Fs.write(s.project.resolve("app/src/app/A.java"), "package app;\n\npublic class A {\n}\n");
         finish(start(s, out, "build", "app"), out);
         assertFalse(Fs.read(out).contains("Waiting"), Fs.read(out));
@@ -103,8 +118,13 @@ class BuildLockTest {
     private static Process start(Session s, Path out, String... args) throws IOException {
         List<String> cmd = new ArrayList<>(Session.binary());
         cmd.addAll(List.of(args));
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(s.project.toFile()).redirectErrorStream(true).redirectOutput(out.toFile());
-        pb.environment().keySet().removeIf(k -> k.startsWith("JPM_") || k.equals("NO_COLOR") || k.equals("FORCE_COLOR"));
+        ProcessBuilder pb = new ProcessBuilder(cmd)
+                .directory(s.project.toFile())
+                .redirectErrorStream(true)
+                .redirectOutput(out.toFile());
+        pb.environment()
+                .keySet()
+                .removeIf(k -> k.startsWith("JPM_") || k.equals("NO_COLOR") || k.equals("FORCE_COLOR"));
         pb.environment().putAll(s.env());
         Process p = pb.start();
         p.getOutputStream().close();

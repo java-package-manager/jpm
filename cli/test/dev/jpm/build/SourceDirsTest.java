@@ -13,6 +13,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.jar.JarFile;
 import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -31,20 +32,26 @@ class SourceDirsTest {
                   "sources": ["src/main/java", "src/generated/java"],
                   "resources": ["src/main/resources", "src/generated/resources"] }
                 """);
-        Fs.write(p.resolve("src/main/java/app/App.java"), "package app; public class App { gen.Registry r = new gen.Registry(); }");
+        Fs.write(
+                p.resolve("src/main/java/app/App.java"),
+                "package app; public class App { gen.Registry r = new gen.Registry(); }");
         Fs.write(p.resolve("src/generated/java/gen/Registry.java"), "package gen; public class Registry { }");
         Fs.write(p.resolve("src/main/resources/a.txt"), "main");
         Fs.write(p.resolve("src/main/resources/both.txt"), "main wins");
         Fs.write(p.resolve("src/generated/resources/b.txt"), "generated");
         Fs.write(p.resolve("src/generated/resources/both.txt"), "generated");
         Project project = Project.load(p);
-        assertEquals(List.of(p.resolve("src/main/java"), p.resolve("src/generated/java")), project.modules.get(0).srcDirs());
+        assertEquals(
+                List.of(p.resolve("src/main/java"), p.resolve("src/generated/java")),
+                project.modules.getFirst().srcDirs());
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
-        Path jar = b.jar(project.modules.get(0));
+        Path jar = b.jar(project.modules.getFirst());
         try (JarFile jf = new JarFile(jar.toFile())) {
-            Set<String> names = jf.stream().map(java.util.zip.ZipEntry::getName).collect(Collectors.toSet());
-            assertTrue(names.containsAll(Set.of("app/App.class", "gen/Registry.class", "a.txt", "b.txt", "both.txt")), names.toString());
+            Set<String> names = jf.stream().map(ZipEntry::getName).collect(Collectors.toSet());
+            assertTrue(
+                    names.containsAll(Set.of("app/App.class", "gen/Registry.class", "a.txt", "b.txt", "both.txt")),
+                    names.toString());
             assertEquals("main wins", new String(jf.getInputStream(jf.getEntry("both.txt")).readAllBytes()));
         }
     }

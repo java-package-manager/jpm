@@ -5,6 +5,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.Extensions;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.InstalledExtension;
@@ -18,6 +19,7 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 final class ExtensionSet {
@@ -27,11 +29,9 @@ final class ExtensionSet {
         }
     }
 
-    record Excluded(Action action, String reason, boolean unintended, String other) {
-    }
+    record Excluded(Action action, String reason, boolean unintended, String other) {}
 
-    record Alias(String name, List<Action> actions, List<Excluded> excluded) {
-    }
+    record Alias(String name, List<Action> actions, List<Excluded> excluded) {}
 
     record Required(String command, List<String> args) {
         String line() {
@@ -82,7 +82,8 @@ final class ExtensionSet {
         String missing = e.missingSettingsSchema();
         if (missing != null) {
             Log.warn(e.id() + " declares the schema " + missing + " for " + settings.file()
-                    + ", which is not a file of the extension; editors get no schema for it (report it to the extension's author)");
+                    + ", which is not a file of the extension; editors get no schema for it (report it to the "
+                    + "extension's author)");
         }
         if (e.descriptor().checks().isEmpty()) {
             Log.warn(e.id() + " declares the settings file " + settings.file()
@@ -91,7 +92,8 @@ final class ExtensionSet {
     }
 
     static ExtensionSet forCall(Path cwd, Project p) {
-        Graph g = p == null || p.root.declaredExtensions.isEmpty() ? null
+        Graph g = p == null || p.root.declaredExtensions.isEmpty()
+                ? null
                 : Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal());
         return load(cwd, p, g);
     }
@@ -107,8 +109,12 @@ final class ExtensionSet {
         if (p != null && g != null) {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
                 Graph eg = g.extensions.get(d.name());
-                InstalledExtension e = eg == null ? null : Completer.quietly(() -> InstalledExtension.load(
-                        dev.jpm.resolve.Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0), null);
+                InstalledExtension e = eg == null
+                        ? null
+                        : Completer.quietly(
+                                () -> InstalledExtension.load(
+                                        Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0),
+                                null);
                 if (e != null) own.add(e);
             }
         }
@@ -138,7 +144,9 @@ final class ExtensionSet {
     }
 
     List<InstalledExtension> providers(String first) {
-        return all.stream().filter(e -> new ExtensionSet(cwd, project, List.of(e)).adds(first)).toList();
+        return all.stream()
+                .filter(e -> new ExtensionSet(cwd, project, List.of(e)).adds(first))
+                .toList();
     }
 
     Set<String> names() {
@@ -171,14 +179,20 @@ final class ExtensionSet {
                 for (Manifest.ExtensionOption o : a.command().options()) {
                     Manifest.ExtensionOption theirs = b.command().option(o.name());
                     if (theirs != null && (theirs.argument() == null) != (o.argument() == null)) {
-                        clash = new Excluded(a, "its option " + o.name() + (o.argument() == null ? " takes no value and " : " takes a value and ")
-                                + b.id() + "'s " + (theirs.argument() == null ? "does not" : "does"), true, b.id());
+                        clash = new Excluded(
+                                a,
+                                "its option " + o.name()
+                                        + (o.argument() == null ? " takes no value and " : " takes a value and ")
+                                        + b.id() + "'s " + (theirs.argument() == null ? "does not" : "does"),
+                                true,
+                                b.id());
                         break;
                     }
                     String word = o.shortName() != null ? o.shortName() : o.name().startsWith("--") ? null : o.name();
                     Manifest.ExtensionOption other = word == null ? null : meaning(b.command(), word);
                     if (other != null && !other.name().equals(o.name())) {
-                        String reason = word.equals(o.name()) ? "its option " + word + " is " + b.id() + "'s short form of " + other.name()
+                        String reason = word.equals(o.name())
+                                ? "its option " + word + " is " + b.id() + "'s short form of " + other.name()
                                 : "its " + word + " means " + o.name() + " and " + b.id() + "'s means " + other.name();
                         clash = new Excluded(a, reason, true, b.id());
                         break;
@@ -200,7 +214,8 @@ final class ExtensionSet {
 
     private static boolean breaks(Manifest.ExtensionCommand c, String id) {
         if (c.breaks().contains(id)) return true;
-        for (Manifest.ExtensionOption o : c.options()) if (o.breaks().contains(id)) return true;
+        for (Manifest.ExtensionOption o : c.options())
+            if (o.breaks().contains(id)) return true;
         return false;
     }
 
@@ -231,18 +246,25 @@ final class ExtensionSet {
         for (InstalledExtension e : all) {
             for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
                 if (builtIns.contains(c.name().split(" ")[0])) {
-                    out.add(at(e, c, e.id() + ": \"" + c.name() + "\" is a built-in jpm command, so no extension can add it"));
+                    out.add(at(
+                            e,
+                            c,
+                            e.id() + ": \"" + c.name() + "\" is a built-in jpm command, so no extension can add it"));
                     continue;
                 }
                 InstalledExtension other = commands.putIfAbsent(c.name(), e);
                 if (other != null) {
-                    out.add(new JpmException("`" + program + c.name() + "` is a command of both " + other.id() + " and " + e.id()
-                            + ", so they cannot be installed together").withHint(remove));
+                    out.add(
+                            new JpmException("`" + program + c.name() + "` is a command of both " + other.id()
+                                    + " and " + e.id() + ", so they cannot be installed together")
+                                    .withHint(remove));
                 }
                 InstalledExtension aliased = aliases.get(c.name());
                 if (aliased != null) {
-                    out.add(new JpmException("`" + program + c.name() + "` is a command of " + e.id() + " and an alias of " + aliased.id()
-                            + ", so they cannot be installed together").withHint(remove));
+                    out.add(
+                            new JpmException("`" + program + c.name() + "` is a command of " + e.id()
+                                    + " and an alias of " + aliased.id() + ", so they cannot be installed together")
+                                    .withHint(remove));
                 }
                 for (String r : c.requires()) {
                     try {
@@ -282,7 +304,8 @@ final class ExtensionSet {
         for (int i = 0; i < words.size(); i++) {
             String w = words.get(i);
             if (!w.startsWith("-") && !(i > 0 && c.valueOptions().contains(words.get(i - 1)))) {
-                throw new JpmException("requires \"" + line + "\": a required command takes options only, not \"" + w + "\"");
+                throw new JpmException(
+                        "requires \"" + line + "\": a required command takes options only, not \"" + w + "\"");
             }
         }
         return new Required(c.name(), List.copyOf(words));
@@ -306,10 +329,12 @@ final class ExtensionSet {
                         v = r.args().get(++i);
                     }
                     String key = r.command() + " " + o;
-                    if (opts.containsKey(o) && !java.util.Objects.equals(opts.get(o), v)) {
-                        throw new JpmException(from.get(key) + " requires `jpm " + r.command() + " " + o + (opts.get(o) == null ? "" : " " + opts.get(o))
-                                + "` and " + a.id() + " `jpm " + r.command() + " " + o + (v == null ? "" : " " + v)
-                                + "`, which cannot run as one").withHint("this is a conflict between their manifests; report it to their authors");
+                    if (opts.containsKey(o) && !Objects.equals(opts.get(o), v)) {
+                        throw new JpmException(from.get(key) + " requires `jpm " + r.command() + " " + o
+                                + (opts.get(o) == null ? "" : " " + opts.get(o)) + "` and " + a.id()
+                                + " `jpm " + r.command() + " " + o + (v == null ? "" : " " + v)
+                                + "`, which cannot run as one")
+                                .withHint("this is a conflict between their manifests; report it to their authors");
                     }
                     opts.put(o, v);
                     from.putIfAbsent(key, a.id());

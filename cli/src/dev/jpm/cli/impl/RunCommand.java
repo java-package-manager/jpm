@@ -13,7 +13,6 @@ import java.util.List;
 import java.util.Map;
 
 final class RunCommand extends Command {
-
     RunCommand(Path cwd) {
         super(cwd);
     }
@@ -26,11 +25,18 @@ final class RunCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.BUILD, "run <script> [args]", "Run a script from the manifest; <module>:<script> for another module's",
-                        "Run a script from `scripts` (no shorthand); `<module>:<script>` runs a workspace module's script from anywhere in the workspace"),
-                new Usage(Group.BUILD, "run -r <script> [args]", "Run a script in every workspace module that has it (--filter <pattern>)",
-                        "Run a script in every workspace module that has it, in build order, stopping at the first that fails; "
-                                + WorkspaceFilter.USAGE + " (and implies `-r`)"));
+                new Usage(
+                        Group.BUILD,
+                        "run <script> [args]",
+                        "Run a script from the manifest; <module>:<script> for another module's",
+                        "Run a script from `scripts` (no shorthand); `<module>:<script>` runs a workspace module's "
+                                + "script from anywhere in the workspace"),
+                new Usage(
+                        Group.BUILD,
+                        "run -r <script> [args]",
+                        "Run a script in every workspace module that has it (--filter <pattern>)",
+                        "Run a script in every workspace module that has it, in build order, stopping at the first "
+                                + "that fails; " + WorkspaceFilter.USAGE + " (and implies `-r`)"));
     }
 
     @Override
@@ -93,9 +99,12 @@ final class RunCommand extends Command {
         Ctx c = open(false);
         Project p = c.project();
         List<Project.Module> mods = filters.isEmpty() ? p.buildOrder() : WorkspaceFilter.select(p, cwd, filters);
-        List<Project.Module> with = mods.stream().filter(m -> m.manifest.scripts.containsKey(name)).toList();
+        List<Project.Module> with = mods.stream()
+                .filter(m -> m.manifest.scripts.containsKey(name))
+                .toList();
         if (with.isEmpty()) {
-            throw new JpmException("No " + (filters.isEmpty() ? "workspace module" : "module the filter picks") + " has a script \"" + name + "\"");
+            throw new JpmException("No " + (filters.isEmpty() ? "workspace module" : "module the filter picks")
+                    + " has a script \"" + name + "\"");
         }
         Builder b = c.builder(Env.Mode.DEVELOPMENT);
         for (Project.Module m : with) {
@@ -103,8 +112,15 @@ final class RunCommand extends Command {
             int code = Scripts.run(b.forModule(m), m, name, new ArrayList<>(args), Env.Mode.DEVELOPMENT);
             if (code != 0) {
                 Log.error(name + " failed in " + m.name() + " (exit " + code + ")"
-                        + (with.indexOf(m) + 1 < with.size() ? "; not run in " + String.join(", ", with.subList(with.indexOf(m) + 1, with.size())
-                                .stream().map(Project.Module::name).toList()) : ""));
+                        + (with.indexOf(m) + 1 < with.size()
+                                ? "; not run in "
+                                        + String.join(
+                                                ", ",
+                                                with.subList(with.indexOf(m) + 1, with.size())
+                                                        .stream()
+                                                        .map(Project.Module::name)
+                                                        .toList())
+                                : ""));
                 return code;
             }
         }

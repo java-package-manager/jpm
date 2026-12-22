@@ -18,8 +18,7 @@ public final class Osv {
         this.base = base.replaceAll("/+$", "");
     }
 
-    public record Query(String ecosystem, String name, String version, String commit) {
-    }
+    public record Query(String ecosystem, String name, String version, String commit) {}
 
     @SuppressWarnings("unchecked")
     public List<List<String>> ids(List<Query> queries) {
@@ -39,11 +38,13 @@ public final class Osv {
                 }
                 qs.add(m);
             }
-            Map<String, Object> r = (Map<String, Object>) Jsonc.parse(Http.postJson(base + "/v1/querybatch", Jsonc.write(Map.of("queries", qs))));
+            Map<String, Object> r = (Map<String, Object>) Jsonc.parse(
+                    Http.postJson(base + "/v1/querybatch", Jsonc.write(Map.of("queries", qs))));
             for (Object res : (List<Object>) r.getOrDefault("results", List.of())) {
                 List<String> ids = new ArrayList<>();
                 if (res instanceof Map<?, ?> rm && rm.get("vulns") instanceof List<?> vs) {
-                    for (Object v : vs) if (v instanceof Map<?, ?> vm) ids.add(String.valueOf(vm.get("id")));
+                    for (Object v : vs)
+                        if (v instanceof Map<?, ?> vm) ids.add(String.valueOf(vm.get("id")));
                 }
                 out.add(ids);
             }

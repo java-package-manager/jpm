@@ -27,13 +27,19 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ReasonsTest {
     @Test
     void aFileFailureSaysWhyInsteadOfRepeatingTheFile() {
-        assertEquals("Could not read a.txt: no such file or folder", JpmException.io("Could not read a.txt", new NoSuchFileException("a.txt")).getMessage());
+        assertEquals(
+                "Could not read a.txt: no such file or folder",
+                JpmException.io("Could not read a.txt", new NoSuchFileException("a.txt")).getMessage());
         String file = Path.of("src", "a.txt").toString();
-        assertEquals("Could not copy src: permission denied (" + file + ")",
+        assertEquals(
+                "Could not copy src: permission denied (" + file + ")",
                 JpmException.io("Could not copy src", new AccessDeniedException(file)).getMessage());
-        assertEquals("Could not write a.txt: permission denied",
+        assertEquals(
+                "Could not write a.txt: permission denied",
                 JpmException.io("Could not write a.txt", new AccessDeniedException("a.txt.123.tmp")).getMessage());
-        assertEquals("Could not read a.txt: it is not UTF-8 text", JpmException.io("Could not read a.txt", new MalformedInputException(1)).getMessage());
+        assertEquals(
+                "Could not read a.txt: it is not UTF-8 text",
+                JpmException.io("Could not read a.txt", new MalformedInputException(1)).getMessage());
     }
 
     @Test
@@ -61,8 +67,13 @@ class ReasonsTest {
     @Test
     void aBrokenJarInTheCacheCanBeDeleted() {
         Path cached = Fs.home().resolve("repository/a.jar");
-        assertTrue(JpmException.archive("Could not read", cached, new ZipException("zip END header not found")).hint().startsWith("delete " + cached));
-        assertNull(JpmException.archive("Could not read", Path.of("mine.jar"), new ZipException("zip END header not found")).hint());
+        assertTrue(JpmException.archive("Could not read", cached, new ZipException("zip END header not found"))
+                .hint()
+                .startsWith("delete " + cached));
+        assertNull(
+                JpmException.archive(
+                        "Could not read", Path.of("mine.jar"), new ZipException("zip END header not found"))
+                        .hint());
     }
 
     @Test
@@ -72,7 +83,8 @@ class ReasonsTest {
         assertEquals("the host was not found", Reasons.reason(unknown));
         assertEquals("connection refused", Reasons.reason(new ConnectException()));
         assertEquals("no answer in time", Reasons.reason(new HttpTimeoutException("request timed out")));
-        SSLHandshakeException untrusted = new SSLHandshakeException("PKIX path building failed: unable to find valid certification path to requested target");
+        SSLHandshakeException untrusted = new SSLHandshakeException(
+                "PKIX path building failed: unable to find valid certification path to requested target");
         assertEquals("the server's certificate is not trusted", Reasons.reason(untrusted));
         assertTrue(Reasons.hint(untrusted).contains("SSL_CERT_FILE"));
     }
@@ -93,7 +105,8 @@ class ReasonsTest {
         assertEquals("fix it", other.hint());
         assertEquals("could not add it: wrong (fix it)", other.summary());
         assertSame(e, e.in(Path.of("other.jsonc"), 1));
-        assertEquals("other.jsonc:1", new JpmException("wrong").withHint("fix it").in(Path.of("other.jsonc"), 1).location());
+        assertEquals(
+                "other.jsonc:1", new JpmException("wrong").withHint("fix it").in(Path.of("other.jsonc"), 1).location());
     }
 
     @Test

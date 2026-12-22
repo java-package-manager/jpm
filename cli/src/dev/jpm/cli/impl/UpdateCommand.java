@@ -25,7 +25,6 @@ import java.util.Map;
 import java.util.Set;
 
 final class UpdateCommand extends Command {
-
     UpdateCommand(Path cwd) {
         super(cwd);
     }
@@ -37,9 +36,18 @@ final class UpdateCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "update [dep...]", "Re-resolve within ranges (--latest goes past them; --check only reports; --extensions only the project's extensions; -g the global ones)",
-                        "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A dependency is named by its key, an extension also by its name (`jpm update publish`). `--check` only reports: each dependency and extension with a newer version within its range, and a newer one outside it with the `--latest` command that moves to it. `--extensions` limits it, `--latest` and `--check` to the project's extensions, and updates their own packages too. `update -g [name…]` updates global extensions, `update -g --check` only reports what it would update"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "update [dep...]",
+                "Re-resolve within ranges (--latest goes past them; --check only reports; --extensions only the "
+                        + "project's extensions; -g the global ones)",
+                "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A "
+                        + "dependency is named by its key, an extension also by its name (`jpm update publish`). "
+                        + "`--check` only reports: each dependency and extension with a newer version within its "
+                        + "range, and a newer one outside it with the `--latest` command that moves to it. "
+                        + "`--extensions` limits it, `--latest` and `--check` to the project's extensions, and updates "
+                        + "their own packages too. `update -g [name…]` updates global extensions, `update -g --check` "
+                        + "only reports what it would update"));
     }
 
     @Override
@@ -60,12 +68,17 @@ final class UpdateCommand extends Command {
         boolean extensionsOnly = flag(args, "--extensions");
         noMoreFlags(args);
         if (extensionsOnly && global)
-            throw new JpmException("`--extensions` is for a project's extensions; `jpm update -g` already updates only the global ones.");
+            throw new JpmException(
+                    "`--extensions` is for a project's extensions; `jpm update -g` already updates only the global "
+                            + "ones.");
         if (extensionsOnly && !args.isEmpty())
-            throw new JpmException("`--extensions` updates every extension of the project; to update some, name them instead: `jpm update "
-                    + String.join(" ", args) + "`.");
+            throw new JpmException(
+                    "`--extensions` updates every extension of the project; to update some, name them instead: `jpm "
+                            + "update " + String.join(" ", args) + "`.");
         if (check && latest)
-            throw new JpmException("`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the ranges too.");
+            throw new JpmException(
+                    "`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the "
+                            + "ranges too.");
         if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(cwd, args, latest);
         Project p = Project.find(cwd);
         Set<String> only = new LinkedHashSet<>();
@@ -78,7 +91,11 @@ final class UpdateCommand extends Command {
             }
         }
         if (check)
-            return check(only, extensionsOnly, "jpm update" + (extensionsOnly ? " --extensions" : "") + (args.isEmpty() ? "" : " " + String.join(" ", args)));
+            return check(
+                    only,
+                    extensionsOnly,
+                    "jpm update" + (extensionsOnly ? " --extensions" : "")
+                            + (args.isEmpty() ? "" : " " + String.join(" ", args)));
         MavenRepo repo = new MavenRepo(p.repositories());
         repo.setRefreshMetadata(true);
         List<String> ranges = new ArrayList<>();
@@ -90,7 +107,8 @@ final class UpdateCommand extends Command {
                     if (pinned(d.key(), d.spec())) continue;
                     String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), d.spec());
                     if (!spec.equals(d.spec())) {
-                        ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(m.manifest.file) + ")"));
+                        ranges.add(d.key() + " " + d.spec() + " -> " + spec
+                                + Log.dim(" (" + p.dir.relativize(m.manifest.file) + ")"));
                         src = DepArgs.setSpec(src, d.section(), d.key().toString(), spec);
                     }
                 }
@@ -102,17 +120,21 @@ final class UpdateCommand extends Command {
                 if (pinned(d.key(), d.spec())) continue;
                 String spec = DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), d.spec());
                 if (!spec.equals(d.spec())) {
-                    ranges.add(d.key() + " " + d.spec() + " -> " + spec + Log.dim(" (" + p.dir.relativize(p.root.file) + ")"));
+                    ranges.add(d.key() + " " + d.spec() + " -> " + spec
+                            + Log.dim(" (" + p.dir.relativize(p.root.file) + ")"));
                     rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                 }
             }
             Fs.write(p.root.file, rootSrc);
             p = Project.find(cwd);
         }
-        List<Install.Change> changes = Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
+        List<Install.Change> changes =
+                Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
         summarize(ranges, changes);
         if (!p.root.declaredExtensions.isEmpty()) {
-            ExtensionSet.buildNative(p, Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal()),
+            ExtensionSet.buildNative(
+                    p,
+                    Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal()),
                     NativeExtensions.standard());
         }
         return 0;
@@ -150,8 +172,14 @@ final class UpdateCommand extends Command {
             for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                 String key = d.key().toString();
                 if (d.key().isWorkspace() || (!only.isEmpty() && !only.contains(key))) continue;
-                Checked k = found.computeIfAbsent(key, x -> new Checked(d.key(), d.spec(),
-                        d.target() == null && m.manifest.jvm() ? c.graph().get(key) : ResolveInputs.graphOf(c.graph(), m, d).get(key), key, new ArrayList<>()));
+                Checked k = found.computeIfAbsent(key, x -> new Checked(
+                        d.key(),
+                        d.spec(),
+                        d.target() == null && m.manifest.jvm()
+                                ? c.graph().get(key)
+                                : ResolveInputs.graphOf(c.graph(), m, d).get(key),
+                        key,
+                        new ArrayList<>()));
                 k.usedBy().add(m.name() + " " + d.scopeName());
             }
         }
@@ -159,7 +187,9 @@ final class UpdateCommand extends Command {
             String key = d.key().toString();
             if (!only.isEmpty() && !only.contains(key)) continue;
             Graph ext = c.graph().extensions.get(d.name());
-            found.put("extension " + key, new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
+            found.put(
+                    "extension " + key,
+                    new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
         }
         int outdated = 0, newer = 0;
         Map<Checked, GlobalExtensions.Available> newest = new LinkedHashMap<>();
@@ -177,23 +207,29 @@ final class UpdateCommand extends Command {
             String current = GlobalExtensions.describe(k.locked());
             if (a.update() != null) {
                 outdated++;
-                Log.step("Outdated", k.key() + " " + current + " -> " + a.update() + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
+                Log.step(
+                        "Outdated",
+                        k.key() + " " + current + " -> " + a.update()
+                                + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
             } else {
                 Log.step("Up to date", k.key() + " " + current + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
             }
             if (a.outside() != null) {
-                Log.info("  newer outside " + k.spec() + ": " + a.outside() + ". Run `jpm update --latest " + k.name() + "` to move to it.");
+                Log.info("  newer outside " + k.spec() + ": " + a.outside() + ". Run `jpm update --latest " + k.name()
+                        + "` to move to it.");
             }
         }
         if (newer == 0)
-            Log.info(extensionsOnly ? "All extensions are up to date." : "All dependencies and extensions are up to date.");
+            Log.info(
+                    extensionsOnly
+                            ? "All extensions are up to date."
+                            : "All dependencies and extensions are up to date.");
         if (outdated > 0)
             Log.info("Run `" + apply + "` to install " + (outdated == 1 ? "the update." : "the updates."));
         return 0;
     }
 
-    private record Checked(DepKey key, String spec, Graph.Pkg locked, String name, List<String> usedBy) {
-    }
+    private record Checked(DepKey key, String spec, Graph.Pkg locked, String name, List<String> usedBy) {}
 
     private static boolean pinned(DepKey key, String spec) {
         return key.isGit() && (spec.startsWith("#") || spec.matches("[0-9a-f]{7,40}"));

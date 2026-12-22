@@ -1,6 +1,7 @@
 package dev.jpm.build;
 
 import dev.jpm.DepKey;
+import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.TestProgress;
@@ -9,9 +10,11 @@ import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
+import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Version;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -22,14 +25,13 @@ import java.util.Map;
  * any other platform engine on the test classpath works too.
  */
 public final class TestRunner {
-    private TestRunner() {
-    }
+    private TestRunner() {}
 
     /**
      * Which tests to run.
      *
-     * @param filters      class names, {@code Class#method} or class name patterns with {@code *}; empty runs all tests
-     * @param tags         JUnit tag expressions a test must match, all tests when empty
+     * @param filters class names, {@code Class#method} or class name patterns with {@code *}; empty runs all tests
+     * @param tags JUnit tag expressions a test must match, all tests when empty
      * @param excludedTags JUnit tag expressions of tests to leave out
      */
     public record Selection(List<String> filters, List<String> tags, List<String> excludedTags, boolean trace) {
@@ -47,11 +49,12 @@ public final class TestRunner {
      */
     static String traceFilter(Path testClasses) {
         List<String> rules = new ArrayList<>(List.of("{ \"includeClasses\": \"**\" }"));
-        for (String pkg : List.of("org.junit.**", "org.opentest4j.**", "org.apiguardian.**", "org.jspecify.**", "jdk.internal.**")) {
+        for (String pkg : List.of(
+                "org.junit.**", "org.opentest4j.**", "org.apiguardian.**", "org.jspecify.**", "jdk.internal.**")) {
             rules.add("{ \"excludeClasses\": \"" + pkg + "\" }");
         }
-        for (Path f : dev.jpm.util.Fs.files(testClasses, ".class")) {
-            String name = dev.jpm.util.Fs.slash(testClasses.relativize(f)).replace('/', '.');
+        for (Path f : Fs.files(testClasses, ".class")) {
+            String name = Fs.slash(testClasses.relativize(f)).replace('/', '.');
             rules.add("{ \"excludeClasses\": \"" + name.substring(0, name.length() - ".class".length()) + "\" }");
         }
         return "{\n  \"rules\": [\n    " + String.join(",\n    ", rules) + "\n  ]\n}\n";
@@ -84,8 +87,11 @@ public final class TestRunner {
             throw new JpmException(m.name() + ": the test classpath has no JUnit Platform engine")
                     .withHint("add a test framework: `jpm add --test " + ResolveInputs.JUNIT_JUPITER + "`");
         }
-        List<Path> launcher = b.resolveTool(List.of(new Resolver.Root("jpm test runner",
-                DepKey.maven("org.junit.platform", "junit-platform-console"), platform)), null, dev.jpm.resolve.Graph.Walk.RUNTIME);
+        List<Path> launcher = b.resolveTool(
+                List.of(new Resolver.Root(
+                        "jpm test runner", DepKey.maven("org.junit.platform", "junit-platform-console"), platform)),
+                null,
+                Graph.Walk.RUNTIME);
         List<Path> full = new ArrayList<>(launcher);
         full.addAll(cp);
         Jdk jdk = selection.trace() ? b.graalvm(m.manifest) : b.jdk(m.manifest);
@@ -93,10 +99,11 @@ public final class TestRunner {
         cmd.add(jdk.java());
         if (selection.trace()) {
             Path dir = Builder.nativeConfigDir(m);
-            boolean earlier = java.nio.file.Files.exists(dir.resolve("reflect-config.json")) || java.nio.file.Files.exists(dir.resolve("reachability-metadata.json"));
-            dev.jpm.util.Fs.mkdirs(dir);
+            boolean earlier = Files.exists(dir.resolve("reflect-config.json"))
+                    || Files.exists(dir.resolve("reachability-metadata.json"));
+            Fs.mkdirs(dir);
             Path filter = b.project.dir.resolve(".cache").resolve("trace").resolve(m.name() + "-test-filter.json");
-            dev.jpm.util.Fs.write(filter, traceFilter(Builder.testClassesDir(m)));
+            Fs.write(filter, traceFilter(Builder.testClassesDir(m)));
             cmd.add("-agentlib:native-image-agent=config-" + (earlier ? "merge" : "output") + "-dir=" + dir
                     + ",caller-filter-file=" + filter + ",access-filter-file=" + filter);
         }
@@ -112,8 +119,8 @@ public final class TestRunner {
         cmd.add("--disable-banner");
         cmd.add("--details=tree");
         if (reports != null) {
-            dev.jpm.util.Fs.deleteTree(reports);
-            dev.jpm.util.Fs.mkdirs(reports);
+            Fs.deleteTree(reports);
+            Fs.mkdirs(reports);
             cmd.add("--reports-dir=" + reports);
         }
         if (filters.isEmpty()) {
@@ -162,7 +169,7 @@ public final class TestRunner {
     static boolean selects(Project.Module m, String filter) {
         if (filter.contains("*")) return true;
         String cls = filter.contains("#") ? filter.substring(0, filter.indexOf('#')) : filter;
-        return java.nio.file.Files.exists(Builder.testClassesDir(m).resolve(cls.replace('.', '/') + ".class"));
+        return Files.exists(Builder.testClassesDir(m).resolve(cls.replace('.', '/') + ".class"));
     }
 
     /**
@@ -190,9 +197,9 @@ public final class TestRunner {
             "--add-opens=java.base/java.time=ALL-UNNAMED");
 
     private static String platformVersion(Graph g, Project.Module m) {
-        List<Graph.Edge> roots = new ArrayList<>(ResolveInputs.rootEdges(m, dev.jpm.Manifest.Scope.TEST));
-        roots.addAll(ResolveInputs.rootEdges(m, dev.jpm.Manifest.Scope.RUNTIME));
-        for (String id : g.closure(roots, dev.jpm.resolve.Graph.Walk.ALL)) {
+        List<Graph.Edge> roots = new ArrayList<>(ResolveInputs.rootEdges(m, Manifest.Scope.TEST));
+        roots.addAll(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME));
+        for (String id : g.closure(roots, Graph.Walk.ALL)) {
             if (id.equals("org.junit.platform:junit-platform-engine")) return g.get(id).version;
         }
         return null;

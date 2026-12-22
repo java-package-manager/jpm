@@ -10,7 +10,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class CleanCommand extends Command {
-
     CleanCommand(Path cwd) {
         super(cwd);
     }
@@ -22,8 +21,7 @@ final class CleanCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.BUILD, "clean", "Delete build output"));
+        return List.of(new Usage(Group.BUILD, "clean", "Delete build output"));
     }
 
     @Override

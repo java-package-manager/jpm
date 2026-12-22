@@ -19,8 +19,10 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ImportTest {
     private static void pom(Path dir, String body) {
-        Fs.write(dir.resolve("pom.xml"), "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion>"
-                + body + "</project>");
+        Fs.write(
+                dir.resolve("pom.xml"),
+                "<project xmlns=\"http://maven.apache.org/POM/4.0.0\"><modelVersion>4.0.0</modelVersion>" + body
+                        + "</project>");
     }
 
     @Test
@@ -66,13 +68,20 @@ class ImportTest {
         Map<String, Object> util = imp.manifests.get("util");
         assertEquals("maven", util.get("layout"));
         assertEquals("17", util.get("target"));
-        assertEquals(Map.of("org.apache.commons:commons-lang3", "3.14.0",
-                        "org.lwjgl:lwjgl:natives-linux", "3.3.4",
-                        "org.slf4j:slf4j-simple", Map.of("version", "2.0.16", "exclude", List.of("org.slf4j:slf4j-api"), "runtimeOnly", true)),
+        assertEquals(
+                Map.of(
+                        "org.apache.commons:commons-lang3",
+                        "3.14.0",
+                        "org.lwjgl:lwjgl:natives-linux",
+                        "3.3.4",
+                        "org.slf4j:slf4j-simple",
+                        Map.of("version", "2.0.16", "exclude", List.of("org.slf4j:slf4j-api"), "runtimeOnly", true)),
                 util.get("runtime"));
         Manifest um = Manifest.parse(Path.of("util/project.jsonc"), imp.render("util"));
-        assertTrue(um.dependencies.stream().anyMatch(d -> d.runtimeOnly() && d.exclusions().contains("org.slf4j:slf4j-api")));
-        assertEquals(Map.of("javax.servlet:servlet-api", "2.5", "org.projectlombok:lombok", "1.18.34"), util.get("dev"));
+        assertTrue(um.dependencies.stream()
+                .anyMatch(d -> d.runtimeOnly() && d.exclusions().contains("org.slf4j:slf4j-api")));
+        assertEquals(
+                Map.of("javax.servlet:servlet-api", "2.5", "org.projectlombok:lombok", "1.18.34"), util.get("dev"));
 
         Map<String, Object> app = imp.manifests.get("app");
         assertEquals("com.acme.App", app.get("main"));
@@ -98,7 +107,10 @@ class ImportTest {
                 [bundles]
                 common = ["guava", "commons-lang3"]
                 """);
-        Fs.write(dir.resolve("build.gradle"), "subprojects { apply plugin: 'java'\n java { toolchain { languageVersion = JavaLanguageVersion.of(21) } } }\n");
+        Fs.write(
+                dir.resolve("build.gradle"),
+                "subprojects { apply plugin: 'java'\n java { toolchain { languageVersion = JavaLanguageVersion.of(21) "
+                        + "} } }\n");
         Fs.write(dir.resolve("lib/build.gradle"), """
                 plugins { id 'java-library' }
                 dependencies {
@@ -123,14 +135,28 @@ class ImportTest {
         Map<String, Object> lib = imp.manifests.get("lib");
         assertEquals("com.example", lib.get("group"));
         assertEquals("21", lib.get("target"));
-        assertEquals(Map.of("com.google.guava:guava", "33.3.1-jre", "org.apache.commons:commons-lang3", "3.14.0"), lib.get("runtime"));
-        assertEquals(Map.of("org.projectlombok:lombok", "1.18.34", "io.papermc.paper:paper-api", "26.3.build.+",
-                "org.jspecify:jspecify", Map.of("version", "1.0.0", "api", true)), lib.get("dev"));
+        assertEquals(
+                Map.of("com.google.guava:guava", "33.3.1-jre", "org.apache.commons:commons-lang3", "3.14.0"),
+                lib.get("runtime"));
+        assertEquals(
+                Map.of(
+                        "org.projectlombok:lombok",
+                        "1.18.34",
+                        "io.papermc.paper:paper-api",
+                        "26.3.build.+",
+                        "org.jspecify:jspecify",
+                        Map.of("version", "1.0.0", "api", true)),
+                lib.get("dev"));
         assertEquals(Map.of("org.junit.jupiter:junit-jupiter", "5.11.4"), lib.get("test"));
         Map<String, Object> app = imp.manifests.get("app");
         assertEquals("com.example.Main", app.get("main"));
-        assertEquals(Map.of("workspace:lib", "*",
-                "org.slf4j:slf4j-simple", Map.of("version", "2.0.16", "runtimeOnly", true)), app.get("runtime"));
+        assertEquals(
+                Map.of(
+                        "workspace:lib",
+                        "*",
+                        "org.slf4j:slf4j-simple",
+                        Map.of("version", "2.0.16", "runtimeOnly", true)),
+                app.get("runtime"));
         assertNull(app.get("dev"));
         assertTrue(imp.warnings.stream().noneMatch(w -> w.contains("root project applies")), imp.warnings.toString());
     }
@@ -200,25 +226,41 @@ class ImportTest {
                 }
                 """);
         Imported imp = GradleScripts.runStatic(dir);
-        assertEquals(List.of("server-api", "server-core"), imp.manifests.get("").get("workspace"), "includeBuild is another build");
-        assertEquals(List.of("https://repo.example.org/releases/", "https://repo.example.org/snapshots/"),
-                imp.manifests.get("").get("repositories"), "neither publishing targets nor computed URLs");
-        assertTrue(imp.warnings.stream().anyMatch(w -> w.startsWith("server-api: repository https://repo.example.org/$channel/")), imp.warnings::toString);
+        assertEquals(
+                List.of("server-api", "server-core"),
+                imp.manifests.get("").get("workspace"),
+                "includeBuild is another build");
+        assertEquals(
+                List.of("https://repo.example.org/releases/", "https://repo.example.org/snapshots/"),
+                imp.manifests.get("").get("repositories"),
+                "neither publishing targets nor computed URLs");
+        assertTrue(
+                imp.warnings.stream()
+                        .anyMatch(w -> w.startsWith("server-api: repository https://repo.example.org/$channel/")),
+                imp.warnings::toString);
         Map<String, Object> api = imp.manifests.get("server-api"), core = imp.manifests.get("server-core");
         assertEquals("org.example", api.get("group"), "a task's group is not the project's");
         assertEquals("org.example", core.get("group"));
         assertEquals(Map.of("com.google.code.gson:gson", "2.15.0"), api.get("runtime"));
         @SuppressWarnings("unchecked") Map<String, Object> runtime = (Map<String, Object>) core.get("runtime");
-        assertEquals(Map.of("version", "*", "exclude", List.of("com.google.code.gson:gson")), runtime.get("workspace:server-api"));
+        assertEquals(
+                Map.of("version", "*", "exclude", List.of("com.google.code.gson:gson")),
+                runtime.get("workspace:server-api"));
         assertEquals("4.2.19.Final", runtime.get("io.netty:netty-buffer"));
-        assertEquals(Map.of("version", "4.2.19.Final", "runtimeOnly", true), runtime.get("io.netty:netty-transport-native-epoll:linux-x86_64"));
-        assertEquals(Map.of("version", "4.2.19.Final", "runtimeOnly", true), runtime.get("io.netty:netty-transport-native-epoll:linux-aarch_64"));
+        assertEquals(
+                Map.of("version", "4.2.19.Final", "runtimeOnly", true),
+                runtime.get("io.netty:netty-transport-native-epoll:linux-x86_64"));
+        assertEquals(
+                Map.of("version", "4.2.19.Final", "runtimeOnly", true),
+                runtime.get("io.netty:netty-transport-native-epoll:linux-aarch_64"));
         assertTrue(imp.warnings.stream().noneMatch(w -> w.contains("could not read")), imp.warnings.toString());
     }
 
     @Test
     void stripsCommentsButNotUrls() {
-        assertEquals("maven(\"https://a.b/c\") \nx  \"/* kept */\"", GradleScripts.stripComments("maven(\"https://a.b/c\") // gone\nx /* gone */\"/* kept */\""));
+        assertEquals(
+                "maven(\"https://a.b/c\") \nx  \"/* kept */\"",
+                GradleScripts.stripComments("maven(\"https://a.b/c\") // gone\nx /* gone */\"/* kept */\""));
     }
 
     @Test
@@ -236,7 +278,8 @@ class ImportTest {
 
     @Test
     void stripsSubprojectBlocks() {
-        String s = GradleScripts.withoutBlocks("a { x }\nsubprojects { apply plugin: 'java'\n inner { y } }\nb", "subprojects");
+        String s = GradleScripts.withoutBlocks(
+                "a { x }\nsubprojects { apply plugin: 'java'\n inner { y } }\nb", "subprojects");
         assertEquals("a { x }\n\nb", s);
     }
 
@@ -266,12 +309,22 @@ class ImportTest {
                 """);
         Imported imp = GradleScripts.runStatic(dir);
         Map<String, Object> format = imp.files.get("jpm-format.jsonc");
-        assertEquals(Map.of("style", "palantir@2.50.0", "licenseHeader", Map.of("file", "config/HEADER")), format.get("java"));
+        assertEquals(
+                Map.of("style", "palantir@2.50.0", "licenseHeader", Map.of("file", "config/HEADER")),
+                format.get("java"));
         assertEquals(Map.of("groups", List.of("java.*", "javax.*", "*", "static *")), format.get("imports"));
-        assertEquals(List.of(
-                Map.of("include", List.of("**/*.gradle.kts"), "steps", List.of("ktlint@1.5.0")),
-                Map.of("include", List.of("**/*.md", "**/.gitignore"), "steps", List.of("trimTrailingWhitespace",
-                        Map.of("step", "indent", "type", "space", "width", 2L), "endWithNewline"))), format.get("files"));
+        assertEquals(
+                List.of(
+                        Map.of("include", List.of("**/*.gradle.kts"), "steps", List.of("ktlint@1.5.0")),
+                        Map.of(
+                                "include",
+                                List.of("**/*.md", "**/.gitignore"),
+                                "steps",
+                                List.of(
+                                        "trimTrailingWhitespace",
+                                        Map.of("step", "indent", "type", "space", "width", 2L),
+                                        "endWithNewline"))),
+                format.get("files"));
         assertTrue(imp.warnings.stream().anyMatch(w -> w.contains("formatAnnotations")), imp.warnings.toString());
         assertTrue(imp.warnings.stream().anyMatch(w -> w.contains("`jpm add format`")), imp.warnings.toString());
     }
@@ -294,11 +347,16 @@ class ImportTest {
         assertNull(imp.manifests.get("").get("extensions"));
         assertNull(imp.files.get("jpm-format.jsonc"));
         Map<String, Object> format = imp.files.get("core/jpm-format.jsonc");
-        assertEquals(Map.of("style", "google-java-format@1.25.2", "licenseHeader", "/* (C) $YEAR Acme */"), format.get("java"));
+        assertEquals(
+                Map.of("style", "google-java-format@1.25.2", "licenseHeader", "/* (C) $YEAR Acme */"),
+                format.get("java"));
         assertEquals(Map.of("removeUnused", false, "sort", false), format.get("imports"));
         assertNull(format.get("files"));
         assertTrue(imp.warnings.stream().anyMatch(w -> w.contains("AOSP")), imp.warnings.toString());
-        assertTrue(imp.warnings.stream().anyMatch(w -> w.startsWith("core: ") && w.contains("\"files\" from the root only")), imp.warnings.toString());
+        assertTrue(
+                imp.warnings.stream()
+                        .anyMatch(w -> w.startsWith("core: ") && w.contains("\"files\" from the root only")),
+                imp.warnings.toString());
     }
 
     @Test
@@ -321,12 +379,31 @@ class ImportTest {
                 """);
         Imported imp = MavenImport.run(dir, new MavenRepo(List.of()));
         Map<String, Object> format = imp.files.get("jpm-format.jsonc");
-        assertEquals(Map.of("style", "eclipse@4.33", "eclipseConfig", "eclipse-formatter.xml", "licenseHeader", "/* Acme */"),
+        assertEquals(
+                Map.of(
+                        "style",
+                        "eclipse@4.33",
+                        "eclipseConfig",
+                        "eclipse-formatter.xml",
+                        "licenseHeader",
+                        "/* Acme */"),
                 format.get("java"));
-        assertEquals(Map.of("groups", List.of(List.of("java.*", "javax.*"), "com.acme.*", "*", "static *")), format.get("imports"));
-        assertEquals(List.of(
-                Map.of("include", List.of("src/**/*.json"), "steps", List.of(Map.of("step", "jsonSimple", "indent", 2L))),
-                Map.of("include", List.of("**/*.md"), "steps", List.of("trimTrailingWhitespace", "endWithNewline"))), format.get("files"));
+        assertEquals(
+                Map.of("groups", List.of(List.of("java.*", "javax.*"), "com.acme.*", "*", "static *")),
+                format.get("imports"));
+        assertEquals(
+                List.of(
+                        Map.of(
+                                "include",
+                                List.of("src/**/*.json"),
+                                "steps",
+                                List.of(Map.of("step", "jsonSimple", "indent", 2L))),
+                        Map.of(
+                                "include",
+                                List.of("**/*.md"),
+                                "steps",
+                                List.of("trimTrailingWhitespace", "endWithNewline"))),
+                format.get("files"));
         Manifest.parse(Path.of("project.jsonc"), imp.render(""));
         assertNull(imp.manifests.get("").get("extensions"));
     }

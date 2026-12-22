@@ -1,6 +1,7 @@
 package dev.jpm.resolve;
 
 import dev.jpm.Project;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.testing.TestRepo;
 import dev.jpm.util.Fs;
@@ -12,6 +13,7 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -61,15 +63,17 @@ class VersionSyntaxResolveTest {
             publish(repo, a, versions);
             artifactOf.put(spec, a);
             if (!deps.isEmpty()) deps.append(",\n");
-            deps.append("    \"org.example:").append(a).append("\": ").append(dev.jpm.api.json.Jsonc.quote(spec));
+            deps.append("    \"org.example:").append(a).append("\": ").append(Jsonc.quote(spec));
         }
         Path project = tmp.resolve("project");
-        Fs.write(project.resolve("project.jsonc"), "{\n  \"name\": \"p\",\n  \"version\": \"1.0.0\",\n"
-                + "  \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],\n"
-                + "  \"runtime\": {\n" + deps + "\n  }\n}\n");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{\n  \"name\": \"p\",\n  \"version\": \"1.0.0\",\n"
+                        + "  \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],\n"
+                        + "  \"runtime\": {\n" + deps + "\n  }\n}\n");
 
         Project p = Project.load(project);
-        Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, java.util.Set.of(), true));
+        Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, Set.of(), true));
         for (Map.Entry<String, String> e : expected.entrySet()) {
             assertEquals(e.getValue(), g.get("org.example:" + artifactOf.get(e.getKey())).version, e.getKey());
         }

@@ -10,13 +10,14 @@ import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Install;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Strings;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
 
 final class RemoveCommand extends Command {
-
     RemoveCommand(Path cwd) {
         super(cwd);
     }
@@ -33,9 +34,11 @@ final class RemoveCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "remove <dep>", "Remove dependencies or extensions (-g removes a global extension)",
-                        "Remove dependencies, or a declared extension by name or key (`-g` removes a global extension)"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "remove <dep>",
+                "Remove dependencies or extensions (-g removes a global extension)",
+                "Remove dependencies, or a declared extension by name or key (`-g` removes a global extension)"));
     }
 
     @Override
@@ -55,11 +58,13 @@ final class RemoveCommand extends Command {
         if (args.isEmpty()) throw new JpmException("Usage: jpm remove <dependency>");
         if (global) return GlobalExtensions.remove(args);
         Project p = Project.find(cwd);
-        List<String> deps = new java.util.ArrayList<>();
+        List<String> deps = new ArrayList<>();
         String rootSrc = Fs.read(p.root.file);
         for (String a : args) {
             Manifest.ExtensionDecl ext = p.root.declaredExtensions.stream()
-                    .filter(d -> d.name().equals(a) || d.key().toString().equals(a) || ("jpm-" + d.name()).equals(a)).findFirst().orElse(null);
+                    .filter(d -> d.name().equals(a) || d.key().toString().equals(a) || ("jpm-" + d.name()).equals(a))
+                    .findFirst()
+                    .orElse(null);
             if (ext == null) {
                 deps.add(a);
                 continue;
@@ -68,7 +73,10 @@ final class RemoveCommand extends Command {
             Log.step("Removing", "extension " + ext.key());
         }
         Jsonc.Node left = Jsonc.parseNode(rootSrc).get("extensions");
-        if (left != null && left.isObject() && left.members.isEmpty() && rootSrc.substring(left.start + 1, left.end - 1).isBlank()) {
+        if (left != null
+                && left.isObject()
+                && left.members.isEmpty()
+                && rootSrc.substring(left.start + 1, left.end - 1).isBlank()) {
             rootSrc = JsoncEdit.remove(rootSrc, List.of(), "extensions");
         }
         if (deps.isEmpty()) {
@@ -91,7 +99,8 @@ final class RemoveCommand extends Command {
                 }
             }
             if (!found) {
-                String near = dev.jpm.util.Strings.closest(key.toString(), m.manifest.dependencies.stream().map(d -> d.key().toString()).toList());
+                String near = Strings.closest(
+                        key.toString(), m.manifest.dependencies.stream().map(d -> d.key().toString()).toList());
                 throw JpmException.at(m.manifest.file, 0, key + " is not a dependency of " + m.name())
                         .withHint(near == null ? null : "did you mean " + near + "?");
             }

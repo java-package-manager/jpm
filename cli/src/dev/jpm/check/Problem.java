@@ -7,11 +7,11 @@ import java.nio.file.Path;
  * over the protocol.
  *
  * @param severity an error fails {@code jpm check}; a warning only with {@code --fail-on-warning}
- * @param message  what is wrong
- * @param file     where, or null
- * @param line     the 1-based line in {@code file}, or null
- * @param hint     how to fix it, or null
- * @param check    the id of the check that found it
+ * @param message what is wrong
+ * @param file where, or null
+ * @param line the 1-based line in {@code file}, or null
+ * @param hint how to fix it, or null
+ * @param check the id of the check that found it
  */
 public record Problem(Severity severity, String message, Path file, Integer line, String hint, String check) {
     /**

@@ -15,12 +15,17 @@ failed=0
 for cmd in install build info; do
   times=""
   for i in 1 2 3 4 5; do
-    t0=$(now); "$JPM" "$cmd" >/dev/null 2>&1; t1=$(now)
+    t0=$(now)
+    "$JPM" "$cmd" >/dev/null 2>&1
+    t1=$(now)
     times="$times $((t1 - t0))"
   done
   median=$(printf '%s\n' $times | sort -n | sed -n 3p)
   budget=$(sed -n "s/^$cmd=//p" "$OLDPWD/checks/perf-budget.properties")
-  if [ "$median" -gt "$budget" ]; then status="OVER BUDGET"; failed=1; else status="ok"; fi
+  if [ "$median" -gt "$budget" ]; then
+    status="OVER BUDGET"
+    failed=1
+  else status="ok"; fi
   printf 'jpm %-8s %5d ms  (budget %d ms, runs:%s)  %s\n' "$cmd" "$median" "$budget" "$times" "$status"
 done
 exit $failed

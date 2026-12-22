@@ -1,9 +1,11 @@
 package dev.jpm.resolve;
 
+import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.signing.Signatures;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 
@@ -14,6 +16,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
@@ -22,14 +25,13 @@ import java.util.concurrent.Future;
  * Brings {@code project.lock} and the package cache up to date.
  */
 public final class Install {
-    private Install() {
-    }
+    private Install() {}
 
     /**
      * How to install: frozen (fail when the lockfile is out of date), update everything, update some packages, quiet.
      */
-    public record Options(boolean frozen, boolean updateAll, Set<String> update, boolean quiet,
-                          boolean updateExtensions) {
+    public record Options(
+            boolean frozen, boolean updateAll, Set<String> update, boolean quiet, boolean updateExtensions) {
         /**
          * Options that leave the extensions' own packages as locked unless {@code updateAll}.
          */
@@ -50,8 +52,7 @@ public final class Install {
      * when it was removed. {@code where} names the graph outside the project's own: a key of
      * {@link Graph#sections()}, else null.
      */
-    public record Change(String id, String before, String after, String where) {
-    }
+    public record Change(String id, String before, String after, String where) {}
 
     /**
      * Brings {@code project.lock} up to date (resolving when it is not) and downloads every package; returns the graph.
@@ -74,7 +75,11 @@ public final class Install {
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
-        boolean fresh = lock != null && inputs.equals(lock.inputs) && !o.updateAll() && o.update().isEmpty() && !o.updateExtensions();
+        boolean fresh = lock != null
+                && inputs.equals(lock.inputs)
+                && !o.updateAll()
+                && o.update().isEmpty()
+                && !o.updateExtensions();
         if (lock != null) useLock(lock.graph, repo);
         Graph graph;
         if (fresh) {
@@ -83,7 +88,8 @@ public final class Install {
             for (Project.Module m : project.isolatedModules()) {
                 Graph iso = graph.isolated.get(m.name());
                 if (iso == null) {
-                    throw new JpmException(Manifest.LOCK + " has no section for the isolated module " + m.name()).withHint("delete it and run `jpm install`");
+                    throw new JpmException(Manifest.LOCK + " has no section for the isolated module " + m.name())
+                            .withHint("delete it and run `jpm install`");
                 }
                 ResolveInputs.addLocal(iso, project.isolatedView(m));
             }
@@ -92,7 +98,8 @@ public final class Install {
             for (String t : targets) {
                 Graph own = graph.targets.get(t);
                 if (own == null)
-                    throw new JpmException(Manifest.LOCK + " has no section for the target " + t + ". Run `jpm install`.");
+                    throw new JpmException(
+                            Manifest.LOCK + " has no section for the target " + t + ". Run `jpm install`.");
                 ResolveInputs.addLocal(own, project, t);
             }
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
@@ -100,7 +107,8 @@ public final class Install {
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph ext = graph.extensions.get(d.name());
                 if (ext == null)
-                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name()).withHint("delete it and run `jpm install`");
+                    throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.name())
+                            .withHint("delete it and run `jpm install`");
                 ResolveInputs.addLocal(ext, Extensions.project(project, d));
             }
         } else {
@@ -109,8 +117,10 @@ public final class Install {
                         .withHint("run `jpm install`, which resolves them, and commit " + Manifest.LOCK);
             }
             if (o.frozen()) {
-                throw new JpmException(lock == null ? Manifest.LOCK + " is missing and --frozen was given"
-                        : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given")
+                throw new JpmException(
+                        lock == null
+                                ? Manifest.LOCK + " is missing and --frozen was given"
+                                : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given")
                         .withHint("run `jpm install` and commit " + Manifest.LOCK);
             }
             if (lock != null && lock.conflicted)
@@ -121,7 +131,9 @@ public final class Install {
             graph = resolveShared(project, repo, prev, o);
             for (Project.Module m : project.isolatedModules()) {
                 Graph before = prev == null ? null : prev.isolated.get(m.name());
-                graph.isolated.put(m.name(), new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve());
+                graph.isolated.put(
+                        m.name(),
+                        new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve());
             }
             for (String t : ResolveInputs.targets(project)) {
                 Graph before = prev == null ? null : prev.targets.get(t);
@@ -129,8 +141,15 @@ public final class Install {
             }
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
                 Graph before = prev == null ? null : prev.extensions.get(d.name());
-                graph.extensions.put(d.name(), new Resolver(Extensions.project(project, d), repo, before, o.update(),
-                        o.updateAll() || o.updateExtensions()).resolve());
+                graph.extensions.put(
+                        d.name(),
+                        new Resolver(
+                                Extensions.project(project, d),
+                                repo,
+                                before,
+                                o.update(),
+                                o.updateAll() || o.updateExtensions())
+                                .resolve());
             }
         }
         Map<String, Graph> sections = graph.sections();
@@ -138,7 +157,7 @@ public final class Install {
         for (Graph g : graph.withSections()) fetch(g, repo);
         origins(graph, lock == null ? null : lock.graph, repo);
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
-        for (Graph g : graph.withSections()) dev.jpm.signing.Signatures.check(project.root.trustedKeys, g, repo);
+        for (Graph g : graph.withSections()) Signatures.check(project.root.trustedKeys, g, repo);
         Lockfile out = new Lockfile(inputs, graph);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);
@@ -176,7 +195,8 @@ public final class Install {
                 }
                 if (!more) throw c.explained();
                 conflicts.putIfAbsent(c.id, c);
-                Log.debug("the modules " + c.splittable().keySet() + " resolve " + c.id + " on their own: the versions they ask for conflict");
+                Log.debug("the modules " + c.splittable().keySet() + " resolve " + c.id
+                        + " on their own: the versions they ask for conflict");
             }
         }
         Set<String> shipped = new TreeSet<>();
@@ -185,8 +205,10 @@ public final class Install {
         }
         for (Resolver.Conflict c : conflicts.values()) {
             if (shipped.contains(c.id)) {
-                throw c.withHint(c.id + " is a runtime dependency in this workspace, so every module compiles against the"
-                        + " version that runs; a module can have a version of its own only of a package that no module ships");
+                throw c.withHint(c.id
+                        + " is a runtime dependency in this workspace, so every module compiles against the"
+                        + " version that runs; a module can have a version of its own only of a package that no module "
+                        + "ships");
             }
         }
         for (Map.Entry<String, Set<String>> e : own.entrySet()) {
@@ -194,8 +216,11 @@ public final class Install {
             before.pkgs.putAll(graph.pkgs);
             Graph earlier = prev == null ? null : prev.ownDev.get(e.getKey());
             if (earlier != null) before.pkgs.putAll(earlier.pkgs);
-            graph.ownDev.put(e.getKey(), Resolver.ownDev(project, project.module(e.getKey()), e.getValue(), repo, before, o.update(),
-                    o.updateAll()).resolve());
+            graph.ownDev.put(
+                    e.getKey(),
+                    Resolver.ownDev(
+                            project, project.module(e.getKey()), e.getValue(), repo, before, o.update(), o.updateAll())
+                            .resolve());
         }
         return graph;
     }
@@ -209,7 +234,9 @@ public final class Install {
         if (roots.isEmpty()) return List.of();
         Graph g = new Resolver(roots, repo, null).resolve();
         fetch(g, repo);
-        List<Graph.Edge> edges = roots.stream().map(r -> new Graph.Edge(ResolveInputs.idOf(r.key()), false, Set.of())).toList();
+        List<Graph.Edge> edges = roots.stream()
+                .map(r -> new Graph.Edge(ResolveInputs.idOf(r.key()), false, Set.of()))
+                .toList();
         List<Path> out = new ArrayList<>();
         for (String id : g.closure(edges, Graph.Walk.RUNTIME)) {
             Graph.Pkg p = g.get(id);
@@ -260,7 +287,7 @@ public final class Install {
     static void addRepositories(Graph graph, MavenRepo repo) {
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
-            GitModule mod = GitModule.locate(dev.jpm.DepKey.parse(p.id), p.commit);
+            GitModule mod = GitModule.locate(DepKey.parse(p.id), p.commit);
             repo.addRepositories(mod.root().repositories);
             repo.addRepositories(mod.manifest().repositories);
         }
@@ -280,11 +307,12 @@ public final class Install {
                 p.artifact = g.home();
             }
             if (p.kind == Graph.Kind.EXTENSION) {
-                ExtensionDeps.Result r = ExtensionDeps.resolve(dev.jpm.DepKey.parse(p.id), p.version);
+                ExtensionDeps.Result r = ExtensionDeps.resolve(DepKey.parse(p.id), p.version);
                 String sha = r.sha256();
                 if (p.sha256 != null && !p.sha256.equals(sha)) {
-                    throw new JpmException("Checksum mismatch for " + p.id + " " + p.version + " (from the extension " + dev.jpm.DepKey.parse(p.id).group()
-                            + "):\n  locked:   " + p.sha256 + "\n  provided: " + sha);
+                    throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
+                            + " (from the extension " + DepKey.parse(p.id).group() + "):\n  locked:   " + p.sha256
+                            + "\n  provided: " + sha);
                 }
                 p.sha256 = sha;
             }
@@ -301,9 +329,11 @@ public final class Install {
                     if (!had) Log.debug("downloaded " + p);
                     String sha = Hash.sha256(jar);
                     if (p.sha256 != null && !p.sha256.equals(sha)) {
-                        throw new JpmException("Checksum mismatch for " + p.id + " " + p.version + ":\n  locked:   " + p.sha256
-                                + "\n  download: " + sha)
-                                .withHint("delete " + jar + " and try again; if it stays, the repository serves another file than the one that was locked");
+                        throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
+                                + ":\n  locked:   " + p.sha256 + "\n  download: " + sha)
+                                .withHint("delete " + jar
+                                        + " and try again; if it stays, the repository serves another file than the "
+                                        + "one that was locked");
                     }
                     p.sha256 = sha;
                     p.artifact = jar;
@@ -314,7 +344,7 @@ public final class Install {
             for (Future<?> f : fs) {
                 try {
                     f.get();
-                } catch (java.util.concurrent.ExecutionException e) {
+                } catch (ExecutionException e) {
                     if (e.getCause() instanceof RuntimeException re) throw re;
                     throw new JpmException("Download failed: " + e.getCause(), e.getCause());
                 } catch (InterruptedException e) {
@@ -350,7 +380,9 @@ public final class Install {
     }
 
     private static String withCommit(Graph.Pkg p) {
-        return p.commit == null ? p.version : p.version + " (" + p.commit.substring(0, Math.min(7, p.commit.length())) + ")";
+        return p.commit == null
+                ? p.version
+                : p.version + " (" + p.commit.substring(0, Math.min(7, p.commit.length())) + ")";
     }
 
     private static void report(Graph before, Graph after) {
@@ -367,8 +399,14 @@ public final class Install {
                 Log.info("  " + Log.bold("~") + " " + c.id() + " " + c.before() + " -> " + c.after());
             }
         }
-        long total = after.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).count();
-        Log.step("Locked", total + " package" + (total == 1 ? "" : "s")
-                + (added + changed + removed > 0 ? " (" + added + " added, " + changed + " changed, " + removed + " removed)" : ""));
+        long total = after.pkgs.values().stream()
+                .filter(p -> p.kind != Graph.Kind.LOCAL)
+                .count();
+        Log.step(
+                "Locked",
+                total + " package" + (total == 1 ? "" : "s")
+                        + (added + changed + removed > 0
+                                ? " (" + added + " added, " + changed + " changed, " + removed + " removed)"
+                                : ""));
     }
 }

@@ -8,7 +8,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class PatchCommand extends Command {
-
     PatchCommand(Path cwd) {
         super(cwd);
     }
@@ -22,7 +21,10 @@ final class PatchCommand extends Command {
     List<Usage> usages() {
         return List.of(
                 new Usage(Group.DEPENDENCIES, "patch <dep>", "Unpack a dependency's source for editing"),
-                new Usage(Group.DEPENDENCIES, "patch --commit <dep>", "Save your edits to patches/ and record them in the manifest",
+                new Usage(
+                        Group.DEPENDENCIES,
+                        "patch --commit <dep>",
+                        "Save your edits to patches/ and record them in the manifest",
                         "Save your edits to `patches/` and record them in the manifest"));
     }
 

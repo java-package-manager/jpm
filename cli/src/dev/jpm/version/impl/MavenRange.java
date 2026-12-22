@@ -64,12 +64,15 @@ public final class MavenRange implements VersionSpec {
             } else {
                 String lo = inner.substring(0, comma).trim();
                 String hi = inner.substring(comma + 1).trim();
-                bounds.add(new Bound(lo.isEmpty() ? null : Version.of(lo), li, hi.isEmpty() ? null : Version.of(hi), ui));
+                bounds.add(
+                        new Bound(lo.isEmpty() ? null : Version.of(lo), li, hi.isEmpty() ? null : Version.of(hi), ui));
             }
             i = close + 1;
             while (i < s.length() && (s.charAt(i) == ',' || s.charAt(i) == ' ')) i++;
         }
-        boolean exact = bounds.size() == 1 && bounds.getFirst().lower != null && bounds.getFirst().lower.equals(bounds.getFirst().upper);
+        boolean exact = bounds.size() == 1
+                && bounds.getFirst().lower != null
+                && bounds.getFirst().lower.equals(bounds.getFirst().upper);
         return new MavenRange(text, bounds, exact);
     }
 
@@ -80,7 +83,8 @@ public final class MavenRange implements VersionSpec {
 
     @Override
     public boolean matches(Version v) {
-        for (Bound b : bounds) if (b.matches(v)) return true;
+        for (Bound b : bounds)
+            if (b.matches(v)) return true;
         return false;
     }
 

@@ -22,8 +22,7 @@ import java.util.stream.Stream;
  * outside that folder is changed (no PATH or JAVA_HOME edits).
  */
 public final class Toolchain {
-    private Toolchain() {
-    }
+    private Toolchain() {}
 
     /**
      * True unless automatic installation is switched off with {@code JPM_NO_INSTALL}.
@@ -42,7 +41,9 @@ public final class Toolchain {
         Jdk javaHome = all.getFirst().home().equals(javaHomePath()) ? all.getFirst() : null;
         if (javaHome != null && matching.contains(javaHome) && spec.version() != null) return javaHome;
         if (spec.version() == null && javaHome != null && matching.contains(javaHome)) return javaHome;
-        return matching.stream().max(Comparator.comparing((Jdk j) -> Version.of(j.version()))).orElseThrow();
+        return matching.stream()
+                .max(Comparator.comparing((Jdk j) -> Version.of(j.version())))
+                .orElseThrow();
     }
 
     private static Path javaHomePath() {
@@ -62,8 +63,9 @@ public final class Toolchain {
         Jdk j = find(spec);
         if (j != null) return j;
         if (spec.version() == null && spec.distribution() == null) {
-            throw new JpmException("No JDK found")
-                    .withHint("`jpm jvm install 21` installs one; with \"java\" set in project.jsonc jpm installs it when it is needed");
+            throw new JpmException("No JDK found").withHint(
+                    "`jpm jvm install 21` installs one; with \"java\" set in project.jsonc jpm installs it when it is "
+                            + "needed");
         }
         if (!autoInstall()) {
             throw new JpmException(spec + " is not installed" + (Fs.offline() ? " and jpm is offline" : "")
@@ -99,10 +101,11 @@ public final class Toolchain {
         if (dl.sha256() != null && !dl.sha256().equals(sha)) {
             try {
                 Files.deleteIfExists(archive);
-            } catch (IOException ignored) {
-            }
-            throw new JpmException("Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha)
-                    .withHint("the download was deleted; try again, and if it stays, the server has another file than " + spec.installDistribution() + " published");
+            } catch (IOException ignored) {}
+            throw new JpmException(
+                    "Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha)
+                    .withHint("the download was deleted; try again, and if it stays, the server has another file than "
+                            + spec.installDistribution() + " published");
         }
         if (dl.sha256() == null) Log.warn("no checksum published for " + pkg.filename() + "; not verified");
 
@@ -122,13 +125,13 @@ public final class Toolchain {
         Fs.deleteTree(tmp);
         try {
             Files.deleteIfExists(archive);
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
         Fs.write(target.resolve(Jdk.METADATA), pkg.distribution() + "\n" + pkg.javaVersion() + "\n" + dl.url() + "\n");
         Jdk.reset();
         Jdk j = probeInstalled(target);
         if (j == null) {
-            throw new JpmException("Installed " + pkg.filename() + " into " + target + ", but it does not look like a JDK");
+            throw new JpmException(
+                    "Installed " + pkg.filename() + " into " + target + ", but it does not look like a JDK");
         }
         Log.step("Installed", j.id() + Log.dim(" (" + j.home() + ")"));
         return j;
@@ -150,8 +153,7 @@ public final class Toolchain {
                 j = Jdk.probe(h);
                 if (j != null) return j;
             }
-        } catch (IOException ignored) {
-        }
+        } catch (IOException ignored) {}
         return null;
     }
 
@@ -161,8 +163,9 @@ public final class Toolchain {
             Jars.extract(archive, dir);
             if (!Jdk.windows()) {
                 try (Stream<Path> s = Files.walk(dir)) {
-                    s.filter(p -> p.getParent() != null && p.getParent().getFileName() != null
-                                    && (p.getParent().getFileName().toString().equals("bin") || p.toString().contains("/lib/")))
+                    s.filter(p -> p.getParent() != null
+                            && p.getParent().getFileName() != null
+                            && (p.getParent().getFileName().toString().equals("bin") || p.toString().contains("/lib/")))
                             .filter(Files::isRegularFile)
                             .forEach(p -> p.toFile().setExecutable(true));
                 } catch (IOException e) {
@@ -172,10 +175,12 @@ public final class Toolchain {
             return;
         }
         if (Exec.which("tar") == null)
-            throw new JpmException("Installing a JDK from " + name + " needs the `tar` command, which was not found on PATH");
+            throw new JpmException(
+                    "Installing a JDK from " + name + " needs the `tar` command, which was not found on PATH");
         Exec.Result r = Exec.capture(dir, List.of("tar", "-xzf", archive.toString()));
-        if (!r.ok()) throw new JpmException("Could not extract " + name + ":\n" + r.err().strip())
-                .withHint(r.err().contains("No space left") ? "free some space and try again" : null);
+        if (!r.ok())
+            throw new JpmException("Could not extract " + name + ":\n" + r.err().strip())
+                    .withHint(r.err().contains("No space left") ? "free some space and try again" : null);
     }
 
     /**
@@ -212,7 +217,8 @@ public final class Toolchain {
         List<Jdk> byFolder = new ArrayList<>();
         for (Jdk j : all) {
             Path folder = j.folder();
-            if (path != null ? path.equals(folder) || path.equals(j.home())
+            if (path != null
+                    ? path.equals(folder) || path.equals(j.home())
                     : folder.getFileName() != null && folder.getFileName().toString().equalsIgnoreCase(a)) {
                 byFolder.add(j);
             }

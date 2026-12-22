@@ -15,7 +15,6 @@ import java.util.List;
 import java.util.Set;
 
 final class InstallCommand extends Command {
-
     InstallCommand(Path cwd) {
         super(cwd);
     }
@@ -32,9 +31,12 @@ final class InstallCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "install", "Resolve dependencies and write project.lock (--frozen in CI)",
-                        "Resolve dependencies and declared extensions and write `project.lock`; `--frozen` fails if the lock is stale (CI)"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "install",
+                "Resolve dependencies and write project.lock (--frozen in CI)",
+                "Resolve dependencies and declared extensions and write `project.lock`; `--frozen` fails if the lock "
+                        + "is stale (CI)"));
     }
 
     @Override
@@ -52,8 +54,11 @@ final class InstallCommand extends Command {
         if (before != null && before.equals(Fs.read(p.lockFile()))) {
             long n = g.packages().size();
             int e = g.extensions.size();
-            Log.step("Up to date", n + " package" + (n == 1 ? "" : "s") + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s"))
-                    + " in " + Manifest.LOCK);
+            Log.step(
+                    "Up to date",
+                    n + " package" + (n == 1 ? "" : "s")
+                            + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s")) + " in "
+                            + Manifest.LOCK);
         }
         ExtensionSet.load(cwd, p, g).check();
         ExtensionSet.warnAboutSettings(p, g);

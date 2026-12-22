@@ -30,20 +30,22 @@ trap 'rm -rf "$tmp"' EXIT
 
 # quietly <command>...: shows what it printed only when it fails
 quietly() {
-  "$@" >"$tmp/log" 2>&1 || { cat "$tmp/log" >&2; return 1; }
+  "$@" >"$tmp/log" 2>&1 || {
+    cat "$tmp/log" >&2; return 1
+  }
 }
 
 # copy <path in the checkout> <folder>: the files git knows or would add
 copy() {
   mkdir -p "$2"
-  git ls-files --cached --others --exclude-standard -- "$1" | while read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done > "$tmp/files"
+  git ls-files --cached --others --exclude-standard -- "$1" | while read -r f; do if [ -e "$f" ]; then printf '%s\n' "$f"; fi; done >"$tmp/files"
   tar -cf - -T "$tmp/files" | tar -xf - -C "$2"
 }
 
 # sums <folder>: reads paths relative to it, prints their checksums in an order no locale changes
 sums() {
-  LC_ALL=C sort > "$tmp/paths"
-  (cd "$1" && if command -v sha256sum >/dev/null; then xargs sha256sum < "$tmp/paths"; else xargs shasum -a 256 < "$tmp/paths"; fi)
+  LC_ALL=C sort >"$tmp/paths"
+  (cd "$1" && if command -v sha256sum >/dev/null; then xargs sha256sum <"$tmp/paths"; else xargs shasum -a 256 <"$tmp/paths"; fi)
 }
 
 # jars <checkout>
@@ -57,7 +59,10 @@ build_demo() (
   mv "$1/fixtures/$demo" "$1/$demo"
   cd "$1/$demo"
   frozen=
-  if [ $# -gt 1 ]; then cp "$2" project.lock; frozen=--frozen; fi
+  if [ $# -gt 1 ]; then
+    cp "$2" project.lock
+    frozen=--frozen
+  fi
   quietly "$root/bin/jpm" build --bundle $frozen
   quietly "$root/bin/jpm" maven-publish "file://$1/$demo/repository" --no-javadoc
 )
@@ -76,7 +81,10 @@ javadoc() (
 
 quietly bin/jpm build --frozen
 build_demo "$tmp/here"
-{ jars "$root"; demo "$tmp/here"; } > "$tmp/here.sha256"
+{
+  jars "$root"
+  demo "$tmp/here"
+} >"$tmp/here.sha256"
 if [ "${1:-}" = --sums ]; then
   cat "$tmp/here.sha256"
   exit 0
@@ -84,7 +92,7 @@ fi
 
 elsewhere="$tmp/somewhere/else"
 copy . "$elsewhere/jpm"
-javadoc "$tmp/here" > "$tmp/here-javadoc.sha256"
+javadoc "$tmp/here" >"$tmp/here-javadoc.sha256"
 (
   # Turkish has a lower case of its own for I, and this locale digits of its own
   export TZ=Pacific/Kiritimati
@@ -99,9 +107,12 @@ javadoc "$tmp/here" > "$tmp/here-javadoc.sha256"
   # maven-publish runs javadoc in English, but the digits would still be this locale's, which only the JVM option
   # above can bring about
   export JAVA_TOOL_OPTIONS="-Duser.language=tr -Duser.country=TR"
-  javadoc "$elsewhere" > "$tmp/copy-javadoc.sha256"
+  javadoc "$elsewhere" >"$tmp/copy-javadoc.sha256"
 )
-{ jars "$elsewhere/jpm"; demo "$elsewhere"; } > "$tmp/copy.sha256"
+{
+  jars "$elsewhere/jpm"
+  demo "$elsewhere"
+} >"$tmp/copy.sha256"
 
 status=0
 # compare <what> <its checksums> <checksums of this build>
@@ -117,5 +128,5 @@ compare() {
 compare "a second build in another folder, time zone, language, umask and jpm home" "$tmp/copy.sha256" "$tmp/here.sha256"
 compare "the javadoc of that build" "$tmp/copy-javadoc.sha256" "$tmp/here-javadoc.sha256"
 for f in "$@"; do compare "$f" "$f" "$tmp/here.sha256"; done
-echo "compared $(wc -l < "$tmp/here.sha256" | tr -d ' ') files"
+echo "compared $(wc -l <"$tmp/here.sha256" | tr -d ' ') files"
 exit $status

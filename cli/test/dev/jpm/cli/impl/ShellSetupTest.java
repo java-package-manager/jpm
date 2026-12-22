@@ -14,7 +14,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class ShellSetupTest {
     @Test
     void migratesTheOldInstallerLine() {
-        String old = "alias ll='ls -l'\n\n# Added by the jpm installer\nexport PATH=\"$HOME/.jpm/bin:$PATH\"\nexport EDITOR=vim\n";
+        String old = "alias ll='ls -l'\n\n# Added by the jpm installer\nexport PATH=\"$HOME/.jpm/bin:$PATH\"\nexport "
+                + "EDITOR=vim\n";
         assertTrue(ShellSetup.hasOldLine(old));
         String next = ShellSetup.withSourceLine(old);
         assertTrue(next.contains(ShellSetup.sourceLine()), next);
@@ -51,7 +52,10 @@ class ShellSetupTest {
     @Test
     void fishFindsTheCompletionsFolder() {
         String conf = ShellSetup.fishConf();
-        assertTrue(conf.contains("set --global --append fish_complete_path \"" + ShellSetup.completionsDir().toAbsolutePath().normalize() + "\""), conf);
+        assertTrue(
+                conf.contains("set --global --append fish_complete_path \""
+                        + ShellSetup.completionsDir().toAbsolutePath().normalize() + "\""),
+                conf);
     }
 
     @Test
@@ -67,7 +71,9 @@ class ShellSetupTest {
         String loader = ShellSetup.zshLoader();
         assertTrue(loader.contains("fpath[(Ie)$__jpm_completions]"), loader);
         assertTrue(loader.contains("${+functions[compdef]}"), loader);
-        assertTrue(ShellSetup.completionFiles().get("_jpm").contains("if [ \"$funcstack[1]\" = _jpm ]"), "works when autoloaded from fpath");
+        assertTrue(
+                ShellSetup.completionFiles().get("_jpm").contains("if [ \"$funcstack[1]\" = _jpm ]"),
+                "works when autoloaded from fpath");
     }
 
     @Test

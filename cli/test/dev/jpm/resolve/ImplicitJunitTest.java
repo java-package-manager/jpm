@@ -18,8 +18,12 @@ class ImplicitJunitTest {
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\"" + extra + " }");
         Fs.write(dir.resolve("test/AppTest.java"), "class AppTest {}");
         Project.Module m = Project.load(dir).modules.getFirst();
-        return ResolveInputs.effectiveDeps(m).stream().filter(d -> d.key().toString().equals(ResolveInputs.JUNIT_JUPITER))
-                .map(Manifest.Dependency::spec).findFirst().orElse(null);
+        return ResolveInputs.effectiveDeps(m)
+                .stream()
+                .filter(d -> d.key().toString().equals(ResolveInputs.JUNIT_JUPITER))
+                .map(Manifest.Dependency::spec)
+                .findFirst()
+                .orElse(null);
     }
 
     @Test

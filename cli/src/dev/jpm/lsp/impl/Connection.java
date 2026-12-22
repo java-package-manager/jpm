@@ -37,8 +37,7 @@ final class Connection {
         void closed(Connection from, String reason);
     }
 
-    record Call(int id, CompletableFuture<Object> result) {
-    }
+    record Call(int id, CompletableFuture<Object> result) {}
 
     private static final class Message {
         final String method;
@@ -54,9 +53,12 @@ final class Connection {
 
     private static final String CHANGE = "textDocument/didChange", SAVE = "textDocument/didSave";
     private static final Map<String, String> CAPABILITIES = Map.of(
-            "textDocument/formatting", "documentFormattingProvider",
-            "textDocument/rangeFormatting", "documentRangeFormattingProvider",
-            "textDocument/codeAction", "codeActionProvider");
+            "textDocument/formatting",
+            "documentFormattingProvider",
+            "textDocument/rangeFormatting",
+            "documentRangeFormattingProvider",
+            "textDocument/codeAction",
+            "codeActionProvider");
     private static final int SILENT = 3;
 
     private final LanguageServer.Provider provider;
@@ -71,7 +73,12 @@ final class Connection {
     private volatile Process process;
     private volatile Object capabilities;
 
-    Connection(LanguageServer.Provider provider, LanguageServer.Limits limits, Object initialize, ScheduledExecutorService timers, Listener listener) {
+    Connection(
+            LanguageServer.Provider provider,
+            LanguageServer.Limits limits,
+            Object initialize,
+            ScheduledExecutorService timers,
+            Listener listener) {
         this.provider = provider;
         this.limits = limits;
         this.initialize = initialize;
@@ -90,16 +97,26 @@ final class Connection {
     }
 
     void open(Document d) {
-        send("textDocument/didOpen", Map.of("textDocument",
-                Map.of("uri", d.uri, "languageId", d.language, "version", d.version, "text", d.text)), d);
+        send(
+                "textDocument/didOpen",
+                Map.of(
+                        "textDocument",
+                        Map.of("uri", d.uri, "languageId", d.language, "version", d.version, "text", d.text)),
+                d);
     }
 
     void change(Document d) {
         Message last = outbox.peekLast();
         if (last != null && last.method.equals(CHANGE) && last.document.key.equals(d.key))
             outbox.removeLastOccurrence(last);
-        send(CHANGE, Map.of("textDocument", Map.of("uri", d.uri, "version", d.version),
-                "contentChanges", List.of(Map.of("text", d.text))), d);
+        send(
+                CHANGE,
+                Map.of(
+                        "textDocument",
+                        Map.of("uri", d.uri, "version", d.version),
+                        "contentChanges",
+                        List.of(Map.of("text", d.text))),
+                d);
     }
 
     void save(Document d) {
@@ -120,7 +137,8 @@ final class Connection {
         pending.put(id, result);
         outbox.add(new Message(method, Rpc.request(id, method, params), null));
         if (closed.get()) fail(id, "it is not running");
-        ScheduledFuture<?> timeout = timers.schedule(() -> timeout(id, method), limits.request().toMillis(), TimeUnit.MILLISECONDS);
+        ScheduledFuture<?> timeout =
+                timers.schedule(() -> timeout(id, method), limits.request().toMillis(), TimeUnit.MILLISECONDS);
         result.whenComplete((r, e) -> timeout.cancel(false));
         return new Call(id, result);
     }
@@ -184,7 +202,8 @@ final class Connection {
         }
     }
 
-    private void handshake(OutputStream to) throws IOException, InterruptedException, ExecutionException, TimeoutException {
+    private void handshake(OutputStream to)
+            throws IOException, InterruptedException, ExecutionException, TimeoutException {
         int id = ids.incrementAndGet();
         CompletableFuture<Object> answer = new CompletableFuture<>();
         pending.put(id, answer);
@@ -268,8 +287,8 @@ final class Connection {
 
     private static Map<String, Object> answer(Object id, String method, Object params) {
         return switch (method) {
-            case "workspace/configuration" ->
-                    Rpc.result(id, Collections.nCopies(Rpc.at(params, "items") instanceof List<?> items ? items.size() : 0, null));
+            case "workspace/configuration" -> Rpc.result(
+                    id, Collections.nCopies(Rpc.at(params, "items") instanceof List<?> items ? items.size() : 0, null));
             case "client/registerCapability", "client/unregisterCapability", "window/workDoneProgress/create" ->
                     Rpc.result(id, null);
             default -> Rpc.error(id, Rpc.METHOD_NOT_FOUND, "jpm lsp does not answer " + method);

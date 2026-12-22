@@ -1,10 +1,13 @@
 package dev.jpm;
 
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.testing.Checkout;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
 
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.TreeSet;
 
@@ -23,7 +26,10 @@ class SchemaTest {
         Map<String, Object> schema = (Map<String, Object>) Jsonc.parse(Fs.read(SCHEMA));
         Map<String, Object> props = (Map<String, Object>) schema.get("properties");
         assertEquals(new TreeSet<>(Manifest.FIELDS), new TreeSet<>(props.keySet()));
-        assertEquals(Boolean.FALSE, schema.get("additionalProperties"), "unknown fields are errors in jpm, so in the schema too");
+        assertEquals(
+                Boolean.FALSE,
+                schema.get("additionalProperties"),
+                "unknown fields are errors in jpm, so in the schema too");
         assertEquals(Manifest.SCHEMA_URL, schema.get("$id"));
     }
 
@@ -31,13 +37,12 @@ class SchemaTest {
     @SuppressWarnings("unchecked")
     void everyFieldHasADescriptionForEditorsToShow() {
         Map<String, Object> schema = (Map<String, Object>) Jsonc.parse(Fs.read(SCHEMA));
-        java.util.List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         undescribed(schema, "", missing);
-        assertEquals(java.util.List.of(), missing, "fields without a \"description\"");
+        assertEquals(List.of(), missing, "fields without a \"description\"");
     }
 
-    @SuppressWarnings("unchecked")
-    private static void undescribed(Object node, String path, java.util.List<String> missing) {
+    private static void undescribed(Object node, String path, List<String> missing) {
         if (!(node instanceof Map<?, ?> m)) return;
         if (m.get("properties") instanceof Map<?, ?> props) {
             for (Map.Entry<?, ?> e : props.entrySet()) {
@@ -46,19 +51,20 @@ class SchemaTest {
                 undescribed(e.getValue(), path + "/" + e.getKey(), missing);
             }
         }
-        for (String k : java.util.List.of("additionalProperties", "items")) undescribed(m.get(k), path, missing);
+        for (String k : List.of("additionalProperties", "items")) undescribed(m.get(k), path, missing);
         if (m.get("patternProperties") instanceof Map<?, ?> pp)
             for (Object v : pp.values()) undescribed(v, path, missing);
         if (m.get("definitions") instanceof Map<?, ?> d)
             for (Map.Entry<?, ?> e : d.entrySet()) undescribed(e.getValue(), "#" + e.getKey(), missing);
-        for (String k : java.util.List.of("oneOf", "anyOf", "allOf")) {
-            if (m.get(k) instanceof java.util.List<?> l) for (Object v : l) undescribed(v, path, missing);
+        for (String k : List.of("oneOf", "anyOf", "allOf")) {
+            if (m.get(k) instanceof List<?> l)
+                for (Object v : l) undescribed(v, path, missing);
         }
     }
 
     @Test
     void jpmReadsTheFullExample() {
-        Path f = dev.jpm.testing.Checkout.root().resolve("schema/examples/valid/everything.jsonc");
+        Path f = Checkout.root().resolve("schema/examples/valid/everything.jsonc");
         Manifest m = Manifest.parse(f, Fs.read(f));
         assertEquals("my-app", m.name);
         assertTrue(m.dependencies.stream().anyMatch(Manifest.Dependency::runtimeOnly));

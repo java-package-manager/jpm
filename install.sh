@@ -23,14 +23,18 @@ else
 fi
 
 case "$(uname -s)" in
-  Linux) os=linux ;;
-  Darwin) os=macos ;;
-  *) echo "jpm: unsupported OS $(uname -s); on Windows run install.ps1" >&2; exit 1 ;;
+Linux) os=linux ;;
+Darwin) os=macos ;;
+*)
+  echo "jpm: unsupported OS $(uname -s); on Windows run install.ps1" >&2; exit 1
+  ;;
 esac
 case "$(uname -m)" in
-  x86_64 | amd64) arch=x64 ;;
-  arm64 | aarch64) arch=arm64 ;;
-  *) echo "jpm: unsupported architecture $(uname -m)" >&2; exit 1 ;;
+x86_64 | amd64) arch=x64 ;;
+arm64 | aarch64) arch=arm64 ;;
+*)
+  echo "jpm: unsupported architecture $(uname -m)" >&2; exit 1
+  ;;
 esac
 asset="jpm-$os-$arch"
 

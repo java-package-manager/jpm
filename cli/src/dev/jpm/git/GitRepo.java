@@ -28,7 +28,11 @@ public final class GitRepo {
     private GitRepo(DepKey repoKey) {
         this.key = repoKey;
         this.url = repoKey.gitUrl();
-        this.mirror = Fs.home().resolve("git").resolve(repoKey.host()).resolve(repoKey.group()).resolve(repoKey.artifact() + ".git");
+        this.mirror = Fs.home()
+                .resolve("git")
+                .resolve(repoKey.host())
+                .resolve(repoKey.group())
+                .resolve(repoKey.artifact() + ".git");
     }
 
     /**
@@ -72,7 +76,9 @@ public final class GitRepo {
         if (!Files.isDirectory(mirror)) {
             Log.step("Cloning", url);
             Fs.mkdirs(mirror.getParent());
-            Exec.Result r = remotely("Cloning", mirror.getParent(),
+            Exec.Result r = remotely(
+                    "Cloning",
+                    mirror.getParent(),
                     Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()));
             if (!r.ok()) {
                 Fs.deleteTree(mirror);
@@ -83,7 +89,8 @@ public final class GitRepo {
             Exec.Result set = Exec.capture(mirror, Exec.cmd("git", "remote", "set-url", "origin", url));
             if (!set.ok())
                 throw new JpmException("Could not point " + mirror + " at " + url + ":\n" + set.err().strip());
-            Exec.Result r = remotely("Fetching", mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"));
+            Exec.Result r = remotely(
+                    "Fetching", mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"));
             if (!r.ok()) throw remote("Could not fetch " + url, r);
         }
         fetched = true;
@@ -100,11 +107,18 @@ public final class GitRepo {
     }
 
     static String hint(String url, String err) {
-        if (err.contains("Could not resolve host") || err.contains("Failed to connect") || err.contains("Connection timed out"))
+        if (err.contains("Could not resolve host")
+                || err.contains("Failed to connect")
+                || err.contains("Connection timed out"))
             return "check the network connection; what is cached works with --offline";
-        if (err.contains("terminal prompts disabled") || err.contains("Authentication failed") || err.contains("Permission denied")
-                || err.contains("not found") || err.contains("Could not read from remote repository") || err.contains("does not exist"))
-            return "check the name, and that Git may read it without asking for a password: `git ls-remote " + url + "`";
+        if (err.contains("terminal prompts disabled")
+                || err.contains("Authentication failed")
+                || err.contains("Permission denied")
+                || err.contains("not found")
+                || err.contains("Could not read from remote repository")
+                || err.contains("does not exist"))
+            return "check the name, and that Git may read it without asking for a password: `git ls-remote " + url
+                    + "`";
         return null;
     }
 
@@ -115,8 +129,8 @@ public final class GitRepo {
         if (Files.isDirectory(mirror) && hasCommit(commit)) return;
         fetch();
         if (!hasCommit(commit)) {
-            throw new JpmException(key + ": commit " + commit + " not found in " + url)
-                    .withHint("its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there");
+            throw new JpmException(key + ": commit " + commit + " not found in " + url).withHint(
+                    "its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there");
         }
     }
 
@@ -129,8 +143,13 @@ public final class GitRepo {
      */
     public Map<String, String> tags() {
         fetch();
-        Exec.Result r = Exec.checked(mirror, Exec.cmd("git", "for-each-ref", "refs/tags",
-                "--format=%(refname:strip=2) %(objectname) %(*objectname)"));
+        Exec.Result r = Exec.checked(
+                mirror,
+                Exec.cmd(
+                        "git",
+                        "for-each-ref",
+                        "refs/tags",
+                        "--format=%(refname:strip=2) %(objectname) %(*objectname)"));
         Map<String, String> out = new LinkedHashMap<>();
         for (String line : r.out().split("\n")) {
             if (line.isBlank()) continue;
@@ -145,7 +164,9 @@ public final class GitRepo {
      */
     public Map<String, Instant> tagDates() {
         fetch();
-        Exec.Result r = Exec.checked(mirror, Exec.cmd("git", "for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(creatordate:unix)"));
+        Exec.Result r = Exec.checked(
+                mirror,
+                Exec.cmd("git", "for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(creatordate:unix)"));
         Map<String, Instant> out = new LinkedHashMap<>();
         for (String line : r.out().split("\n")) {
             String[] p = line.trim().split(" ");
@@ -159,7 +180,8 @@ public final class GitRepo {
      */
     public String branchHead(String branch) {
         fetch();
-        Exec.Result r = Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", "refs/heads/" + branch + "^{commit}"));
+        Exec.Result r =
+                Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", "refs/heads/" + branch + "^{commit}"));
         if (!r.ok()) throw new JpmException(key + ": branch \"" + branch + "\" not found");
         return r.out().trim();
     }
@@ -169,7 +191,9 @@ public final class GitRepo {
      */
     public boolean hasBranch(String branch) {
         fetch();
-        return Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}")).ok();
+        return Exec.capture(
+                mirror, Exec.cmd("git", "rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}"))
+                .ok();
     }
 
     /**
@@ -203,11 +227,25 @@ public final class GitRepo {
      */
     public Path checkout(String commit) {
         ensureCommit(commit);
-        Path dir = Fs.home().resolve("git-src").resolve(key.host()).resolve(key.group()).resolve(key.artifact()).resolve(commit);
+        Path dir = Fs.home()
+                .resolve("git-src")
+                .resolve(key.host())
+                .resolve(key.group())
+                .resolve(key.artifact())
+                .resolve(commit);
         if (Files.isDirectory(dir.resolve(".jpm-complete"))) return dir;
         Fs.deleteTree(dir);
         Fs.mkdirs(dir.getParent());
-        Exec.checked(dir.getParent(), Exec.cmd("git", "clone", "--quiet", "--shared", "--no-checkout", mirror.toString(), dir.getFileName().toString()));
+        Exec.checked(
+                dir.getParent(),
+                Exec.cmd(
+                        "git",
+                        "clone",
+                        "--quiet",
+                        "--shared",
+                        "--no-checkout",
+                        mirror.toString(),
+                        dir.getFileName().toString()));
         Exec.checked(dir, Exec.cmd("git", "-c", "advice.detachedHead=false", "checkout", "--quiet", commit));
         Fs.mkdirs(dir.resolve(".jpm-complete"));
         return dir;

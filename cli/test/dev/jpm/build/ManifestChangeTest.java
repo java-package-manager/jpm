@@ -30,7 +30,8 @@ class ManifestChangeTest {
     @TempDir
     Path tmp;
 
-    private Map<String, String> build(String manifest, BiFunction<Builder, Project.Module, Path> output) throws IOException {
+    private Map<String, String> build(String manifest, BiFunction<Builder, Project.Module, Path> output)
+            throws IOException {
         System.setProperty("jpm.home", tmp.resolve("home").toString());
         Path dir = tmp.resolve("p");
         Fs.write(dir.resolve("project.jsonc"), manifest);
@@ -61,14 +62,20 @@ class ManifestChangeTest {
     void anotherEntryPointKeepsItsClassesInAMinifiedBundle() throws IOException {
         TestRepo repo = new TestRepo(tmp.resolve("repo"));
         repo.artifact("org.example:lib:1.0.0")
-                .javaClass("org.example.lib.Tool", "package org.example.lib; public class Tool { public static void main(String[] a) {} }")
+                .javaClass(
+                        "org.example.lib.Tool",
+                        "package org.example.lib; public class Tool { public static void main(String[] a) {} }")
                 .publish();
         Fs.write(tmp.resolve("p/src/a/A.java"), "package a; public class A { public static void main(String[] a) {} }");
         String manifest = "{ \"name\": \"p\", \"minify\": true, \"repositories\": [\"" + repo.uri() + "\"],"
                 + " \"runtime\": { \"org.example:lib\": \"1.0.0\" }, \"main\": %s }";
-        assertFalse(build(manifest.formatted("{ \"main\": \"a.A\" }"), Builder::flatBundle).containsKey("org/example/lib/Tool.class"));
-        assertTrue(build(manifest.formatted("{ \"main\": \"a.A\", \"tool\": \"org.example.lib.Tool\" }"), Builder::flatBundle)
+        assertFalse(build(manifest.formatted("{ \"main\": \"a.A\" }"), Builder::flatBundle)
                 .containsKey("org/example/lib/Tool.class"));
+        assertTrue(
+                build(
+                        manifest.formatted("{ \"main\": \"a.A\", \"tool\": \"org.example.lib.Tool\" }"),
+                        Builder::flatBundle)
+                        .containsKey("org/example/lib/Tool.class"));
     }
 
     @Test

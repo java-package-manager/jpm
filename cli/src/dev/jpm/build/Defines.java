@@ -15,8 +15,7 @@ import java.util.Map;
  * into a type-safe constants class such as {@code BuildConfig.API_URL}.
  */
 public final class Defines {
-    private Defines() {
-    }
+    private Defines() {}
 
     /**
      * A resolved define: its name, type and value.
@@ -36,14 +35,14 @@ public final class Defines {
     /**
      * Resolves the defines a module declares.
      *
-     * @param m        the module's manifest
-     * @param library  the dependency key when the module is built as someone else's dependency, else null
+     * @param m the module's manifest
+     * @param library the dependency key when the module is built as someone else's dependency, else null
      * @param provided values the consuming project gives for this library (may be null)
      * @param consumer the consuming project's manifest, for error messages (may be null)
-     * @param env      environment variables (files plus process)
+     * @param env environment variables (files plus process)
      */
-    public static List<Value> resolve(Manifest m, String library, Map<String, Object> provided, Manifest consumer,
-                                      Map<String, String> env) {
+    public static List<Value> resolve(
+            Manifest m, String library, Map<String, Object> provided, Manifest consumer, Map<String, String> env) {
         List<Value> out = new ArrayList<>();
         for (Manifest.Define d : m.defines.values()) {
             Object raw = null;
@@ -68,7 +67,9 @@ public final class Defines {
             for (String k : provided.keySet()) {
                 if (!m.defines.containsKey(k)) {
                     String msg = library + " has no define named " + k
-                            + (m.defines.isEmpty() ? " (it declares none)" : " (it declares " + String.join(", ", m.defines.keySet()) + ")");
+                            + (m.defines.isEmpty()
+                                    ? " (it declares none)"
+                                    : " (it declares " + String.join(", ", m.defines.keySet()) + ")");
                     throw consumer == null ? new JpmException(msg) : consumer.error("defines", library, msg);
                 }
             }
@@ -76,7 +77,8 @@ public final class Defines {
         return out;
     }
 
-    private static Object coerce(Manifest m, Manifest.Define d, Object raw, String origin, String library, Manifest consumer) {
+    private static Object coerce(
+            Manifest m, Manifest.Define d, Object raw, String origin, String library, Manifest consumer) {
         String typeName = d.type().name().toLowerCase(Locale.ROOT);
         switch (d.type()) {
             case STRING:
@@ -101,7 +103,8 @@ public final class Defines {
                 break;
             case BOOLEAN:
                 if (raw instanceof Boolean) return raw;
-                if (raw instanceof String s && (s.trim().equalsIgnoreCase("true") || s.trim().equalsIgnoreCase("false"))) {
+                if (raw instanceof String s
+                        && (s.trim().equalsIgnoreCase("true") || s.trim().equalsIgnoreCase("false"))) {
                     return Boolean.parseBoolean(s.trim());
                 }
                 break;
@@ -113,9 +116,18 @@ public final class Defines {
             default -> m.file + " line " + d.line();
         };
         StringBuilder sb = new StringBuilder();
-        sb.append("Define ").append(d.name()).append(library != null ? " of " + library : "")
-                .append(" must be ").append(article(typeName)).append(" ").append(typeName).append(", but ")
-                .append(where).append(" is ").append(shown).append('.');
+        sb.append("Define ")
+                .append(d.name())
+                .append(library != null ? " of " + library : "")
+                .append(" must be ")
+                .append(article(typeName))
+                .append(" ")
+                .append(typeName)
+                .append(", but ")
+                .append(where)
+                .append(" is ")
+                .append(shown)
+                .append('.');
         if (library != null && consumer != null) {
             sb.append("\nSet it in ").append(consumer.file).append(":\n").append(snippet(library, d));
         }
@@ -126,12 +138,22 @@ public final class Defines {
         String typeName = d.type().name().toLowerCase(Locale.ROOT);
         StringBuilder sb = new StringBuilder();
         if (library != null) {
-            sb.append(library).append(" needs a value for define ").append(d.name()).append(" (").append(typeName).append(").");
-            sb.append("\nAdd this to ").append(consumer != null ? consumer.file : Manifest.FILE).append(":\n").append(snippet(library, d));
+            sb.append(library)
+                    .append(" needs a value for define ")
+                    .append(d.name())
+                    .append(" (")
+                    .append(typeName)
+                    .append(").");
+            sb.append("\nAdd this to ")
+                    .append(consumer != null ? consumer.file : Manifest.FILE)
+                    .append(":\n")
+                    .append(snippet(library, d));
         } else {
             sb.append("Define ").append(d.name()).append(" (").append(typeName).append(") has no value: ");
-            sb.append(d.env() != null ? "environment variable " + d.env() + " is not set and there is no default"
-                    : "it has no \"value\", \"env\" or \"default\"");
+            sb.append(
+                    d.env() != null
+                            ? "environment variable " + d.env() + " is not set and there is no default"
+                            : "it has no \"value\", \"env\" or \"default\"");
             sb.append(" (").append(m.file).append(" line ").append(d.line()).append(").");
             if (d.env() != null) sb.append("\nSet ").append(d.env()).append(" in the environment or in .env.");
         }
@@ -144,7 +166,8 @@ public final class Defines {
             case INT -> "0";
             case BOOLEAN -> "false";
         };
-        return "  \"define\": {\n    " + Jsonc.quote(library) + ": { " + Jsonc.quote(d.name()) + ": " + example + " }\n  }";
+        return "  \"define\": {\n    " + Jsonc.quote(library) + ": { " + Jsonc.quote(d.name()) + ": " + example
+                + " }\n  }";
     }
 
     private static String article(String w) {
@@ -192,7 +215,13 @@ public final class Defines {
                 case BOOLEAN -> "Boolean";
             };
             String literal = v.type == Manifest.DefineType.STRING ? kotlinString((String) v.value) : v.value.toString();
-            sb.append("    const val ").append(v.name).append(": ").append(t).append(" = ").append(literal).append('\n');
+            sb.append("    const val ")
+                    .append(v.name)
+                    .append(": ")
+                    .append(t)
+                    .append(" = ")
+                    .append(literal)
+                    .append('\n');
         }
         return sb.append("}\n").toString();
     }
@@ -228,15 +257,25 @@ public final class Defines {
         if (pkg != null) sb.append("package ").append(pkg).append(";\n\n");
         sb.append("public final class ").append(simple).append(" {\n");
         sb.append("    private ").append(simple).append("() {}\n\n");
-        sb.append("    public static final String NAME = ").append(Jsonc.quote(projectName)).append(";\n");
-        sb.append("    public static final String VERSION = ").append(Jsonc.quote(version)).append(";\n");
+        sb.append("    public static final String NAME = ")
+                .append(Jsonc.quote(projectName))
+                .append(";\n");
+        sb.append("    public static final String VERSION = ")
+                .append(Jsonc.quote(version))
+                .append(";\n");
         for (Value v : values) {
             String t = switch (v.type) {
                 case STRING -> "String";
                 case INT -> "int";
                 case BOOLEAN -> "boolean";
             };
-            sb.append("    public static final ").append(t).append(' ').append(v.name).append(" = ").append(v.javaLiteral()).append(";\n");
+            sb.append("    public static final ")
+                    .append(t)
+                    .append(' ')
+                    .append(v.name)
+                    .append(" = ")
+                    .append(v.javaLiteral())
+                    .append(";\n");
         }
         sb.append("}\n");
         return sb.toString();

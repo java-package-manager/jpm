@@ -14,16 +14,22 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ProfilesTest {
-    private static final Profiles.Context LINUX_21 = new Profiles.Context("21.0.5", "Linux", "amd64", "6.1", Map.of("ci", "true"));
+    private static final Profiles.Context LINUX_21 =
+            new Profiles.Context("21.0.5", "Linux", "amd64", "6.1", Map.of("ci", "true"));
 
     private static Element project(String profiles) throws Exception {
         String xml = "<project><profiles>" + profiles + "</profiles></project>";
-        return DocumentBuilderFactory.newInstance().newDocumentBuilder()
-                .parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8))).getDocumentElement();
+        return DocumentBuilderFactory.newInstance()
+                .newDocumentBuilder()
+                .parse(new ByteArrayInputStream(xml.getBytes(StandardCharsets.UTF_8)))
+                .getDocumentElement();
     }
 
     private static List<String> active(String profiles, Profiles.Context ctx) throws Exception {
-        return Profiles.active(project(profiles), null, ctx).stream().map(p -> Pom.text(p, "id")).toList();
+        return Profiles.active(project(profiles), null, ctx)
+                .stream()
+                .map(p -> Pom.text(p, "id"))
+                .toList();
     }
 
     @Test
@@ -51,14 +57,23 @@ class ProfilesTest {
 
     @Test
     void activeByDefaultOnlyWhenNothingElseIs() throws Exception {
-        String byDefault = "<profile><id>default</id><activation><activeByDefault>true</activeByDefault></activation></profile>";
-        assertEquals(List.of("default"), active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>", LINUX_21));
-        assertEquals(List.of("new"), active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>", LINUX_21));
+        String byDefault =
+                "<profile><id>default</id><activation><activeByDefault>true</activeByDefault></activation></profile>";
+        assertEquals(
+                List.of("default"),
+                active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>", LINUX_21));
+        assertEquals(
+                List.of("new"),
+                active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>", LINUX_21));
     }
 
     @Test
     void fileActivationNeedsAPomOnDisk() throws Exception {
-        assertEquals(List.of(), active("<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>", LINUX_21));
+        assertEquals(
+                List.of(),
+                active(
+                        "<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>",
+                        LINUX_21));
     }
 
     @Test

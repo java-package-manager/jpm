@@ -3,6 +3,7 @@ package dev.jpm.api.json;
 import org.junit.jupiter.api.Test;
 
 import java.math.BigDecimal;
+import java.util.Arrays;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -21,13 +22,14 @@ class JsoncTest {
                 """);
         Map<?, ?> m = (Map<?, ?>) v;
         assertEquals(new BigDecimal("1"), m.get("a"));
-        assertEquals(java.util.Arrays.asList(true, false, null), m.get("b"));
+        assertEquals(Arrays.asList(true, false, null), m.get("b"));
         assertEquals("x\ny", ((Map<?, ?>) m.get("c")).get("d"));
     }
 
     @Test
     void reportsLineOfErrors() {
-        Jsonc.ParseException e = assertThrows(Jsonc.ParseException.class, () -> Jsonc.parse("{\n  \"a\": 1\n  \"b\": 2\n}"));
+        Jsonc.ParseException e =
+                assertThrows(Jsonc.ParseException.class, () -> Jsonc.parse("{\n  \"a\": 1\n  \"b\": 2\n}"));
         assertEquals(3, e.line);
     }
 

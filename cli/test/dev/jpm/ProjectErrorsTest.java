@@ -26,7 +26,9 @@ class ProjectErrorsTest {
 
     @Test
     void aMissingWorkspaceModule(@TempDir Path dir) {
-        Fs.write(dir.resolve("project.jsonc"), "{\n  \"name\": \"ws\",\n  \"workspace\": [\n    \"a\",\n    \"b\"\n  ]\n}\n");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{\n  \"name\": \"ws\",\n  \"workspace\": [\n    \"a\",\n    \"b\"\n  ]\n}\n");
         Fs.write(dir.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
         JpmException e = load(dir);
         at(e, dir.resolve("project.jsonc"), 5);
@@ -48,7 +50,9 @@ class ProjectErrorsTest {
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"ws\", \"workspace\": [\"app\", \"a\", \"b\"] }");
         Fs.write(dir.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:a\": \"*\" } }");
         Fs.write(dir.resolve("a/project.jsonc"), "{ \"name\": \"a\", \"runtime\": { \"workspace:b\": \"*\" } }");
-        Fs.write(dir.resolve("b/project.jsonc"), "{\n  \"name\": \"b\",\n  \"runtime\": {\n    \"workspace:a\": \"*\"\n  }\n}");
+        Fs.write(
+                dir.resolve("b/project.jsonc"),
+                "{\n  \"name\": \"b\",\n  \"runtime\": {\n    \"workspace:a\": \"*\"\n  }\n}");
         JpmException e = load(dir);
         at(e, dir.resolve("b/project.jsonc"), 4);
         assertTrue(e.getMessage().endsWith("in a circle: a -> b -> a"), e.getMessage());
@@ -56,7 +60,9 @@ class ProjectErrorsTest {
 
     @Test
     void aRepositoryThatIsNoUrl(@TempDir Path dir) {
-        Fs.write(dir.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"repositories\": [\n    \"https://a b/\"\n  ]\n}");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{\n  \"name\": \"app\",\n  \"repositories\": [\n    \"https://a b/\"\n  ]\n}");
         at(load(dir), dir.resolve("project.jsonc"), 4);
     }
 }

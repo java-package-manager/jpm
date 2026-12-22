@@ -122,8 +122,10 @@ public final class MavenRepo {
         List<String> out = new ArrayList<>();
         out.add(first);
         String origin = origin(first);
-        for (String r : repos) if (!r.equals(first) && origin(r).equals(origin)) out.add(r);
-        for (String r : repos) if (!out.contains(r)) out.add(r);
+        for (String r : repos)
+            if (!r.equals(first) && origin(r).equals(origin)) out.add(r);
+        for (String r : repos)
+            if (!out.contains(r)) out.add(r);
         return out;
     }
 
@@ -142,7 +144,8 @@ public final class MavenRepo {
      */
     public String servedBy(String group, String artifact, String version, String classifier, String ext) {
         Origins o = Origins.read(local(group, artifact, version, classifier, ext));
-        for (String r : order(group, artifact)) if (o.served().contains(r)) return r;
+        for (String r : order(group, artifact))
+            if (o.served().contains(r)) return r;
         return null;
     }
 
@@ -237,8 +240,7 @@ public final class MavenRepo {
 
     private static final Duration DOWN_FOR = Duration.ofMinutes(10);
 
-    private record Down(String why, Instant since) {
-    }
+    private record Down(String why, Instant since) {}
 
     /**
      * For tests: forgets the repositories that failed, as a new run of jpm does.
@@ -249,7 +251,8 @@ public final class MavenRepo {
 
     private String repoOf(String url) {
         String best = null;
-        for (String r : repos) if (url.startsWith(r) && (best == null || r.length() > best.length())) best = r;
+        for (String r : repos)
+            if (url.startsWith(r) && (best == null || r.length() > best.length())) best = r;
         return best;
     }
 
@@ -268,7 +271,8 @@ public final class MavenRepo {
     private void failed(String url, String why) {
         String r = repoOf(url);
         if (r != null && DOWN.putIfAbsent(r, new Down(why, Instant.now())) == null) {
-            Log.warn(r + " is not answering (" + why + "); jpm does not ask it again for " + DOWN_FOR.toMinutes() + " minutes");
+            Log.warn(r + " is not answering (" + why + "); jpm does not ask it again for " + DOWN_FOR.toMinutes()
+                    + " minutes");
         }
     }
 
@@ -315,7 +319,8 @@ public final class MavenRepo {
             if (!offline) Fs.write(missing, searched);
         } else {
             failures.put(local, String.join("; ", problems));
-            Log.debug("not caching a miss for " + path(group, artifact, version, classifier, ext) + ": " + String.join("; ", problems));
+            Log.debug("not caching a miss for " + path(group, artifact, version, classifier, ext)
+                    + ": " + String.join("; ", problems));
         }
         return null;
     }
@@ -366,20 +371,35 @@ public final class MavenRepo {
      * Whether {@code repo} has the file, under its own name or, for a snapshot, its timestamped one: downloaded to
      * {@code local} and checked when {@code download}, else only asked about.
      */
-    private boolean locate(String repo, Path local, String group, String artifact, String version, String classifier, String ext,
-                           boolean download, List<String> problems) {
+    private boolean locate(
+            String repo,
+            Path local,
+            String group,
+            String artifact,
+            String version,
+            String classifier,
+            String ext,
+            boolean download,
+            List<String> problems) {
         if (ask(repo + path(group, artifact, version, classifier, ext), local, download, problems)) return true;
         if (version.endsWith("-SNAPSHOT")) {
             String timestamped = snapshotVersion(repo, group, artifact, version, classifier, ext, problems);
-            if (timestamped != null && ask(repo + file(group, artifact, version, timestamped, classifier, ext), local, download, problems)) {
+            if (timestamped != null
+                    && ask(
+                            repo + file(group, artifact, version, timestamped, classifier, ext),
+                            local,
+                            download,
+                            problems)) {
                 return true;
             }
         }
         String base = snapshotBase(version);
-        return base != null && ask(repo + file(group, artifact, base, version, classifier, ext), local, download, problems);
+        return base != null
+                && ask(repo + file(group, artifact, base, version, classifier, ext), local, download, problems);
     }
 
-    private static String file(String group, String artifact, String dir, String version, String classifier, String ext) {
+    private static String file(
+            String group, String artifact, String dir, String version, String classifier, String ext) {
         return group.replace('.', '/') + "/" + artifact + "/" + dir + "/" + artifact + "-" + version
                 + (classifier == null || classifier.isEmpty() ? "" : "-" + classifier) + "." + ext;
     }
@@ -422,7 +442,8 @@ public final class MavenRepo {
             return local;
         }
         for (String algorithm : CHECKSUMS) {
-            Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + "." + UUID.randomUUID() + ".download");
+            Path sum =
+                    local.resolveSibling(local.getFileName() + "." + algorithm + "." + UUID.randomUUID() + ".download");
             Result r = download(url + "." + algorithm, sum);
             if (!r.found()) continue;
             String published;
@@ -431,8 +452,7 @@ public final class MavenRepo {
             } finally {
                 try {
                     Files.deleteIfExists(sum);
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
             }
             if (!published.matches("[0-9a-f]{40,128}")) {
                 Log.debug(url + "." + algorithm + " is not a checksum; ignoring it");
@@ -442,11 +462,11 @@ public final class MavenRepo {
             if (!actual.equals(published)) {
                 try {
                     Files.deleteIfExists(local);
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
                 throw new JpmException("Checksum mismatch for " + url + ":\n  " + algorithm + " published: " + published
-                        + "\n  downloaded:       " + actual).withHint("the download or the repository is corrupt or was tampered with;"
-                        + " nothing was kept. Try again, and report it to the repository if it stays");
+                        + "\n  downloaded:       " + actual)
+                        .withHint("the download or the repository is corrupt or was tampered with;"
+                                + " nothing was kept. Try again, and report it to the repository if it stays");
             }
             Log.debug("verified " + url + " (" + algorithm + ")");
             return local;
@@ -459,10 +479,17 @@ public final class MavenRepo {
      * The timestamped version a snapshot repository publishes for {@code version} (e.g. 1.0-SNAPSHOT is
      * 1.0-20250101.120000-3), for the given extension and classifier, or null if the repository has none.
      */
-    String snapshotVersion(String repo, String group, String artifact, String version, String classifier, String ext,
-                           List<String> problems) {
+    String snapshotVersion(
+            String repo,
+            String group,
+            String artifact,
+            String version,
+            String classifier,
+            String ext,
+            List<String> problems) {
         String rel = group.replace('.', '/') + "/" + artifact + "/" + version + "/maven-metadata.xml";
-        Path meta = cache.resolve(rel).resolveSibling("maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
+        Path meta =
+                cache.resolve(rel).resolveSibling("maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
         Result r = download(repo + rel, meta);
         if (r.problem() != null) problems.add(r.problem());
         if (!r.found()) return null;
@@ -503,14 +530,16 @@ public final class MavenRepo {
                         .withHint(networkHint(failure));
             }
             throw new JpmException("Could not find " + group + ":" + artifact + ":" + version
-                    + (classifier != null ? ":" + classifier : "") + " (" + ext + ") in " + (offline ? "the cache" : String.join(", ", repos)) + (offline ? " (offline)" : ""))
+                    + (classifier != null ? ":" + classifier : "") + " (" + ext
+                    + ") in " + (offline ? "the cache" : String.join(", ", repos)) + (offline ? " (offline)" : ""))
                     .withHint(offline ? Fs.offlineHint() : elsewhere(group, artifact));
         }
         return p;
     }
 
     private static String networkHint(String problems) {
-        return problems.contains(LOGIN) || problems.contains(CREDENTIALS) ? null
+        return problems.contains(LOGIN) || problems.contains(CREDENTIALS)
+                ? null
                 : "this looks like a network or repository problem, not a missing artifact: try again";
     }
 
@@ -528,7 +557,8 @@ public final class MavenRepo {
      * Empty when no repository says; throws when none could be asked.
      */
     public Optional<Instant> released(String group, String artifact, String version) {
-        Path stamp = local(group, artifact, version, null, "pom").resolveSibling(artifact + "-" + version + ".pom.released");
+        Path stamp =
+                local(group, artifact, version, null, "pom").resolveSibling(artifact + "-" + version + ".pom.released");
         if (Files.isRegularFile(stamp)) {
             String t = Fs.read(stamp).strip();
             return t.equals("unknown") ? Optional.empty() : Optional.of(Instant.parse(t));
@@ -546,13 +576,13 @@ public final class MavenRepo {
             return Optional.ofNullable(r.time());
         }
         if (!problems.isEmpty()) {
-            throw new JpmException("Could not learn when " + group + ":" + artifact + " " + version + " was released: " + String.join("; ", problems));
+            throw new JpmException("Could not learn when " + group + ":" + artifact + " " + version
+                    + " was released: " + String.join("; ", problems));
         }
         return Optional.empty();
     }
 
-    private record Released(boolean found, Instant time, String problem) {
-    }
+    private record Released(boolean found, Instant time, String problem) {}
 
     private Released lastModified(String url) {
         String invalid = Http.invalid(url);
@@ -561,7 +591,8 @@ public final class MavenRepo {
             try {
                 Path src = Path.of(URI.create(url));
                 if (!Files.isRegularFile(src)) return new Released(false, null, null);
-                return new Released(true, Files.getLastModifiedTime(src).toInstant().truncatedTo(ChronoUnit.SECONDS), null);
+                return new Released(
+                        true, Files.getLastModifiedTime(src).toInstant().truncatedTo(ChronoUnit.SECONDS), null);
             } catch (IOException | IllegalArgumentException e) {
                 return new Released(false, null, url + ": " + e.getMessage());
             }
@@ -571,7 +602,9 @@ public final class MavenRepo {
         if (skip != null) return new Released(false, null, skip);
         Log.debug("HEAD " + url);
         try {
-            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(2)).header("User-Agent", "jpm")
+            HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
+                    .timeout(Duration.ofMinutes(2))
+                    .header("User-Agent", "jpm")
                     .method("HEAD", HttpRequest.BodyPublishers.noBody());
             String auth = Credentials.authorization(url);
             if (auth != null) b.header("Authorization", auth);
@@ -580,7 +613,10 @@ public final class MavenRepo {
             if (status == 404 || status == 410) return new Released(false, null, null);
             if (repositoryDown(status)) failed(url, "HTTP " + status);
             if (status != 200) return new Released(false, null, url + " answered HTTP " + status);
-            Instant time = resp.headers().firstValue("Last-Modified").map(MavenRepo::httpDate).orElse(null);
+            Instant time = resp.headers()
+                    .firstValue("Last-Modified")
+                    .map(MavenRepo::httpDate)
+                    .orElse(null);
             return new Released(true, time, null);
         } catch (IOException e) {
             String why = Reasons.reason(e);
@@ -619,7 +655,8 @@ public final class MavenRepo {
     }
 
     private Path metadata(String repo, String group, String artifact) {
-        return cache.resolve(group.replace('.', '/') + "/" + artifact + "/maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
+        return cache.resolve(group.replace('.', '/') + "/" + artifact
+                + "/maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
     }
 
     private static void listed(Path metadata, List<Version> out) {
@@ -638,10 +675,10 @@ public final class MavenRepo {
             Path local = metadata(repo, group, artifact);
             boolean fresh = false;
             try {
-                fresh = Files.exists(local) && !refreshMetadata
+                fresh = Files.exists(local)
+                        && !refreshMetadata
                         && Files.getLastModifiedTime(local).toInstant().plus(METADATA_TTL).isAfter(Instant.now());
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
             if (!fresh && !offline) {
                 Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
                 if (r.problem() != null) problems.add(r.problem());
@@ -650,11 +687,12 @@ public final class MavenRepo {
         }
         if (out.isEmpty()) {
             if (!problems.isEmpty()) {
-                throw new JpmException("Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems)
-                ).withHint(networkHint(String.join("; ", problems)));
+                throw new JpmException(
+                        "Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems))
+                        .withHint(networkHint(String.join("; ", problems)));
             }
-            JpmException e = new JpmException("Could not find " + group + ":" + artifact + " in " + String.join(", ", repos)
-                    + (offline ? " (offline)" : ""));
+            JpmException e = new JpmException("Could not find " + group + ":" + artifact
+                    + " in " + String.join(", ", repos) + (offline ? " (offline)" : ""));
             throw e.withHint(offline ? Fs.offlineHint() : elsewhere(group, artifact));
         }
         out.sort(null);
@@ -697,7 +735,10 @@ public final class MavenRepo {
     }
 
     private static HttpRequest request(String url, String auth) {
-        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofMinutes(2)).header("User-Agent", "jpm").GET();
+        HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofMinutes(2))
+                .header("User-Agent", "jpm")
+                .GET();
         if (auth != null) b.header("Authorization", auth);
         return b.build();
     }
@@ -715,7 +756,9 @@ public final class MavenRepo {
                 Fs.replace(tmp, target);
                 return Result.FOUND;
             } catch (IOException | IllegalArgumentException e) {
-                throw e instanceof IOException io ? JpmException.io("Could not read " + url, io) : new JpmException("Could not read " + url + ": " + e.getMessage());
+                throw e instanceof IOException io
+                        ? JpmException.io("Could not read " + url, io)
+                        : new JpmException("Could not read " + url + ": " + e.getMessage());
             }
         }
         if (offline) return Result.ABSENT;
@@ -737,7 +780,8 @@ public final class MavenRepo {
                 }
                 if (url.endsWith(".jar") && isPage(tmp)) {
                     Files.deleteIfExists(tmp);
-                    return new Result(false, url + " answered with a web page, perhaps a login page, instead of the jar");
+                    return new Result(
+                            false, url + " answered with a web page, perhaps a login page, instead of the jar");
                 }
                 Fs.replace(tmp, target);
                 return Result.FOUND;
@@ -746,9 +790,12 @@ public final class MavenRepo {
             if (status == 404 || status == 410) return Result.ABSENT;
             if ((status == 401 || status == 403) && Credentials.prefix(url) != null) {
                 String p = Credentials.prefix(url);
-                return new Result(false, url + " answered HTTP " + status + (auth == null
-                        ? LOGIN + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
-                        : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"));
+                return new Result(
+                        false,
+                        url + " answered HTTP " + status
+                                + (auth == null
+                                        ? LOGIN + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
+                                        : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"));
             }
             if (repositoryDown(status)) failed(url, "HTTP " + status);
             return new Result(false, url + " answered HTTP " + status);

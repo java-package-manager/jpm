@@ -17,7 +17,9 @@ class WatchTest {
         Fs.write(dir.resolve("src/hr/App.java"), "package hr;\n");
         Project p = Project.find(dir);
         String files = Watch.snapshot(p, false), code = Watch.code(p.modules.getFirst());
-        for (String name : new String[]{"App.java.tmp", "App.java~", ".App.java.swp", ".App.java.swx", ".#App.java", "#App.java#"})
+        for (String name : new String[] {
+            "App.java.tmp", "App.java~", ".App.java.swp", ".App.java.swx", ".#App.java", "#App.java#"
+        })
             Fs.write(dir.resolve("src/hr").resolve(name), "x");
         assertEquals(files, Watch.snapshot(p, false));
         assertEquals(code, Watch.code(p.modules.getFirst()));

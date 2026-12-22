@@ -40,7 +40,11 @@ public final class TestProgress implements AutoCloseable {
     }
 
     public static Path listener(Jdk jdk, List<Path> launcher) {
-        String key = new Hash().add(SOURCE).add(jdk.id()).add(launcher.stream().map(Path::toString).collect(Collectors.joining("\n"))).hex();
+        String key = new Hash()
+                .add(SOURCE)
+                .add(jdk.id())
+                .add(launcher.stream().map(Path::toString).collect(Collectors.joining("\n")))
+                .hex();
         Path cache = Fs.home().resolve("cache").resolve("test-progress");
         Path dir = cache.resolve(key);
         if (Files.isDirectory(dir)) return dir;
@@ -49,8 +53,18 @@ public final class TestProgress implements AutoCloseable {
             Path source = tmp.resolve(CLASS.replace('.', '/') + ".java");
             Fs.write(source, SOURCE);
             Fs.write(tmp.resolve(SERVICE), CLASS + "\n");
-            Exec.Result r = Exec.capture(tmp, List.of(jdk.javac(), "-proc:none", "-encoding", "UTF-8", "-cp",
-                    launcher.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)), "-d", tmp.toString(), source.toString()));
+            Exec.Result r = Exec.capture(
+                    tmp,
+                    List.of(
+                            jdk.javac(),
+                            "-proc:none",
+                            "-encoding",
+                            "UTF-8",
+                            "-cp",
+                            launcher.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)),
+                            "-d",
+                            tmp.toString(),
+                            source.toString()));
             if (!r.ok()) {
                 Log.debug("no progress for each test: " + r.err().strip());
                 return null;
@@ -116,8 +130,7 @@ public final class TestProgress implements AutoCloseable {
                 case 's' -> item = new String(value.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
                 case 'd' -> done += Long.parseLong(value);
                 case 'f' -> failed++;
-                default -> {
-                }
+                default -> {}
             }
         }
     }

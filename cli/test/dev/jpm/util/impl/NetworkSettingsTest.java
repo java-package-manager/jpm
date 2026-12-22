@@ -1,18 +1,29 @@
 package dev.jpm.util.impl;
 
-
+import com.sun.net.httpserver.HttpServer;
 import org.junit.jupiter.api.Assumptions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.net.ssl.TrustManagerFactory;
+import javax.net.ssl.X509TrustManager;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.net.Proxy;
 import java.net.ProxySelector;
 import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.security.KeyStore;
+import java.security.cert.X509Certificate;
+import java.time.Duration;
+import java.util.Base64;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -32,12 +43,16 @@ class NetworkSettingsTest {
 
     @Test
     void proxiesFromTheEnvironment() {
-        Assumptions.assumeTrue(System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
+        Assumptions.assumeTrue(
+                System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
                 "system properties take precedence");
         ProxySelector s = NetworkSettings.proxySelector(Map.of(
-                "HTTPS_PROXY", "http://proxy.corp:3128",
-                "http_proxy", "plain.corp:8080",
-                "NO_PROXY", "localhost, .internal.corp,example.org"));
+                "HTTPS_PROXY",
+                "http://proxy.corp:3128",
+                "http_proxy",
+                "plain.corp:8080",
+                "NO_PROXY",
+                "localhost, .internal.corp,example.org"));
         assertEquals("proxy.corp:3128", hostPort(s.select(URI.create("https://repo.maven.apache.org/maven2/"))));
         assertEquals("plain.corp:8080", hostPort(s.select(URI.create("http://repo.example.com/"))));
         assertEquals("direct", hostPort(s.select(URI.create("https://localhost:8080/"))));
@@ -51,11 +66,11 @@ class NetworkSettingsTest {
      */
     @Test
     void clientsUseTheProxyFromTheEnvironment() throws Exception {
-        Assumptions.assumeTrue(System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
+        Assumptions.assumeTrue(
+                System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
                 "system properties take precedence");
-        com.sun.net.httpserver.HttpServer proxy = com.sun.net.httpserver.HttpServer.create(
-                new InetSocketAddress(java.net.InetAddress.getLoopbackAddress(), 0), 0);
-        List<String> seen = new java.util.concurrent.CopyOnWriteArrayList<>();
+        HttpServer proxy = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        List<String> seen = new CopyOnWriteArrayList<>();
         proxy.createContext("/", ex -> {
             seen.add(ex.getRequestURI().toString());
             byte[] b = "via proxy".getBytes();
@@ -66,9 +81,10 @@ class NetworkSettingsTest {
         proxy.start();
         try {
             String addr = "http://127.0.0.1:" + proxy.getAddress().getPort();
-            java.net.http.HttpClient c = NetworkSettings.client(java.time.Duration.ofSeconds(5), Map.of("HTTP_PROXY", addr)).build();
-            java.net.http.HttpResponse<String> r = c.send(java.net.http.HttpRequest.newBuilder(URI.create("http://repo.invalid/g/a/1.0/a-1.0.pom")).build(),
-                    java.net.http.HttpResponse.BodyHandlers.ofString());
+            HttpClient c = NetworkSettings.client(Duration.ofSeconds(5), Map.of("HTTP_PROXY", addr)).build();
+            HttpResponse<String> r = c.send(
+                    HttpRequest.newBuilder(URI.create("http://repo.invalid/g/a/1.0/a-1.0.pom")).build(),
+                    HttpResponse.BodyHandlers.ofString());
             assertEquals("via proxy", r.body());
             assertEquals(List.of("http://repo.invalid/g/a/1.0/a-1.0.pom"), seen);
         } finally {
@@ -87,14 +103,16 @@ class NetworkSettingsTest {
 
     @Test
     void readsCertificateBundles(@TempDir Path dir) throws Exception {
-        javax.net.ssl.TrustManagerFactory f = javax.net.ssl.TrustManagerFactory.getInstance(javax.net.ssl.TrustManagerFactory.getDefaultAlgorithm());
-        f.init((java.security.KeyStore) null);
-        java.security.cert.X509Certificate[] cas = ((javax.net.ssl.X509TrustManager) f.getTrustManagers()[0]).getAcceptedIssuers();
+        TrustManagerFactory f = TrustManagerFactory.getInstance(TrustManagerFactory.getDefaultAlgorithm());
+        f.init((KeyStore) null);
+        X509Certificate[] cas = ((X509TrustManager) f.getTrustManagers()[0]).getAcceptedIssuers();
         Assumptions.assumeTrue(cas.length > 1);
         StringBuilder pem = new StringBuilder();
-        java.util.Base64.Encoder enc = java.util.Base64.getMimeEncoder(64, "\n".getBytes());
+        Base64.Encoder enc = Base64.getMimeEncoder(64, "\n".getBytes());
         for (int i = 0; i < 2; i++) {
-            pem.append("-----BEGIN CERTIFICATE-----\n").append(enc.encodeToString(cas[i].getEncoded())).append("\n-----END CERTIFICATE-----\n");
+            pem.append("-----BEGIN CERTIFICATE-----\n")
+                    .append(enc.encodeToString(cas[i].getEncoded()))
+                    .append("\n-----END CERTIFICATE-----\n");
         }
         Path bundle = dir.resolve("bundle.pem");
         Files.writeString(bundle, pem);

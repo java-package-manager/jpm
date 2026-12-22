@@ -27,8 +27,7 @@ import java.util.Locale;
  * {@link NetworkSettings}, plain GETs and downloads with progress.
  */
 public final class Http {
-    private Http() {
-    }
+    private Http() {}
 
     private static HttpClient client;
 
@@ -56,7 +55,9 @@ public final class Http {
      */
     public static synchronized HttpClient clientWithoutRedirects() {
         if (noRedirects == null) {
-            noRedirects = NetworkSettings.client(Duration.ofSeconds(20)).followRedirects(HttpClient.Redirect.NEVER).build();
+            noRedirects = NetworkSettings.client(Duration.ofSeconds(20))
+                    .followRedirects(HttpClient.Redirect.NEVER)
+                    .build();
         }
         return noRedirects;
     }
@@ -70,7 +71,9 @@ public final class Http {
             return null;
         } catch (IllegalArgumentException e) {
             return e.getCause() instanceof URISyntaxException s
-                    ? s.getReason().toLowerCase(Locale.ROOT) + (s.getIndex() < 0 ? "" : " at position " + (s.getIndex() + 1)) : e.getMessage();
+                    ? s.getReason().toLowerCase(Locale.ROOT)
+                            + (s.getIndex() < 0 ? "" : " at position " + (s.getIndex() + 1))
+                    : e.getMessage();
         }
     }
 
@@ -84,7 +87,11 @@ public final class Http {
     }
 
     private static HttpRequest get(String url, Duration timeout) {
-        return HttpRequest.newBuilder(URI.create(url)).timeout(timeout).header("User-Agent", "jpm").GET().build();
+        return HttpRequest.newBuilder(URI.create(url))
+                .timeout(timeout)
+                .header("User-Agent", "jpm")
+                .GET()
+                .build();
     }
 
     /**
@@ -93,8 +100,12 @@ public final class Http {
     public static String postJson(String url, String json) {
         if (Fs.offline()) throw new JpmException("Offline: cannot reach " + url).withHint(Fs.offlineHint());
         Log.debug("POST " + url);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "jpm")
-                .header("Content-Type", "application/json").POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8)).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(60))
+                .header("User-Agent", "jpm")
+                .header("Content-Type", "application/json")
+                .POST(HttpRequest.BodyPublishers.ofString(json, StandardCharsets.UTF_8))
+                .build();
         try {
             HttpResponse<String> r = client().send(req, HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (r.statusCode() != 200) throw status("POST " + url, r.statusCode());
@@ -114,7 +125,8 @@ public final class Http {
         if (Fs.offline()) throw new JpmException("Offline: cannot fetch " + url).withHint(Fs.offlineHint());
         Log.debug("GET " + url);
         try {
-            HttpResponse<String> r = client().send(get(url, Duration.ofSeconds(60)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> r = client()
+                    .send(get(url, Duration.ofSeconds(60)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (r.statusCode() != 200) throw status("GET " + url, r.statusCode());
             return r.body();
         } catch (IOException e) {
@@ -144,7 +156,8 @@ public final class Http {
         if (Fs.offline()) throw new JpmException("Offline: cannot fetch " + url).withHint(Fs.offlineHint());
         Log.debug("GET " + url);
         try {
-            HttpResponse<String> r = client().send(get(url, Duration.ofSeconds(60)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
+            HttpResponse<String> r = client()
+                    .send(get(url, Duration.ofSeconds(60)), HttpResponse.BodyHandlers.ofString(StandardCharsets.UTF_8));
             if (r.statusCode() == 404) return null;
             if (r.statusCode() != 200) throw status("GET " + url, r.statusCode());
             return r.body();
@@ -162,8 +175,11 @@ public final class Http {
     public static boolean exists(String url) {
         if (Fs.offline()) throw new JpmException("Offline: cannot reach " + url).withHint(Fs.offlineHint());
         Log.debug("HEAD " + url);
-        HttpRequest req = HttpRequest.newBuilder(URI.create(url)).timeout(Duration.ofSeconds(60)).header("User-Agent", "jpm")
-                .method("HEAD", HttpRequest.BodyPublishers.noBody()).build();
+        HttpRequest req = HttpRequest.newBuilder(URI.create(url))
+                .timeout(Duration.ofSeconds(60))
+                .header("User-Agent", "jpm")
+                .method("HEAD", HttpRequest.BodyPublishers.noBody())
+                .build();
         try {
             return client().send(req, HttpResponse.BodyHandlers.discarding()).statusCode() == 200;
         } catch (IOException e) {
@@ -182,7 +198,8 @@ public final class Http {
         if (Fs.offline()) throw new JpmException("Offline: cannot download " + url).withHint(Fs.offlineHint());
         Log.debug("GET " + url);
         try {
-            HttpResponse<InputStream> r = client().send(get(url, Duration.ofMinutes(30)), HttpResponse.BodyHandlers.ofInputStream());
+            HttpResponse<InputStream> r =
+                    client().send(get(url, Duration.ofMinutes(30)), HttpResponse.BodyHandlers.ofInputStream());
             if (r.statusCode() != 200) {
                 r.body().close();
                 throw status("Download of " + url, r.statusCode());
@@ -191,8 +208,9 @@ public final class Http {
             Files.createDirectories(target.getParent());
             Path tmp = Files.createTempFile(target.getParent(), target.getFileName().toString(), ".part");
             MessageDigest md = MessageDigest.getInstance("SHA-256");
-            try (InputStream in = r.body(); OutputStream out = Files.newOutputStream(tmp);
-                 Log.Progress progress = Log.progress("Downloading", label)) {
+            try (InputStream in = r.body();
+                    OutputStream out = Files.newOutputStream(tmp);
+                    Log.Progress progress = Log.progress("Downloading", label)) {
                 byte[] buf = new byte[1 << 16];
                 long done = 0;
                 int n;

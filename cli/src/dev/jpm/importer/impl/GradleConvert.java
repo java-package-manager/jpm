@@ -14,16 +14,20 @@ import java.util.Map;
 import java.util.TreeMap;
 
 final class GradleConvert {
-    private GradleConvert() {
-    }
+    private GradleConvert() {}
 
     static void convert(List<GProject> projects, Imported imp) {
         GProject root = projects.stream().filter(p -> p.path.equals(":")).findFirst().orElse(projects.getFirst());
         List<GProject> modules = new ArrayList<>();
         for (GProject p : projects) {
             if (!(p.java || p.kotlin)) continue;
-            if (p == root && projects.size() > 1 && projects.stream().anyMatch(q -> q != root && (q.java || q.kotlin))) {
-                imp.warn("root", "the root project applies the java plugin; a jpm workspace root holds no sources, so its own sources are not imported");
+            if (p == root
+                    && projects.size() > 1
+                    && projects.stream().anyMatch(q -> q != root && (q.java || q.kotlin))) {
+                imp.warn(
+                        "root",
+                        "the root project applies the java plugin; a jpm workspace root holds no sources, so its own "
+                                + "sources are not imported");
                 continue;
             }
             modules.add(p);
@@ -60,14 +64,19 @@ final class GradleConvert {
                 String kv = p.resolved.get("org.jetbrains.kotlin:kotlin-stdlib");
                 for (List<GDep> l : p.deps.values()) {
                     for (GDep d : l) {
-                        if (kv == null && "org.jetbrains.kotlin".equals(d.group()) && "kotlin-stdlib".equals(d.name()))
+                        if (kv == null
+                                && "org.jetbrains.kotlin".equals(d.group())
+                                && "kotlin-stdlib".equals(d.name()))
                             kv = d.version();
                     }
                 }
                 if (kv != null && kv.matches("\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?")) {
                     man.put("kotlin", kv);
                 } else {
-                    imp.warn(where, "Kotlin sources: set \"kotlin\" to the Kotlin version and add org.jetbrains.kotlin:kotlin-stdlib to \"runtime\"");
+                    imp.warn(
+                            where,
+                            "Kotlin sources: set \"kotlin\" to the Kotlin version and add "
+                                    + "org.jetbrains.kotlin:kotlin-stdlib to \"runtime\"");
                 }
             }
             String expectedMain = (p.dir.isEmpty() ? "" : p.dir + "/") + "src/main/java";
@@ -85,8 +94,10 @@ final class GradleConvert {
                 };
                 for (GDep d : e.getValue()) {
                     if ("platform".equals(d.category()) || "enforced-platform".equals(d.category())) {
-                        imp.warn(where, "platform " + (d.group() != null ? d.group() + ":" + d.name() : d.raw())
-                                + " is not carried over; the versions it manages are written out instead");
+                        imp.warn(
+                                where,
+                                "platform " + (d.group() != null ? d.group() + ":" + d.name() : d.raw())
+                                        + " is not carried over; the versions it manages are written out instead");
                         continue;
                     }
                     if ("org.junit.platform".equals(d.group()) && "junit-platform-launcher".equals(d.name())) continue;
@@ -95,8 +106,11 @@ final class GradleConvert {
                         if (name == null) {
                             imp.warn(where, "dependency on unknown project " + d.project() + " skipped");
                         } else {
-                            target.put("workspace:" + name, d.excludes() == null || d.excludes().isEmpty() ? "*"
-                                    : MavenImport.depValue("*", d.excludes(), false, false));
+                            target.put(
+                                    "workspace:" + name,
+                                    d.excludes() == null || d.excludes().isEmpty()
+                                            ? "*"
+                                            : MavenImport.depValue("*", d.excludes(), false, false));
                         }
                         continue;
                     }
@@ -115,12 +129,18 @@ final class GradleConvert {
                         if (res != null) {
                             version = res;
                         } else {
-                            imp.warn(where, "no version for " + key + (d.version() != null ? " (" + d.version() + ")" : "") + "; skipped");
+                            imp.warn(
+                                    where,
+                                    "no version for " + key + (d.version() != null ? " (" + d.version() + ")" : "")
+                                            + "; skipped");
                             continue;
                         }
                     }
                     String k = d.classifier() != null && !d.classifier().isEmpty() ? key + ":" + d.classifier() : key;
-                    target.put(k, MavenImport.depValue(version, d.excludes(), conf.equals("runtimeOnly"), conf.equals("compileOnlyApi")));
+                    target.put(
+                            k,
+                            MavenImport.depValue(
+                                    version, d.excludes(), conf.equals("runtimeOnly"), conf.equals("compileOnlyApi")));
                 }
             }
             dev.keySet().removeAll(runtime.keySet());
@@ -140,7 +160,9 @@ final class GradleConvert {
         List<String> out = new ArrayList<>();
         for (GProject p : projects) {
             for (String r : p.repositories) {
-                if (r.contains("repo.maven.apache.org") || r.contains("repo1.maven.org") || r.contains("plugins.gradle.org"))
+                if (r.contains("repo.maven.apache.org")
+                        || r.contains("repo1.maven.org")
+                        || r.contains("plugins.gradle.org"))
                     continue;
                 String u = r.endsWith("/") ? r : r + "/";
                 if (!out.contains(u)) out.add(u);

@@ -1,7 +1,11 @@
 package dev.jpm.resolve;
 
+import dev.jpm.DepKey;
+import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.build.Builder;
+import dev.jpm.build.Env;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
@@ -28,25 +32,32 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * needed to compile. jpm keeps it off runtime classpaths and out of bundles.
  */
 class GradleMetadataTest {
-    private static void publish(Path repo, String group, String artifact, String version, String pomDeps, String module, String cls) throws IOException {
+    private static void publish(
+            Path repo, String group, String artifact, String version, String pomDeps, String module, String cls)
+            throws IOException {
         Path dir = repo.resolve(group.replace('.', '/') + "/" + artifact);
-        Fs.write(dir.resolve(version + "/" + artifact + "-" + version + ".pom"), "<project>"
-                + (module != null ? "<!-- do_not_remove: published-with-gradle-metadata -->" : "")
-                + "<modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + artifact
-                + "</artifactId><version>" + version + "</version><dependencies>" + pomDeps + "</dependencies></project>");
+        Fs.write(
+                dir.resolve(version + "/" + artifact + "-" + version + ".pom"),
+                "<project>" + (module != null ? "<!-- do_not_remove: published-with-gradle-metadata -->" : "")
+                        + "<modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + artifact
+                        + "</artifactId><version>" + version + "</version><dependencies>" + pomDeps
+                        + "</dependencies></project>");
         if (module != null) Fs.write(dir.resolve(version + "/" + artifact + "-" + version + ".module"), module);
         Path jar = dir.resolve(version + "/" + artifact + "-" + version + ".jar");
         Files.createDirectories(jar.getParent());
         try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream z = new ZipOutputStream(out)) {
             z.putNextEntry(new ZipEntry(cls));
-            z.write(new byte[]{1});
+            z.write(new byte[] {1});
         }
-        Fs.write(dir.resolve("maven-metadata.xml"), "<metadata><versioning><versions><version>" + version + "</version></versions></versioning></metadata>");
+        Fs.write(
+                dir.resolve("maven-metadata.xml"),
+                "<metadata><versioning><versions><version>" + version
+                        + "</version></versions></versioning></metadata>");
     }
 
     private static String dep(String group, String artifact, String version) {
-        return "<dependency><groupId>" + group + "</groupId><artifactId>" + artifact + "</artifactId><version>" + version
-                + "</version><scope>compile</scope></dependency>";
+        return "<dependency><groupId>" + group + "</groupId><artifactId>" + artifact
+                + "</artifactId><version>" + version + "</version><scope>compile</scope></dependency>";
     }
 
     /**
@@ -76,7 +87,14 @@ class GradleMetadataTest {
                     { "name": "jvmRuntimeElements-published", "attributes": { "org.gradle.category": "library", "org.gradle.usage": "java-runtime",
                       "org.jetbrains.kotlin.platform.type": "jvm" }, "available-at": { "group": "test.kmp", "module": "mockk-jvm", "version": "1.0" } } ] }
                 """;
-        publish(repo, "test.kmp", "mockk", "1.0", dep("test.kmp", "mockk-dsl", "1.0"), kmp, "META-INF/mockk.kotlin_module");
+        publish(
+                repo,
+                "test.kmp",
+                "mockk",
+                "1.0",
+                dep("test.kmp", "mockk-dsl", "1.0"),
+                kmp,
+                "META-INF/mockk.kotlin_module");
         publish(repo, "test.kmp", "mockk-jvm", "1.0", "", null, "io/mockk/MockK.class");
         String withFeatures = """
                 { "formatVersion": "1.1", "variants": [
@@ -89,9 +107,11 @@ class GradleMetadataTest {
         publish(repo, "test.kotlin", "kotlin-test", "1.0", "", withFeatures, "kotlin/test/Asserter.class");
 
         Path project = tmp.resolve("p");
-        Fs.write(project.resolve("project.jsonc"), "{ \"name\": \"p\", \"version\": \"0.1.0\","
-                + " \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],"
-                + " \"runtime\": { \"test.kmp:mockk\": \"1.0\", \"test.kotlin:kotlin-test\": \"1.0\" } }");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{ \"name\": \"p\", \"version\": \"0.1.0\","
+                        + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
+                        + " \"runtime\": { \"test.kmp:mockk\": \"1.0\", \"test.kotlin:kotlin-test\": \"1.0\" } }");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
@@ -116,30 +136,68 @@ class GradleMetadataTest {
                       "dependencies": [ { "group": "org.jetbrains", "module": "annotations", "version": { "requires": "26.1.0" } } ] },
                     { "name": "runtimeElements", "attributes": { "org.gradle.category": "library", "org.gradle.usage": "java-runtime" } } ] }
                 """;
-        publish(repo, "net.kyori", "adventure-api", "5.2.0", dep("org.jetbrains", "annotations", "26.1.0"), adventureModule, "net/kyori/Adventure.class");
-        publish(repo, "io.papermc.paper", "paper-api", "26.3", dep("net.kyori", "adventure-api", "5.2.0"), null, "org/bukkit/Bukkit.class");
+        publish(
+                repo,
+                "net.kyori",
+                "adventure-api",
+                "5.2.0",
+                dep("org.jetbrains", "annotations", "26.1.0"),
+                adventureModule,
+                "net/kyori/Adventure.class");
+        publish(
+                repo,
+                "io.papermc.paper",
+                "paper-api",
+                "26.3",
+                dep("net.kyori", "adventure-api", "5.2.0"),
+                null,
+                "org/bukkit/Bukkit.class");
 
         Path project = tmp.resolve("lobby");
-        Fs.write(project.resolve("project.jsonc"), "{ \"name\": \"lobby\", \"version\": \"0.1.0\", \"java\": \"21\","
-                + " \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],"
-                + " \"dev\": { \"io.papermc.paper:paper-api\": \"26.3\" } }");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{ \"name\": \"lobby\", \"version\": \"0.1.0\", \"java\": \"21\","
+                        + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
+                        + " \"dev\": { \"io.papermc.paper:paper-api\": \"26.3\" } }");
         Fs.write(project.resolve("src/l/Lobby.java"), "package l; public class Lobby {}");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
         assertTrue(g.get("net.kyori:adventure-api").deps.get("org.jetbrains:annotations").compileOnly());
 
-        Builder b = new Builder(p, g, mr, dev.jpm.build.Env.Mode.PRODUCTION);
-        List<String> compile = b.classpath(p.modules.get(0), Builder.Cp.COMPILE).stream().map(x -> x.getFileName().toString()).toList();
-        assertTrue(compile.contains("annotations-26.1.0.jar"), "a dev dependency's compile-only dependency is on the compile classpath: " + compile);
-        List<String> processor = b.classpath(p.modules.get(0), Builder.Cp.PROCESSOR).stream().map(x -> x.getFileName().toString()).toList();
+        Builder b = new Builder(p, g, mr, Env.Mode.PRODUCTION);
+        List<String> compile = b.classpath(p.modules.getFirst(), Builder.Cp.COMPILE)
+                .stream()
+                .map(x -> x.getFileName().toString())
+                .toList();
+        assertTrue(
+                compile.contains("annotations-26.1.0.jar"),
+                "a dev dependency's compile-only dependency is on the compile classpath: " + compile);
+        List<String> processor = b.classpath(p.modules.getFirst(), Builder.Cp.PROCESSOR)
+                .stream()
+                .map(x -> x.getFileName().toString())
+                .toList();
         assertTrue(processor.contains("annotations-26.1.0.jar"));
 
-        List<String> tool = b.resolveTool(List.of(new Resolver.Root("test", dev.jpm.DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
-                null, Graph.Walk.ALL).stream().map(x -> x.getFileName().toString()).toList();
+        List<String> tool =
+                b.resolveTool(
+                        List.of(new Resolver.Root(
+                                "test", DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
+                        null,
+                        Graph.Walk.ALL)
+                        .stream()
+                        .map(x -> x.getFileName().toString())
+                        .toList();
         assertTrue(tool.contains("annotations-26.1.0.jar"), tool.toString());
-        List<String> runtimeTool = b.resolveTool(List.of(new Resolver.Root("test", dev.jpm.DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
-                null, Graph.Walk.RUNTIME).stream().map(x -> x.getFileName().toString()).toList();
+        List<String> runtimeTool =
+                b.resolveTool(
+                        List.of(new Resolver.Root(
+                                "test", DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
+                        null,
+                        Graph.Walk.RUNTIME)
+                        .stream()
+                        .map(x -> x.getFileName().toString())
+                        .toList();
         assertFalse(runtimeTool.contains("annotations-26.1.0.jar"));
     }
 
@@ -158,22 +216,26 @@ class GradleMetadataTest {
                       "dependencies": [ { "group": "org.jspecify", "module": "jspecify", "version": { "requires": "1.0.0" } } ] },
                     { "name": "runtimeElements", "attributes": { "org.gradle.category": "library", "org.gradle.usage": "java-runtime" } } ] }
                 """;
-        String provided = "<dependency><groupId>org.jspecify</groupId><artifactId>jspecify</artifactId><version>1.0.0</version>"
-                + "<scope>provided</scope></dependency><dependency><groupId>org.example</groupId><artifactId>hidden</artifactId>"
-                + "<version>1.0</version><scope>provided</scope></dependency>";
+        String provided =
+                "<dependency><groupId>org.jspecify</groupId><artifactId>jspecify</artifactId><version>1.0.0</version>"
+                        + "<scope>provided</scope></dependency><dependency><groupId>org.example</groupId><artifactId>hidden</artifactId>"
+                        + "<version>1.0</version><scope>provided</scope></dependency>";
         publish(repo, "com.acme", "lib", "1.0.0", provided, module, "com/acme/Lib.class");
 
         Path project = tmp.resolve("app");
-        Fs.write(project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"0.1.0\", \"java\": \"21\","
-                + " \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],"
-                + " \"runtime\": { \"com.acme:lib\": \"1.0.0\" } }");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"0.1.0\", \"java\": \"21\","
+                        + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
+                        + " \"runtime\": { \"com.acme:lib\": \"1.0.0\" } }");
         Fs.write(project.resolve("src/a/App.java"), "package a; public class App {}");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
         assertTrue(g.get("com.acme:lib").deps.get("org.jspecify:jspecify").compileOnly());
-        assertFalse(g.get("com.acme:lib").deps.containsKey("org.example:hidden"), "other provided dependencies stay out");
-        var roots = ResolveInputs.rootEdges(p.modules.get(0), dev.jpm.Manifest.Scope.RUNTIME);
+        assertFalse(
+                g.get("com.acme:lib").deps.containsKey("org.example:hidden"), "other provided dependencies stay out");
+        var roots = ResolveInputs.rootEdges(p.modules.getFirst(), Manifest.Scope.RUNTIME);
         assertTrue(g.closure(roots, Graph.Walk.COMPILE).contains("org.jspecify:jspecify"));
         assertFalse(g.closure(roots, Graph.Walk.RUNTIME).contains("org.jspecify:jspecify"));
     }
@@ -198,13 +260,21 @@ class GradleMetadataTest {
                     { "name": "javadocElements", "attributes": { "org.gradle.category": "documentation" } }
                   ] }
                 """;
-        publish(repo, "net.thenextlvl", "i18n", "1.2.0",
-                dep("net.kyori", "adventure-api", "4.17.0") + dep("org.example", "util", "1.0"), module, "net/thenextlvl/I18n.class");
+        publish(
+                repo,
+                "net.thenextlvl",
+                "i18n",
+                "1.2.0",
+                dep("net.kyori", "adventure-api", "4.17.0") + dep("org.example", "util", "1.0"),
+                module,
+                "net/thenextlvl/I18n.class");
 
         Path project = tmp.resolve("bedwars");
-        Fs.write(project.resolve("project.jsonc"), "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
-                + " \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],"
-                + " \"runtime\": { \"net.thenextlvl:i18n\": \"1.2.0\" } }");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
+                        + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
+                        + " \"runtime\": { \"net.thenextlvl:i18n\": \"1.2.0\" } }");
         Fs.write(project.resolve("src/bw/BedWars.java"), "package bw; public class BedWars {}");
 
         Project p = Project.load(project);
@@ -214,20 +284,25 @@ class GradleMetadataTest {
         assertTrue(adventure.compileOnly(), "adventure is compile only for i18n");
         assertFalse(g.get("net.thenextlvl:i18n").deps.get("org.example:util").compileOnly());
 
-        var roots = ResolveInputs.rootEdges(p.modules.get(0), dev.jpm.Manifest.Scope.RUNTIME);
-        assertTrue(g.closure(roots, Graph.Walk.COMPILE).contains("net.kyori:adventure-api"), "on the compile classpath");
-        assertFalse(g.closure(roots, Graph.Walk.RUNTIME).contains("net.kyori:adventure-api"), "not on the runtime classpath");
+        var roots = ResolveInputs.rootEdges(p.modules.getFirst(), Manifest.Scope.RUNTIME);
+        assertTrue(
+                g.closure(roots, Graph.Walk.COMPILE).contains("net.kyori:adventure-api"), "on the compile classpath");
+        assertFalse(
+                g.closure(roots, Graph.Walk.RUNTIME).contains("net.kyori:adventure-api"),
+                "not on the runtime classpath");
         assertTrue(g.closure(roots, Graph.Walk.RUNTIME).contains("org.example:util"));
 
         Graph locked = Lockfile.read(p.lockFile()).graph;
         assertTrue(locked.get("net.thenextlvl:i18n").deps.get("net.kyori:adventure-api").compileOnly());
 
-        Builder b = new Builder(p, g, mr, dev.jpm.build.Env.Mode.PRODUCTION);
+        Builder b = new Builder(p, g, mr, Env.Mode.PRODUCTION);
         List<String> names = new ArrayList<>();
-        try (ZipFile zf = new ZipFile(b.flatBundle(p.modules.get(0)).toFile())) {
+        try (ZipFile zf = new ZipFile(b.flatBundle(p.modules.getFirst()).toFile())) {
             zf.stream().forEach(e -> names.add(e.getName()));
         }
-        assertTrue(names.contains("net/thenextlvl/I18n.class") && names.contains("org/example/Util.class"), names.toString());
+        assertTrue(
+                names.contains("net/thenextlvl/I18n.class") && names.contains("org/example/Util.class"),
+                names.toString());
         assertFalse(names.contains("net/kyori/Adventure.class"), "the platform provides adventure");
         assertEquals(1, names.stream().filter(n -> n.equals("bw/BedWars.class")).count());
     }

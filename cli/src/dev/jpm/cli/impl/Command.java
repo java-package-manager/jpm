@@ -11,6 +11,7 @@ import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Strings;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -20,7 +21,7 @@ import java.util.Set;
 
 abstract class Command {
     enum Group {
-        PROJECT("Project"), BUILD("Build and run"), DEPENDENCIES("Dependencies"), TOOLCHAIN("Toolchain"), MAINTENANCE("Maintenance");
+        PROJECT("Project"), BUILD("Build and " + "run"), DEPENDENCIES("Dependencies"), TOOLCHAIN("Toolchain"), MAINTENANCE("Maintenance");
 
         final String title;
 
@@ -68,7 +69,9 @@ abstract class Command {
     }
 
     Completer.Values completeArgument(List<String> positional, String current) {
-        return positional.isEmpty() ? Completer.Values.words(flags().stream().filter(f -> !f.startsWith("-")).toList()) : Completer.Values.NONE;
+        return positional.isEmpty()
+                ? Completer.Values.words(flags().stream().filter(f -> !f.startsWith("-")).toList())
+                : Completer.Values.NONE;
     }
 
     Completer.Values complete(List<String> rest, String current) {
@@ -79,7 +82,6 @@ abstract class Command {
             return Completer.Values.words(flags().stream().filter(f -> f.startsWith("-")).toList());
         return completeArgument(Completer.positional(this, rest), current);
     }
-
 
     static boolean flag(List<String> args, String... names) {
         boolean found = false;
@@ -114,9 +116,13 @@ abstract class Command {
         for (String a : args) {
             if (!a.startsWith("-")) continue;
             List<String> known = flags().stream().filter(f -> f.startsWith("-")).toList();
-            String near = dev.jpm.util.Strings.closest(a, known);
-            throw new JpmException("Unknown option " + a).withHint(near != null ? "did you mean " + near + "?"
-                    : known.isEmpty() ? "`jpm " + name() + "` takes no options" : "`jpm " + name() + "` takes " + String.join(", ", known));
+            String near = Strings.closest(a, known);
+            throw new JpmException("Unknown option " + a).withHint(
+                    near != null
+                            ? "did you mean " + near + "?"
+                            : known.isEmpty()
+                            ? "`jpm " + name() + "` takes no options"
+                            : "`jpm " + name() + "` takes " + String.join(", ", known));
         }
     }
 
@@ -154,14 +160,16 @@ abstract class Command {
         }
         List<String> changed = ConfigRecord.update(p, settings);
         if (changed.isEmpty()) return;
-        Log.info("hint: " + String.join(", ", changed) + " changed since the last build; if something in the output is not"
+        Log.info("hint: " + String.join(", ", changed)
+                + " changed since the last build; if something in the output is not"
                 + " up to date, run `jpm clean` and build again");
     }
 
     List<Project.Module> targets(Project p, List<String> names, List<String> filters) {
         if (filters.isEmpty()) return targets(p, names);
         Set<String> seen = new LinkedHashSet<>();
-        if (!names.isEmpty()) for (Project.Module m : targets(p, names)) seen.add(m.name());
+        if (!names.isEmpty())
+            for (Project.Module m : targets(p, names)) seen.add(m.name());
         for (Project.Module m : WorkspaceFilter.select(p, cwd, filters)) seen.add(m.name());
         return p.buildOrder().stream().filter(m -> seen.contains(m.name())).toList();
     }
@@ -183,7 +191,7 @@ abstract class Command {
 
     static JpmException noModule(Project p, String name) {
         List<String> names = p.modules.stream().map(Project.Module::name).toList();
-        String near = dev.jpm.util.Strings.closest(name, names);
+        String near = Strings.closest(name, names);
         return new JpmException("No module named \"" + name + "\"")
                 .withHint(near != null ? "did you mean " + near + "?" : "the modules are " + String.join(", ", names));
     }
@@ -191,9 +199,12 @@ abstract class Command {
     Project.Module single(Project p, String what) {
         Project.Module here = p.moduleAt(cwd);
         if (here != null) return here;
-        List<Project.Module> withMain = p.modules.stream().filter(m -> !m.manifest.mains.isEmpty()).toList();
+        List<Project.Module> withMain = p.modules.stream()
+                .filter(m -> !m.manifest.mains.isEmpty())
+                .toList();
         if (withMain.size() == 1 && what.equals("run")) return withMain.getFirst();
-        throw new JpmException("This is a workspace; run `jpm " + what + "` inside a module (" + String.join(", ",
-                p.modules.stream().map(Project.Module::relDir).toList()) + ")");
+        throw new JpmException("This is a workspace; run `jpm " + what
+                + "` inside a module (" + String.join(", ", p.modules.stream().map(Project.Module::relDir).toList())
+                + ")");
     }
 }

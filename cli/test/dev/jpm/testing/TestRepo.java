@@ -1,18 +1,26 @@
 package dev.jpm.testing;
 
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.util.Fs;
+import dev.jpm.version.Version;
 
+import javax.tools.ToolProvider;
+import java.io.File;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
+import java.time.LocalDateTime;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.jar.JarOutputStream;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
@@ -75,12 +83,12 @@ public final class TestRepo {
      */
     public Map<String, String> copyTestClasspath() {
         Path cache = JpmHome.outerRepository().toAbsolutePath().normalize();
-        Map<String, String> copied = new java.util.TreeMap<>();
-        for (String entry : System.getProperty("java.class.path").split(java.io.File.pathSeparator)) {
+        Map<String, String> copied = new TreeMap<>();
+        for (String entry : System.getProperty("java.class.path").split(File.pathSeparator)) {
             Path jar = Path.of(entry).toAbsolutePath().normalize();
             if (!jar.startsWith(cache) || !jar.toString().endsWith(".jar")) continue;
             Path versionDir = jar.getParent(), artifactDir = versionDir.getParent();
-            String group = cache.relativize(artifactDir).getParent().toString().replace(java.io.File.separatorChar, '.');
+            String group = cache.relativize(artifactDir).getParent().toString().replace(File.separatorChar, '.');
             copied.put(group + ":" + artifactDir.getFileName(), versionDir.getFileName().toString());
         }
         copied.putAll(LOCKED_VERSIONS);
@@ -91,15 +99,24 @@ public final class TestRepo {
             copyVersion(cache.resolve(rel.toString()), target);
             Map<String, String> deps = LOCKED.get(e.getKey());
             if (deps != null) {
-                StringBuilder pom = new StringBuilder("<project><modelVersion>4.0.0</modelVersion><groupId>" + ga[0] + "</groupId><artifactId>"
-                        + ga[1] + "</artifactId><version>" + e.getValue() + "</version><dependencies>");
+                StringBuilder pom = new StringBuilder("<project><modelVersion>4.0.0</modelVersion><groupId>" + ga[0]
+                        + "</groupId><artifactId>" + ga[1] + "</artifactId><version>" + e.getValue()
+                        + "</version><dependencies>");
                 deps.forEach((dep, scope) -> {
                     String[] d = dep.split(":");
-                    pom.append("<dependency><groupId>").append(d[0]).append("</groupId><artifactId>").append(d[1])
-                            .append("</artifactId><version>").append(LOCKED_VERSIONS.get(dep)).append("</version><scope>")
-                            .append(scope.equals("provided") ? "compile" : scope).append("</scope></dependency>");
+                    pom.append("<dependency><groupId>")
+                            .append(d[0])
+                            .append("</groupId><artifactId>")
+                            .append(d[1])
+                            .append("</artifactId><version>")
+                            .append(LOCKED_VERSIONS.get(dep))
+                            .append("</version><scope>")
+                            .append(scope.equals("provided") ? "compile" : scope)
+                            .append("</scope></dependency>");
                 });
-                Fs.write(target.resolve(ga[1] + "-" + e.getValue() + ".pom"), pom.append("</dependencies></project>").toString());
+                Fs.write(
+                        target.resolve(ga[1] + "-" + e.getValue() + ".pom"),
+                        pom.append("</dependencies></project>").toString());
             }
             if (ga[0].startsWith("org.junit")) {
                 Path bom = cache.resolve("org/junit/junit-bom").resolve(e.getValue());
@@ -109,7 +126,7 @@ public final class TestRepo {
         try (Stream<Path> s = Files.walk(root)) {
             for (Path d : s.filter(p -> Files.isDirectory(p) && hasVersionDirs(p)).toList()) {
                 Path rel = root.relativize(d);
-                String group = rel.getParent().toString().replace(java.io.File.separatorChar, '.');
+                String group = rel.getParent().toString().replace(File.separatorChar, '.');
                 new Artifact(group, d.getFileName().toString(), "").writeMetadata(d);
             }
         } catch (IOException e) {
@@ -124,18 +141,18 @@ public final class TestRepo {
      * their POMs are written from it. The lockfile's {@code provided} is a compile-only API that consumers
      * compile against, which a POM cannot say; the POMs make it {@code compile}.
      */
-    private static final Map<String, Map<String, String>> LOCKED = new java.util.HashMap<>();
+    private static final Map<String, Map<String, String>> LOCKED = new HashMap<>();
 
-    private static final Map<String, String> LOCKED_VERSIONS = new java.util.HashMap<>();
+    private static final Map<String, String> LOCKED_VERSIONS = new HashMap<>();
 
     static {
         Path lock = Checkout.root().resolve("project.lock");
         if (Files.exists(lock)) {
-            Object parsed = dev.jpm.api.json.Jsonc.parse(Fs.read(lock));
+            Object parsed = Jsonc.parse(Fs.read(lock));
             if (parsed instanceof Map<?, ?> m && m.get("packages") instanceof Map<?, ?> packages) {
                 for (Map.Entry<?, ?> e : packages.entrySet()) {
                     if (!(e.getValue() instanceof Map<?, ?> pkg)) continue;
-                    Map<String, String> deps = new java.util.TreeMap<>();
+                    Map<String, String> deps = new TreeMap<>();
                     if (pkg.get("dependencies") instanceof Map<?, ?> d)
                         d.forEach((k, v) -> deps.put(k.toString(), v.toString()));
                     LOCKED.put(e.getKey().toString(), deps);
@@ -147,7 +164,8 @@ public final class TestRepo {
 
     private static boolean hasVersionDirs(Path dir) {
         try (Stream<Path> s = Files.list(dir)) {
-            return s.anyMatch(v -> Files.isDirectory(v) && Files.exists(v.resolve(dir.getFileName() + "-" + v.getFileName() + ".pom")));
+            return s.anyMatch(v -> Files.isDirectory(v)
+                    && Files.exists(v.resolve(dir.getFileName() + "-" + v.getFileName() + ".pom")));
         } catch (IOException e) {
             return false;
         }
@@ -159,7 +177,7 @@ public final class TestRepo {
             for (Path f : (Iterable<Path>) s::iterator) {
                 String n = f.getFileName().toString();
                 if (Files.isRegularFile(f) && !n.startsWith(".") && (n.endsWith(".jar") || n.endsWith(".pom"))) {
-                    Files.copy(f, to.resolve(n), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+                    Files.copy(f, to.resolve(n), StandardCopyOption.REPLACE_EXISTING);
                 }
             }
         } catch (IOException e) {
@@ -216,7 +234,7 @@ public final class TestRepo {
                 Path src = tmp.resolve("src").resolve(className.replace('.', '/') + ".java");
                 Fs.write(src, source);
                 Path out = tmp.resolve("classes");
-                int code = javax.tools.ToolProvider.getSystemJavaCompiler()
+                int code = ToolProvider.getSystemJavaCompiler()
                         .run(null, null, null, "--release", "11", "-d", out.toString(), src.toString());
                 if (code != 0) throw new IllegalStateException("could not compile the stub " + className);
                 entries(out);
@@ -255,8 +273,8 @@ public final class TestRepo {
          */
         public Artifact dependsOn(String coordinates, String scope) {
             String[] p = coordinates.split(":");
-            dependencies.add("<dependency><groupId>" + p[0] + "</groupId><artifactId>" + p[1] + "</artifactId><version>" + p[2]
-                    + "</version><scope>" + scope + "</scope></dependency>");
+            dependencies.add("<dependency><groupId>" + p[0] + "</groupId><artifactId>" + p[1]
+                    + "</artifactId><version>" + p[2] + "</version><scope>" + scope + "</scope></dependency>");
             return this;
         }
 
@@ -290,9 +308,11 @@ public final class TestRepo {
         public void publish() {
             Path dir = root.resolve(group.replace('.', '/')).resolve(name);
             Path v = dir.resolve(version);
-            Fs.write(v.resolve(name + "-" + version + ".pom"), "<project><modelVersion>4.0.0</modelVersion><groupId>" + group
-                    + "</groupId><artifactId>" + name + "</artifactId><version>" + version + "</version>" + pomExtra
-                    + "<dependencies>" + String.join("", dependencies) + "</dependencies></project>");
+            Fs.write(
+                    v.resolve(name + "-" + version + ".pom"),
+                    "<project><modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + name
+                            + "</artifactId><version>" + version + "</version>" + pomExtra
+                            + "<dependencies>" + String.join("", dependencies) + "</dependencies></project>");
             writeJar(v.resolve(name + "-" + version + "." + type), entries);
             if (module != null) Fs.write(v.resolve(name + "-" + version + ".module"), module);
             if (!sources.isEmpty()) writeJar(v.resolve(name + "-" + version + "-sources.jar"), sources);
@@ -303,7 +323,7 @@ public final class TestRepo {
             try (OutputStream out = Files.newOutputStream(file); JarOutputStream jar = new JarOutputStream(out)) {
                 for (Map.Entry<String, byte[]> e : files.entrySet()) {
                     ZipEntry entry = new ZipEntry(e.getKey());
-                    entry.setTimeLocal(java.time.LocalDateTime.of(2000, 1, 1, 0, 0));
+                    entry.setTimeLocal(LocalDateTime.of(2000, 1, 1, 0, 0));
                     jar.putNextEntry(entry);
                     jar.write(e.getValue());
                     jar.closeEntry();
@@ -316,14 +336,16 @@ public final class TestRepo {
         private void writeMetadata(Path dir) {
             List<String> versions;
             try (Stream<Path> s = Files.list(dir)) {
-                versions = s.filter(Files::isDirectory).map(p -> p.getFileName().toString())
-                        .sorted(Comparator.comparing(dev.jpm.version.Version::of)).toList();
+                versions = s.filter(Files::isDirectory)
+                        .map(p -> p.getFileName().toString())
+                        .sorted(Comparator.comparing(Version::of))
+                        .toList();
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
             StringBuilder xml = new StringBuilder("<metadata><groupId>" + group + "</groupId><artifactId>" + name
-                    + "</artifactId><versioning><latest>" + versions.getLast() + "</latest><release>" + versions.getLast()
-                    + "</release><versions>");
+                    + "</artifactId><versioning><latest>" + versions.getLast()
+                    + "</latest><release>" + versions.getLast() + "</release><versions>");
             for (String ver : versions) xml.append("<version>").append(ver).append("</version>");
             xml.append("</versions></versioning></metadata>");
             Fs.write(dir.resolve("maven-metadata.xml"), xml.toString());

@@ -14,8 +14,7 @@ import java.util.Map;
  * {@code JPM_REPO_REPO_EXAMPLE_DEV_USERNAME}. They are sent only over HTTPS, or to this machine.
  */
 public final class Credentials {
-    private Credentials() {
-    }
+    private Credentials() {}
 
     /**
      * The {@code <HOST>} part of the variables for a repository URL, or null when it has no host.
@@ -67,7 +66,8 @@ public final class Credentials {
         URI u = URI.create(url);
         if ("https".equalsIgnoreCase(u.getScheme())) return true;
         String h = u.getHost();
-        return "http".equalsIgnoreCase(u.getScheme()) && h != null
+        return "http".equalsIgnoreCase(u.getScheme())
+                && h != null
                 && (h.equals("localhost") || h.equals("127.0.0.1") || h.equals("[::1]") || h.equals("::1"));
     }
 
@@ -76,8 +76,11 @@ public final class Credentials {
      */
     public static boolean sameOrigin(String a, String b) {
         URI x = URI.create(a), y = URI.create(b);
-        return x.getScheme() != null && x.getScheme().equalsIgnoreCase(y.getScheme()) && x.getHost() != null
-                && x.getHost().equalsIgnoreCase(y.getHost()) && port(x) == port(y);
+        return x.getScheme() != null
+                && x.getScheme().equalsIgnoreCase(y.getScheme())
+                && x.getHost() != null
+                && x.getHost().equalsIgnoreCase(y.getHost())
+                && port(x) == port(y);
     }
 
     private static int port(URI u) {

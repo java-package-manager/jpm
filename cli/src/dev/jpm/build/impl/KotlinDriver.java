@@ -1,8 +1,7 @@
 package dev.jpm.build.impl;
 
 public final class KotlinDriver {
-    private KotlinDriver() {
-    }
+    private KotlinDriver() {}
 
     public static final String CLASS = "dev.jpm.kotlinc.KotlinDriver";
 

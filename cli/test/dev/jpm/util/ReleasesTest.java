@@ -42,7 +42,8 @@ class ReleasesTest {
         assertEquals("tool\n", Fs.read(target));
 
         Path other = dir.resolve("out/other");
-        Releases.ChecksumMismatch e = assertThrows(Releases.ChecksumMismatch.class,
+        Releases.ChecksumMismatch e = assertThrows(
+                Releases.ChecksumMismatch.class,
                 () -> Releases.downloadVerified(base, "tool", "0".repeat(64), other, "tool"));
         assertEquals("0".repeat(64), e.expected());
         assertEquals(sha, e.actual());

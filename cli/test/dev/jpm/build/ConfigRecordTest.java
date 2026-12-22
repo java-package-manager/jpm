@@ -20,7 +20,9 @@ class ConfigRecordTest {
 
     @BeforeEach
     void project() {
-        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }");
         Fs.write(dir.resolve("core/project.jsonc"), "{ \"name\": \"core\" }");
     }
 
@@ -40,7 +42,9 @@ class ConfigRecordTest {
     @Test
     void ignoresCommentsWhitespaceAndTheSchema() {
         update();
-        Fs.write(dir.resolve("core/project.jsonc"), "// the core\n{\n  \"$schema\": \"x\",\n  \"name\": \"core\", // its name\n}\n");
+        Fs.write(
+                dir.resolve("core/project.jsonc"),
+                "// the core\n{\n  \"$schema\": \"x\",\n  \"name\": \"core\", // its name\n}\n");
         assertEquals(List.of(), update());
     }
 

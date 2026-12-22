@@ -20,7 +20,8 @@ class KotlinMultiplatformTest {
     private static Session session(Path tmp) {
         Session s = new Session(tmp);
         KotlinStubs.publish(s.repo);
-        KotlinStubs.library(s.repo, "org.example:sockets:1.0.0").entry("package.json", "{\"dependencies\": {\"ws\": \"8.18.0\", \"other\": \"1\"}}")
+        KotlinStubs.library(s.repo, "org.example:sockets:1.0.0")
+                .entry("package.json", "{\"dependencies\": {\"ws\": \"8.18.0\", \"other\": \"1\"}}")
                 .publish();
         KotlinStubs.library(s.repo, "org.example:client:1.0.0", "org.example:sockets:1.0.0").publish();
         KotlinStubs.library(s.repo, "org.example:client:1.1.0", "org.example:sockets:1.0.0").publish();
@@ -51,9 +52,13 @@ class KotlinMultiplatformTest {
                 }
                 """);
         Fs.write(s.project.resolve("src/Greeting.kt"), "// shared by every target\n");
-        Fs.write(s.project.resolve("src-jvm/Main.kt"), "public class MainKt { public static void main(String[] a) { System.out.println(\"on the JVM\"); } }\n");
+        Fs.write(
+                s.project.resolve("src-jvm/Main.kt"),
+                "public class MainKt { public static void main(String[] a) { System.out.println(\"on the JVM\"); } "
+                        + "}\n");
         Fs.write(s.project.resolve("src-js/Main.kt"), "import { WebSocket } from 'ws';\n");
-        Fs.write(s.project.resolve("src-js/assets/index.html"), "<script type=\"module\" src=\"hello.mjs\"></script>\n");
+        Fs.write(
+                s.project.resolve("src-js/assets/index.html"), "<script type=\"module\" src=\"hello.mjs\"></script>\n");
         s.jpm("build");
         s.tree("dist").show("dist/hello-js/hello.mjs").show("project.lock");
         s.jpm("start");
@@ -67,7 +72,9 @@ class KotlinMultiplatformTest {
         s.show("project.jsonc");
         s.jpm("remove", "org.example:client");
         s.jpm("add", "org.example:jvm-only@1.0.0");
-        Fs.write(s.project.resolve("test/TestGreeting.kt"), "public class TestGreetingKt { @org.junit.jupiter.api.Test void greets() { } }\n");
+        Fs.write(
+                s.project.resolve("test/TestGreeting.kt"),
+                "public class TestGreetingKt { @org.junit.jupiter.api.Test void greets() { } }\n");
         s.jpm("test");
         s.jpm("check", "--no-test");
         Fs.write(s.project.resolve("src-js/Main.kt"), "BROKEN\n");

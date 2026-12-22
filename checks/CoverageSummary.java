@@ -27,7 +27,8 @@ public final class CoverageSummary {
     public static void main(String[] args) throws Exception {
         var factory = DocumentBuilderFactory.newInstance();
         factory.setFeature("http://apache.org/xml/features/nonvalidating/load-external-dtd", false);
-        Element report = factory.newDocumentBuilder().parse(Files.newInputStream(Path.of(args[0]))).getDocumentElement();
+        Element report =
+                factory.newDocumentBuilder().parse(Files.newInputStream(Path.of(args[0]))).getDocumentElement();
         List<Counts> packages = new ArrayList<>(), classes = new ArrayList<>();
         for (Element pkg : children(report, "package")) {
             packages.add(lines(pkg.getAttribute("name").replace('/', '.'), pkg));
@@ -37,14 +38,30 @@ public final class CoverageSummary {
             }
         }
         Counts total = lines("total", report);
-        StringBuilder md = new StringBuilder("## Coverage\n\nLine coverage: **" + total.percent() + "** (" + total.covered()
-                + " of " + total.total() + " lines).\n\n| Package | Lines | Covered |\n|---|---:|---:|\n");
-        packages.stream().sorted((a, b) -> a.name().compareTo(b.name()))
-                .forEach(p -> md.append("| ").append(p.name()).append(" | ").append(p.total()).append(" | ").append(p.percent()).append(" |\n"));
+        StringBuilder md = new StringBuilder("## Coverage\n\nLine coverage: **" + total.percent()
+                + "** (" + total.covered() + " of " + total.total()
+                + " lines).\n\n| Package | Lines | Covered |\n|---|---:|---:|\n");
+        packages.stream().sorted((a, b) -> a.name().compareTo(b.name())).forEach(p -> md.append("| ")
+                .append(p.name())
+                .append(" | ")
+                .append(p.total())
+                .append(" | ")
+                .append(p.percent())
+                .append(" |\n"));
         md.append("\n### Most uncovered lines\n\n| Class | Uncovered lines | Covered |\n|---|---:|---:|\n");
-        classes.stream().sorted((a, b) -> Integer.compare(b.missed(), a.missed())).limit(15)
-                .forEach(c -> md.append("| ").append(c.name()).append(" | ").append(c.missed()).append(" | ").append(c.percent()).append(" |\n"));
-        List<Counts> unreached = classes.stream().filter(c -> c.covered() == 0 && c.total() > 0).toList();
+        classes.stream()
+                .sorted((a, b) -> Integer.compare(b.missed(), a.missed()))
+                .limit(15)
+                .forEach(c -> md.append("| ")
+                        .append(c.name())
+                        .append(" | ")
+                        .append(c.missed())
+                        .append(" | ")
+                        .append(c.percent())
+                        .append(" |\n"));
+        List<Counts> unreached = classes.stream()
+                .filter(c -> c.covered() == 0 && c.total() > 0)
+                .toList();
         md.append("\n### Classes no test reaches (").append(unreached.size()).append(")\n\n");
         if (unreached.isEmpty()) md.append("None.\n");
         unreached.forEach(c -> md.append("- ").append(c.name()).append(" (").append(c.total()).append(" lines)\n"));
@@ -54,7 +71,8 @@ public final class CoverageSummary {
     private static Counts lines(String name, Element e) {
         for (Element c : children(e, "counter")) {
             if (c.getAttribute("type").equals("LINE")) {
-                return new Counts(name, Integer.parseInt(c.getAttribute("missed")), Integer.parseInt(c.getAttribute("covered")));
+                return new Counts(
+                        name, Integer.parseInt(c.getAttribute("missed")), Integer.parseInt(c.getAttribute("covered")));
             }
         }
         return new Counts(name, 0, 0);

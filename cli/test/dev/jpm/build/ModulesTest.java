@@ -1,10 +1,13 @@
 package dev.jpm.build;
 
-
+import dev.jpm.toolchain.JavaSpec;
+import dev.jpm.toolchain.Jdk;
+import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.ToolProvider;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -12,6 +15,7 @@ import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -28,7 +32,7 @@ class ModulesTest {
                     exports com.example.app.api;
                 }
                 """);
-        dev.jpm.toolchain.Jdk jdk = dev.jpm.toolchain.Toolchain.require(dev.jpm.toolchain.JavaSpec.any());
+        Jdk jdk = Toolchain.require(JavaSpec.any());
         Modules.Declaration d = Modules.declaration(jdk, Modules.moduleInfo(List.of(dir)));
         assertEquals("com.example.app", d.name());
         assertEquals(Set.of("org.jspecify", "java.sql", "org.apache.commons.lang3"), d.requires());
@@ -41,7 +45,10 @@ class ModulesTest {
                 }
                 """);
         d = Modules.declaration(jdk, dir.resolve("module-info.java"));
-        assertEquals(Set.of("org.jspecify", "java.sql"), d.requires(), "javac's parser, not a pattern, reads the declaration");
+        assertEquals(
+                Set.of("org.jspecify", "java.sql"),
+                d.requires(),
+                "javac's parser, not a pattern, reads the declaration");
     }
 
     @Test
@@ -78,14 +85,24 @@ class ModulesTest {
                     exports fr.fidorial.example;
                 }
                 """);
-        Fs.write(src.resolve("fr/fidorial/example/A.java"), "package fr.fidorial.example; public class A { long l = 1L; double d = 2.0; }");
+        Fs.write(
+                src.resolve("fr/fidorial/example/A.java"),
+                "package fr.fidorial.example; public class A { long l = 1L; double d = 2.0; }");
         Path out = dir.resolve("classes");
-        int rc = javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", out.toString(),
-                src.resolve("module-info.java").toString(), src.resolve("fr/fidorial/example/A.java").toString());
+        int rc = ToolProvider.getSystemJavaCompiler().run(
+                null,
+                null,
+                null,
+                "-d",
+                out.toString(),
+                src.resolve("module-info.java").toString(),
+                src.resolve("fr/fidorial/example/A.java").toString());
         assertEquals(0, rc);
         byte[] compiled = Files.readAllBytes(out.resolve("module-info.class"));
-        assertEquals(new Modules.Descriptor("fr.fidorial.example", Set.of("java.sql")), Modules.descriptorFromBytes(compiled));
-        for (int major : new int[]{69, 100}) {
+        assertEquals(
+                new Modules.Descriptor("fr.fidorial.example", Set.of("java.sql")),
+                Modules.descriptorFromBytes(compiled));
+        for (int major : new int[] {69, 100}) {
             byte[] newer = compiled.clone();
             newer[6] = (byte) (major >> 8);
             newer[7] = (byte) major;
@@ -98,13 +115,13 @@ class ModulesTest {
             Manifest mf = new Manifest();
             mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
             try (JarOutputStream jo = new JarOutputStream(Files.newOutputStream(jar), mf)) {
-                jo.putNextEntry(new java.util.zip.ZipEntry("module-info.class"));
+                jo.putNextEntry(new ZipEntry("module-info.class"));
                 jo.write(newer);
                 jo.closeEntry();
             }
             assertEquals("fr.fidorial.example", Modules.declaredName(jar));
         }
-        assertNull(Modules.descriptorFromBytes(new byte[]{(byte) 0xCA, (byte) 0xFE}));
+        assertNull(Modules.descriptorFromBytes(new byte[] {(byte) 0xCA, (byte) 0xFE}));
         assertNull(Modules.descriptorFromBytes(Files.readAllBytes(out.resolve("fr/fidorial/example/A.class"))));
     }
 
@@ -113,7 +130,7 @@ class ModulesTest {
         mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         if (automaticName != null) mf.getMainAttributes().putValue("Automatic-Module-Name", automaticName);
         try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(p), mf)) {
-            out.putNextEntry(new java.util.zip.ZipEntry("x/Y.class"));
+            out.putNextEntry(new ZipEntry("x/Y.class"));
             out.closeEntry();
         }
         return p;

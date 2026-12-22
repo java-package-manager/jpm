@@ -7,6 +7,7 @@ import dev.jpm.maven.MavenRepo;
 import dev.jpm.testing.TestRepo;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import org.junit.jupiter.api.Assertions;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -30,7 +31,8 @@ class OwnDevVersionsTest {
     }
 
     private static String dep(String a, String v) {
-        return "<dependency><groupId>g</groupId><artifactId>" + a + "</artifactId><version>" + v + "</version></dependency>";
+        return "<dependency><groupId>g</groupId><artifactId>" + a + "</artifactId><version>" + v
+                + "</version></dependency>";
     }
 
     private Path workspace(Path dir) {
@@ -42,11 +44,19 @@ class OwnDevVersionsTest {
         publish(repo, "holo", "2.0", dep("util", "2.0"));
         publish(repo, "platform", "1.0", "");
         Path ws = dir.resolve("ws");
-        Fs.write(ws.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"one\", \"two\", \"app\"],"
-                + " \"repositories\": [\"" + repo.toUri() + "\"] }");
-        Fs.write(ws.resolve("one/project.jsonc"), "{ \"name\": \"one\", \"dev\": { \"g:holo\": \"1.0\", \"g:platform\": \"1.0\" } }");
-        Fs.write(ws.resolve("two/project.jsonc"), "{ \"name\": \"two\", \"dev\": { \"g:holo\": \"2.0\", \"g:platform\": \"1.0\" } }");
-        Fs.write(ws.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:one\": \"*\", \"workspace:two\": \"*\" } }");
+        Fs.write(
+                ws.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"one\", \"two\", \"app\"],"
+                        + " \"repositories\": [\"" + repo.toUri() + "\"] }");
+        Fs.write(
+                ws.resolve("one/project.jsonc"),
+                "{ \"name\": \"one\", \"dev\": { \"g:holo\": \"1.0\", \"g:platform\": \"1.0\" } }");
+        Fs.write(
+                ws.resolve("two/project.jsonc"),
+                "{ \"name\": \"two\", \"dev\": { \"g:holo\": \"2.0\", \"g:platform\": \"1.0\" } }");
+        Fs.write(
+                ws.resolve("app/project.jsonc"),
+                "{ \"name\": \"app\", \"runtime\": { \"workspace:one\": \"*\", \"workspace:two\": \"*\" } }");
         return ws;
     }
 
@@ -73,21 +83,30 @@ class OwnDevVersionsTest {
         Graph again = Install.run(Project.load(ws), repo, new Install.Options(true, false, Set.of(), true));
         Project q = Project.load(ws);
         Builder b = new Builder(q, again, repo, Env.Mode.PRODUCTION);
-        assertEquals(List.of("holo-1.0.jar", "platform-1.0.jar", "util-1.0.jar"),
+        assertEquals(
+                List.of("holo-1.0.jar", "platform-1.0.jar", "util-1.0.jar"),
                 names(b.forModule(q.module("one")).classpath(q.module("one"), Builder.Cp.COMPILE)));
-        assertEquals(List.of("holo-2.0.jar", "platform-1.0.jar", "util-2.0.jar"),
+        assertEquals(
+                List.of("holo-2.0.jar", "platform-1.0.jar", "util-2.0.jar"),
                 names(b.forModule(q.module("two")).classpath(q.module("two"), Builder.Cp.COMPILE)));
-        assertTrue(b.forModule(q.module("app")).classpath(q.module("app"), Builder.Cp.RUNTIME).stream()
-                .noneMatch(x -> x.getFileName().toString().startsWith("holo")), "dev dependencies do not ship");
+        assertTrue(
+                b.forModule(q.module("app"))
+                        .classpath(q.module("app"), Builder.Cp.RUNTIME)
+                        .stream()
+                        .noneMatch(x -> x.getFileName().toString().startsWith("holo")),
+                "dev dependencies do not ship");
     }
 
     @Test
     void aVersionThatShipsIsShared(@TempDir Path dir) {
         Path ws = workspace(dir);
-        Fs.write(ws.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:one\": \"*\", \"workspace:two\": \"*\","
-                + " \"g:holo\": \"1.0\" } }");
+        Fs.write(
+                ws.resolve("app/project.jsonc"),
+                "{ \"name\": \"app\", \"runtime\": { \"workspace:one\": \"*\", \"workspace:two\": \"*\","
+                        + " \"g:holo\": \"1.0\" } }");
         Project p = Project.load(ws);
-        JpmException e = assertThrows(JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
+        JpmException e = assertThrows(
+                JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
         assertTrue(e.getMessage().startsWith("No version of g:holo"), e.getMessage());
         assertTrue(e.hint().contains("runtime dependency"), e.hint());
     }
@@ -95,7 +114,9 @@ class OwnDevVersionsTest {
     @Test
     void anApiDevDependencyStaysShared(@TempDir Path dir) {
         Path ws = workspace(dir);
-        Fs.write(ws.resolve("two/project.jsonc"), "{ \"name\": \"two\", \"dev\": { \"g:holo\": { \"version\": \"2.0\", \"api\": true } } }");
+        Fs.write(
+                ws.resolve("two/project.jsonc"),
+                "{ \"name\": \"two\", \"dev\": { \"g:holo\": { \"version\": \"2.0\", \"api\": true } } }");
         Project p = Project.load(ws);
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
         assertEquals("2.0", g.get("g:holo").version, "modules that depend on two compile against its version");
@@ -109,11 +130,13 @@ class OwnDevVersionsTest {
         Project p = Project.load(ws);
         MavenRepo repo = new MavenRepo(p.root.repositories);
         Install.run(p, repo, Install.Options.normal());
-        Fs.write(ws.resolve("two/project.jsonc"), "{ \"name\": \"two\", \"dev\": { \"g:holo\": \"1.0\", \"g:platform\": \"1.0\" } }");
+        Fs.write(
+                ws.resolve("two/project.jsonc"),
+                "{ \"name\": \"two\", \"dev\": { \"g:holo\": \"1.0\", \"g:platform\": \"1.0\" } }");
         Graph g = Install.run(Project.load(ws), repo, Install.Options.normal());
         assertTrue(g.ownDev.isEmpty());
         assertEquals("1.0", g.get("g:holo").version);
-        org.junit.jupiter.api.Assertions.assertFalse(Fs.read(ws.resolve("project.lock")).contains("\"dev\": {"));
+        Assertions.assertFalse(Fs.read(ws.resolve("project.lock")).contains("\"dev\": {"));
     }
 
     private static List<String> names(List<Path> paths) {

@@ -1,5 +1,6 @@
 package dev.jpm.resolve.impl;
 
+import dev.jpm.BuildConfig;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.api.log.Log;
@@ -17,23 +18,30 @@ import java.util.List;
 import java.util.Map;
 
 public final class ImportedRepo {
-    private ImportedRepo() {
-    }
+    private ImportedRepo() {}
 
     public static Map<String, String> manifests(DepKey key, String commit) {
         DepKey rk = key.repoKey();
-        Path cache = Fs.home().resolve("imported").resolve(rk.host()).resolve(rk.group()).resolve(rk.artifact()).resolve(commit)
-                .resolve("jpm-" + dev.jpm.BuildConfig.VERSION);
+        Path cache = Fs.home()
+                .resolve("imported")
+                .resolve(rk.host())
+                .resolve(rk.group())
+                .resolve(rk.artifact())
+                .resolve(commit)
+                .resolve("jpm-" + BuildConfig.VERSION);
         Path index = cache.resolve("modules.txt");
         if (!Files.exists(index)) {
             Path src = GitRepo.of(key).checkout(commit);
             String tool = Importer.detect(src);
             if (tool == null) {
-                throw new JpmException(rk + " has no " + Manifest.FILE + ", pom.xml or Gradle build at its root (commit "
-                        + commit.substring(0, 7) + "), so jpm cannot build it");
+                throw new JpmException(rk + " has no " + Manifest.FILE
+                        + ", pom.xml or Gradle build at its root (commit " + commit.substring(0, 7)
+                        + "), so jpm cannot build it");
             }
-            Log.step("Importing", rk + " from its " + (tool.equals("maven") ? "pom.xml" : "Gradle build")
-                    + Log.dim(" (" + commit.substring(0, 7) + ")"));
+            Log.step(
+                    "Importing",
+                    rk + " from its " + (tool.equals("maven") ? "pom.xml" : "Gradle build")
+                            + Log.dim(" (" + commit.substring(0, 7) + ")"));
             Imported imp;
             try {
                 imp = Importer.run(src, new MavenRepo(List.of()), true);

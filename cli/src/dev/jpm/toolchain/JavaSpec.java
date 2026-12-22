@@ -16,10 +16,9 @@ import java.util.regex.Pattern;
  * {@code graalvm} means GraalVM Community; {@code oracle-graalvm} means Oracle GraalVM.
  *
  * @param distribution Foojay distribution name, or null for any
- * @param version      a major version ("21") or an exact one ("21.0.5"), or null for any
+ * @param version a major version ("21") or an exact one ("21.0.5"), or null for any
  */
 public record JavaSpec(String distribution, String version) {
-
     public static final String DEFAULT_DISTRIBUTION = "temurin";
     public static final String DEFAULT_GRAALVM = "graalvm_community";
 
@@ -39,16 +38,39 @@ public record JavaSpec(String distribution, String version) {
     /**
      * Distribution names Foojay knows, plus "openjdk" for JDKs from unrecognized vendors.
      */
-    public static final Set<String> KNOWN = Set.of("aoj", "aoj_openj9", "bisheng", "corretto",
-            "dragonwell", "gluon_graalvm", "graalvm", "graalvm_community", "jetbrains", "kona", "liberica",
-            "liberica_native", "mandrel", "microsoft", "ojdk_build", "openlogic", "oracle", "oracle_open_jdk", "redhat",
-            "sap_machine", "semeru", "semeru_certified", "temurin", "trava", "zulu", "openjdk");
+    public static final Set<String> KNOWN = Set.of(
+            "aoj",
+            "aoj_openj9",
+            "bisheng",
+            "corretto",
+            "dragonwell",
+            "gluon_graalvm",
+            "graalvm",
+            "graalvm_community",
+            "jetbrains",
+            "kona",
+            "liberica",
+            "liberica_native",
+            "mandrel",
+            "microsoft",
+            "ojdk_build",
+            "openlogic",
+            "oracle",
+            "oracle_open_jdk",
+            "redhat",
+            "sap_machine",
+            "semeru",
+            "semeru_certified",
+            "temurin",
+            "trava",
+            "zulu",
+            "openjdk");
 
     /**
      * Distributions whose JDKs include native-image.
      */
-    private static final Set<String> GRAAL = Set.of("graalvm_community", "graalvm", "mandrel",
-            "liberica_native", "gluon_graalvm");
+    private static final Set<String> GRAAL =
+            Set.of("graalvm_community", "graalvm", "mandrel", "liberica_native", "gluon_graalvm");
 
     /**
      * Any JDK.
@@ -75,13 +97,16 @@ public record JavaSpec(String distribution, String version) {
             }
         }
         if (version != null && !version.matches("\\d+(\\.\\d+){0,3}([+._-][0-9A-Za-z.+_-]*)?")) {
-            throw new JpmException("Invalid Java version \"" + s + "\" (expected e.g. 21, 21.0.5, temurin-17 or graalvm-21)");
+            throw new JpmException(
+                    "Invalid Java version \"" + s + "\" (expected e.g. 21, 21.0.5, temurin-17 or graalvm-21)");
         }
         if (version != null && version.startsWith("1.8")) version = "8" + version.substring(3);
         if (dist != null) dist = ALIASES.getOrDefault(dist, dist.replace('-', '_'));
         if (dist != null && !KNOWN.contains(dist)) {
-            throw new JpmException("Unknown Java distribution in \"" + s + "\". Known: temurin, zulu, corretto, liberica,"
-                    + " microsoft, sap_machine, semeru, oracle, graalvm (Community), oracle-graalvm, mandrel, jetbrains, ...");
+            throw new JpmException("Unknown Java distribution in \"" + s
+                    + "\". Known: temurin, zulu, corretto, liberica,"
+                    + " microsoft, sap_machine, semeru, oracle, graalvm (Community), oracle-graalvm, mandrel, "
+                    + "jetbrains, ...");
         }
         return new JavaSpec(dist, version);
     }

@@ -12,9 +12,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, String abi,
-                        String constants) {
-
+public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, String abi, String constants) {
     private static final Pattern DESC_REF = Pattern.compile("L([^;<:()\\[]+)[;<]");
     private static final int PRIVATE = 0x0002, SYNCHRONIZED = 0x0020, SYNTHETIC = 0x1000;
 
@@ -78,11 +76,11 @@ public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, Stri
                         pool[i] = in.readDouble();
                         i++;
                     }
-                    case 7, 8, 16, 19, 20 -> index[i] = new int[]{in.readUnsignedShort()};
-                    case 9, 10, 11, 12, 17, 18 -> index[i] = new int[]{in.readUnsignedShort(), in.readUnsignedShort()};
+                    case 7, 8, 16, 19, 20 -> index[i] = new int[] {in.readUnsignedShort()};
+                    case 9, 10, 11, 12, 17, 18 -> index[i] = new int[] {in.readUnsignedShort(), in.readUnsignedShort()};
                     case 15 -> {
                         in.readUnsignedByte();
-                        index[i] = new int[]{in.readUnsignedShort()};
+                        index[i] = new int[] {in.readUnsignedShort()};
                     }
                     default -> throw new IOException("bad constant pool tag " + tag);
                 }
@@ -162,7 +160,11 @@ public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, Stri
                         for (int n = in.readUnsignedShort(); n > 0; n--) {
                             String component = utf8(), desc = utf8();
                             addDescRefs(desc, abiRefs);
-                            components.append(' ').append(component).append(' ').append(desc).append(attributes(true, component, constants));
+                            components.append(' ')
+                                    .append(component)
+                                    .append(' ')
+                                    .append(desc)
+                                    .append(attributes(true, component, constants));
                         }
                         own.add(components.toString());
                     }

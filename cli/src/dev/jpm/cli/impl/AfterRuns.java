@@ -12,8 +12,7 @@ import java.util.List;
 import java.util.Map;
 
 final class AfterRuns {
-    private AfterRuns() {
-    }
+    private AfterRuns() {}
 
     static void run(Path cwd, Project p, Graph g, String step, String profile) {
         List<String> names = new ArrayList<>(List.of(step));

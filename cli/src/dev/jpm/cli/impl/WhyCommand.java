@@ -17,7 +17,6 @@ import java.util.Map;
 import java.util.Set;
 
 final class WhyCommand extends Command {
-
     WhyCommand(Path cwd) {
         super(cwd);
     }
@@ -29,8 +28,7 @@ final class WhyCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "why <dep>", "Show why a dependency is in the graph"));
+        return List.of(new Usage(Group.PROJECT, "why <dep>", "Show why a dependency is in the graph"));
     }
 
     @Override
@@ -38,8 +36,7 @@ final class WhyCommand extends Command {
         return positional.isEmpty() ? Completer.lockedPackages(cwd) : Completer.Values.NONE;
     }
 
-    private record Tree(Graph graph, Map<String, Collection<Graph.Edge>> roots) {
-    }
+    private record Tree(Graph graph, Map<String, Collection<Graph.Edge>> roots) {}
 
     @Override
     int run(List<String> args) {
@@ -59,8 +56,11 @@ final class WhyCommand extends Command {
             }
             trees.add(new Tree(c.graph().forModule(m.name()), jvm));
             for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
-                trees.add(new Tree(c.graph().targets.get(t.name()), Map.of(m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
-                        ResolveInputs.targetEdges(m, t.name()))));
+                trees.add(new Tree(
+                        c.graph().targets.get(t.name()),
+                        Map.of(
+                                m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
+                                ResolveInputs.targetEdges(m, t.name()))));
             }
         }
         for (Tree tree : trees) {

@@ -5,6 +5,7 @@ import dev.jpm.Manifest;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
+import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
@@ -19,8 +20,7 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class JvmLanguages {
-    private JvmLanguages() {
-    }
+    private JvmLanguages() {}
 
     public enum Language {
         GROOVY("Groovy", "groovy", ".groovy"), SCALA("Scala", "scala", ".scala");
@@ -34,15 +34,23 @@ public final class JvmLanguages {
         }
     }
 
-    public record Request(Language lang, String label, String version, Jdk jdk, int release, List<Path> sourceRoots,
-                          List<Path> excludes,
-                          List<Path> classpath, Path outDir, Path stateFile) {
-    }
+    public record Request(
+            Language lang,
+            String label,
+            String version,
+            Jdk jdk,
+            int release,
+            List<Path> sourceRoots,
+            List<Path> excludes,
+            List<Path> classpath,
+            Path outDir,
+            Path stateFile) {}
 
     private static List<Path> files(List<Path> roots, List<Path> excludes, String ext) {
         List<Path> out = new ArrayList<>();
         for (Path root : roots)
-            for (Path p : Fs.files(root, ext)) if (excludes.stream().noneMatch(p::startsWith)) out.add(p);
+            for (Path p : Fs.files(root, ext))
+                if (excludes.stream().noneMatch(p::startsWith)) out.add(p);
         return out;
     }
 
@@ -52,14 +60,14 @@ public final class JvmLanguages {
             Fs.deleteTree(r.outDir);
             try {
                 Files.deleteIfExists(r.stateFile);
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
             return false;
         }
         if (r.version == null) {
-            throw new JpmException(r.label + " has " + r.lang.title + " sources (" + own.getFirst() + "), but no \"" + r.lang.key + "\" version in its "
-                    + Manifest.FILE + ". Add one, e.g. \"" + r.lang.key + "\": \"" + example(r.lang) + "\", and its runtime library, "
-                    + runtimeLibrary(r.lang, example(r.lang)) + ", to \"runtime\"");
+            throw new JpmException(r.label + " has " + r.lang.title + " sources (" + own.getFirst()
+                    + "), but no \"" + r.lang.key + "\" version in its " + Manifest.FILE
+                    + ". Add one, e.g. \"" + r.lang.key + "\": \"" + example(r.lang)
+                    + "\", and its runtime library, " + runtimeLibrary(r.lang, example(r.lang)) + ", to \"runtime\"");
         }
         List<Path> java = files(r.sourceRoots, r.excludes, ".java");
         Hash h = new Hash().add(r.lang.key + "-v1").add(r.version).add(r.jdk.id()).add(Integer.toString(r.release));
@@ -73,12 +81,16 @@ public final class JvmLanguages {
         String library = runtimeLibrary(r.lang, r.version);
         String libraryJar = library.substring(library.indexOf(':') + 1);
         if (r.classpath.stream().noneMatch(p -> p.getFileName().toString().startsWith(libraryJar + "-"))) {
-            throw new JpmException(r.label + ": the " + r.lang.title + " runtime library is not on the classpath. Add \"" + library + "\": \""
-                    + r.version + "\" to \"runtime\"");
+            throw new JpmException(r.label + ": the " + r.lang.title
+                    + " runtime library is not on the classpath. Add \"" + library + "\": \"" + r.version
+                    + "\" to \"runtime\"");
         }
         String[] coords = compiler(r.lang, r.version).split(":");
-        List<Path> tool = b.resolveTool(List.of(new Resolver.Root(r.lang.key + "c " + r.version, DepKey.maven(coords[0], coords[1]), r.version)),
-                null, dev.jpm.resolve.Graph.Walk.RUNTIME);
+        List<Path> tool = b.resolveTool(
+                List.of(new Resolver.Root(
+                        r.lang.key + "c " + r.version, DepKey.maven(coords[0], coords[1]), r.version)),
+                null,
+                Graph.Walk.RUNTIME);
 
         Path tmp = r.outDir.resolveSibling(r.outDir.getFileName() + ".tmp");
         Fs.deleteTree(tmp);
@@ -125,15 +137,15 @@ public final class JvmLanguages {
         command.add(mainClass(r.lang, r.version));
         if (r.lang == Language.GROOVY) command.addAll(args);
         else command.add("@" + argFile);
-        Log.debug(r.label + ": " + r.lang.key + "c " + r.version + " on " + own.size() + " " + r.lang.title + " and " + java.size() + " Java file(s)");
+        Log.debug(r.label + ": " + r.lang.key + "c " + r.version + " on " + own.size() + " " + r.lang.title
+                + " and " + java.size() + " Java file(s)");
         Exec.Result res = Exec.capture(null, command);
         String out = (res.out() + res.err()).strip();
         if (!res.ok()) {
             Fs.deleteTree(tmp);
             try {
                 Files.deleteIfExists(r.stateFile);
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
             Log.tool(out);
             throw new JpmException(r.label + ": " + r.lang.title + " compilation failed");
         }

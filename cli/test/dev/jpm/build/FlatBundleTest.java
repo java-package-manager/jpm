@@ -1,6 +1,7 @@
 package dev.jpm.build;
 
 import dev.jpm.Project;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
@@ -64,9 +65,28 @@ class FlatBundleTest {
     void mergeRules(@TempDir Path tmp) throws IOException {
         Path own = tmp.resolve("own.jar"), a = tmp.resolve("a.jar"), b = tmp.resolve("b.jar");
         zip(own, Map.of("p/Plugin.class", "own", "plugin.yml", "main: p.Plugin", "module-info.class", "mine"));
-        zip(a, Map.of("a/A.class", "a1", "META-INF/services/x.Api", "a.Impl\n", "META-INF/A.SF", "sig", "module-info.class", "a",
-                "META-INF/MANIFEST.MF", "Manifest-Version: 1.0\n"));
-        zip(b, Map.of("a/A.class", "a2", "META-INF/services/x.Api", "# comment\nb.Impl\na.Impl\n", "META-INF/B.RSA", "sig"));
+        zip(
+                a,
+                Map.of(
+                        "a/A.class",
+                        "a1",
+                        "META-INF/services/x.Api",
+                        "a.Impl\n",
+                        "META-INF/A.SF",
+                        "sig",
+                        "module-info.class",
+                        "a",
+                        "META-INF/MANIFEST.MF",
+                        "Manifest-Version: 1.0\n"));
+        zip(
+                b,
+                Map.of(
+                        "a/A.class",
+                        "a2",
+                        "META-INF/services/x.Api",
+                        "# comment\nb.Impl\na.Impl\n",
+                        "META-INF/B.RSA",
+                        "sig"));
         Path out = tmp.resolve("out.jar");
         Jars.merge(out, List.of(own, a, b), Map.of("Implementation-Title", "p"));
         Map<String, String> e = read(out);
@@ -83,30 +103,42 @@ class FlatBundleTest {
         System.setProperty("jpm.home", tmp.resolve("home").toString());
         Path repo = tmp.resolve("repo");
         publish(repo, "files", "4.0.0", Map.of("org/files/Files.class", "files"));
-        publish(repo, "i18n", "1.2.0", Map.of("org/i18n/I18n.class", "i18n", "META-INF/services/x.Api", "org.i18n.Impl\n"));
+        publish(
+                repo,
+                "i18n",
+                "1.2.0",
+                Map.of("org/i18n/I18n.class", "i18n", "META-INF/services/x.Api", "org.i18n.Impl\n"));
         publish(repo, "server-api", "26.3", Map.of("org/server/Api.class", "provided by the server"));
         Path project = tmp.resolve("bedwars");
-        Fs.write(project.resolve("project.jsonc"), "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
-                + " \"repositories\": [" + dev.jpm.api.json.Jsonc.quote(repo.toUri().toString()) + "],"
-                + " \"runtime\": { \"org.example:files\": \"4.0.0\", \"org.example:i18n\": \"1.2.0\" },"
-                + " \"dev\": { \"org.example:server-api\": \"26.3\" } }");
+        Fs.write(
+                project.resolve("project.jsonc"),
+                "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
+                        + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
+                        + " \"runtime\": { \"org.example:files\": \"4.0.0\", \"org.example:i18n\": \"1.2.0\" },"
+                        + " \"dev\": { \"org.example:server-api\": \"26.3\" } }");
         Fs.write(project.resolve("src/bw/BedWars.java"), "package bw; public class BedWars {}");
         Fs.write(project.resolve("src/assets/plugin.yml"), "name: BedWars\nmain: bw.BedWars\n");
 
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
-        Builder b = new Builder(p, g, mr, dev.jpm.build.Env.Mode.PRODUCTION);
-        Path jar = b.flatBundle(p.modules.get(0));
+        Builder b = new Builder(p, g, mr, Env.Mode.PRODUCTION);
+        Path jar = b.flatBundle(p.modules.getFirst());
 
         assertEquals(project.resolve("dist/bedwars-0.1.0-bundle.jar"), jar);
         Set<String> names = new TreeSet<>(read(jar).keySet());
-        assertTrue(names.containsAll(List.of("bw/BedWars.class", "plugin.yml", "org/files/Files.class", "org/i18n/I18n.class",
-                "META-INF/services/x.Api")), names.toString());
+        assertTrue(
+                names.containsAll(List.of(
+                        "bw/BedWars.class",
+                        "plugin.yml",
+                        "org/files/Files.class",
+                        "org/i18n/I18n.class",
+                        "META-INF/services/x.Api")),
+                names.toString());
         assertFalse(names.contains("org/server/Api.class"), "dev dependencies are provided by the platform");
 
         long before = Files.getLastModifiedTime(jar).toMillis();
-        b.flatBundle(p.modules.get(0));
+        b.flatBundle(p.modules.getFirst());
         assertEquals(before, Files.getLastModifiedTime(jar).toMillis());
     }
 }

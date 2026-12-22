@@ -15,8 +15,7 @@ import java.util.Map;
 import java.util.Set;
 
 final class ShellSetup {
-    private ShellSetup() {
-    }
+    private ShellSetup() {}
 
     static final String MARKER = "# Added by the jpm installer";
 
@@ -87,7 +86,8 @@ final class ShellSetup {
                     fi
                     ;;
                 esac
-                """.formatted(shownBin(), shown(completionsDir()));
+                """.formatted(
+                shownBin(), shown(completionsDir()));
     }
 
     static String fishConf() {
@@ -103,7 +103,8 @@ final class ShellSetup {
                 if not contains "%2$s" $fish_complete_path
                     set --global --append fish_complete_path "%2$s"
                 end
-                """.formatted(bin, completionsDir().toAbsolutePath().normalize());
+                """.formatted(
+                bin, completionsDir().toAbsolutePath().normalize());
     }
 
     static String sourceLine() {
@@ -164,7 +165,8 @@ final class ShellSetup {
         Fs.writeIfChanged(envFile(), posixEnv());
         if (installCompletions()) changed.add(completionsDir());
         Set<Path> targets = new LinkedHashSet<>(rcFiles());
-        for (Path f : knownRcFiles()) if (Files.isRegularFile(f) && hasOldLine(Fs.read(f))) targets.add(f);
+        for (Path f : knownRcFiles())
+            if (Files.isRegularFile(f) && hasOldLine(Fs.read(f))) targets.add(f);
         for (Path f : targets) {
             if (f.equals(fishFile())) {
                 if (Fs.writeIfChanged(f, fishConf())) changed.add(f);
@@ -198,7 +200,8 @@ final class ShellSetup {
                 (( ${fpath[(Ie)$__jpm_completions]} )) || fpath=("$__jpm_completions" $fpath)
                 (( ${+functions[compdef]} )) && . "$__jpm_completions/_jpm"
                 unset __jpm_completions
-                """.formatted(shown(envFile()), shown(completionsDir()));
+                """.formatted(
+                shown(envFile()), shown(completionsDir()));
     }
 
     static boolean installCompletions() {

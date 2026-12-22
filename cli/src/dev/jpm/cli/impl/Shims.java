@@ -10,21 +10,41 @@ import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Self;
+import sun.misc.Signal;
 
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 
 public final class Shims {
-    private Shims() {
-    }
+    private Shims() {}
 
-    static final List<String> TOOLS = List.of("java", "javac", "jar", "jarsigner", "javadoc", "javap", "jshell",
-            "jlink", "jpackage", "jdeps", "jcmd", "jps", "jstack", "jmap", "jstat", "jfr", "jdb", "keytool",
+    static final List<String> TOOLS = List.of(
+            "java",
+            "javac",
+            "jar",
+            "jarsigner",
+            "javadoc",
+            "javap",
+            "jshell",
+            "jlink",
+            "jpackage",
+            "jdeps",
+            "jcmd",
+            "jps",
+            "jstack",
+            "jmap",
+            "jstat",
+            "jfr",
+            "jdb",
+            "keytool",
             "native-image");
 
     public static boolean isTool(String invokedAs) {
@@ -49,8 +69,7 @@ public final class Shims {
         return Fs.home().resolve("default-java");
     }
 
-    record Choice(Jdk jdk, String reason, Path systemTool) {
-    }
+    record Choice(Jdk jdk, String reason, Path systemTool) {}
 
     static String defaultSpec() {
         Path f = defaultFile();
@@ -77,7 +96,8 @@ public final class Shims {
         if (system != null) return new Choice(null, "the next " + tool + " on PATH (no project or default)", system);
         Jdk any = Toolchain.find(JavaSpec.any());
         if (any != null) return new Choice(any, "the only JDK found (no project or default)", null);
-        throw new JpmException("No JDK found for `" + tool + "`").withHint("install one with `jvm install 21`, then `jvm use 21`");
+        throw new JpmException("No JDK found for `" + tool + "`")
+                .withHint("install one with `jvm install 21`, then `jvm use 21`");
     }
 
     static boolean isSelf(Path p) {
@@ -96,7 +116,8 @@ public final class Shims {
             Project.Module m = p.moduleAt(cwd);
             if (m != null && m.manifest.java != null) return m.manifest;
             if (p.root.java != null) return p.root;
-            for (Project.Module mod : p.modules) if (mod.manifest.java != null) return mod.manifest;
+            for (Project.Module mod : p.modules)
+                if (mod.manifest.java != null) return mod.manifest;
             return p.root;
         } catch (JpmException e) {
             return null;
@@ -119,8 +140,12 @@ public final class Shims {
         if (c.jdk() != null) {
             exe = c.jdk().bin(tool);
             if (!Files.exists(exe)) {
-                throw new JpmException(tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason())
-                        .withHint(tool.equals("native-image") ? "use a GraalVM, such as `jvm use graalvm-" + c.jdk().major() + "`" : null);
+                throw new JpmException(
+                        tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason())
+                        .withHint(
+                                tool.equals("native-image")
+                                        ? "use a GraalVM, such as `jvm use graalvm-" + c.jdk().major() + "`"
+                                        : null);
             }
             env = JavaCommand.envFor(c.jdk());
         } else {
@@ -130,7 +155,7 @@ public final class Shims {
         List<String> cmd = new ArrayList<>();
         cmd.add(exe.toString());
         cmd.addAll(args);
-        Map<String, String> childEnv = new java.util.HashMap<>(env);
+        Map<String, String> childEnv = new HashMap<>(env);
         childEnv.put("JPM_SHIM_DEPTH", Integer.toString(depth + 1));
         return execTransparently(cmd, childEnv);
     }
@@ -162,10 +187,8 @@ public final class Shims {
     @SuppressWarnings("restriction")
     private static void ignoreInterrupts() {
         try {
-            sun.misc.Signal.handle(new sun.misc.Signal("INT"), sig -> {
-            });
-        } catch (Throwable ignored) {
-        }
+            Signal.handle(new Signal("INT"), sig -> {});
+        } catch (Throwable ignored) {}
     }
 
     static Path self() {
@@ -210,7 +233,8 @@ public final class Shims {
             } catch (IOException e) {
                 throw JpmException.io("Could not create the " + t + " shim in " + dir, e);
             } catch (UnsupportedOperationException e) {
-                throw new JpmException("Could not create the " + t + " shim in " + dir + ": the file system has no links", e);
+                throw new JpmException(
+                        "Could not create the " + t + " shim in " + dir + ": the file system has no links", e);
             }
         }
         return done;
@@ -221,7 +245,7 @@ public final class Shims {
         String suffix = win ? ".exe" : "";
         Path target = bin().resolve("jpm" + suffix);
         if (!Files.isRegularFile(target)) return;
-        for (String name : new java.util.TreeSet<>(Self.PROGRAMS.keySet())) {
+        for (String name : new TreeSet<>(Self.PROGRAMS.keySet())) {
             Path link = bin().resolve(name + suffix);
             try {
                 if (Files.exists(link) && Files.isSameFile(link, target)) continue;
@@ -274,7 +298,7 @@ public final class Shims {
 
     static boolean installed() {
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
-        return Files.exists(bin().resolve(win ? "java.exe" : "java"), java.nio.file.LinkOption.NOFOLLOW_LINKS);
+        return Files.exists(bin().resolve(win ? "java.exe" : "java"), LinkOption.NOFOLLOW_LINKS);
     }
 
     static Set<String> tools() {

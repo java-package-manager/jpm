@@ -1,9 +1,7 @@
 package dev.jpm.importer.impl;
 
-
 final class GradleModelScript {
-    private GradleModelScript() {
-    }
+    private GradleModelScript() {}
 
     static final String TEXT = """
             // Written by jpm: reports the Gradle build model as JSON for `jpm import`. It does not change the build.

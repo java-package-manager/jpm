@@ -1,5 +1,6 @@
 package dev.jpm.resolve;
 
+import dev.jpm.BuildConfig;
 import dev.jpm.DepKey;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
@@ -7,6 +8,7 @@ import dev.jpm.util.BuildLock;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Self;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -39,8 +41,7 @@ import java.util.concurrent.ConcurrentHashMap;
  * an extension that produced different bytes for the same version fails the install.
  */
 public final class ExtensionDeps {
-    private ExtensionDeps() {
-    }
+    private ExtensionDeps() {}
 
     /**
      * What an extension provides for an {@code ext:} dependency: the version, jars, optional sources and dependencies.
@@ -82,15 +83,17 @@ public final class ExtensionDeps {
                     .withHint("install it with `jpm add -g <its dependency>`; its id must end in /" + ext);
         }
         if (provider.descriptor().resolve().isEmpty()) {
-            throw new JpmException(key + ": the extension " + provider.id() + " provides no dependencies (its manifest has no \"resolve\")");
+            throw new JpmException(key + ": the extension " + provider.id()
+                    + " provides no dependencies (its manifest has no \"resolve\")");
         }
-        InstalledExtension.Launch launch = provider.launch(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
+        InstalledExtension.Launch launch =
+                provider.launch(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
         List<String> cmd = launch.command();
         Log.debug("extension dependency: " + String.join(" ", cmd));
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.environment().putAll(launch.env());
-        pb.environment().put("JPM_EXE", dev.jpm.util.Self.exe());
-        pb.environment().put("JPM_VERSION_OF_JPM", dev.jpm.BuildConfig.VERSION);
+        pb.environment().put("JPM_EXE", Self.exe());
+        pb.environment().put("JPM_VERSION_OF_JPM", BuildConfig.VERSION);
         pb.environment().putAll(Log.childEnv());
         pb.environment().putAll(BuildLock.childEnv());
         pb.environment().put("JPM_HOME", Fs.home().toString());
@@ -110,27 +113,30 @@ public final class ExtensionDeps {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
         }
-        if (code != 0)
-            throw new JpmException(ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
+        if (code != 0) throw new JpmException(ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
         return parse(key, out);
     }
 
-    @SuppressWarnings("unchecked")
     static Result parse(DepKey key, String out) {
         Object v;
         try {
             v = Jsonc.parse(out.strip());
         } catch (RuntimeException e) {
-            throw new JpmException("the extension " + key.group() + " resolve printed no JSON object for " + key + ": " + e.getMessage());
+            throw new JpmException("the extension " + key.group() + " resolve printed no JSON object for " + key
+                    + ": " + e.getMessage());
         }
-        if (!(v instanceof Map<?, ?> m) || !(m.get("version") instanceof String version) || !(m.get("jars") instanceof List<?> jarList)) {
-            throw new JpmException("the extension " + key.group() + " resolve must print {\"version\": ..., \"jars\": [...]} for " + key);
+        if (!(v instanceof Map<?, ?> m)
+                || !(m.get("version") instanceof String version)
+                || !(m.get("jars") instanceof List<?> jarList)) {
+            throw new JpmException("the extension " + key.group()
+                    + " resolve must print {\"version\": ..., \"jars\": [...]} for " + key);
         }
         List<Path> jars = new ArrayList<>();
         for (Object j : jarList) {
             Path p = Path.of(String.valueOf(j));
             if (!Files.isRegularFile(p))
-                throw new JpmException("the extension " + key.group() + " gave " + p + " for " + key + ", which does not exist");
+                throw new JpmException(
+                        "the extension " + key.group() + " gave " + p + " for " + key + ", which does not exist");
             jars.add(p);
         }
         Path sources = m.get("sources") instanceof String s && Files.isRegularFile(Path.of(s)) ? Path.of(s) : null;
@@ -139,7 +145,8 @@ public final class ExtensionDeps {
             for (Map.Entry<?, ?> e : dm.entrySet()) {
                 DepKey dk = DepKey.parse(String.valueOf(e.getKey()));
                 if (!dk.isMaven())
-                    throw new JpmException("the extension " + key.group() + ": dependencies of " + key + " must be Maven packages, not " + dk);
+                    throw new JpmException("the extension " + key.group() + ": dependencies of " + key
+                            + " must be Maven packages, not " + dk);
                 deps.put(dk.toString(), String.valueOf(e.getValue()));
             }
         }

@@ -44,7 +44,8 @@ public final class Imported {
      */
     public String render(String dir) {
         return "// Imported from " + tool + " by `jpm import`. Edit freely; jpm does not read the "
-                + (tool.equals("Maven") ? "pom.xml" : "Gradle build") + " anymore.\n" + Jsonc.write(manifests.get(dir)) + "\n";
+                + (tool.equals("Maven") ? "pom.xml" : "Gradle build") + " anymore.\n" + Jsonc.write(manifests.get(dir))
+                + "\n";
     }
 
     /**
@@ -58,7 +59,8 @@ public final class Imported {
      * Smallest LTS JDK that can compile for the given release (at least 17, so modern tools run).
      */
     public static String jdkFor(int release) {
-        for (int lts : new int[]{17, 21, 25}) if (release <= lts) return Integer.toString(lts);
+        for (int lts : new int[] {17, 21, 25})
+            if (release <= lts) return Integer.toString(lts);
         return Integer.toString(release);
     }
 

@@ -20,8 +20,7 @@ import java.util.TreeSet;
  * What resolution starts from: each module's root edges, the hash of everything that feeds resolution, and package ids.
  */
 public final class ResolveInputs {
-    private ResolveInputs() {
-    }
+    private ResolveInputs() {}
 
     /**
      * JUnit added to tests when no test framework is declared.
@@ -64,12 +63,16 @@ public final class ResolveInputs {
         if (!m.manifest.jvm()) return List.of();
         List<Manifest.Dependency> deps = new ArrayList<>(m.manifest.dependencies);
         boolean hasTests = m.testDirs().stream().anyMatch(Files::isDirectory);
-        boolean hasFramework = deps.stream().anyMatch(d -> d.scope() == Manifest.Scope.TEST && d.key().isMaven()
-                && (d.key().group().startsWith("org.junit") || d.key().group().equals("junit")
-                || d.key().group().equals("org.testng") || d.key().group().startsWith("io.kotest")
-                || d.key().group().startsWith("net.jqwik")));
+        boolean hasFramework = deps.stream().anyMatch(d -> d.scope() == Manifest.Scope.TEST
+                && d.key().isMaven()
+                && (d.key().group().startsWith("org.junit")
+                        || d.key().group().equals("junit")
+                        || d.key().group().equals("org.testng")
+                        || d.key().group().startsWith("io.kotest")
+                        || d.key().group().startsWith("net.jqwik")));
         if (hasTests && !hasFramework) {
-            deps.add(new Manifest.Dependency(DepKey.parse(JUNIT_JUPITER), junitVersion(m.manifest), Manifest.Scope.TEST, 0));
+            deps.add(new Manifest.Dependency(
+                    DepKey.parse(JUNIT_JUPITER), junitVersion(m.manifest), Manifest.Scope.TEST, 0));
         }
         return deps;
     }
@@ -84,7 +87,8 @@ public final class ResolveInputs {
         for (Project.Module m : project.modules) {
             h.add("module " + m.name() + (m.manifest.isolated ? " isolated" : ""));
             for (Manifest.Dependency d : effectiveDeps(m)) {
-                h.add(d.scope().key + " " + d.key() + " " + d.spec() + " " + d.exclusions() + (d.runtimeOnly() ? " rt" : ""));
+                h.add(d.scope().key + " " + d.key() + " " + d.spec() + " " + d.exclusions()
+                        + (d.runtimeOnly() ? " rt" : ""));
             }
             for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
                 h.add("target " + t.name());
@@ -96,7 +100,8 @@ public final class ResolveInputs {
         for (Map.Entry<String, Manifest> e : patchManifests(project).entrySet()) {
             for (Map.Entry<String, Manifest.PatchOptions> po : e.getValue().patchOptions.entrySet()) {
                 for (Manifest.Dependency d : po.getValue().dependencies()) {
-                    h.add("patch " + e.getKey() + " " + po.getKey() + " " + d.key() + " " + d.spec() + " " + d.exclusions());
+                    h.add("patch " + e.getKey() + " " + po.getKey() + " " + d.key() + " " + d.spec()
+                            + " " + d.exclusions());
                 }
             }
         }
@@ -120,14 +125,20 @@ public final class ResolveInputs {
      */
     public static List<Manifest.Dependency> targetDeps(Project.Module m, String target) {
         if (!m.manifest.builds(target)) return List.of();
-        return m.manifest.dependencies(target).stream().filter(d -> d.scope() == Manifest.Scope.RUNTIME).toList();
+        return m.manifest.dependencies(target)
+                .stream()
+                .filter(d -> d.scope() == Manifest.Scope.RUNTIME)
+                .toList();
     }
 
     /**
      * The edges of {@link #targetDeps}: what a module's build for the target starts from.
      */
     public static List<Graph.Edge> targetEdges(Project.Module m, String target) {
-        return targetDeps(m, target).stream().map(d -> new Graph.Edge(idOf(d.key()), d.runtimeOnly(), d.exclusions())).toList();
+        return targetDeps(m, target)
+                .stream()
+                .map(d -> new Graph.Edge(idOf(d.key()), d.runtimeOnly(), d.exclusions()))
+                .toList();
     }
 
     /**
@@ -171,7 +182,9 @@ public final class ResolveInputs {
     }
 
     static Graph.Kind kindOf(DepKey k) {
-        return k.isGit() ? Graph.Kind.GIT : k.isGradle() ? Graph.Kind.GRADLE : k.isExtension() ? Graph.Kind.EXTENSION : Graph.Kind.MAVEN;
+        return k.isGit()
+                ? Graph.Kind.GIT
+                : k.isGradle() ? Graph.Kind.GRADLE : k.isExtension() ? Graph.Kind.EXTENSION : Graph.Kind.MAVEN;
     }
 
     /**

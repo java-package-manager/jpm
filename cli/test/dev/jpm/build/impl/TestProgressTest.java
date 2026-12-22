@@ -40,15 +40,25 @@ class TestProgressTest {
 
     @Test
     void theListenerReportsEachTest(@TempDir Path dir) {
-        List<Path> cp = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator)).map(Path::of).toList();
+        List<Path> cp = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
+                .map(Path::of)
+                .toList();
         Jdk jdk = Toolchain.require(JavaSpec.any());
         Path listener = TestProgress.listener(jdk, cp);
         assertEquals(listener, TestProgress.listener(jdk, cp));
         Path events = dir.resolve("events");
         String test = "dev.jpm.build.TestSelectionTest";
-        Exec.Result r = Exec.capture(dir, List.of(jdk.java(), "-Djpm.test.progress=" + events,
-                "-cp", System.getProperty("java.class.path") + File.pathSeparator + listener,
-                "org.junit.platform.console.ConsoleLauncher", "execute", "--disable-banner", "--select-class=" + test));
+        Exec.Result r = Exec.capture(
+                dir,
+                List.of(
+                        jdk.java(),
+                        "-Djpm.test.progress=" + events,
+                        "-cp",
+                        System.getProperty("java.class.path") + File.pathSeparator + listener,
+                        "org.junit.platform.console.ConsoleLauncher",
+                        "execute",
+                        "--disable-banner",
+                        "--select-class=" + test));
         assertTrue(r.ok(), r.out() + r.err());
         List<String> lines = Fs.read(events).lines().toList();
         assertEquals("t 3", lines.getFirst());

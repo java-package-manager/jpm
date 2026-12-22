@@ -12,6 +12,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -26,7 +27,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class MinifyTest {
     private static Map<String, byte[]> compile(Path dir, Map<String, String> sources) throws IOException {
         Path src = dir.resolve("src"), out = dir.resolve("classes");
-        List<String> args = new java.util.ArrayList<>(List.of("-d", out.toString()));
+        List<String> args = new ArrayList<>(List.of("-d", out.toString()));
         for (Map.Entry<String, String> e : sources.entrySet()) {
             Path f = src.resolve(e.getKey().replace('.', '/') + ".java");
             Fs.write(f, e.getValue());
@@ -40,17 +41,30 @@ class MinifyTest {
 
     @Test
     void keepsWhatIsReachedAndDropsTheRest(@TempDir Path dir) throws IOException {
-        Map<String, byte[]> entries = compile(dir, Map.of(
-                "app.Main", "package app; public class Main { public static void main(String[] a) { lib.A.run(); } }",
-                "lib.A", "package lib; public class A { static B<C> b; public static void run() { java.util.ServiceLoader.load(Spi.class); } }",
-                "lib.B", "package lib; public class B<T> {}",
-                "lib.C", "package lib; public class C {}",
-                "lib.Spi", "package lib; public interface Spi {}",
-                "lib.SpiImpl", "package lib; public class SpiImpl implements Spi {}",
-                "lib.Other", "package lib; public interface Other {}",
-                "lib.OtherImpl", "package lib; public class OtherImpl implements Other {}",
-                "lib.Unused", "package lib; public class Unused { Helper h; }",
-                "lib.Helper", "package lib; public class Helper {}"));
+        Map<String, byte[]> entries = compile(
+                dir,
+                Map.of(
+                        "app.Main",
+                        "package app; public class Main { public static void main(String[] a) { lib.A.run(); } }",
+                        "lib.A",
+                        "package lib; public class A { static B<C> b; public static void run() { "
+                                + "java.util.ServiceLoader.load(Spi.class); } }",
+                        "lib.B",
+                        "package lib; public class B<T> {}",
+                        "lib.C",
+                        "package lib; public class C {}",
+                        "lib.Spi",
+                        "package lib; public interface Spi {}",
+                        "lib.SpiImpl",
+                        "package lib; public class SpiImpl implements Spi {}",
+                        "lib.Other",
+                        "package lib; public interface Other {}",
+                        "lib.OtherImpl",
+                        "package lib; public class OtherImpl implements Other {}",
+                        "lib.Unused",
+                        "package lib; public class Unused { Helper h; }",
+                        "lib.Helper",
+                        "package lib; public class Helper {}"));
         entries.put("META-INF/services/lib.Spi", "lib.SpiImpl\n".getBytes(StandardCharsets.UTF_8));
         entries.put("META-INF/services/lib.Other", "lib.OtherImpl\n".getBytes(StandardCharsets.UTF_8));
         entries.put("lib/data.txt", "kept".getBytes(StandardCharsets.UTF_8));
@@ -58,16 +72,28 @@ class MinifyTest {
         for (String name : entries.keySet()) origins.put(name, name.startsWith("app/") ? 0 : 1);
         Minifier minifier = new Minifier((index, cls) -> index > 0, List.of());
         minifier.apply(entries, origins, Map.of());
-        assertEquals(List.of("META-INF/services/lib.Spi", "app/Main.class", "lib/A.class", "lib/B.class", "lib/C.class",
-                "lib/Spi.class", "lib/SpiImpl.class", "lib/data.txt"), List.copyOf(entries.keySet()));
+        assertEquals(
+                List.of(
+                        "META-INF/services/lib.Spi",
+                        "app/Main.class",
+                        "lib/A.class",
+                        "lib/B.class",
+                        "lib/C.class",
+                        "lib/Spi.class",
+                        "lib/SpiImpl.class",
+                        "lib/data.txt"),
+                List.copyOf(entries.keySet()));
         assertEquals(4, minifier.removed());
     }
 
     @Test
     void rootsAndJdkServicesAreKept(@TempDir Path dir) throws IOException {
-        Map<String, byte[]> entries = compile(dir, Map.of(
-                "lib.Entry", "package lib; public class Entry {}",
-                "lib.Driver", "package lib; public abstract class Driver implements java.sql.Driver {}"));
+        Map<String, byte[]> entries = compile(
+                dir,
+                Map.of(
+                        "lib.Entry",
+                        "package lib; public class Entry {}",
+                        "lib.Driver", "package lib; public abstract class Driver implements java.sql.Driver {}"));
         entries.put("META-INF/services/java.sql.Driver", "lib.Driver\n".getBytes(StandardCharsets.UTF_8));
         Map<String, Integer> origins = new HashMap<>();
         for (String name : entries.keySet()) origins.put(name, 1);
@@ -97,13 +123,17 @@ class MinifyTest {
         assertNull(parse("false").minify);
         assertNull(parse(null).minify);
         assertEquals(new Manifest.Minify(List.of(), List.of()), parse("true").minify);
-        assertEquals(new Manifest.Minify(List.of("a.b"), List.of("g:a")), parse("{ \"include\": [\"a.b\"], \"exclude\": [\"g:a\"] }").minify);
+        assertEquals(
+                new Manifest.Minify(List.of("a.b"), List.of("g:a")),
+                parse("{ \"include\": [\"a.b\"], \"exclude\": [\"g:a\"] }").minify);
         assertThrows(JpmException.class, () -> parse("{ \"keep\": [] }"));
         assertThrows(JpmException.class, () -> parse("{ \"include\": [\"not a package\"] }"));
         assertThrows(JpmException.class, () -> parse("\"yes\""));
     }
 
     private static Manifest parse(String minify) {
-        return Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"a\"" + (minify == null ? "" : ", \"minify\": " + minify) + " }");
+        return Manifest.parse(
+                Path.of("project.jsonc"),
+                "{ \"name\": \"a\"" + (minify == null ? "" : ", \"minify\": " + minify) + " }");
     }
 }

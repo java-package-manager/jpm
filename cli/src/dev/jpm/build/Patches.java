@@ -14,6 +14,7 @@ import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -32,11 +33,17 @@ import java.util.Set;
  * </ol>
  */
 public final class Patches {
-    private Patches() {
-    }
+    private Patches() {}
 
-    private static final List<String> GIT_ID = List.of("-c", "user.name=jpm", "-c", "user.email=jpm@localhost",
-            "-c", "commit.gpgsign=false", "-c", "core.autocrlf=false");
+    private static final List<String> GIT_ID = List.of(
+            "-c",
+            "user.name=jpm",
+            "-c",
+            "user.email=jpm@localhost",
+            "-c",
+            "commit.gpgsign=false",
+            "-c",
+            "core.autocrlf=false");
 
     /**
      * A package id as a file name.
@@ -57,7 +64,8 @@ public final class Patches {
      */
     private static Project.Module owner(Project p, String id) {
         for (Project.Module m : p.modules) {
-            for (Manifest.Dependency d : m.manifest.dependencies) if (d.key().toString().equals(id)) return m;
+            for (Manifest.Dependency d : m.manifest.dependencies)
+                if (d.key().toString().equals(id)) return m;
         }
         return null;
     }
@@ -103,7 +111,8 @@ public final class Patches {
             Path pf = owner.dir().resolve(existing);
             Exec.Result r = Exec.capture(work, cmd("apply", "--whitespace=nowarn", pf.toString()));
             if (!r.ok()) {
-                Log.warn("the existing patch " + existing + " no longer applies; starting from the pristine source\n" + r.err().strip());
+                Log.warn("the existing patch " + existing
+                        + " no longer applies; starting from the pristine source\n" + r.err().strip());
             } else {
                 Log.info("Applied the existing patch " + existing + " so you can keep editing it.");
             }
@@ -122,7 +131,8 @@ public final class Patches {
             throw new JpmException("No patch in progress for " + id).withHint("run `jpm patch " + id + "` first");
         }
         git(work, "add", "-A");
-        Exec.Result diff = Exec.checked(work, cmd("diff", "--cached", "--no-color", "--no-ext-diff", "--binary", "--full-index", "HEAD"));
+        Exec.Result diff = Exec.checked(
+                work, cmd("diff", "--cached", "--no-color", "--no-ext-diff", "--binary", "--full-index", "HEAD"));
         Manifest owner = patchManifest(p, id);
         String rel = "patches/" + safeName(id) + ".patch";
         String src = Fs.read(owner.file);
@@ -131,8 +141,7 @@ public final class Patches {
                 Fs.write(owner.file, JsoncEdit.remove(src, List.of("patches"), id));
                 try {
                     Files.deleteIfExists(owner.dir().resolve(owner.patches.get(id)));
-                } catch (java.io.IOException ignored) {
-                }
+                } catch (IOException ignored) {}
                 Log.step("Removed", "patch for " + id + " (no changes left)");
             } else {
                 Log.info("No changes to " + id + "; nothing to save.");
@@ -142,9 +151,11 @@ public final class Patches {
         }
         String target = owner.patches.getOrDefault(id, rel);
         Fs.write(owner.dir().resolve(target), diff.out());
-        Fs.write(owner.file, owner.patchOptions.containsKey(id)
-                ? JsoncEdit.set(src, List.of("patches", id), "file", Jsonc.quote(target))
-                : JsoncEdit.set(src, List.of("patches"), id, Jsonc.quote(target)));
+        Fs.write(
+                owner.file,
+                owner.patchOptions.containsKey(id)
+                        ? JsoncEdit.set(src, List.of("patches", id), "file", Jsonc.quote(target))
+                        : JsoncEdit.set(src, List.of("patches"), id, Jsonc.quote(target)));
         Fs.deleteTree(work);
         Log.step("Saved", target + " and recorded it in " + owner.dir().relativize(owner.file));
     }
@@ -165,8 +176,9 @@ public final class Patches {
         if (!Files.exists(dir.resolve(".git"))) Exec.capture(dir, cmd("init", "-q"));
         Exec.Result r = Exec.capture(dir, cmd("apply", "--whitespace=nowarn", patch.toString()));
         if (!r.ok()) {
-            throw new JpmException("Patch " + patch.getFileName() + " no longer applies to " + id + " " + version + ":\n"
-                    + r.err().strip()).withHint("`jpm patch " + id + "` starts it again from this version's sources");
+            throw new JpmException("Patch " + patch.getFileName() + " no longer applies to " + id + " " + version
+                    + ":\n" + r.err().strip())
+                    .withHint("`jpm patch " + id + "` starts it again from this version's sources");
         }
     }
 

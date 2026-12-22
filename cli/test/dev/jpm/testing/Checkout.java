@@ -7,8 +7,7 @@ import java.nio.file.Path;
  * The jpm checkout the tests run in. Tests run in their module's folder, which is below it.
  */
 public final class Checkout {
-    private Checkout() {
-    }
+    private Checkout() {}
 
     /**
      * The checkout's root: the nearest folder at or above the working folder that holds {@code bootstrap.sh}.

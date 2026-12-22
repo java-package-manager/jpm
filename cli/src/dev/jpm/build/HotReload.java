@@ -13,6 +13,7 @@ import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
 
@@ -23,14 +24,12 @@ import java.util.TreeMap;
  * takes added and removed members. When redefinition fails, jpm restarts the app.
  */
 public final class HotReload {
-    private HotReload() {
-    }
+    private HotReload() {}
 
     /**
      * What a reload did: {@code ok} with how many loaded classes were redefined, or not with the JVM's reason.
      */
-    public record Result(boolean ok, int redefined, String reason) {
-    }
+    public record Result(boolean ok, int redefined, String reason) {}
 
     /**
      * The JVM options that load the agent for a module, with {@code channel} as the folder jpm and the agent talk through.
@@ -50,7 +49,7 @@ public final class HotReload {
      * Whether a JDK can redefine classes with changed members: JetBrains Runtime.
      */
     public static boolean enhanced(Jdk jdk) {
-        String d = jdk.distribution() == null ? "" : jdk.distribution().toLowerCase(java.util.Locale.ROOT);
+        String d = jdk.distribution() == null ? "" : jdk.distribution().toLowerCase(Locale.ROOT);
         return d.contains("jetbrains") || d.contains("jbr");
     }
 
@@ -59,8 +58,17 @@ public final class HotReload {
         Path src = base.resolve("src");
         Fs.writeIfChanged(src.resolve(ReloadAgent.CLASS.replace('.', '/') + ".java"), ReloadAgent.SOURCE);
         Path classes = base.resolve("classes");
-        Compiler.compile(new Compiler.Request("reload agent", jdk, Math.min(Math.max(8, jdk.major()), 11), List.of(src), List.of(), List.of(),
-                classes, base.resolve("state.json"), List.of("-nowarn"), "reload-agent"));
+        Compiler.compile(new Compiler.Request(
+                "reload agent",
+                jdk,
+                Math.min(Math.max(8, jdk.major()), 11),
+                List.of(src),
+                List.of(),
+                List.of(),
+                classes,
+                base.resolve("state.json"),
+                List.of("-nowarn"),
+                "reload-agent"));
         Map<String, String> attrs = new LinkedHashMap<>();
         attrs.put("Premain-Class", ReloadAgent.CLASS);
         attrs.put("Can-Redefine-Classes", "true");
@@ -80,9 +88,10 @@ public final class HotReload {
             if (rel.equals("module-info.class") || rel.endsWith("/module-info.class") || rel.startsWith("META-INF/"))
                 continue;
             try {
-                out.put(rel.substring(0, rel.length() - ".class".length()).replace('/', '.'), Hash.sha256(Files.readAllBytes(f)));
-            } catch (IOException ignored) {
-            }
+                out.put(
+                        rel.substring(0, rel.length() - ".class".length()).replace('/', '.'),
+                        Hash.sha256(Files.readAllBytes(f)));
+            } catch (IOException ignored) {}
         }
         return out;
     }
@@ -104,13 +113,20 @@ public final class HotReload {
     public static Result reload(Path channel, Path classesDir, List<String> classes) throws InterruptedException {
         StringBuilder sb = new StringBuilder();
         for (String c : classes)
-            sb.append(c).append('\t').append(classesDir.resolve(c.replace('.', '/') + ".class").toAbsolutePath()).append('\n');
+            sb.append(c)
+                    .append('\t')
+                    .append(classesDir.resolve(c.replace('.', '/') + ".class").toAbsolutePath())
+                    .append('\n');
         Path result = channel.resolve("result");
         try {
             Files.deleteIfExists(result);
             Path tmp = channel.resolve("request.tmp");
             Files.writeString(tmp, sb.toString());
-            Files.move(tmp, channel.resolve("request"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            Files.move(
+                    tmp,
+                    channel.resolve("request"),
+                    StandardCopyOption.REPLACE_EXISTING,
+                    StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             return new Result(false, 0, "cannot reach the reload agent: " + e.getMessage());
         }
@@ -120,8 +136,7 @@ public final class HotReload {
                 String answer = Fs.read(result).strip();
                 try {
                     Files.deleteIfExists(result);
-                } catch (IOException ignored) {
-                }
+                } catch (IOException ignored) {}
                 if (answer.startsWith("ok "))
                     return new Result(true, Integer.parseInt(answer.substring(3).trim()), null);
                 return new Result(false, 0, answer.startsWith("fail ") ? answer.substring(5) : answer);

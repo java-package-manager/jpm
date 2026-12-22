@@ -6,6 +6,7 @@ import dev.jpm.git.GitRepo;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.ExtensionDeps;
+import dev.jpm.resolve.GradleDist;
 import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Tags;
@@ -20,11 +21,9 @@ import java.util.Optional;
 import java.util.Set;
 
 final class DepArgs {
-    private DepArgs() {
-    }
+    private DepArgs() {}
 
-    record DepArg(DepKey key, String spec) {
-    }
+    record DepArg(DepKey key, String spec) {}
 
     static DepArg parse(String s) {
         String keyPart = s, spec = null;
@@ -36,10 +35,13 @@ final class DepArgs {
         } else if (at > 0) {
             keyPart = s.substring(0, at);
             spec = s.substring(at + 1);
-        } else if (!s.startsWith("github:") && !s.startsWith("gitlab:") && !s.startsWith("codeberg:")
+        } else if (!s.startsWith("github:")
+                && !s.startsWith("gitlab:")
+                && !s.startsWith("codeberg:")
                 && !s.startsWith("workspace:")) {
             String[] parts = s.split(":");
-            if ((parts.length == 3 && !parts[2].isEmpty() && Character.isDigit(parts[2].charAt(0))) || parts.length == 4) {
+            if ((parts.length == 3 && !parts[2].isEmpty() && Character.isDigit(parts[2].charAt(0)))
+                    || parts.length == 4) {
                 int last = s.lastIndexOf(':');
                 keyPart = s.substring(0, last);
                 spec = s.substring(last + 1);
@@ -53,11 +55,14 @@ final class DepArgs {
     }
 
     static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age) {
-        if (key.isGradle()) return dev.jpm.resolve.GradleDist.latest();
+        if (key.isGradle()) return GradleDist.latest();
         if (key.isExtension()) return ExtensionDeps.resolve(key, "latest").version();
         if (key.isMaven()) {
             List<Version> all = repo.versions(key.group(), key.artifact());
-            Optional<Version> best = age.pick(key.toString(), all, vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder()));
+            Optional<Version> best = age.pick(
+                    key.toString(),
+                    all,
+                    vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder()));
             return best.orElse(all.getLast()).toString();
         }
         if (key.isGit()) {
@@ -107,7 +112,10 @@ final class DepArgs {
         Version newest = Version.of(key.isGit() ? latest.substring(1) : latest);
         all.removeIf(v -> v.compareTo(newest) > 0);
         try {
-            return VersionSpecs.parse(current, key.isGit()).best(all).filter(newest::equals).isPresent();
+            return VersionSpecs.parse(current, key.isGit())
+                    .best(all)
+                    .filter(newest::equals)
+                    .isPresent();
         } catch (IllegalArgumentException e) {
             return false;
         }
