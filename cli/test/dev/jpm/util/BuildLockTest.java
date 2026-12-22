@@ -55,6 +55,16 @@ class BuildLockTest {
     }
 
     @Test
+    void namesTheProcessThatHoldsIt(@TempDir Path dir) {
+        Path file = dir.resolve("build.lock");
+        assertEquals("", BuildLock.holder(file));
+        assertEquals(" (PID " + ProcessHandle.current().pid() + ")", BuildLock.hold(file, "app", () -> BuildLock.holder(file)));
+        assertEquals("", BuildLock.holder(file), "and no longer once it is free");
+        Fs.write(file, Long.toString(Long.MAX_VALUE));
+        assertEquals("", BuildLock.holder(file), "a jpm that was killed leaves its id");
+    }
+
+    @Test
     void worksWithoutALockWhereNoneCanBeMade(@TempDir Path dir) {
         Fs.write(dir.resolve("file"), "");
         assertEquals("built", BuildLock.hold(dir.resolve("file/build.lock"), "app", () -> "built"));

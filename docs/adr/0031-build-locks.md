@@ -13,7 +13,7 @@ missing, and then every later build failed until `jpm clean`.
 
 - A jpm that writes build output holds an operating system file lock, `.cache/locks/build.lock` in the project: while it
   compiles, runs generators, packages and bundles, and in `jpm clean`. Another jpm waits, prints
-  `Waiting for another jpm that is building <project>`, and then finds the output up to date, or builds what is left.
+  `Waiting for another jpm that is building <project> (PID <process id>)`, and then finds the output up to date, or builds what is left.
 - One lock for the project, not one for each module: a module's build also builds the modules it depends on, and two
   processes that lock modules in a different order would wait for each other forever.
 - It is not held while tests, `jpm start`, hooks or extensions run, so `jpm dev` or a long test run blocks nobody. Nor is
@@ -24,6 +24,8 @@ missing, and then every later build failed until `jpm clean`.
   jpm in the same project. It gets the held locks in `JPM_HELD_LOCKS`, and a jpm that finds a lock there does not wait
   for it, since its parent waits for it.
 - Git dependencies and patched jars, built once in jpm's home for all projects, have a lock each, next to their folder.
+- The holder writes its process id into the lock file, for the message. There is no timeout: a slow build looks the same
+  as one that hangs, and building anyway would break the output again. The message says which process to stop.
 - Where a file system cannot lock files, jpm builds without the lock, as before.
 
 ## Consequences

@@ -29,7 +29,8 @@ target or the JDK changes.
 Several jpm processes can work in one project at the same time, such as `jpm test` in one terminal and `jpm check` in
 another: one builds, and the others print `Waiting for another jpm` until it is done, then use what it built. Only
 building waits. Tests, `jpm start` and `jpm dev` hold nobody up while they run
-([ADR 0031](adr/0031-build-locks.md)).
+([ADR 0031](adr/0031-build-locks.md)). A jpm that is killed frees the lock. One that hangs keeps it, and the message
+names its process id, so that you can stop it.
 
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env

@@ -4,8 +4,10 @@ import dev.jpm.api.log.Log;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.channels.FileChannel;
 import java.nio.channels.FileLock;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardOpenOption;
@@ -29,6 +31,12 @@ public final class BuildLock {
      */
     public static final String HELD = "JPM_HELD_LOCKS";
 
+    /**
+     * The byte that is locked, far behind the holder's process id at the start of the file: Windows lets no other
+     * process read what is locked.
+     */
+    private static final long LOCKED = 1L << 30;
+
     private static final Map<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
 
     private BuildLock() {
@@ -46,8 +54,14 @@ public final class BuildLock {
         own.lock();
         try {
             if (own.getHoldCount() > 1) return work.get();
-            try (FileChannel channel = open(key); FileLock ignored = channel == null ? null : lock(channel, key, what)) {
-                return work.get();
+            try (FileChannel channel = open(key); FileLock lock = channel == null ? null : lock(channel, key, what)) {
+                if (lock == null) return work.get();
+                record(channel, Long.toString(ProcessHandle.current().pid()));
+                try {
+                    return work.get();
+                } finally {
+                    record(channel, "");
+                }
             } catch (IOException e) {
                 throw JpmException.io("Could not close the lock " + key, e);
             }
@@ -74,6 +88,28 @@ public final class BuildLock {
         return held != null && List.of(held.split(File.pathSeparator)).contains(file.toString());
     }
 
+    private static void record(FileChannel channel, String pid) {
+        try {
+            channel.truncate(0);
+            channel.write(ByteBuffer.wrap(pid.getBytes(StandardCharsets.UTF_8)), 0);
+        } catch (IOException e) {
+            Log.debug("the lock does not name its process: " + e.getMessage());
+        }
+    }
+
+    /**
+     * The process that holds the lock, for the message: nothing when the file does not name one that runs, as in the
+     * moment before the holder wrote it.
+     */
+    static String holder(Path file) {
+        try {
+            long pid = Long.parseLong(Fs.read(file).strip());
+            return ProcessHandle.of(pid).isPresent() ? " (PID " + pid + ")" : "";
+        } catch (JpmException | NumberFormatException e) {
+            return "";
+        }
+    }
+
     private static Path real(Path file) {
         Path absolute = file.toAbsolutePath().normalize();
         try {
@@ -94,10 +130,10 @@ public final class BuildLock {
 
     private static FileLock lock(FileChannel channel, Path file, String what) {
         try {
-            FileLock free = channel.tryLock();
+            FileLock free = channel.tryLock(LOCKED, 1, false);
             if (free != null) return free;
-            Log.step("Waiting", "for another jpm that is building " + what);
-            return channel.lock();
+            Log.step("Waiting", "for another jpm that is building " + what + holder(file));
+            return channel.lock(LOCKED, 1, false);
         } catch (IOException e) {
             Log.debug("building without the lock " + file + ": " + e.getMessage());
             return null;

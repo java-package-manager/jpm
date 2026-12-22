@@ -1,5 +1,6 @@
 package dev.jpm.e2e;
 
+import dev.jpm.util.BuildLock;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
@@ -11,11 +12,8 @@ import org.junit.jupiter.api.parallel.Execution;
 import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.IOException;
-import java.nio.channels.FileChannel;
-import java.nio.channels.FileLock;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.StandardOpenOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
@@ -63,16 +61,21 @@ class BuildLockTest {
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\" }");
         Fs.write(s.project.resolve("src/app/A.java"), "package app;\n\npublic class A {\n}\n");
         Path file = s.project.resolve(".cache/locks/build.lock"), out = tmp.resolve("out.txt");
-        Files.createDirectories(file.getParent());
-        Process p;
-        try (FileChannel channel = FileChannel.open(file, StandardOpenOption.CREATE, StandardOpenOption.WRITE); FileLock held = channel.lock()) {
-            assertTrue(held.isValid());
-            p = start(s, out, "build");
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
-            while (!Fs.read(out).contains("Waiting") && p.isAlive() && System.nanoTime() < deadline) Thread.sleep(20);
-            assertTrue(Fs.read(out).contains("Waiting for another jpm that is building app"), Fs.read(out));
-            assertFalse(Files.exists(s.project.resolve(".cache/build/app/classes")), "nothing is written before the lock is free");
-        }
+        Process p = BuildLock.hold(file, "app", () -> {
+            try {
+                Process waiting = start(s, out, "build");
+                long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+                while (!Fs.read(out).contains("Waiting") && waiting.isAlive() && System.nanoTime() < deadline)
+                    Thread.sleep(20);
+                return waiting;
+            } catch (IOException | InterruptedException e) {
+                throw new IllegalStateException(e);
+            } finally {
+                assertFalse(Files.exists(s.project.resolve(".cache/build/app/classes")), "nothing is written before the lock is free");
+            }
+        });
+        String message = "Waiting for another jpm that is building app (PID " + ProcessHandle.current().pid() + ")";
+        assertTrue(Fs.read(out).contains(message), Fs.read(out));
         finish(p, out);
         assertTrue(Files.isRegularFile(s.project.resolve(".cache/build/app/classes/app/A.class")));
     }
