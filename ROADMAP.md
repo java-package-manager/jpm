@@ -19,6 +19,12 @@ their own (*Other projects*).
       changes nothing when the installed jpm is the newest. When only the project is behind, it suggests
       `jpm update --latest jpm` instead.
 
+## Updating dependencies
+
+- [ ] `jpm update --latest` keeps the syntax a version is written in: `~0.35.0` becomes `~0.36.0`, not `0.36.0`. Today
+      Maven dependencies and extensions get the bare version, and Git dependencies always get `^`. An exact version stays
+      exact, and `"jpm"` follows the same rule once it takes ranges.
+
 ## Build
 
 - [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
