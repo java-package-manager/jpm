@@ -75,7 +75,7 @@ public final class Install {
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
         boolean fresh = lock != null && inputs.equals(lock.inputs) && !o.updateAll() && o.update().isEmpty() && !o.updateExtensions();
-        if (lock != null) prefer(lock.graph, repo);
+        if (lock != null) useLock(lock.graph, repo);
         Graph graph;
         if (fresh) {
             graph = lock.graph;
@@ -220,11 +220,14 @@ public final class Install {
         return out;
     }
 
-    private static void prefer(Graph lock, MavenRepo repo) {
+    private static void useLock(Graph lock, MavenRepo repo) {
         List<Graph> all = lock.withSections();
         for (Graph g : all) {
             for (Graph.Pkg p : g.pkgs.values()) {
-                if (p.kind == Graph.Kind.MAVEN && p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                if (p.kind != Graph.Kind.MAVEN) continue;
+                if (p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                if (p.hasJar) repo.pin(p.group(), p.name(), p.version, p.classifier(), p.type, p.sha256);
+                repo.pin(p.group(), p.name(), p.version, null, "pom", p.pomSha256);
             }
         }
     }
@@ -252,16 +255,23 @@ public final class Install {
     }
 
     /**
-     * Downloads Maven jars in parallel, recording or verifying their checksums.
+     * Adds the repositories that the Git packages of a graph declare: their own dependencies may only be there.
      */
-    public static void fetch(Graph graph, MavenRepo repo) {
-        List<Graph.Pkg> todo = new ArrayList<>();
+    static void addRepositories(Graph graph, MavenRepo repo) {
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
             GitModule mod = GitModule.locate(dev.jpm.DepKey.parse(p.id), p.commit);
             repo.addRepositories(mod.root().repositories);
             repo.addRepositories(mod.manifest().repositories);
         }
+    }
+
+    /**
+     * Downloads Maven jars in parallel, recording or verifying their checksums.
+     */
+    public static void fetch(Graph graph, MavenRepo repo) {
+        List<Graph.Pkg> todo = new ArrayList<>();
+        addRepositories(graph, repo);
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind == Graph.Kind.MAVEN && p.hasJar) todo.add(p);
             if (p.kind == Graph.Kind.GRADLE) {

@@ -23,6 +23,7 @@ import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
+import dev.jpm.util.BuildLock;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
@@ -39,6 +40,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -338,18 +340,36 @@ public final class Builder {
     }
 
     /**
+     * The lock a jpm holds while it writes the project's build output ({@link BuildLock}): {@code .cache/build} and the
+     * jars in {@code dist/}. One for the whole project, since a module's build also builds the modules it depends on.
+     */
+    public static Path lockFile(Project p) {
+        return p.dir.resolve(".cache").resolve("locks").resolve("build.lock");
+    }
+
+    private <T> T locked(Supplier<T> work) {
+        return BuildLock.hold(lockFile(project), project.root.name, work);
+    }
+
+    /**
      * Builds what a module is besides its JVM classes: for the target {@code js}, a program in
      * {@code dist/<artifactName>-js/}, compiled again only when something changed.
      */
     public void buildTargets(Project.Module m) {
-        if (m.manifest.builds(Manifest.KotlinTarget.JS)) kotlinJs().link(m, filterValues(m));
+        if (m.manifest.builds(Manifest.KotlinTarget.JS)) locked(() -> {
+            kotlinJs().link(m, filterValues(m));
+            return null;
+        });
     }
 
     /**
      * Compiles a module's sources for its targets other than the JVM, without building the programs.
      */
     public void compileTargets(Project.Module m) {
-        if (m.manifest.builds(Manifest.KotlinTarget.JS)) kotlinJs().compile(m);
+        if (m.manifest.builds(Manifest.KotlinTarget.JS)) locked(() -> {
+            kotlinJs().compile(m);
+            return null;
+        });
     }
 
     private KotlinJs kotlinJs() {
@@ -373,6 +393,10 @@ public final class Builder {
         requireJvm(m);
         Boolean done = compiledModules.get(m.name());
         if (done != null) return done;
+        return locked(() -> compileMainNow(m));
+    }
+
+    private boolean compileMainNow(Project.Module m) {
         if (!building.add(m.id())) throw new JpmException("Cycle between workspace modules at " + m.name());
         try {
             List<Path> cp = classpath(m, Cp.COMPILE);
@@ -459,6 +483,10 @@ public final class Builder {
     public Path jar(Project.Module m) {
         Builder owner = forModule(m);
         if (owner != this) return owner.jar(m);
+        return locked(() -> jarNow(m));
+    }
+
+    private Path jarNow(Project.Module m) {
         compileMain(m);
         Path jar = jarPath(m);
         Map<String, String> attrs = new LinkedHashMap<>();
@@ -549,6 +577,10 @@ public final class Builder {
             anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> excludes.stream().noneMatch(f::startsWith));
         if (!anyJava && KotlinCompiler.sources(testDirs, excludes).isEmpty() && !hasOtherLanguage(testDirs))
             return false;
+        return locked(() -> compileTestsNow(m, testDirs, excludes));
+    }
+
+    private boolean compileTestsNow(Project.Module m, List<Path> testDirs, List<Path> excludes) {
         compileMain(m);
         List<Path> cp = new ArrayList<>();
         cp.add(classesDir(m));
@@ -758,6 +790,10 @@ public final class Builder {
      * module without a main bundles to.
      */
     public Path flatBundle(Project.Module m) {
+        return locked(() -> flatBundleNow(m));
+    }
+
+    private Path flatBundleNow(Project.Module m) {
         Path appJar = jar(m);
         List<Path> inputs = new ArrayList<>();
         inputs.add(appJar);
@@ -831,6 +867,10 @@ public final class Builder {
     public Path bundle(Project.Module m) {
         Map<String, String> mains = m.manifest.mains;
         if (mains.isEmpty()) throw m.manifest.noMain("so it cannot be bundled");
+        return locked(() -> bundleNow(m, mains));
+    }
+
+    private Path bundleNow(Project.Module m, Map<String, String> mains) {
         String main = mains.getOrDefault("main", mains.values().iterator().next());
         Path appJar = jar(m);
         List<Graph.Edge> roots = ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME);
@@ -971,6 +1011,12 @@ public final class Builder {
         String key = keyHash.hex().substring(0, 24);
         Path out = Fs.home().resolve("patched").resolve(key).resolve(p.name() + "-" + p.version + (p.classifier() != null ? "-" + p.classifier() : "") + "-patched.jar");
         if (Files.exists(out)) return out;
+        return BuildLock.hold(out.getParent().resolveSibling(key + ".lock"), p.id + " " + p.version + " with its patch",
+                () -> Files.exists(out) ? out : patchedJar(p, consumer, jar, owner, patch, options, patchDeps, key, out));
+    }
+
+    private Path patchedJar(Graph.Pkg p, Project.Module consumer, Path jar, Manifest owner, Path patch, Manifest.PatchOptions options,
+                            List<Path> patchDeps, String key, Path out) {
         Log.step("Patching", p.id + " " + p.version);
         Path sources = repo.fetch(p.group(), p.name(), p.version, "sources", "jar");
         if (sources == null)
@@ -1303,48 +1349,55 @@ public final class Builder {
             String artifact = DepKey.parse(p.id).mavenArtifact();
             Path jar = buildDir.resolve(artifact + "-" + p.version + ".jar");
             if (Files.exists(jar)) return jar;
-
-            Log.step("Building", p.id + " " + p.version + Log.dim(" (" + p.commit.substring(0, 7) + ")"));
-            List<Path> roots = new ArrayList<>();
-            roots.addAll(mod.manifest().sourceDirs(src));
-            if (!defs.isEmpty() || mod.manifest().defineClass != null) {
-                String fqcn = Defines.className(mod.manifest());
-                Path gen = buildDir.resolve("generated");
-                boolean kotlinOnly = !mod.manifest().targets.isEmpty() || mod.manifest().kotlin != null
-                        && mod.manifest().sourceDirs(src).stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
-                Fs.write(gen.resolve(fqcn.replace('.', '/') + (kotlinOnly ? ".kt" : ".java")), kotlinOnly
-                        ? Defines.kotlinSource(fqcn, defs, mod.manifest().name, p.version)
-                        : Defines.source(fqcn, defs, mod.manifest().name, p.version));
-                roots.add(gen);
-            }
-            Path classes = buildDir.resolve("classes");
-            Path kotlinOut = buildDir.resolve("kotlin-classes");
-            KotlinCompiler.compile(this, new KotlinCompiler.Request(p.id, mod.manifest().name,
-                    Fragments.ofMain(mod.manifest(), src, Manifest.KotlinTarget.JVM, roots), jdk, release,
-                    roots, mod.manifest().resourceDirs(src), cp, List.of(), kotlinOut, buildDir.resolve("kotlin-classes.key"), null));
-            List<Path> javaCp = cp;
-            if (Files.isDirectory(kotlinOut)) {
-                javaCp = new ArrayList<>(cp);
-                javaCp.addFirst(kotlinOut);
-            }
-            Compiler.compile(new Compiler.Request(p.id, jdk, release, roots, javaCp, proc, classes,
-                    buildDir.resolve("state.json"), mod.manifest().javacArgs, key,
-                    mod.manifest().resourceDirs(src)));
-            Resources.sync(Files.isDirectory(kotlinOut) ? List.of(kotlinOut) : List.of(), classes, buildDir.resolve("kotlin-classes.list"));
-            Resources.sync(mod.manifest().resourceDirs(src), classes, buildDir.resolve("resources.list"));
-            List<Path> dirs = new ArrayList<>();
-            dirs.add(classes);
-            Map<String, String> attrs = new LinkedHashMap<>();
-            if (!mod.manifest().mains.isEmpty())
-                attrs.put("Main-Class", mod.manifest().mains.values().iterator().next());
-            attrs.put("Implementation-Title", p.id);
-            attrs.put("Implementation-Version", p.version);
-            attrs.put("Git-Commit", p.commit);
-            Jars.write(jar, dirs, attrs);
-            return jar;
+            Path sources = src;
+            List<Path> classpath = cp, processors = proc;
+            return BuildLock.hold(buildDir.resolveSibling(key + ".lock"), p.id + " " + p.version,
+                    () -> Files.exists(jar) ? jar : compileGit(p, mod, sources, buildDir, jar, jdk, release, defs, classpath, processors, key));
         } finally {
             building.remove(p.id);
         }
+    }
+
+    private Path compileGit(Graph.Pkg p, GitModule mod, Path src, Path buildDir, Path jar, Jdk jdk, int release, List<Defines.Value> defs,
+                            List<Path> cp, List<Path> proc, String key) {
+        Log.step("Building", p.id + " " + p.version + Log.dim(" (" + p.commit.substring(0, 7) + ")"));
+        List<Path> roots = new ArrayList<>();
+        roots.addAll(mod.manifest().sourceDirs(src));
+        if (!defs.isEmpty() || mod.manifest().defineClass != null) {
+            String fqcn = Defines.className(mod.manifest());
+            Path gen = buildDir.resolve("generated");
+            boolean kotlinOnly = !mod.manifest().targets.isEmpty() || mod.manifest().kotlin != null
+                    && mod.manifest().sourceDirs(src).stream().noneMatch(d -> !Fs.files(d, ".java").isEmpty());
+            Fs.write(gen.resolve(fqcn.replace('.', '/') + (kotlinOnly ? ".kt" : ".java")), kotlinOnly
+                    ? Defines.kotlinSource(fqcn, defs, mod.manifest().name, p.version)
+                    : Defines.source(fqcn, defs, mod.manifest().name, p.version));
+            roots.add(gen);
+        }
+        Path classes = buildDir.resolve("classes");
+        Path kotlinOut = buildDir.resolve("kotlin-classes");
+        KotlinCompiler.compile(this, new KotlinCompiler.Request(p.id, mod.manifest().name,
+                Fragments.ofMain(mod.manifest(), src, Manifest.KotlinTarget.JVM, roots), jdk, release,
+                roots, mod.manifest().resourceDirs(src), cp, List.of(), kotlinOut, buildDir.resolve("kotlin-classes.key"), null));
+        List<Path> javaCp = cp;
+        if (Files.isDirectory(kotlinOut)) {
+            javaCp = new ArrayList<>(cp);
+            javaCp.addFirst(kotlinOut);
+        }
+        Compiler.compile(new Compiler.Request(p.id, jdk, release, roots, javaCp, proc, classes,
+                buildDir.resolve("state.json"), mod.manifest().javacArgs, key,
+                mod.manifest().resourceDirs(src)));
+        Resources.sync(Files.isDirectory(kotlinOut) ? List.of(kotlinOut) : List.of(), classes, buildDir.resolve("kotlin-classes.list"));
+        Resources.sync(mod.manifest().resourceDirs(src), classes, buildDir.resolve("resources.list"));
+        List<Path> dirs = new ArrayList<>();
+        dirs.add(classes);
+        Map<String, String> attrs = new LinkedHashMap<>();
+        if (!mod.manifest().mains.isEmpty())
+            attrs.put("Main-Class", mod.manifest().mains.values().iterator().next());
+        attrs.put("Implementation-Title", p.id);
+        attrs.put("Implementation-Version", p.version);
+        attrs.put("Git-Commit", p.commit);
+        Jars.write(jar, dirs, attrs);
+        return jar;
     }
 
     /**

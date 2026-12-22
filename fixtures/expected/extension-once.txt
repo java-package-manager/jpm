@@ -1,0 +1,158 @@
+$ jpm x github:me/hello big world --loud
+     Cloning <tmp>/git/me/hello
+   Resolving dependencies
+    Building github:me/hello 1.0.0 (<commit>)
+hello got [big world --loud]
+
+$ jpm x github:me/hello@1.0.0 twice
+   Resolving dependencies
+    Fetching <tmp>/git/me/hello
+hello got [twice]
+
+$ (cd ..) jpm x github:me/hello bye
+    Fetching <tmp>/git/me/hello
+hello got [bye]
+
+$ jpm --offline x github:me/hello again
+hello got [again]
+
+$ jpm x github:me/hello --help
+    Fetching <tmp>/git/me/hello
+Usage: jpm x github:me/hello hello [options] [<words>...]
+
+Say hello
+
+From me/jpm-hello (not installed).
+
+Arguments:
+  <words>
+
+Options:
+  --loud
+
+$ jpm x github:me/hello --nope
+    Fetching <tmp>/git/me/hello
+error: Unknown option --nope for jpm x github:me/hello hello
+  hint: `jpm x github:me/hello hello --help` lists its options
+[exit 2]
+
+$ jpm x github:me/pair
+     Cloning <tmp>/git/me/pair
+   Resolving dependencies
+error: me/pair has several commands: `jpm x github:me/pair left`, `jpm x github:me/pair right`
+  hint: name the one to run
+[exit 2]
+
+$ jpm x github:me/pair right
+    Fetching <tmp>/git/me/pair
+    Building github:me/pair 1.0.0 (<commit>)
+pair got []
+
+$ jpm x github:me/silent
+     Cloning <tmp>/git/me/silent
+   Resolving dependencies
+error: me/silent adds no commands, so there is nothing to run
+[exit 2]
+
+$ jpm x github:me/shop
+     Cloning <tmp>/git/me/shop
+   Resolving dependencies
+error: me/shop only works in a project that declares it (its scope is "project"), not globally or with `jpm x`
+  hint: add it to the project with `jpm add github:me/shop`
+[exit 1]
+
+$ jpm add -g github:me/shop
+    Fetching <tmp>/git/me/shop
+   Resolving dependencies
+  + github:me/shop 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+error: me/shop only works in a project that declares it (its scope is "project"), not globally or with `jpm x`
+  hint: add it to the project with `jpm add github:me/shop`
+[exit 1]
+
+$ jpm add github:me/shop
+    Fetching <tmp>/git/me/shop
+      Adding extension me/shop (github:me/shop ^1.0.0) (run it with `jpm shop`)
+   Resolving dependencies
+      Locked 0 packages
+  extension shop:
+  + github:me/shop 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm shop
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+    Building github:me/shop 1.0.0 (<commit>)
+shop got []
+
+$ jpm x github:me/machine
+     Cloning <tmp>/git/me/machine
+   Resolving dependencies
+    Building github:me/machine 1.0.0 (<commit>)
+machine got []
+
+$ jpm add github:me/machine
+    Fetching <tmp>/git/me/machine
+      Adding extension me/machine (github:me/machine ^1.0.0) (run it with `jpm machine`)
+   Resolving dependencies
+    Fetching <tmp>/git/me/shop
+      Locked 0 packages
+  extension machine:
+  + github:me/machine 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  extension shop:
+      Locked 1 package
+error: me/machine is a global extension (its scope is "global"), so a project cannot declare it
+project.jsonc was left unchanged.
+  hint: install it with `jpm add -g github:me/machine` and run it with `jpm x`
+[exit 1]
+
+--- project.jsonc
+{
+  "name": "app",
+  "version": "1.0.0",
+  "java": "21",
+  "extensions": {
+    "github:me/shop": "^1.0.0"
+  }
+}
+
+$ jpm x hello
+error: No global extension adds "hello"
+  hint: install one that does with `jpm add -g <dependency>`, or run it once with `jpm x <dependency>`, such as `jpm x github:owner/repo`
+[exit 127]
+
+$ jpm x nothing@1.0.0
+error: Unknown extension "nothing@1.0.0"
+  hint: name it by its Git key, such as `jpm x github:owner/repo`
+[exit 127]
+
+$ jpm x org.example:lib
+error: org.example:lib is not an extension: extensions come from Git
+  hint: name it by its Git key, such as `jpm x github:owner/repo`
+[exit 2]
+
+$ jpm x
+error: Usage: jpm x <command | extension> [arguments]
+  hint: `jpm x --help` has examples
+[exit 2]
+
+$ jpm x --nope hello
+error: Unknown option --nope
+  hint: options of the command go after it: `jpm x <command> --nope`
+[exit 2]
+
+$ jpm x --help
+Usage: jpm x <command> [arguments]
+       jpm x <extension>[@version] [command] [arguments]
+       jpmx ... (the same)
+
+Runs an extension that the project does not declare, in a project or anywhere else.
+
+  jpm x format check                  A command of an extension installed with `jpm add -g`;
+                                      a known extension that is not installed runs once
+  jpm x format@0.20.0 check           That version, once: nothing is installed or added
+  jpm x github:owner/repo ...         Any extension, once
+
+In a project, `jpm <command>` runs the version the project declares.
+

@@ -26,7 +26,7 @@ final class LspCommand extends Command {
     List<Usage> usages() {
         return List.of(new Usage(Group.MAINTENANCE, "lsp", "Run the language server on stdin and stdout, for editors",
                 "Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`,"
-                        + " and what the installed extensions that declare `\"lsp\"` add for their files, such as formatting and lint"));
+                        + " and what the project's extensions that declare `\"lsp\"` add for their files, such as formatting and lint"));
     }
 
     @Override
@@ -55,7 +55,7 @@ final class LspCommand extends Command {
         Path root = p == null ? folder : p.dir;
         if (p != null) {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
-                if (set.all.stream().noneMatch(e -> !e.global() && e.key().equals(d.key())))
+                if (set.all.stream().noneMatch(e -> e.key().equals(d.key())))
                     Log.warn("the extension " + d.key() + " is not installed: run `jpm install`, then restart the language server");
             }
         }

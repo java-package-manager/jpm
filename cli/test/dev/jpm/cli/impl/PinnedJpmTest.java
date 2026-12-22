@@ -43,6 +43,7 @@ class PinnedJpmTest {
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"jpm\": \"9.9.9\" }");
         assertNull(PinnedJpm.delegate(dir, "upgrade", List.of(), List.of("upgrade")));
         assertNull(PinnedJpm.delegate(dir, "jvm", List.of("setup"), List.of("jvm", "setup")));
+        assertNull(PinnedJpm.delegate(dir, "x", List.of("format"), List.of("x", "format")));
         assertNull(PinnedJpm.delegate(dir, "add", List.of("-g", "format"), List.of("add", "-g", "format")));
         assertNull(PinnedJpm.delegate(dir, "update", List.of("--global"), List.of("update", "--global")));
     }

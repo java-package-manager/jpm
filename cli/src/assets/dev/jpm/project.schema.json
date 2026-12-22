@@ -1285,7 +1285,7 @@
         "id": {
           "type": "string",
           "pattern": "^[a-z0-9][a-z0-9._-]*/[a-z0-9][a-z0-9._-]*$",
-          "description": "Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in \"breaks\"; ext:<name>/... dependencies and check ids use its last part. A global and a project extension with the same id are one extension: the project's wins.",
+          "description": "Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in \"breaks\"; ext:<name>/... dependencies and check ids use its last part. `jpm add -g` installs one extension per id.",
           "examples": [
             "java-package-manager/maven-publish"
           ]
@@ -1502,6 +1502,15 @@
           "type": "boolean",
           "default": false,
           "description": "Run its java:<class> runs as native binaries, so its commands start without a JVM: the binaries its GitHub release publishes for the platform (<name>-<os>-<arch>, checked against the release's SHA256SUMS; ADR 0028), else ones built with native-image when it is installed or updated (ADR 0024). Only its author sets it: the extension must ship native-image's reachability metadata in its jar (META-INF/native-image, which `jpm start --trace` records). A failed build leaves it on the JVM with one warning; JPM_NATIVE_EXTENSIONS=0 turns native binaries off, and JPM_EXTENSION_BINARIES=0 builds them from source instead of downloading them."
+        },
+        "scope": {
+          "enum": [
+            "any",
+            "project",
+            "global"
+          ],
+          "default": "any",
+          "description": "Where it can be used (ADR 0030). \"project\": only in a project that declares it, such as one that publishes the project; `jpm add -g` and `jpm x` refuse it. \"global\": only with `jpm add -g` and `jpm x`; a project cannot declare it. \"any\": both, for one that needs no project or works either way."
         },
         "lsp": {
           "type": "object",

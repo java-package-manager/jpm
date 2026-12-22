@@ -8,12 +8,14 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.Extensions;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.Lockfile;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Tags;
 import dev.jpm.version.Version;
@@ -29,9 +31,10 @@ import java.util.Objects;
 import java.util.Set;
 
 final class GlobalExtensions {
+    static final String ONCE = "x";
+
     private GlobalExtensions() {
     }
-
 
     static int add(Path cwd, List<String> args) {
         for (String a : args) {
@@ -47,8 +50,8 @@ final class GlobalExtensions {
     static String commands(InstalledExtension e) {
         List<String> names = new ArrayList<>();
         for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
-            names.add("`jpm " + c.name() + "`");
-            for (String a : c.aliases()) names.add("`jpm " + a + "`");
+            names.add("`jpm x " + c.name() + "`");
+            for (String a : c.aliases()) names.add("`jpm x " + a + "`");
         }
         return names.isEmpty() ? "" : "; run it with " + String.join(", ", new LinkedHashSet<>(names));
     }
@@ -79,7 +82,9 @@ final class GlobalExtensions {
                     Fs.write(sp.lockFile(), Fs.read(lockFile));
             }
             Graph sg = Install.run(sp, repo, new Install.Options(false, true, Set.of(), true));
-            id = InstalledExtension.load(sp, sg, key, spec, "global", 0).id();
+            InstalledExtension staged = InstalledExtension.load(sp, sg, key, spec, "global", 0);
+            refuseProjectScope(staged);
+            id = staged.id();
             lock = Fs.read(sp.lockFile());
         } finally {
             Fs.deleteTree(staging);
@@ -97,12 +102,7 @@ final class GlobalExtensions {
             List<InstalledExtension> globals = new ArrayList<>();
             for (InstalledExtension x : InstalledExtension.global(true)) if (!x.id().equals(id)) globals.add(x);
             globals.add(e);
-            new ExtensionSet(cwd, null, globals).check();
-            Project here = ExtensionCommand.project(cwd);
-            if (here != null && !here.root.declaredExtensions.isEmpty()) {
-                Graph hg = Install.run(here, new MavenRepo(here.repositories()), Install.Options.normal());
-                new ExtensionSet(cwd, here, InstalledExtension.merge(InstalledExtension.ofProject(here, hg), globals)).check();
-            }
+            new ExtensionSet(cwd, null, globals, ExtensionSet.GLOBAL).check();
             build(e);
             Fs.write(stamp, added + "\n");
             ExtensionSet.warnAboutSettings(e);
@@ -117,6 +117,34 @@ final class GlobalExtensions {
             }
             throw ex;
         }
+    }
+
+    static InstalledExtension once(DepKey key, String wanted) {
+        MavenRepo repo = new MavenRepo(List.of());
+        Path dir = Fs.home().resolve(ONCE).resolve(key.mavenArtifact() + "-" + Hash.sha256(key + " " + wanted).substring(0, 12));
+        boolean had = Files.isRegularFile(dir.resolve(Manifest.LOCK));
+        boolean keep = had && (Fs.offline() || wanted != null && wanted.matches("[0-9a-f]{7,40}|[0-9]+(\\.[0-9]+){2,}\\S*"));
+        String spec = wanted;
+        if (keep) spec = Manifest.load(dir).dependencies.getFirst().spec();
+        else if (wanted == null) spec = DepArgs.latestSpec(repo, key);
+        if (!keep) repo.setRefreshMetadata(true);
+        Project p = Project.load(Extensions.write(dir, key.toString(), spec, List.of()));
+        if (!keep) Install.update(p, repo, new Install.Options(false, true, Set.of(), true));
+        InstalledExtension e = InstalledExtension.load(p, Install.run(p, repo, Install.Options.normal()), key, spec, "not installed", 0);
+        refuseProjectScope(e);
+        Log.debug("running " + e.id() + " " + describe(e.pkg()));
+        e.downloadNative(NativeExtensions.standard());
+        return e;
+    }
+
+    private static void refuseProjectScope(InstalledExtension e) {
+        if (e.descriptor().scope() != Manifest.ExtensionScope.PROJECT) return;
+        String name = KnownExtensions.ALL.stream().filter(k -> k.dependency().equals(e.key().toString())).map(KnownExtensions.Known::name)
+                .findFirst().orElse(e.key().toString());
+        boolean installed = Files.isDirectory(InstalledExtension.globalRoot().resolve(e.id()));
+        throw new JpmException(e.id() + " only works in a project that declares it (its scope is \"project\"), not globally or with `jpm x`")
+                .withHint("add it to the project with `jpm add " + name + "`"
+                        + (installed ? "; `jpm remove -g " + e.id() + "` removes the global one" : ""));
     }
 
     private static void build(InstalledExtension e) {

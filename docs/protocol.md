@@ -93,8 +93,9 @@ that want a file write it themselves; the protocol does not write `~/.jpm/schema
 
 ### `extensions/list`
 
-What every extension declares in its manifest (Extension, section 5): the ones installed globally and, when `dir`
-is given, the ones the project declares, which come first and take the place of global ones with the same id. jpm
+What every extension declares in its manifest (Extension, section 5): the ones the project in `dir` declares, or,
+without `dir`, the ones installed globally, which only `jpm x` runs ([ADR 0030](adr/0030-jpm-x.md)). Before jpm 0.36 a
+project's list ended with the global ones. jpm
 reads each manifest at the locked commit; it never runs an extension to list it. Protocol 1.3 changed the records to
 the manifest of [ADR 0023](adr/0023-extension-manifest.md): an extension is named by its `id`, and its commands carry
 their aliases, arguments, requires and `parallel`. Since 1.5 an extension that declares a settings file carries
@@ -281,9 +282,8 @@ extension the long form, so a client that does not know `short` misses only the 
 an editor maps every file of that name there to the schema. `schema` is the absolute path of the schema file in the
 extension's checkout (jpm checks it out when it is not yet; `jpm install` warns when the extension has no such file),
 or an `https://` URL when the extension names one. A client on 1.4 ignores the field, as it ignores any it does not
-know. `argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions,
-in the order of its `"extensions"`, then the global ones in the order they were added, without a global one the
-project also declares (by id).
+know. `argument` is the kind of a value: `module`, `file`, `dir` or another word. The list holds the project's extensions
+in the order of its `"extensions"`, or the global ones in the order they were added.
 
 An extension describes itself in its own `project.jsonc`, under `"extension"`; [Extensions](extensions.md#the-manifest)
 has the format, which jpm checks when it reads the manifest (`run`, `requires`, `breaks` and `resolve` are not part

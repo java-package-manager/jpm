@@ -9,6 +9,9 @@ Status: accepted
   (`MavenRepo.verified`). A file that does not match is deleted and the install fails; a repository that
   publishes none is trusted. Asking for the stronger ones first costs up to two extra requests per file,
   only when it is not cached yet.
+- A download whose SHA-256 is the one `project.lock` pins needs no published checksum, so none is asked for: that was
+  almost half of the requests of a build with a lockfile, and Maven Central limits requests per address. One that does
+  not match is checked against the published checksum first, to tell a broken download from a file that changed.
 - `project.lock` pins each Maven package's jar (`"sha256"`, checked on every install) and its own POM
   (`"pom"`, checked whenever resolution reads it): a locked version whose POM changed fails, `--frozen` or
   not, because the POM decides what else is resolved. Parent POMs and BOMs are checked against the

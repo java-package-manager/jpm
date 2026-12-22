@@ -1,6 +1,7 @@
 package dev.jpm.e2e;
 
 import dev.jpm.testing.LspClient;
+import dev.jpm.testing.TestRepo;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.AfterEach;
@@ -46,18 +47,32 @@ class LspTest {
     }
 
     private static void extension(Path tmp, String name, String word) {
+        extension(tmp, name, word, "1.0.0", "");
+    }
+
+    /**
+     * Releases a version of the extension {@code me/<name>}, which flags {@code word}, with {@code fields} in its manifest.
+     */
+    private static void extension(Path tmp, String name, String word, String version, String fields) {
         Path to = tmp.resolve("git/me").resolve(name), from = Session.FIXTURES.resolve("lsp-extension");
+        boolean first = !java.nio.file.Files.exists(to);
         for (String file : List.of("src/words/Lsp.java", "src/words/Json.java", "project.jsonc")) {
             String text = new String(bytes(from.resolve(file)), java.nio.charset.StandardCharsets.UTF_8);
-            Fs.write(to.resolve(file), file.equals("project.jsonc") ? text.replace("me/words", "me/" + name).replace("TODO", word) : text);
+            Fs.write(to.resolve(file), file.equals("project.jsonc")
+                    ? text.replace("me/words", "me/" + name).replace("TODO", word).replace("1.0.0", version).replaceFirst("\\{", "{" + fields) : text);
         }
-        for (String[] git : new String[][]{{"init", "-q", "-b", "main"}, {"add", "-A"}, {"commit", "-qm", "1.0.0"}, {"tag", "1.0.0"}}) {
-            List<String> cmd = new ArrayList<>(List.of("git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.com",
-                    "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"));
-            cmd.addAll(List.of(git));
-            Exec.Result r = Exec.capture(to, cmd);
-            assertEquals(0, r.exit(), r.err());
-        }
+        if (first) git(to, "init", "-q", "-b", "main");
+        git(to, "add", "-A");
+        git(to, "commit", "-qm", version);
+        git(to, "tag", version);
+    }
+
+    private static void git(Path dir, String... args) {
+        List<String> cmd = new ArrayList<>(List.of("git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.com",
+                "-c", "commit.gpgsign=false", "-c", "tag.gpgsign=false"));
+        cmd.addAll(List.of(args));
+        Exec.Result r = Exec.capture(dir, cmd);
+        assertEquals(0, r.exit(), r.err());
     }
 
     private static byte[] bytes(Path file) {
@@ -141,6 +156,53 @@ class LspTest {
         assertTrue(process.waitFor(30, TimeUnit.SECONDS));
         assertEquals(0, process.exitValue());
         for (ProcessHandle child : children) child.onExit().get(10, TimeUnit.SECONDS);
+    }
+
+    private static void declares(Session s, String version) {
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/words\": \"" + version + "\" }\n}\n");
+    }
+
+    @Test
+    void onlyTheProjectsExtensionsRun(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        extension(tmp, "words", "TODO", "1.0.0", "");
+        extension(tmp, "words", "FIXME", "2.0.0", "");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        s.jpm("add", "-g", "github:me/words@1.0.0");
+        declares(s, "2.0.0");
+        String notes = s.project.resolve("notes.txt").toUri().toString();
+
+        LspClient before = start(s);
+        assertFalse(before.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"), "the global version does not stand in");
+        before.log("the extension github:me/words is not installed: run `jpm install`, then restart the language server");
+        Session.stop(process);
+
+        s.jpm("install");
+        LspClient after = start(s);
+        after.initialize(s.project.toUri().toString());
+        after.open(notes, "plaintext", "TODO FIXME\n");
+        assertEquals(1, after.diagnostics(notes, "FIXME found").size());
+        Session.stop(process);
+
+        Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"java\": \"21\"\n}\n");
+        LspClient none = start(s);
+        assertFalse(none.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"), "a global extension is for jpm x");
+    }
+
+    @Test
+    void anExtensionsOwnRepositoriesHaveItsDependencies(@TempDir Path tmp) throws Exception {
+        TestRepo repo = new TestRepo(tmp.resolve("own-repository")).publish("g:dep:1.0.0");
+        Session s = new Session(tmp);
+        extension(tmp, "words", "TODO", "1.0.0", " \"repositories\": [\"" + repo.uri() + "\"], \"runtime\": { \"g:dep\": \"1.0.0\" },");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        declares(s, "1.0.0");
+        String installed = s.jpm("install");
+        assertFalse(installed.contains("error"), installed);
+        LspClient editor = start(s);
+        editor.initialize(s.project.toUri().toString());
+        String notes = s.project.resolve("notes.txt").toUri().toString();
+        editor.open(notes, "plaintext", "TODO\n");
+        editor.diagnostics(notes, "TODO found");
     }
 
     @Test

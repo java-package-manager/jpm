@@ -9,6 +9,7 @@ import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Self;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -213,6 +214,31 @@ public final class Shims {
             }
         }
         return done;
+    }
+
+    static void linkPrograms() {
+        boolean win = System.getProperty("os.name").toLowerCase().contains("win");
+        String suffix = win ? ".exe" : "";
+        Path target = bin().resolve("jpm" + suffix);
+        if (!Files.isRegularFile(target)) return;
+        for (String name : new java.util.TreeSet<>(Self.PROGRAMS.keySet())) {
+            Path link = bin().resolve(name + suffix);
+            try {
+                if (Files.exists(link) && Files.isSameFile(link, target)) continue;
+                if (Files.isSymbolicLink(link) || Files.exists(link)) {
+                    if (!isOurs(link, target)) {
+                        Log.warn("leaving " + link + " alone: it is not a link to jpm");
+                        continue;
+                    }
+                    Files.delete(link);
+                }
+                if (win) Files.createLink(link, target);
+                else Files.createSymbolicLink(link, target.getFileName());
+                Log.debug("linked " + link + " to " + target);
+            } catch (IOException | UnsupportedOperationException e) {
+                Log.warn("could not link " + link + " to " + target + ": " + e.getMessage());
+            }
+        }
     }
 
     private static boolean isOurs(Path link, Path target) throws IOException {

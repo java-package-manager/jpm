@@ -1,0 +1,4 @@
+#!/bin/sh
+# Launcher for `jpmx` on the jar build of jpm: the same as `jpm x`. With the native binary, link or copy it
+# as `jpmx` instead.
+exec "$(dirname "$0")/jpm" x "$@"

@@ -185,8 +185,8 @@ class ClientTest {
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("extensions/list"));
             List<Extension> all = jpm.extensions(s.project);
-            assertEquals(List.of("me/lint project 2.0.0", "me/hello global 1.0.0"), all.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList(),
-                    "the declared lint takes the place of the global one");
+            assertEquals(List.of("me/lint project 2.0.0"), all.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList(),
+                    "what the project declares; the global ones are for jpm x");
             Extension l = all.getFirst();
             assertEquals("github:me/jpm-lint", l.key());
             assertEquals("Lints the sources", l.description());
@@ -199,17 +199,18 @@ class ClientTest {
             assertTrue(l.commands().get(1).parallel());
             assertEquals(List.of("test"), l.after());
             assertEquals(List.of(new Extension.Check("style", "The style")), l.checks());
-            assertEquals(List.of(), all.get(1).commands(), "an extension may have no commands");
             Extension.Settings settings = l.settings();
             assertEquals("lint.jsonc", settings.file());
             assertFalse(settings.schemaIsUrl());
             Path schema = Path.of(settings.schema());
             assertTrue(schema.isAbsolute(), schema.toString());
             assertEquals("{ \"title\": \"lint.jsonc\" }", Fs.read(schema), "the schema is the file in the installed extension");
-            assertEquals("hello.jsonc", all.get(1).settings().file());
-            assertTrue(all.get(1).settings().schema().endsWith("hello.schema.json"), "a missing schema is still named");
 
-            assertEquals(List.of("me/hello", "me/lint"), jpm.extensions(null).stream().map(Extension::id).sorted().toList());
+            List<Extension> global = jpm.extensions(null);
+            assertEquals(List.of("me/lint global 1.0.0", "me/hello global 1.0.0"), global.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList());
+            assertEquals(List.of(), global.get(1).commands(), "an extension may have no commands");
+            assertEquals("hello.jsonc", global.get(1).settings().file());
+            assertTrue(global.get(1).settings().schema().endsWith("hello.schema.json"), "a missing schema is still named");
         }
         String installed = s.jpm("install");
         assertFalse(installed.contains("declares the schema"), "the project's lint has its schema: " + installed);

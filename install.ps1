@@ -1,4 +1,4 @@
-# Installs the native jpm binary (and jvm.exe, a copy of it) into %USERPROFILE%\.jpm\bin.
+# Installs the native jpm binary (and jvm.exe and jpmx.exe, copies of it) into %USERPROFILE%\.jpm\bin.
 #
 #   irm https://github.com/java-package-manager/jpm/releases/latest/download/install.ps1 | iex
 #
@@ -41,8 +41,9 @@ try {
     New-Item -ItemType Directory -Force $dir | Out-Null
     Move-Item -Force (Join-Path $tmp 'jpm.exe') (Join-Path $dir 'jpm.exe')
     Copy-Item -Force (Join-Path $dir 'jpm.exe') (Join-Path $dir 'jvm.exe')
+    Copy-Item -Force (Join-Path $dir 'jpm.exe') (Join-Path $dir 'jpmx.exe')
     $version = & (Join-Path $dir 'jpm.exe') --version
-    Write-Host "Installed $version to $dir (with jvm.exe)"
+    Write-Host "Installed $version to $dir (with jvm.exe and jpmx.exe)"
     if (-not $env:JPM_NO_SHIMS) {
         # jpm writes status lines to stderr; Windows PowerShell would turn those into errors under 'Stop'
         $ErrorActionPreference = 'Continue'

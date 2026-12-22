@@ -1,5 +1,5 @@
 #!/bin/sh
-# Installs the native jpm binary (and `jvm`, the same binary under another name) into ~/.jpm/bin.
+# Installs the native jpm binary (and `jvm` and `jpmx`, the same binary under other names) into ~/.jpm/bin.
 #
 #   curl -fsSL https://github.com/java-package-manager/jpm/releases/latest/download/install.sh | sh
 #
@@ -57,8 +57,9 @@ mkdir -p "$dir"
 chmod +x "$tmp/jpm"
 mv -f "$tmp/jpm" "$dir/jpm"
 ln -sf jpm "$dir/jvm"
+ln -sf jpm "$dir/jpmx"
 
-echo "Installed $("$dir/jpm" --version) to $dir (with jvm)"
+echo "Installed $("$dir/jpm" --version) to $dir (with jvm and jpmx)"
 
 # jpm does the rest: java, javac, ... shims that follow your project's JDK (JPM_NO_SHIMS=1 skips them), and a
 # line in your shell's startup file that keeps ~/.jpm/bin first on PATH (JPM_NO_MODIFY_PATH=1 skips it).

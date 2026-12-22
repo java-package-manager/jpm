@@ -1,6 +1,11 @@
 $ jpm maven-publish
 error: Unknown command "maven-publish": it is the extension github:java-package-manager/maven-publish, which is not installed
-  hint: add it with `jpm add maven-publish` (for this project) or `jpm add -g maven-publish` (for every project)
+  hint: add it to the project with `jpm add maven-publish`
+[exit 127]
+
+$ (cd ..) jpm maven-publish
+error: Unknown command "maven-publish": it is the extension github:java-package-manager/maven-publish, which is not installed
+  hint: there is no project here to add it to; `jpm x maven-publish` runs it without one
 [exit 127]
 
 $ jpm install
@@ -13,9 +18,14 @@ $ jpm add -g github:me/jpm-hello@1.0.0
   + github:me/jpm-hello 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/jpm-hello 1.0.0 (<commit>)
-   Installed me/hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm hello`
+   Installed me/hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm x hello`
 
 $ jpm hello world
+error: Unknown command "hello": only a global extension adds it (me/hello)
+  hint: run the global one with `jpm x hello`, or add it to a project with `jpm add github:me/jpm-hello`
+[exit 127]
+
+$ jpm x hello world
 hello world from 1.0.0, manifest: true, own classpath and java: true
 
 $ jpm add github:me/jpm-hello
@@ -42,6 +52,11 @@ $ jpm hello world
 hello world from 1.1.0, manifest: true, own classpath and java: true
 
 $ (cd ..) jpm hello outside
+error: Unknown command "hello": only a global extension adds it (me/hello)
+  hint: run the global one with `jpm x hello`, or add it to a project with `jpm add github:me/jpm-hello`
+[exit 127]
+
+$ (cd ..) jpm x hello outside
 hello outside from 1.0.0, manifest: false, own classpath and java: true
 
 $ jpm install --frozen

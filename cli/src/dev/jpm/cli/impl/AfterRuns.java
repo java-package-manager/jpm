@@ -18,9 +18,8 @@ final class AfterRuns {
     static void run(Path cwd, Project p, Graph g, String step, String profile) {
         List<String> names = new ArrayList<>(List.of(step));
         if (profile != null) names.add(step + ":" + profile);
-        boolean declared = !p.root.declaredExtensions.isEmpty();
-        if (!declared && InstalledExtension.globalDirs().isEmpty()) return;
-        for (InstalledExtension e : InstalledExtension.all(p, declared ? g : null, true)) {
+        if (p.root.declaredExtensions.isEmpty()) return;
+        for (InstalledExtension e : InstalledExtension.ofProject(p, g)) {
             for (String name : names) {
                 List<String> run = e.descriptor().after().get(name);
                 if (run == null) continue;

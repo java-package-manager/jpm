@@ -365,6 +365,24 @@ public final class Manifest {
     public final ExtensionDescriptor extension;
 
     /**
+     * Where an extension can be used ({@code "extension.scope"}, ADR 0030).
+     */
+    public enum ExtensionScope {
+        /**
+         * In a project that declares it, and with {@code jpm x}: the default.
+         */
+        ANY,
+        /**
+         * Only in a project that declares it: {@code jpm add -g} and {@code jpm x} refuse it.
+         */
+        PROJECT,
+        /**
+         * Only with {@code jpm x}: a project cannot declare it.
+         */
+        GLOBAL
+    }
+
+    /**
      * An extension's description of itself ({@code "extension"} in its own manifest): its id, its commands, what it
      * runs after built-in commands, what makes its {@code ext:} dependencies, and the checks it adds to {@code jpm check}.
      *
@@ -377,13 +395,14 @@ public final class Manifest {
      * @param nativeImage whether jpm builds its {@code java:} runs natively when it installs it ({@code "native"}, ADR 0024)
      * @param settings    the settings file it reads and that file's schema ({@code "settings"}, ADR 0026), or null
      * @param lsp         the language server {@code jpm lsp} runs for it ({@code "lsp"}), or null
+     * @param scope       where it can be used ({@code "scope"}, ADR 0030)
      * @param file        the manifest it was read from, for messages
      * @param line        the line of {@code "extension"}, for messages
      */
     public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
                                       Map<String, List<String>> after, List<String> resolve,
                                       List<ExtensionCheck> checks, boolean nativeImage, ExtensionSettings settings,
-                                      ExtensionLsp lsp, Path file, int line) {
+                                      ExtensionLsp lsp, ExtensionScope scope, Path file, int line) {
         /**
          * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
          */
@@ -989,7 +1008,7 @@ public final class Manifest {
     public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
 
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings", "lsp");
+        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings", "lsp", "scope");
         Jsonc.Node idNode = n.get("id");
         if (idNode == null)
             throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
@@ -1056,7 +1075,16 @@ public final class Manifest {
         }
         return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
                 resolve, List.copyOf(checks), bool(n, "native"), settings(n.get("settings")),
-                lsp(n.get("lsp")), file, line(n.start));
+                lsp(n.get("lsp")), extensionScope(n), file, line(n.start));
+    }
+
+    private ExtensionScope extensionScope(Jsonc.Node n) {
+        String s = text(n, "scope");
+        if (s == null) return ExtensionScope.ANY;
+        for (ExtensionScope scope : ExtensionScope.values())
+            if (scope.name().toLowerCase(Locale.ROOT).equals(s)) return scope;
+        throw err(n.get("scope"), "extension.scope must be \"project\" (only in a project that declares it), \"global\" (only with `jpm add -g`"
+                + " and `jpm x`) or \"any\", not \"" + s + "\"");
     }
 
     private ExtensionLsp lsp(Jsonc.Node n) {

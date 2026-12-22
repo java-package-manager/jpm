@@ -174,7 +174,7 @@ conflict, starts from the higher version of each package, resolves again and wri
 
 **Checksums.** Every file downloaded from a Maven repository is checked against the strongest checksum the
 repository publishes next to it (`.sha512`, `.sha256` or `.sha1`); one that does not match is deleted and
-the install fails. See [ADR 0017](adr/0017-checksums.md).
+the install fails. A file that matches its checksum in `project.lock` needs no other. See [ADR 0017](adr/0017-checksums.md).
 
 **Signatures.** With `"trustedKeys"` in the workspace root, jpm checks the OpenPGP signature (`.asc`) that a
 Maven repository publishes next to each jar. Each key is named by its full fingerprint, with the packages it

@@ -79,10 +79,11 @@ jobs:
       run:
         shell: bash
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       # smoke tests run jpm --version a lot; they should not ask GitHub for newer versions each time
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       # the whole history: `jpm check` runs jpm-changeset's check, which compares with origin/main
       - uses: actions/checkout@v7
         with:
@@ -95,10 +96,11 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
 
+      # only these jobs save: a saved cache is never overwritten, and the jobs that restore it download less than all
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-${{ matrix.name }}-${{ hashFiles('project.lock') }}
           restore-keys: jpm-${{ matrix.name }}-
 
@@ -137,7 +139,7 @@ jobs:
       # On Windows too: transcripts are normalized to / and no .exe; the few tests that need sh or file:// Git
       # bases say so with @DisabledOnOs
       - name: End-to-end tests on the native binary
-        run: JPM_E2E_BINARY="$PWD/cli/dist/jpm${{ matrix.exe }}" bin/jpm test --frozen dev.jpm.e2e.EndToEndTest dev.jpm.e2e.ApiTest dev.jpm.e2e.ClientTest
+        run: JPM_E2E_BINARY="$PWD/cli/dist/jpm${{ matrix.exe }}" bin/jpm test --frozen dev.jpm.e2e.EndToEndTest dev.jpm.e2e.ApiTest dev.jpm.e2e.ClientTest dev.jpm.e2e.BuildLockTest
 
       - name: Smoke test the native binary
         run: |
@@ -281,7 +283,7 @@ jobs:
             for f in "$home/.bashrc" "$home/.zshrc"; do
               [ -f "$f" ] && grep -v 'otherjdk' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
             done
-            env -u JPM_HOME HOME="$home" bash -ic 'command -v jpm && jvm list && jpm --version'
+            env -u JPM_HOME HOME="$home" bash -ic 'command -v jpm && jvm list && jpmx --help && jpm --version'
             # the java shim: inside a project its "java", elsewhere `jvm use`, otherwise the java already on PATH
             test -L "$home/.jpm/bin/java"
             mkdir -p "$home/proj" && printf '{ "name": "p", "version": "1.0.0", "java": "17" }\n' > "$home/proj/project.jsonc"
@@ -308,6 +310,8 @@ jobs:
           $env:JPM_INSTALL_BASE = ([Uri](Join-Path $env:RUNNER_TEMP 'release')).AbsoluteUri
           & "$env:GITHUB_WORKSPACE\install.ps1"
           & (Join-Path $env:JPM_HOME 'bin\jvm.exe') list
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & (Join-Path $env:JPM_HOME 'bin\jpmx.exe') --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $userPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
           if (-not (($userPath -split ';') -contains (Join-Path $env:JPM_HOME 'bin'))) { throw "install.ps1 did not add jpm to the user PATH" }
@@ -351,9 +355,10 @@ jobs:
     if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       # the whole history: `jpm check` runs jpm-changeset's check, which compares with origin/main
       - uses: actions/checkout@v7
         with:
@@ -364,10 +369,10 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap
@@ -390,9 +395,10 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: graalvm/setup-graalvm@v1
         with:
@@ -400,10 +406,10 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - uses: actions/download-artifact@v8
@@ -421,16 +427,23 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
       JPM_E2E_BINARY: ${{ github.workspace }}/.cache/native/jpm
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.JPM_HOME }}/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       - name: Live tests
         run: .cache/native/jpm test --frozen --tag live
 
@@ -441,9 +454,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -453,10 +467,10 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap
@@ -468,16 +482,23 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
       JPM_E2E_BINARY: ${{ github.workspace }}/.cache/native/jpm
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
+        with:
+          path: ${{ env.JPM_HOME }}/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       # jpm installs the JDKs itself (foojay, checksums verified), as users get them.
       - name: Install the JDKs
         run: |
@@ -503,9 +524,10 @@ jobs:
     if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: graalvm/setup-graalvm@v1
         with:
@@ -513,10 +535,10 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap

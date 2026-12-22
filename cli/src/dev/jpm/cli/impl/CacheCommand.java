@@ -28,6 +28,7 @@ final class CacheCommand extends Command {
         m.put("builds", "built Git dependencies");
         m.put("imported", "Git dependencies built with Maven or Gradle");
         m.put(NativeExtensions.FOLDER, "extensions built natively");
+        m.put(GlobalExtensions.ONCE, "extensions run once with `jpm x`");
         m.put("patched", "patched jars");
         m.put("git-patched", "patched Git dependencies");
         m.put("gradle", "Gradle distributions");

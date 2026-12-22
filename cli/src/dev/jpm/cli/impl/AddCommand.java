@@ -38,8 +38,8 @@ final class AddCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.PROJECT, "add <dep>[@version]", "Add dependencies or extensions (--dev, --test; -r <url> adds a Maven repository; -g installs globally)",
-                        "Add dependencies (`--dev`, `--test`, `-r <url>` to add a Maven repository). An extension (a Git project with `\"extension\"` in its manifest) is declared in the root's `\"extensions\"` instead; `-g` installs one globally. A known extension can be added by its name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git)"));
+                new Usage(Group.PROJECT, "add <dep>[@version]", "Add dependencies or extensions (--dev, --test; -r <url> adds a Maven repository; -g installs an extension for jpm x)",
+                        "Add dependencies (`--dev`, `--test`, `-r <url>` to add a Maven repository). An extension (a Git project with `\"extension\"` in its manifest) is declared in the root's `\"extensions\"` instead; `-g` installs one globally, for `jpm x`. A known extension can be added by its name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git)"));
     }
 
     @Override
