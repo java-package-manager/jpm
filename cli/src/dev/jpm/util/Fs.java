@@ -26,8 +26,7 @@ import java.util.stream.Stream;
  * File helpers that throw unchecked exceptions.
  */
 public final class Fs {
-    private Fs() {
-    }
+    private Fs() {}
 
     /**
      * Global JPM home: {@code $JPM_HOME} or {@code ~/.jpm}.
@@ -54,7 +53,9 @@ public final class Fs {
      * What to do when something is needed that is not cached: how to turn off what {@link #offline()} was turned on with.
      */
     public static String offlineHint() {
-        return Boolean.getBoolean("jpm.offline") ? "run it once without --offline" : "run it once without JPM_OFFLINE in the environment";
+        return Boolean.getBoolean("jpm.offline")
+                ? "run it once without --offline"
+                : "run it once without JPM_OFFLINE in the environment";
     }
 
     /**
@@ -155,8 +156,8 @@ public final class Fs {
                     try {
                         Files.delete(file);
                     } catch (AccessDeniedException e) {
-                        DosFileAttributeView dos = Files.getFileAttributeView(file,
-                                DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
+                        DosFileAttributeView dos =
+                                Files.getFileAttributeView(file, DosFileAttributeView.class, LinkOption.NOFOLLOW_LINKS);
                         if (dos == null || !dos.readAttributes().isReadOnly()) throw e;
                         dos.setReadOnly(false);
                         Files.delete(file);

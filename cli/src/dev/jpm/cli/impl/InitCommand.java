@@ -1,6 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
+import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
@@ -8,12 +9,16 @@ import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
+import java.util.stream.Stream;
 
 final class InitCommand extends Command {
-
     InitCommand(Path cwd) {
         super(cwd);
     }
@@ -25,9 +30,14 @@ final class InitCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "init [name]", "Create a project in a new folder <name>, or in the current folder (--license <id> also writes LICENSE)",
-                        "Create a project in a new folder `<name>` (a path like `apps/hello` creates the folders, and the project is named after the last), or without a name in the current folder, named after it; `--license <SPDX id>` sets its license and writes `LICENSE` (as `jpm license` does)"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "init [name]",
+                "Create a project in a new folder <name>, or in the current folder (--license <id> also writes "
+                        + "LICENSE)",
+                "Create a project in a new folder `<name>` (a path like `apps/hello` creates the folders, and the "
+                        + "project is named after the last), or without a name in the current folder, named after it; "
+                        + "`--license <SPDX id>` sets its license and writes `LICENSE` (as `jpm license` does)"));
     }
 
     @Override
@@ -75,73 +85,88 @@ final class InitCommand extends Command {
         try {
             Jdk found = Toolchain.find(JavaSpec.any());
             major = found == null ? 21 : found.major();
-        } catch (JpmException ignored) {
-        }
-        String manifest = """
-                {
-                  "$schema": "%s",
-                  "name": "%s",
-                  "version": "0.1.0",
-                  %s%s"main": "%s.App",
-                  "runtime": {},
-                  "test": {}
-                }
-                """.formatted(Manifest.SCHEMA_URL, name, license == null ? "" : "\"license\": " + dev.jpm.api.json.Jsonc.quote(license) + ",\n  ",
-                "\"java\": \"" + major + "\",\n  ", pkg);
+        } catch (JpmException ignored) {}
+        String manifest =
+                """
+                        {
+                          "$schema": "%s",
+                          "name": "%s",
+                          "version": "0.1.0",
+                          %s%s"main": "%s.App",
+                          "runtime": {},
+                          "test": {}
+                        }
+                        """.formatted(
+                        Manifest.SCHEMA_URL,
+                        name,
+                        license == null ? "" : "\"license\": " + Jsonc.quote(license) + ",\n  ",
+                        "\"java\": \"" + major + "\",\n  ",
+                        pkg);
         Fs.write(dir.resolve(Manifest.FILE), manifest);
         Path app = dir.resolve("src").resolve(pkg).resolve("App.java");
         if (!Files.exists(app)) {
-            Fs.write(app, """
-                    package %s;
+            Fs.write(
+                    app,
+                    """
+                            package %s;
 
-                    public class App {
-                        public static String greeting() {
-                            return "Hello from %s!";
-                        }
+                            public class App {
+                                public static String greeting() {
+                                    return "Hello from %s!";
+                                }
 
-                        public static void main(String[] args) {
-                            System.out.println(greeting());
-                        }
-                    }
-                    """.formatted(pkg, name));
+                                public static void main(String[] args) {
+                                    System.out.println(greeting());
+                                }
+                            }
+                            """.formatted(
+                            pkg, name));
         }
         Path test = dir.resolve("test").resolve(pkg).resolve("AppTest.java");
         if (!Files.exists(test)) {
-            Fs.write(test, """
-                    package %s;
+            Fs.write(
+                    test,
+                    """
+                            package %s;
 
-                    import static org.junit.jupiter.api.Assertions.assertEquals;
+                            import static org.junit.jupiter.api.Assertions.assertEquals;
 
-                    import org.junit.jupiter.api.Test;
+                            import org.junit.jupiter.api.Test;
 
-                    class AppTest {
-                        @Test
-                        void greets() {
-                            assertEquals("Hello from %s!", App.greeting());
-                        }
-                    }
-                    """.formatted(pkg, name));
+                            class AppTest {
+                                @Test
+                                void greets() {
+                                    assertEquals("Hello from %s!", App.greeting());
+                                }
+                            }
+                            """.formatted(
+                            pkg, name));
         }
         if (license != null) LicenseCommand.set(dir, dir.resolve(Manifest.FILE), license, author, false);
         ignoreJpmFolders(dir);
-        Log.step("Created", Manifest.FILE + ", src/" + pkg + "/App.java and test/" + pkg + "/AppTest.java"
-                + (folder == null ? "" : " in " + folder + "/"));
-        Log.info(folder == null ? "Next: `jpm start` to run it, `jpm test` to test it."
-                : "Next: `cd " + folder + "`, then `jpm start` to run it, `jpm test` to test it.");
+        Log.step(
+                "Created",
+                Manifest.FILE + ", src/" + pkg + "/App.java and test/" + pkg
+                        + "/AppTest.java" + (folder == null ? "" : " in " + folder + "/"));
+        Log.info(
+                folder == null
+                        ? "Next: `jpm start` to run it, `jpm test` to test it."
+                        : "Next: `cd " + folder + "`, then `jpm start` to run it, `jpm test` to test it.");
         return 0;
     }
 
     private static void checkNewFolder(Path dir, String folder) {
         if (Files.exists(dir.resolve(Manifest.FILE)))
-            throw new JpmException(folder + "/" + Manifest.FILE + " already exists").withHint("`cd " + folder + "` to work on that project");
+            throw new JpmException(folder + "/" + Manifest.FILE + " already exists")
+                    .withHint("`cd " + folder + "` to work on that project");
         if (Files.exists(dir) && !Files.isDirectory(dir))
             throw new JpmException(folder + " already exists and is not a folder");
         if (!Files.isDirectory(dir)) return;
-        try (java.util.stream.Stream<Path> entries = Files.list(dir)) {
+        try (Stream<Path> entries = Files.list(dir)) {
             if (entries.findAny().isPresent())
-                throw new JpmException("The folder " + folder + " already exists and is not empty")
-                        .withHint("pick another name, or run `jpm init` inside " + folder + " to create the project there");
-        } catch (java.io.IOException e) {
+                throw new JpmException("The folder " + folder + " already exists and is not empty").withHint(
+                        "pick another name, or run `jpm init` inside " + folder + " to create the project there");
+        } catch (IOException e) {
             throw JpmException.io("Could not read " + folder, e);
         }
     }
@@ -151,9 +176,9 @@ final class InitCommand extends Command {
     static List<String> ignoreJpmFolders(Path dir) {
         Path gi = dir.resolve(".gitignore");
         String text = Files.exists(gi) ? Fs.read(gi) : "";
-        java.util.Set<String> have = new java.util.HashSet<>();
+        Set<String> have = new HashSet<>();
         for (String l : text.split("\\R")) have.add(l.strip());
-        List<String> missing = new java.util.ArrayList<>();
+        List<String> missing = new ArrayList<>();
         for (String e : IGNORED) {
             String bare = e.endsWith("/") ? e.substring(0, e.length() - 1) : e;
             if (!have.contains(e) && !have.contains(bare) && !have.contains("/" + e) && !have.contains("/" + bare))

@@ -29,7 +29,10 @@ class ReproducibleBuildTest {
     void twoBuildsAreByteIdentical(@TempDir Path tmp) throws Exception {
         Map<String, String> first = build(tmp.resolve("first"), "UTC", "en_US.UTF-8", "-Duser.language=en");
         Thread.sleep(2100);
-        Map<String, String> second = build(tmp.resolve("somewhere/else/second"), "Pacific/Kiritimati", "de_DE.UTF-8",
+        Map<String, String> second = build(
+                tmp.resolve("somewhere/else/second"),
+                "Pacific/Kiritimati",
+                "de_DE.UTF-8",
                 "-Duser.language=tr -Duser.country=TR -Duser.extensions=u-nu-arab");
         assertFalse(first.isEmpty());
         assertEquals(first, second);
@@ -42,20 +45,38 @@ class ReproducibleBuildTest {
      */
     private static Map<String, String> build(Path dir, String timeZone, String language, String jvm) {
         Map<String, String> out = new TreeMap<>();
-        for (String fixture : new String[]{"workspace-demo", "bundle-demo", "generated"}) {
-            Session s = new Session(dir.resolve(fixture)).env("TZ", timeZone).env("LC_ALL", language).env("JAVA_TOOL_OPTIONS", jvm);
+        for (String fixture : new String[] {"workspace-demo", "bundle-demo", "generated"}) {
+            Session s = new Session(dir.resolve(fixture))
+                    .env("TZ", timeZone)
+                    .env("LC_ALL", language)
+                    .env("JAVA_TOOL_OPTIONS", jvm);
             if (fixture.equals("generated")) {
-                Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"demo-LIB\", \"version\": \"1.0.0\", \"java\": \"21\", \"define\": { \"N\": 1 } }");
+                Fs.write(
+                        s.project.resolve("project.jsonc"),
+                        "{ \"name\": \"demo-LIB\", \"version\": \"1.0.0\", \"java\": \"21\", \"define\": { \"N\": 1 } "
+                                + "}");
             } else {
                 s.fixture(fixture);
             }
-            new TestRepo(s.repo.root()).artifact("org.example:money:1.0.0").javaClass("org.example.money.Money",
-                    "package org.example.money; public final class Money { public static String format(long c) { return \"\" + c; } }").publish();
-            new TestRepo(s.repo.root()).artifact("org.apache.commons:commons-text:1.12.0").javaClass("org.apache.commons.text.WordUtils",
-                    "package org.apache.commons.text; public final class WordUtils { public static String capitalizeFully(String s) { return s; } }").publish();
+            new TestRepo(s.repo.root())
+                    .artifact("org.example:money:1.0.0")
+                    .javaClass(
+                            "org.example.money.Money",
+                            "package org.example.money; public final class Money { public static String format(long c) "
+                                    + "{ return \"\" + c; } }")
+                    .publish();
+            new TestRepo(s.repo.root())
+                    .artifact("org.apache.commons:commons-text:1.12.0")
+                    .javaClass(
+                            "org.apache.commons.text.WordUtils",
+                            "package org.apache.commons.text; public final class WordUtils { public static String "
+                                    + "capitalizeFully(String s) { return s; } }")
+                    .publish();
             s.jpm("build", "--bundle");
             try (Stream<Path> files = Files.walk(s.project)) {
-                for (Path f : files.filter(p -> Files.isRegularFile(p) && p.toString().replace('\\', '/').contains("/dist/")).toList()) {
+                for (Path f : files.filter(
+                        p -> Files.isRegularFile(p) && p.toString().replace('\\', '/').contains("/dist/"))
+                        .toList()) {
                     out.put(fixture + "/" + s.project.relativize(f), Hash.sha256(f));
                 }
             } catch (IOException e) {

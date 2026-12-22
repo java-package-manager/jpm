@@ -25,13 +25,16 @@ class GlobalExtensionsTest {
         for (String v : List.of("1.0.0", "1.2.0", "1.3.0-beta.1", "2.0.0")) t.publish("org.example:jpm-lint:" + v);
         MavenRepo repo = new MavenRepo(List.of(t.uri()));
         DepKey key = DepKey.parse("org.example:jpm-lint");
-        assertEquals(new GlobalExtensions.Available("1.2.0", "2.0.0"),
+        assertEquals(
+                new GlobalExtensions.Available("1.2.0", "2.0.0"),
                 GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("org.example:jpm-lint", "1.0.0")));
-        assertEquals(new GlobalExtensions.Available(null, "2.0.0"),
+        assertEquals(
+                new GlobalExtensions.Available(null, "2.0.0"),
                 GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("org.example:jpm-lint", "1.2.0")));
-        assertEquals(new GlobalExtensions.Available(null, null),
+        assertEquals(
+                new GlobalExtensions.Available(null, null),
                 GlobalExtensions.available(repo, key, "[1.0,)", locked("org.example:jpm-lint", "2.0.0")));
-        assertEquals(new GlobalExtensions.Available("2.0.0", null),
-                GlobalExtensions.available(repo, key, "[1.0,)", null));
+        assertEquals(
+                new GlobalExtensions.Available("2.0.0", null), GlobalExtensions.available(repo, key, "[1.0,)", null));
     }
 }

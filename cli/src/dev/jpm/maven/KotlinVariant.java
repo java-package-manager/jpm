@@ -15,9 +15,9 @@ import java.util.TreeSet;
  * What a Kotlin Multiplatform library is for one target other than the JVM, from its Gradle Module Metadata (the .module
  * file next to its POM), the only place that says so: the POM of such a library describes its JVM variant.
  *
- * @param klib         whether the library's own files have a klib for the target; false when another library is the
- *                     variant (kotlin-stdlib is kotlin-stdlib-js for JavaScript), which is then the only dependency, and
- *                     when a variant without files fits every target (kotlin-stdlib-common)
+ * @param klib whether the library's own files have a klib for the target; false when another library is the
+ *     variant (kotlin-stdlib is kotlin-stdlib-js for JavaScript), which is then the only dependency, and
+ *     when a variant without files fits every target (kotlin-stdlib-common)
  * @param dependencies what the variant needs
  */
 public record KotlinVariant(boolean klib, List<Dep> dependencies) {
@@ -28,17 +28,16 @@ public record KotlinVariant(boolean klib, List<Dep> dependencies) {
     /**
      * A dependency of a variant.
      *
-     * @param key        {@code group:artifact}
-     * @param version    the version or range it asks for, or null when it names none
+     * @param key {@code group:artifact}
+     * @param version the version or range it asks for, or null when it names none
      * @param exclusions what it leaves out of the dependency, as {@code group:artifact}
      */
-    public record Dep(String key, String version, Set<String> exclusions) {
-    }
+    public record Dep(String key, String version, Set<String> exclusions) {}
 
     /**
      * Reads a .module file.
      *
-     * @param id     the library's {@code group:artifact}
+     * @param id the library's {@code group:artifact}
      * @param target the Kotlin target, such as {@code js}
      * @return null when the file cannot be read or the library has no variant for the target
      */
@@ -55,7 +54,8 @@ public record KotlinVariant(boolean klib, List<Dep> dependencies) {
                 if (v instanceof Map<?, ?> variant && fits(variant, id, target, usage)) return of(variant);
             }
         }
-        for (Object v : variants) if (v instanceof Map<?, ?> variant && fitsEveryTarget(variant)) return of(variant);
+        for (Object v : variants)
+            if (v instanceof Map<?, ?> variant && fitsEveryTarget(variant)) return of(variant);
         return null;
     }
 
@@ -68,8 +68,11 @@ public record KotlinVariant(boolean klib, List<Dep> dependencies) {
     }
 
     private static boolean fitsEveryTarget(Map<?, ?> variant) {
-        return variant.get("attributes") instanceof Map<?, ?> attrs && "library".equals(attrs.get("org.gradle.category"))
-                && !attrs.containsKey(PLATFORM) && !attrs.containsKey("org.gradle.usage") && maps(variant.get("files")).isEmpty();
+        return variant.get("attributes") instanceof Map<?, ?> attrs
+                && "library".equals(attrs.get("org.gradle.category"))
+                && !attrs.containsKey(PLATFORM)
+                && !attrs.containsKey("org.gradle.usage")
+                && maps(variant.get("files")).isEmpty();
     }
 
     private static boolean fits(Map<?, ?> variant, String id, String target, String usage) {
@@ -84,26 +87,33 @@ public record KotlinVariant(boolean klib, List<Dep> dependencies) {
 
     private static KotlinVariant of(Map<?, ?> variant) {
         if (variant.get("available-at") instanceof Map<?, ?> at) {
-            return new KotlinVariant(false, List.of(new Dep(at.get("group") + ":" + at.get("module"), text(at.get("version")), Set.of())));
+            return new KotlinVariant(
+                    false,
+                    List.of(new Dep(at.get("group") + ":" + at.get("module"), text(at.get("version")), Set.of())));
         }
         Map<String, String> constraints = new HashMap<>();
         for (Map<?, ?> c : maps(variant.get("dependencyConstraints"))) constraints.put(key(c), version(c));
         List<Dep> deps = new ArrayList<>();
         for (Map<?, ?> d : maps(variant.get("dependencies"))) {
-            if (d.get("attributes") instanceof Map<?, ?> attrs && attrs.get("org.gradle.category") instanceof String category
-                    && category.endsWith("platform")) continue;
+            if (d.get("attributes") instanceof Map<?, ?> attrs
+                    && attrs.get("org.gradle.category") instanceof String category
+                    && category.endsWith("platform"))
+                continue;
             Set<String> exclusions = new TreeSet<>();
             for (Map<?, ?> e : maps(d.get("excludes"))) exclusions.add(key(e));
             String version = version(d);
             deps.add(new Dep(key(d), version != null ? version : constraints.get(key(d)), exclusions));
         }
-        boolean klib = maps(variant.get("files")).stream().anyMatch(f -> String.valueOf(f.get("url")).endsWith(".klib"));
+        boolean klib =
+                maps(variant.get("files")).stream().anyMatch(f -> String.valueOf(f.get("url")).endsWith(".klib"));
         return new KotlinVariant(klib, deps);
     }
 
     private static List<Map<?, ?>> maps(Object list) {
         List<Map<?, ?>> out = new ArrayList<>();
-        if (list instanceof List<?> l) for (Object o : l) if (o instanceof Map<?, ?> m) out.add(m);
+        if (list instanceof List<?> l)
+            for (Object o : l)
+                if (o instanceof Map<?, ?> m) out.add(m);
         return out;
     }
 

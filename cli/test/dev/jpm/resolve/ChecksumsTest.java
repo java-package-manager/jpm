@@ -35,8 +35,10 @@ class ChecksumsTest {
     private static Path project(Path dir, Path repo, String runtime) {
         System.setProperty("jpm.home", dir.resolve("home").toString());
         Path p = dir.resolve("p");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
-                + " \"runtime\": { " + runtime + " } }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
+                        + " \"runtime\": { " + runtime + " } }");
         return p;
     }
 
@@ -48,10 +50,15 @@ class ChecksumsTest {
     void aJarThatDoesNotMatchItsPublishedChecksumIsRefused(@TempDir Path dir) throws Exception {
         Path repo = dir.resolve("repo");
         new TestRepo(repo).artifact("g:lib:1.0").publish();
-        Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), "0000000000000000000000000000000000000000  lib-1.0.jar\n");
+        Fs.write(
+                jar(repo).resolveSibling("lib-1.0.jar.sha1"),
+                "0000000000000000000000000000000000000000  lib-1.0.jar\n");
         Project p = Project.load(project(dir, repo, "\"g:lib\": \"1.0\""));
-        JpmException e = assertThrows(JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
-        assertTrue(e.getMessage().contains("Checksum mismatch for") && e.getMessage().contains("sha1 published: 0000"), e.getMessage());
+        JpmException e = assertThrows(
+                JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
+        assertTrue(
+                e.getMessage().contains("Checksum mismatch for") && e.getMessage().contains("sha1 published: 0000"),
+                e.getMessage());
         assertFalse(Files.exists(dir.resolve("home/repository/g/lib/1.0/lib-1.0.jar")), "nothing is kept");
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), Hash.of("sha1", jar(repo)) + "\n");
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
@@ -65,7 +72,8 @@ class ChecksumsTest {
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), Hash.of("sha1", jar(repo)) + "\n");
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha512"), "ab".repeat(64) + "\n");
         Project p = Project.load(project(dir, repo, "\"g:lib\": \"1.0\""));
-        JpmException e = assertThrows(JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
+        JpmException e = assertThrows(
+                JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
         assertTrue(e.getMessage().contains("sha512 published"), e.getMessage());
     }
 
@@ -84,9 +92,14 @@ class ChecksumsTest {
         Path pom = repo.resolve("g/lib/1.0/lib-1.0.pom");
         Fs.write(pom, Fs.read(pom).replace("</project>", "<description>changed</description></project>"));
         Fs.deleteTree(dir.resolve("home/repository/g/lib"));
-        Fs.write(p.resolve("project.jsonc"), Fs.read(p.resolve("project.jsonc")).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
+        Fs.write(
+                p.resolve("project.jsonc"),
+                Fs.read(p.resolve("project.jsonc"))
+                        .replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
         Project changed = Project.load(p);
-        JpmException e = assertThrows(JpmException.class, () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal()));
+        JpmException e = assertThrows(
+                JpmException.class,
+                () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal()));
         assertTrue(e.getMessage().contains("Checksum mismatch for the POM of g:lib 1.0"), e.getMessage());
     }
 
@@ -114,9 +127,14 @@ class ChecksumsTest {
         try {
             Path p = project(dir, files, "\"g:lib\": \"1.0\"");
             Path manifest = p.resolve("project.jsonc");
-            Fs.write(manifest, Fs.read(manifest).replace(files.toUri().toString(), "http://127.0.0.1:" + server.getAddress().getPort() + "/"));
+            Fs.write(
+                    manifest,
+                    Fs.read(manifest).replace(
+                            files.toUri().toString(), "http://127.0.0.1:" + server.getAddress().getPort() + "/"));
             install(p);
-            assertTrue(asked.containsAll(List.of("lib-1.0.jar.sha512", "lib-1.0.pom.sha512")), "nothing is pinned yet: " + asked);
+            assertTrue(
+                    asked.containsAll(List.of("lib-1.0.jar.sha512", "lib-1.0.pom.sha512")),
+                    "nothing is pinned yet: " + asked);
 
             Fs.deleteTree(dir.resolve("home/repository"));
             asked.clear();
@@ -126,13 +144,15 @@ class ChecksumsTest {
 
             Fs.deleteTree(dir.resolve("home/repository"));
             asked.clear();
-            Fs.write(manifest, Fs.read(manifest).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
+            Fs.write(
+                    manifest,
+                    Fs.read(manifest).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
             install(p);
             assertTrue(asked.contains("lib-1.0.pom"), asked.toString());
             assertFalse(asked.contains("lib-1.0.pom.sha512"), asked.toString());
 
             Fs.deleteTree(dir.resolve("home/repository"));
-            Files.write(jar(files), new byte[]{1});
+            Files.write(jar(files), new byte[] {1});
             JpmException broken = assertThrows(JpmException.class, () -> install(p));
             assertTrue(broken.getMessage().contains("sha512 published"), broken.getMessage());
             Fs.write(jar(files).resolveSibling("lib-1.0.jar.sha512"), Hash.of("sha512", jar(files)) + "\n");
@@ -171,7 +191,9 @@ class ChecksumsTest {
             }
         }
         try (Stream<Path> files = Files.list(dir.resolve("home/repository/g/lib/1.0"))) {
-            assertEquals(List.of("lib-1.0.jar", "lib-1.0.jar.from"), files.map(f -> f.getFileName().toString()).sorted().toList());
+            assertEquals(
+                    List.of("lib-1.0.jar", "lib-1.0.jar.from"),
+                    files.map(f -> f.getFileName().toString()).sorted().toList());
         }
     }
 }

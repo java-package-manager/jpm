@@ -5,6 +5,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Env;
+import dev.jpm.build.Modules;
 import dev.jpm.build.Scripts;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
@@ -14,6 +15,7 @@ import dev.jpm.util.JpmException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -34,15 +36,26 @@ final class StartCommand extends Command {
     @Override
     List<Usage> usages() {
         if (development) {
-            return List.of(new Usage(Group.BUILD, "dev [entry] [-- args]", "Run main with development env variables, reloading code on changes",
-                    "Run `main` with the development env: a change to the module's code is recompiled and reloaded into the running"
-                            + " JVM (method bodies; any change on JetBrains Runtime), anything else, or a change that cannot be reloaded,"
+            return List.of(new Usage(
+                    Group.BUILD,
+                    "dev [entry] [-- args]",
+                    "Run main with development env variables, reloading code on changes",
+                    "Run `main` with the development env: a change to the module's code is recompiled and reloaded "
+                            + "into the running"
+                            + " JVM (method bodies; any change on JetBrains Runtime), anything else, or a change that "
+                            + "cannot be reloaded,"
                             + " restarts it; `--restart` always restarts"));
         }
         return List.of(
-                new Usage(Group.BUILD, "start [entry] [-- args]", "Build, then run main with production env variables",
+                new Usage(
+                        Group.BUILD,
+                        "start [entry] [-- args]",
+                        "Build, then run main with production env variables",
                         "Build, then run `main` with the production env"),
-                new Usage(Group.TOOLCHAIN, "start --trace", "Run under the native-image tracing agent to record its config",
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "start --trace",
+                        "Run under the native-image tracing agent to record its config",
                         "Run under the native-image tracing agent, recording configuration for native builds"));
     }
 
@@ -76,8 +89,10 @@ final class StartCommand extends Command {
             recommendCleaning(c.project(), c.graph());
             int code = Exec.inherit(m.dir, cmd, Env.forChild(c.project().dir, mode));
             if (trace) {
-                Log.step("Traced", "native-image configuration merged into "
-                        + m.dir.relativize(traceDir(m)) + "; `jpm build --native` uses it");
+                Log.step(
+                        "Traced",
+                        "native-image configuration merged into " + m.dir.relativize(traceDir(m))
+                                + "; `jpm build --native` uses it");
             }
             if (code == 0) AfterRuns.run(cwd, c.project(), c.graph(), "start", null);
             return code;
@@ -115,7 +130,7 @@ final class StartCommand extends Command {
 
     static List<String> launchArgs(Builder b, Project.Module m, String main) {
         Path classes = Builder.classesDir(m);
-        String module = dev.jpm.build.Modules.declaredName(classes);
+        String module = Modules.declaredName(classes);
         List<String> args = new ArrayList<>();
         if (module == null) {
             args.add("-cp");
@@ -123,10 +138,11 @@ final class StartCommand extends Command {
             args.add(main);
             return args;
         }
-        Path moduleInfo = dev.jpm.build.Modules.moduleInfo(m.srcDirs());
-        dev.jpm.build.Modules.Declaration decl = moduleInfo != null ? dev.jpm.build.Modules.declaration(b.jdk(m.manifest), moduleInfo)
-                : new dev.jpm.build.Modules.Declaration(module, Set.of());
-        List<List<Path>> split = dev.jpm.build.Modules.split(decl, b.classpath(m, Builder.Cp.RUNTIME));
+        Path moduleInfo = Modules.moduleInfo(m.srcDirs());
+        Modules.Declaration decl = moduleInfo != null
+                ? Modules.declaration(b.jdk(m.manifest), moduleInfo)
+                : new Modules.Declaration(module, Set.of());
+        List<List<Path>> split = Modules.split(decl, b.classpath(m, Builder.Cp.RUNTIME));
         List<Path> modulePath = new ArrayList<>();
         modulePath.add(classes);
         modulePath.addAll(split.getFirst());
@@ -148,10 +164,10 @@ final class StartCommand extends Command {
     }
 
     static Set<String> classPathReaders(String module, List<Path> modulePath) {
-        Set<String> readers = new java.util.LinkedHashSet<>();
+        Set<String> readers = new LinkedHashSet<>();
         readers.add(module);
         for (Path p : modulePath) {
-            String name = Files.isDirectory(p) ? dev.jpm.build.Modules.declaredName(p) : dev.jpm.build.Modules.descriptorName(p);
+            String name = Files.isDirectory(p) ? Modules.declaredName(p) : Modules.descriptorName(p);
             if (name != null) readers.add(name);
         }
         return readers;
@@ -163,9 +179,11 @@ final class StartCommand extends Command {
             if (mains.containsKey(entry)) return mains.get(entry);
             if (entry.contains(".")) return entry;
             if (mains.isEmpty()) throw m.manifest.noMain(null);
-            throw m.manifest.error("main", null, "no entry point named \"" + entry + "\"")
-                    .withHint((mains.size() == 1 ? "there is only " : "there are ") + String.join(", ", mains.keySet()) + "; arguments for the app go after --, as in `jpm "
-                            + (development ? "dev" : "start") + " -- " + entry + "`");
+            throw m.manifest.error("main", null, "no entry point named \"" + entry + "\"").withHint((mains.size() == 1
+                    ? "there is only "
+                    : "there are ") + String.join(", ", mains.keySet())
+                    + "; arguments for the app go after --, as in `jpm " + (development ? "dev" : "start")
+                    + " -- " + entry + "`");
         }
         if (mains.isEmpty()) throw m.manifest.noMain(null);
         if (mains.size() == 1) return mains.values().iterator().next();

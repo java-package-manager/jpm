@@ -22,16 +22,15 @@ import java.util.regex.Pattern;
  * project folder.
  */
 public final class Profiles {
-    private Profiles() {
-    }
+    private Profiles() {}
 
     /**
      * What activation is decided against.
      *
-     * @param jdk        the Java version, such as {@code 21} or {@code 1.8.0_402}
-     * @param osName     the OS name, as {@code os.name} gives it
-     * @param osArch     the architecture, as {@code os.arch} gives it
-     * @param osVersion  the OS version, as {@code os.version} gives it
+     * @param jdk the Java version, such as {@code 21} or {@code 1.8.0_402}
+     * @param osName the OS name, as {@code os.name} gives it
+     * @param osArch the architecture, as {@code os.arch} gives it
+     * @param osVersion the OS version, as {@code os.version} gives it
      * @param properties the properties {@code <property>} activation reads (system properties, and the environment as {@code env.X})
      */
     public record Context(String jdk, String osName, String osArch, String osVersion, Map<String, String> properties) {
@@ -43,8 +42,12 @@ public final class Profiles {
             for (String n : System.getProperties().stringPropertyNames()) props.put(n, System.getProperty(n));
             for (Map.Entry<String, String> e : System.getenv().entrySet()) props.put("env." + e.getKey(), e.getValue());
             String jdk = System.getenv("JPM_POM_JDK");
-            return new Context(jdk != null && !jdk.isBlank() ? jdk : System.getProperty("java.version", "21"),
-                    System.getProperty("os.name", ""), System.getProperty("os.arch", ""), System.getProperty("os.version", ""), props);
+            return new Context(
+                    jdk != null && !jdk.isBlank() ? jdk : System.getProperty("java.version", "21"),
+                    System.getProperty("os.name", ""),
+                    System.getProperty("os.arch", ""),
+                    System.getProperty("os.version", ""),
+                    props);
         }
 
         /**
@@ -104,7 +107,10 @@ public final class Profiles {
     }
 
     private static String basedir(String path) {
-        return path.replace("${basedir}/", "").replace("${project.basedir}/", "").replace("${basedir}", ".").replace("${project.basedir}", ".");
+        return path.replace("${basedir}/", "")
+                .replace("${project.basedir}/", "")
+                .replace("${basedir}", ".")
+                .replace("${project.basedir}", ".");
     }
 
     static boolean jdk(String spec, String jdk) {
@@ -151,7 +157,8 @@ public final class Profiles {
     }
 
     private static boolean os(Element os, Context ctx) {
-        String name = ctx.osName().toLowerCase(Locale.ROOT), arch = ctx.osArch().toLowerCase(Locale.ROOT),
+        String name = ctx.osName().toLowerCase(Locale.ROOT),
+                arch = ctx.osArch().toLowerCase(Locale.ROOT),
                 version = ctx.osVersion().toLowerCase(Locale.ROOT);
         return test(Pom.text(os, "name"), v -> name.equals(v))
                 && test(Pom.text(os, "family"), v -> family(v, name))

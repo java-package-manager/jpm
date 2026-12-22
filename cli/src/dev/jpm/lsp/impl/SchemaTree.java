@@ -57,12 +57,14 @@ final class SchemaTree {
 
     private void expand(Map<?, ?> node, Set<Map<?, ?>> out) {
         if (!out.add(node)) return;
-        if (node.get("$ref") instanceof String ref && ref.startsWith(DEFINITIONS)
+        if (node.get("$ref") instanceof String ref
+                && ref.startsWith(DEFINITIONS)
                 && Rpc.at(root, "definitions", ref.substring(DEFINITIONS.length())) instanceof Map<?, ?> target)
             expand(target, out);
         for (String some : List.of("oneOf", "anyOf", "allOf")) {
             if (!(node.get(some) instanceof List<?> alternatives)) continue;
-            for (Object a : alternatives) if (a instanceof Map<?, ?> m) expand(m, out);
+            for (Object a : alternatives)
+                if (a instanceof Map<?, ?> m) expand(m, out);
         }
     }
 
@@ -77,7 +79,8 @@ final class SchemaTree {
     }
 
     String description(List<Map<?, ?>> nodes) {
-        for (Map<?, ?> n : expand(nodes)) if (n.get("description") instanceof String s) return s;
+        for (Map<?, ?> n : expand(nodes))
+            if (n.get("description") instanceof String s) return s;
         return null;
     }
 

@@ -5,6 +5,7 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
 
@@ -150,12 +151,20 @@ class ToolchainTest {
     @Test
     void tellsWhereAJdkCameFrom() {
         String uh = System.getProperty("user.home");
-        assertEquals("IntelliJ", new Jdk(Path.of(uh, ".jdks", "ms-25.0.3"), 25, "25.0.3", false, "microsoft", false).origin());
-        assertEquals("SDKMAN", new Jdk(Path.of(uh, ".sdkman", "candidates", "java", "21-tem"), 21, "21", false, "temurin", false).origin());
-        assertEquals("system", new Jdk(Path.of("/usr/lib/jvm/java-21-openjdk"), 21, "21", false, "openjdk", false).origin());
+        assertEquals(
+                "IntelliJ",
+                new Jdk(Path.of(uh, ".jdks", "ms-25.0.3"), 25, "25.0.3", false, "microsoft", false).origin());
+        assertEquals(
+                "SDKMAN",
+                new Jdk(Path.of(uh, ".sdkman", "candidates", "java", "21-tem"), 21, "21", false, "temurin", false)
+                        .origin());
+        assertEquals(
+                "system", new Jdk(Path.of("/usr/lib/jvm/java-21-openjdk"), 21, "21", false, "openjdk", false).origin());
         assertEquals("jpm", new Jdk(Path.of("/anywhere"), 21, "21", false, "temurin", true).origin());
         assertNull(new Jdk(Path.of("/opt/somewhere"), 21, "21", false, "temurin", false).origin());
-        assertEquals(Path.of("/L/zulu-21.jdk"), new Jdk(Path.of("/L/zulu-21.jdk/Contents/Home"), 21, "21", false, "zulu", false).folder());
+        assertEquals(
+                Path.of("/L/zulu-21.jdk"),
+                new Jdk(Path.of("/L/zulu-21.jdk/Contents/Home"), 21, "21", false, "zulu", false).folder());
     }
 
     @Test
@@ -181,7 +190,7 @@ class ToolchainTest {
         assertEquals(installed.toRealPath(), managed.folder());
         assertEquals(List.of(managed), Toolchain.select("zulu-21.0.5", List.of(managed, foreign)));
         assertEquals(List.of(managed), Toolchain.remove(List.of(managed, foreign)));
-        assertFalse(java.nio.file.Files.exists(installed));
-        assertTrue(java.nio.file.Files.exists(foreign.home()));
+        assertFalse(Files.exists(installed));
+        assertTrue(Files.exists(foreign.home()));
     }
 }

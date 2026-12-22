@@ -19,9 +19,11 @@ class DocumentTest {
 
     @Test
     void appliesChangesInOrder() {
-        Document d = doc("one\r\ntwo\nthree").changed(2, List.of(
-                Map.of("range", range(1, 0, 1, 3), "text", "2\n2\uD83D\uDE00b"),
-                Map.of("range", range(2, 1, 2, 3), "text", "")));
+        Document d = doc("one\r\ntwo\nthree").changed(
+                2,
+                List.of(
+                        Map.of("range", range(1, 0, 1, 3), "text", "2\n2\uD83D\uDE00b"),
+                        Map.of("range", range(2, 1, 2, 3), "text", "")));
         assertEquals("one\r\n2\n2b\nthree", d.text);
         assertEquals(2, d.version);
         assertEquals("all", d.changed(3, List.of(Map.of("text", "all"))).text);

@@ -1,5 +1,6 @@
 package dev.jpm.build;
 
+import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -17,7 +18,8 @@ class WindowsShTest {
         Fs.write(git.resolve("bin/sh.exe"), "");
         Fs.write(git.resolve("cmd/git.exe"), "");
         Fs.write(git.resolve("mingw64/bin/git.exe"), "");
-        assertEquals(git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("cmd/git.exe")), "git on PATH from Git/cmd");
+        assertEquals(
+                git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("cmd/git.exe")), "git on PATH from Git/cmd");
         assertEquals(git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("mingw64/bin/git.exe")));
     }
 
@@ -45,7 +47,7 @@ class WindowsShTest {
     @Test
     void theShFileKeepsQuotesAndArgumentsWhole(@TempDir Path dir) {
         Path f = Scripts.shFile(dir, "printf '%s|' \"$(echo a b)\" x\"y\"", List.of("it's", "two words", "$HOME"));
-        dev.jpm.util.Exec.Result r = dev.jpm.util.Exec.capture(dir, List.of("sh", f.toString()));
+        Exec.Result r = Exec.capture(dir, List.of("sh", f.toString()));
         assertEquals("a b|xy|it's|two words|$HOME|", r.out(), r.err());
         assertEquals(dir.resolve(".cache/scripts"), f.getParent());
     }

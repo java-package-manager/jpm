@@ -14,13 +14,18 @@ class TestSelectionTest {
 
     @Test
     void classesAndMethodsAreSelectedByName() {
-        assertEquals(List.of("--select-class=shop.CartTest", "--select-method=shop.CartTest#adds()"),
+        assertEquals(
+                List.of("--select-class=shop.CartTest", "--select-method=shop.CartTest#adds()"),
                 TestRunner.selectors(List.of("shop.CartTest", "shop.CartTest#adds()"), CLASSES));
     }
 
     @Test
     void aClassNextToAPatternIsAPatternToo() {
-        assertEquals(List.of("--scan-class-path=classes", "--include-classname=shop\\.CartTest", "--include-classname=api\\..*"),
+        assertEquals(
+                List.of(
+                        "--scan-class-path=classes",
+                        "--include-classname=shop\\.CartTest",
+                        "--include-classname=api\\..*"),
                 TestRunner.selectors(List.of("shop.CartTest", "api.*"), CLASSES));
     }
 

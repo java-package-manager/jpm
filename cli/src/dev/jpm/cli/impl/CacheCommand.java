@@ -49,12 +49,21 @@ final class CacheCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.MAINTENANCE, "cache size", "Show how much space jpm's caches use",
-                        "Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies and their builds,"
+                new Usage(
+                        Group.MAINTENANCE,
+                        "cache size",
+                        "Show how much space jpm's caches use",
+                        "Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies "
+                                + "and their builds,"
                                 + " native builds of extensions, patched jars, Gradle distributions, JDK downloads)"),
-                new Usage(Group.MAINTENANCE, "cache clean [cache...]", "Delete jpm's caches; they are downloaded again when needed",
-                        "Delete jpm's caches, or only the ones named (`repository`, `git`, `builds`, ...: see `jpm cache size`); what a"
-                                + " project needs is downloaded or built again. Installed JDKs, global extensions and shims are kept"));
+                new Usage(
+                        Group.MAINTENANCE,
+                        "cache clean [cache...]",
+                        "Delete jpm's caches; they are downloaded again when needed",
+                        "Delete jpm's caches, or only the ones named (`repository`, `git`, `builds`, ...: see `jpm "
+                                + "cache size`); what a"
+                                + " project needs is downloaded or built again. Installed JDKs, global extensions and "
+                                + "shims are kept"));
     }
 
     @Override
@@ -67,7 +76,9 @@ final class CacheCommand extends Command {
     @Override
     Completer.Values completeArgument(List<String> positional, String current) {
         if (positional.isEmpty()) return Completer.Values.words(List.of("size", "clean"));
-        return positional.getFirst().equals("clean") ? Completer.Values.words(List.copyOf(FOLDERS.keySet())) : Completer.Values.NONE;
+        return positional.getFirst().equals("clean")
+                ? Completer.Values.words(List.copyOf(FOLDERS.keySet()))
+                : Completer.Values.NONE;
     }
 
     @Override
@@ -86,16 +97,20 @@ final class CacheCommand extends Command {
                     if (!Files.isDirectory(dir)) continue;
                     long size = size(dir);
                     total += size;
-                    Log.out(String.format(Locale.ROOT, "%9s  %-" + width + "s  %s", human(size), e.getKey(), Log.dim(e.getValue())));
+                    Log.out(String.format(
+                            Locale.ROOT, "%9s  %-" + width + "s  %s", human(size), e.getKey(), Log.dim(e.getValue())));
                 }
-                Log.out(String.format(Locale.ROOT, "%9s  %s", human(total), Log.bold("total") + Log.dim(" in " + home)));
+                Log.out(String.format(
+                        Locale.ROOT, "%9s  %s", human(total), Log.bold("total") + Log.dim(" in " + home)));
                 return 0;
             }
             case "clean" -> {
                 List<String> names = args.isEmpty() ? new ArrayList<>(FOLDERS.keySet()) : new ArrayList<>(args);
                 for (String n : names) {
                     if (!FOLDERS.containsKey(n)) {
-                        throw new JpmException("No cache named \"" + n + "\"; the caches are " + String.join(", ", FOLDERS.keySet()), 2);
+                        throw new JpmException(
+                                "No cache named \"" + n + "\"; the caches are " + String.join(", ", FOLDERS.keySet()),
+                                2);
                     }
                 }
                 long freed = 0;
@@ -105,11 +120,13 @@ final class CacheCommand extends Command {
                     freed += size(dir);
                     Fs.deleteTree(dir);
                 }
-                Log.step("Cleaned", (args.isEmpty() ? "jpm's caches" : String.join(", ", names)) + ": " + human(freed) + " freed");
+                Log.step(
+                        "Cleaned",
+                        (args.isEmpty() ? "jpm's caches" : String.join(", ", names)) + ": " + human(freed) + " freed");
                 return 0;
             }
-            default ->
-                    throw new JpmException("Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]", 2);
+            default -> throw new JpmException(
+                    "Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]", 2);
         }
     }
 

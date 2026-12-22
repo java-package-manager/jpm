@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -27,9 +28,14 @@ final class AuditCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.DEPENDENCIES, "audit", "Report locked dependencies with known vulnerabilities (OSV)",
-                "Report the locked dependencies with known vulnerabilities, from the OSV database, by package: how the project"
-                        + " gets it, each vulnerability's severity, id and the version that fixes it, and the command that fixes"
+        return List.of(new Usage(
+                Group.DEPENDENCIES,
+                "audit",
+                "Report locked dependencies with known vulnerabilities (OSV)",
+                "Report the locked dependencies with known vulnerabilities, from the OSV database, by package: how the "
+                        + "project"
+                        + " gets it, each vulnerability's severity, id and the version that fixes it, and the command "
+                        + "that fixes"
                         + " them; exits 1 when there are any. `--ignore <id>` (repeatable)"
                         + " accepts one, `--json` prints them as JSON, `--frozen`"));
     }
@@ -71,7 +77,7 @@ final class AuditCommand extends Command {
                 m.put("version", f.version());
                 m.put("id", f.id());
                 m.put("aliases", f.aliases());
-                if (f.severity() != null) m.put("severity", f.severity().toLowerCase(java.util.Locale.ROOT));
+                if (f.severity() != null) m.put("severity", f.severity().toLowerCase(Locale.ROOT));
                 m.put("summary", f.summary());
                 if (f.fixed() != null) m.put("fixed", f.fixed());
                 m.put("path", f.path());
@@ -80,13 +86,16 @@ final class AuditCommand extends Command {
             Log.out(Jsonc.write(out));
         } else if (findings.isEmpty()) {
             long n = g.packages().size();
-            Log.step("Audited", n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
-                    + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
+            Log.step(
+                    "Audited",
+                    n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
+                            + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
         } else {
             for (String line : Report.lines(findings, Math.max(60, Math.min(Log.width(), 100)), Log.color()))
                 Log.out(line);
             Log.out("");
-            Log.info(Log.dim("Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply."));
+            Log.info(Log.dim(
+                    "Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply."));
             Log.error(Report.summary(findings));
         }
         return findings.isEmpty() ? 0 : 1;

@@ -11,7 +11,6 @@ import java.nio.file.Path;
 import java.util.List;
 
 final class BuildCommand extends Command {
-
     BuildCommand(Path cwd) {
         super(cwd);
     }
@@ -24,12 +23,25 @@ final class BuildCommand extends Command {
     @Override
     List<Usage> usages() {
         return List.of(
-                new Usage(Group.BUILD, "build", "Compile and package into dist/ (--release, --profile <name>, --filter <pattern>)",
-                        "Build into `dist/` (`--release`, `--profile <name>`); in a workspace, every module, the one you are in, or the"
+                new Usage(
+                        Group.BUILD,
+                        "build",
+                        "Compile and package into dist/ (--release, --profile <name>, --filter <pattern>)",
+                        "Build into `dist/` (`--release`, `--profile <name>`); in a workspace, every module, the one "
+                                + "you are in, or the"
                                 + " modules named; " + WorkspaceFilter.USAGE),
-                new Usage(Group.TOOLCHAIN, "build --bundle", "Also build a runnable jar-in-jar bundle with isolated modules",
-                        "Also build `dist/<name>-<version>-bundle.jar` with the runtime dependencies: a runnable jar-in-jar with isolated modules for a module with a `main`, one flat jar (like a shadow jar) for one without, such as a Paper or Velocity plugin; `--flat` makes it flat either way. `\"package\": \"bundle\"` makes it the default"),
-                new Usage(Group.TOOLCHAIN, "build --native", "Also build a native executable with GraalVM",
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "build --bundle",
+                        "Also build a runnable jar-in-jar bundle with isolated modules",
+                        "Also build `dist/<name>-<version>-bundle.jar` with the runtime dependencies: a runnable "
+                                + "jar-in-jar with isolated modules for a module with a `main`, one flat jar (like a "
+                                + "shadow jar) for one without, such as a Paper or Velocity plugin; `--flat` makes it "
+                                + "flat either way. `\"package\": \"bundle\"` makes it the default"),
+                new Usage(
+                        Group.TOOLCHAIN,
+                        "build --native",
+                        "Also build a native executable with GraalVM",
                         "Also build a native executable of `main` with GraalVM into `dist/`"));
     }
 
@@ -61,7 +73,10 @@ final class BuildCommand extends Command {
         Project.Module rootMod = c.project().rootModule();
         if (all) Scripts.hooks(b, rootMod, c.project().root, "pre", "build", profile, Env.Mode.PRODUCTION);
         List<String> before = mods.stream().map(b::jarKey).toList();
-        boolean only = !nativeImage && !bundleFlag && !flat && mods.stream().noneMatch(m -> m.manifest.packaging.equals("bundle"));
+        boolean only = !nativeImage
+                && !bundleFlag
+                && !flat
+                && mods.stream().noneMatch(m -> m.manifest.packaging.equals("bundle"));
         try (Log.Progress progress = Log.progress("Building", "modules", mods.size())) {
             for (Project.Module m : mods) {
                 progress.item(m.name());
@@ -77,8 +92,7 @@ final class BuildCommand extends Command {
                 }
                 if (jvm && nativeImage) {
                     if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
-                    else if (mods.size() == 1)
-                        throw m.manifest.noMain("so there is nothing to build natively");
+                    else if (mods.size() == 1) throw m.manifest.noMain("so there is nothing to build natively");
                 }
                 mb.buildTargets(m);
                 Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
@@ -86,8 +100,15 @@ final class BuildCommand extends Command {
             }
         }
         if (all) Scripts.hooks(b, rootMod, c.project().root, "post", "build", profile, Env.Mode.PRODUCTION);
-        if (only && !before.isEmpty() && !before.contains(null) && before.equals(mods.stream().map(b::jarKey).toList()))
-            Log.step("Unchanged", mods.size() == 1 ? Fs.slash(mods.getFirst().dir.relativize(b.jarPath(mods.getFirst()))) : mods.size() + " jars");
+        if (only
+                && !before.isEmpty()
+                && !before.contains(null)
+                && before.equals(mods.stream().map(b::jarKey).toList()))
+            Log.step(
+                    "Unchanged",
+                    mods.size() == 1
+                            ? Fs.slash(mods.getFirst().dir.relativize(b.jarPath(mods.getFirst())))
+                            : mods.size() + " jars");
         recommendCleaning(c.project(), c.graph());
         AfterRuns.run(cwd, c.project(), c.graph(), "build", profile);
         return 0;

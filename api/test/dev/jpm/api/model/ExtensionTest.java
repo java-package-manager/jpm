@@ -21,13 +21,21 @@ class ExtensionTest {
 
     @Test
     void readsTheSettings() {
-        Map<String, Object> answer = Map.of("id", "me/x", "key", "github:me/x", "source", "project",
-                "settings", Map.of("file", "x.jsonc", "schema", "/home/me/.jpm/git-src/x/x.schema.json"));
+        Map<String, Object> answer = Map.of(
+                "id",
+                "me/x",
+                "key",
+                "github:me/x",
+                "source",
+                "project",
+                "settings",
+                Map.of("file", "x.jsonc", "schema", "/home/me/.jpm/git-src/x/x.schema.json"));
         Extension.Settings s = Results.extension(answer).settings();
         assertEquals(new Extension.Settings("x.jsonc", "/home/me/.jpm/git-src/x/x.schema.json"), s);
         assertFalse(s.schemaIsUrl());
         assertTrue(new Extension.Settings("x.jsonc", "https://example.com/x.json").schemaIsUrl());
-        assertNull(Results.extension(Map.of("id", "me/x", "key", "github:me/x", "source", "project")).settings(),
+        assertNull(
+                Results.extension(Map.of("id", "me/x", "key", "github:me/x", "source", "project")).settings(),
                 "a jpm on protocol 1.4 sends no settings");
     }
 }

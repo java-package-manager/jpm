@@ -10,7 +10,8 @@ import java.util.List;
  */
 public record Layout(String name, String sources, String resources, String tests, String testResources) {
     public static final Layout JPM = new Layout("jpm", "src", "src/assets", "test", "test/assets");
-    public static final Layout MAVEN = new Layout("maven", "src/main/java", "src/main/resources", "src/test/java", "src/test/resources");
+    public static final Layout MAVEN =
+            new Layout("maven", "src/main/java", "src/main/resources", "src/test/java", "src/test/resources");
 
     /**
      * The layout for a {@code "layout"} value: {@code jpm} (also for null), {@code maven} or {@code gradle}; null for anything else.
@@ -47,7 +48,9 @@ public record Layout(String name, String sources, String resources, String tests
     public List<Path> ownSources(Path dir, String target, String kind) {
         if (this != MAVEN) return List.of(dir.resolve((kind.equals("Main") ? sources : tests) + "-" + target));
         Path set = dir.resolve("src").resolve(target + kind);
-        return target.equals("jvm") ? List.of(set.resolve("kotlin"), set.resolve("java")) : List.of(set.resolve("kotlin"));
+        return target.equals("jvm")
+                ? List.of(set.resolve("kotlin"), set.resolve("java"))
+                : List.of(set.resolve("kotlin"));
     }
 
     /**

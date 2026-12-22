@@ -1,5 +1,6 @@
 package dev.jpm.build;
 
+import dev.jpm.BuildConfig;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
@@ -10,9 +11,15 @@ import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.BuildLock;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Self;
+import dev.jpm.util.Strings;
 
+import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.InvalidPathException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -32,8 +39,7 @@ import java.util.Set;
  * platform.
  */
 public final class Scripts {
-    private Scripts() {
-    }
+    private Scripts() {}
 
     /**
      * Runs a script from {@code "scripts"} and returns its exit code.
@@ -41,10 +47,15 @@ public final class Scripts {
     public static int run(Builder b, Project.Module m, String name, List<String> args, Env.Mode mode) {
         String value = m.manifest.scripts.get(name);
         if (value == null) {
-            JpmException e = JpmException.at(m.manifest.file, m.manifest.lineOf("scripts", null), "no script named \"" + name + "\"");
-            String near = dev.jpm.util.Strings.closest(name, m.manifest.scripts.keySet());
-            throw m.manifest.scripts.isEmpty() ? e.withHint("add it, such as \"scripts\": {\"" + name + "\": \"echo hello\"}") : e.withHint(near != null ? "did you mean " + near + "?"
-                    : "the scripts are " + String.join(", ", m.manifest.scripts.keySet()));
+            JpmException e = JpmException.at(
+                    m.manifest.file, m.manifest.lineOf("scripts", null), "no script named \"" + name + "\"");
+            String near = Strings.closest(name, m.manifest.scripts.keySet());
+            throw m.manifest.scripts.isEmpty()
+                    ? e.withHint("add it, such as \"scripts\": {\"" + name + "\": \"echo hello\"}")
+                    : e.withHint(
+                            near != null
+                                    ? "did you mean " + near + "?"
+                                    : "the scripts are " + String.join(", ", m.manifest.scripts.keySet()));
         }
         return exec(b, m, name, value, args, mode, new LinkedHashSet<>(), Map.of());
     }
@@ -59,37 +70,55 @@ public final class Scripts {
             if (!g.kind().equals(kind)) continue;
             Path dir = m.cacheDir().resolve("generators").resolve(g.name());
             Path stamp = m.cacheDir().resolve("generators").resolve(g.name() + ".key");
-            dev.jpm.util.Hash h = new dev.jpm.util.Hash().add("generate-v2").add(m.name()).add(m.version()).add(g.name()).add(kind).add(m.manifest.scripts.get(g.name()))
+            Hash h = new Hash()
+                    .add("generate-v2")
+                    .add(m.name())
+                    .add(m.version())
+                    .add(g.name())
+                    .add(kind)
+                    .add(m.manifest.scripts.get(g.name()))
                     .add(String.valueOf(m.manifest.scriptDependencies.getOrDefault(g.name(), Map.of())));
             for (String in : g.inputs()) {
                 Path p = m.dir.resolve(in);
                 h.add("input " + in);
-                List<Path> files = Files.isDirectory(p) ? dev.jpm.util.Fs.files(p, null) : Files.isRegularFile(p) ? List.of(p) : List.of();
-                for (Path f : files)
-                    h.add(dev.jpm.util.Fs.slash(m.dir.relativize(f)) + " " + dev.jpm.util.Hash.sha256(f));
+                List<Path> files =
+                        Files.isDirectory(p) ? Fs.files(p, null) : Files.isRegularFile(p) ? List.of(p) : List.of();
+                for (Path f : files) h.add(Fs.slash(m.dir.relativize(f)) + " " + Hash.sha256(f));
             }
             String key = h.hex();
             out.add(dir);
-            if (Files.isDirectory(dir) && Files.isRegularFile(stamp) && dev.jpm.util.Fs.read(stamp).equals(key))
-                continue;
-            dev.jpm.util.Fs.deleteTree(dir);
-            dev.jpm.util.Fs.mkdirs(dir);
+            if (Files.isDirectory(dir) && Files.isRegularFile(stamp) && Fs.read(stamp).equals(key)) continue;
+            Fs.deleteTree(dir);
+            Fs.mkdirs(dir);
             try {
                 Files.deleteIfExists(stamp);
-            } catch (java.io.IOException ignored) {
-            }
-            int code = exec(b, m, g.name(), m.manifest.scripts.get(g.name()), new ArrayList<>(), Env.Mode.DEVELOPMENT, new LinkedHashSet<>(),
+            } catch (IOException ignored) {}
+            int code = exec(
+                    b,
+                    m,
+                    g.name(),
+                    m.manifest.scripts.get(g.name()),
+                    new ArrayList<>(),
+                    Env.Mode.DEVELOPMENT,
+                    new LinkedHashSet<>(),
                     Map.of("JPM_GENERATED", dir.toString()));
             if (code != 0)
                 throw new JpmException(m.name() + ": the generator \"" + g.name() + "\" failed (exit " + code + ")");
-            dev.jpm.util.Fs.write(stamp, key);
+            Fs.write(stamp, key);
             Log.step("Generated", m.name() + " " + kind + " with " + g.name());
         }
         return out;
     }
 
-    private static int exec(Builder b, Project.Module m, String name, String value, List<String> args, Env.Mode mode, Set<String> stack,
-                            Map<String, String> extra) {
+    private static int exec(
+            Builder b,
+            Project.Module m,
+            String name,
+            String value,
+            List<String> args,
+            Env.Mode mode,
+            Set<String> stack,
+            Map<String, String> extra) {
         if (!stack.add(name)) throw new JpmException("Script \"" + name + "\" calls itself");
         String alias = m.manifest.scripts.get(value);
         if (alias != null && !value.equals(name)) return exec(b, m, value, alias, args, mode, stack, extra);
@@ -107,13 +136,16 @@ public final class Scripts {
         if (javaScript) {
             Jdk jdk = b.jdk(m.manifest);
             if (jdk.major() < 11) {
-                throw m.manifest.error("scripts", name, "a Java script needs JDK 11 or newer, but " + jdk.id() + " was selected")
+                throw m.manifest.error(
+                        "scripts", name, "a Java script needs JDK 11 or newer, but " + jdk.id() + " was selected")
                         .withHint("set \"java\" to \"11\" or newer; \"target\" can stay lower");
             }
             cmd.add(jdk.java());
             List<Path> own = scriptClasspath(b, m, name);
             String cp = env.get("JPM_CLASSPATH");
-            String all = own.isEmpty() ? cp : Compiler.join(own) + (cp == null || cp.isEmpty() ? "" : java.io.File.pathSeparator + cp);
+            String all = own.isEmpty()
+                    ? cp
+                    : Compiler.join(own) + (cp == null || cp.isEmpty() ? "" : File.pathSeparator + cp);
             if (all != null && !all.isEmpty()) {
                 cmd.add("-cp");
                 cmd.add(all);
@@ -137,8 +169,7 @@ public final class Scripts {
             } finally {
                 try {
                     Files.deleteIfExists(script);
-                } catch (java.io.IOException ignored) {
-                }
+                } catch (IOException ignored) {}
             }
         } else {
             cmd.add("sh");
@@ -165,7 +196,7 @@ public final class Scripts {
             Path f = Files.createTempFile(dir, "script-", ".sh");
             Files.writeString(f, sb.toString());
             return f;
-        } catch (java.io.IOException e) {
+        } catch (IOException e) {
             throw JpmException.io("Could not write a script to " + dir, e);
         }
     }
@@ -177,7 +208,7 @@ public final class Scripts {
     static Path scriptFile(Path dir, String value) {
         try {
             return dir.resolve(value);
-        } catch (java.nio.file.InvalidPathException e) {
+        } catch (InvalidPathException e) {
             return null;
         }
     }
@@ -193,20 +224,22 @@ public final class Scripts {
         if (!windowsShSearched) {
             windowsShSearched = true;
             windowsSh = findWindowsSh();
-            Log.debug(windowsSh == null ? "scripts run in cmd: no sh on PATH or next to git" : "scripts run in " + windowsSh);
+            Log.debug(
+                    windowsSh == null
+                            ? "scripts run in cmd: no sh on PATH or next to git"
+                            : "scripts run in " + windowsSh);
         }
         return windowsSh;
     }
 
     static Path findWindowsSh() {
-        Path sh = dev.jpm.util.Exec.which("sh");
+        Path sh = Exec.which("sh");
         if (sh != null) return sh;
-        Path git = dev.jpm.util.Exec.which("git");
+        Path git = Exec.which("git");
         if (git == null) return null;
         try {
             git = git.toRealPath();
-        } catch (java.io.IOException ignored) {
-        }
+        } catch (IOException ignored) {}
         return shNextToGit(git);
     }
 
@@ -243,8 +276,8 @@ public final class Scripts {
      */
     public static Map<String, String> info(Builder b, Project.Module m) {
         Map<String, String> env = new LinkedHashMap<>();
-        env.put("JPM_EXE", dev.jpm.util.Self.exe());
-        env.put("JPM_VERSION_OF_JPM", dev.jpm.BuildConfig.VERSION);
+        env.put("JPM_EXE", Self.exe());
+        env.put("JPM_VERSION_OF_JPM", BuildConfig.VERSION);
         env.putAll(Log.childEnv());
         env.putAll(BuildLock.childEnv());
         env.put("JPM_PROJECT_DIR", b.project.dir.toString());
@@ -267,15 +300,15 @@ public final class Scripts {
         try {
             Jdk jdk = b.jdk(m.manifest);
             env.put("JPM_JAVA_HOME", jdk.home().toString());
-        } catch (JpmException ignored) {
-        }
+        } catch (JpmException ignored) {}
         return env;
     }
 
     /**
      * Runs the hooks for a step: {@code pre<step>} / {@code post<step>} and their {@code :<profile>} variants.
      */
-    public static void hooks(Builder b, Project.Module m, Manifest manifest, String phase, String step, String profile, Env.Mode mode) {
+    public static void hooks(
+            Builder b, Project.Module m, Manifest manifest, String phase, String step, String profile, Env.Mode mode) {
         List<String> names = new ArrayList<>();
         names.add(phase + step);
         if (profile != null) names.add(phase + step + ":" + profile);
@@ -285,7 +318,8 @@ public final class Scripts {
             Log.step("Hook", h + " -> " + target);
             int code;
             if (manifest.scripts.containsKey(target))
-                code = exec(b, m, target, manifest.scripts.get(target), List.of(), mode, new LinkedHashSet<>(), Map.of());
+                code = exec(
+                        b, m, target, manifest.scripts.get(target), List.of(), mode, new LinkedHashSet<>(), Map.of());
             else code = exec(b, m, h, target, List.of(), mode, new LinkedHashSet<>(), Map.of());
             if (code != 0) throw new JpmException("Hook " + h + " failed with exit code " + code, code);
         }

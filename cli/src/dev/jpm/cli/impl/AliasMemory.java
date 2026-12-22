@@ -13,11 +13,12 @@ import java.util.Map;
 import java.util.TreeMap;
 
 final class AliasMemory {
-    private AliasMemory() {
-    }
+    private AliasMemory() {}
 
     static Path file(Path cwd, Project p) {
-        return p != null ? p.dir.resolve(".cache").resolve("aliases.json") : Fs.home().resolve("cache").resolve("aliases.json");
+        return p != null
+                ? p.dir.resolve(".cache").resolve("aliases.json")
+                : Fs.home().resolve("cache").resolve("aliases.json");
     }
 
     static boolean warn(Path cwd, Project p, String program, ExtensionSet.Alias alias) {
@@ -36,12 +37,13 @@ final class AliasMemory {
         for (ExtensionSet.Excluded x : alias.excluded()) {
             String id = x.action().id();
             if (x.unintended()) {
-                Log.warn(id + " is left out of `" + program + alias.name() + "`: " + x.reason() + ". This is probably unintended:"
+                Log.warn(id + " is left out of `" + program + alias.name() + "`: " + x.reason()
+                        + ". This is probably unintended:"
                         + " report it to the author of " + id + ", who can declare \"breaks\": [\"" + x.other() + "\"]."
                         + " `" + program + x.action().command().name() + "` still runs it.");
             } else {
-                Log.warn(id + " is left out of `" + program + alias.name() + "`: " + x.reason() + ". `" + program + x.action().command().name()
-                        + "` still runs it.");
+                Log.warn(id + " is left out of `" + program + alias.name() + "`: " + x.reason() + ". `" + program
+                        + x.action().command().name() + "` still runs it.");
             }
         }
         return true;

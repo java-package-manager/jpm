@@ -14,8 +14,10 @@ import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.TimeUnit;
+import java.util.function.Supplier;
 
 final class DevLoop {
     private final StartCommand commands;
@@ -42,7 +44,9 @@ final class DevLoop {
             Project project = commands.findProject();
             Project.Module here = singleOrNull(project);
             Path moduleDir = here == null ? null : here.dir;
-            String restNow = Watch.snapshot(project, false, f -> moduleDir != null && f.startsWith(moduleDir) && Watch.code(f)
+            String restNow = Watch.snapshot(project, false, f -> moduleDir != null
+                    && f.startsWith(moduleDir)
+                    && Watch.code(f)
                     && here.srcDirs().stream().anyMatch(f::startsWith));
             String codeNow = here == null ? "" : Watch.code(here);
             boolean restChanged = !restNow.equals(rest), codeChanged = !codeNow.equals(code);
@@ -57,7 +61,9 @@ final class DevLoop {
                 }
                 if (!reloaded) {
                     if (rest != null)
-                        Log.step("Restarting", restChanged || !reload ? "files changed" : "the change cannot be reloaded");
+                        Log.step(
+                                "Restarting",
+                                restChanged || !reload ? "files changed" : "the change cannot be reloaded");
                     stop(proc);
                     proc = null;
                     rest = restNow;
@@ -102,7 +108,7 @@ final class DevLoop {
     }
 
     private boolean lastCompileFailed;
-    private java.util.function.Supplier<Builder> fresh;
+    private Supplier<Builder> fresh;
 
     static Project.Module singleOrNull(StartCommand commands) {
         try {
@@ -123,7 +129,7 @@ final class DevLoop {
     private boolean reload(Builder b, Project.Module m, Path channel) {
         lastCompileFailed = false;
         Path classes = Builder.classesDir(m);
-        java.util.Map<String, String> before = HotReload.classes(classes);
+        Map<String, String> before = HotReload.classes(classes);
         try {
             b.compileMain(m);
         } catch (JpmException e) {
@@ -137,7 +143,10 @@ final class DevLoop {
         try {
             HotReload.Result r = HotReload.reload(channel, classes, changed);
             if (r.ok()) {
-                Log.step("Reloaded", changed.size() + (changed.size() == 1 ? " class" : " classes") + Log.dim(" (" + r.redefined() + " loaded)"));
+                Log.step(
+                        "Reloaded",
+                        changed.size() + (changed.size() == 1 ? " class" : " classes")
+                                + Log.dim(" (" + r.redefined() + " loaded)"));
                 return true;
             }
             Log.info(Log.dim("cannot reload: " + r.reason()));

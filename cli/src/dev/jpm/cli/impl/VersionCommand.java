@@ -15,7 +15,10 @@ final class VersionCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.MAINTENANCE, "version", "Show jpm's version (also --version)",
+        return List.of(new Usage(
+                Group.MAINTENANCE,
+                "version",
+                "Show jpm's version (also --version)",
                 "Show jpm's version (also `--version`), and whether a newer one is out"));
     }
 

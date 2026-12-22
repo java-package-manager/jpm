@@ -11,6 +11,7 @@ import dev.jpm.util.Releases;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -21,8 +22,7 @@ public final class PinnedJpm {
     static final String OFF = "JPM_NO_PIN";
     private static final Set<String> OWN = Set.of("upgrade", "jvm", "java", "x");
 
-    private PinnedJpm() {
-    }
+    private PinnedJpm() {}
 
     public static Integer delegate(Path cwd, String command, List<String> args, List<String> argv) {
         if (OWN.contains(command) || args.contains("-g") || args.contains("--global")) return null;
@@ -30,9 +30,11 @@ public final class PinnedJpm {
         String version = pinned(cwd);
         if (version == null || version.equals(Main.VERSION)) return null;
         if (!Manifest.pinnable(version)) {
-            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE + "), but only jpm " + Manifest.FIRST_PINNABLE
+            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE
+                    + "), but only jpm " + Manifest.FIRST_PINNABLE
                     + " and later can be pinned: earlier versions do not know the \"jpm\" field")
-                    .withHint("pin " + Manifest.FIRST_PINNABLE + " or later, or set " + OFF + "=1 to use jpm " + Main.VERSION);
+                    .withHint("pin " + Manifest.FIRST_PINNABLE + " or later, or set " + OFF
+                            + "=1 to use jpm " + Main.VERSION);
         }
         Path binary = install(version);
         List<String> cmd = new ArrayList<>();
@@ -83,8 +85,10 @@ public final class PinnedJpm {
         Path binary = dir.resolve(asset.endsWith(".exe") ? "jpm.exe" : "jpm");
         if (Files.isRegularFile(binary)) return binary;
         if (Boolean.getBoolean("jpm.offline")) {
-            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE + "), which is not installed, and --offline"
-                    + " was given").withHint("run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION);
+            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE
+                    + "), which is not installed, and --offline"
+                    + " was given")
+                    .withHint("run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION);
         }
         String base = Upgrade.base(version);
         Log.step("Installing", "jpm " + version + " for this project" + Log.dim(" (\"jpm\" in " + Manifest.FILE + ")"));
@@ -92,8 +96,10 @@ public final class PinnedJpm {
         try {
             sums = Releases.read(base + "/" + Releases.SUMS);
         } catch (JpmException e) {
-            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE + "), but its release could not be"
-                    + " found: " + e.getMessage()).withHint("pin a released version, or set " + OFF + "=1 to use jpm " + Main.VERSION);
+            throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE
+                    + "), but its release could not be"
+                    + " found: " + e.getMessage())
+                    .withHint("pin a released version, or set " + OFF + "=1 to use jpm " + Main.VERSION);
         }
         String expected = Releases.checksum(sums, asset);
         if (expected == null)
@@ -104,11 +110,12 @@ public final class PinnedJpm {
             Releases.downloadVerified(base, asset, expected, tmp, "jpm");
         } catch (Releases.ChecksumMismatch e) {
             Log.debug(asset + ": expected sha256 " + e.expected() + ", got " + e.actual());
-            throw new JpmException("The jpm " + version + " download does not match its SHA256SUMS; nothing was installed");
+            throw new JpmException(
+                    "The jpm " + version + " download does not match its SHA256SUMS; nothing was installed");
         }
         try {
             tmp.toFile().setExecutable(true);
-            Files.move(tmp, binary, java.nio.file.StandardCopyOption.ATOMIC_MOVE);
+            Files.move(tmp, binary, StandardCopyOption.ATOMIC_MOVE);
         } catch (IOException e) {
             throw JpmException.io("Could not install jpm " + version + " into " + dir, e);
         }

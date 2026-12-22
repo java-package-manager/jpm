@@ -25,8 +25,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class Resources {
-    private Resources() {
-    }
+    private Resources() {}
 
     public static TreeMap<String, Path> find(List<Path> roots) {
         TreeMap<String, Path> out = new TreeMap<>();
@@ -42,12 +41,15 @@ public final class Resources {
         return sync(roots, out, stateFile, List.of(), Map.of());
     }
 
-    public static boolean sync(List<Path> roots, Path out, Path stateFile, List<String> filter, Map<String, String> values) {
-        List<PathMatcher> matchers = filter.stream().map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g)).toList();
+    public static boolean sync(
+            List<Path> roots, Path out, Path stateFile, List<String> filter, Map<String, String> values) {
+        List<PathMatcher> matchers =
+                filter.stream().map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g)).toList();
         TreeMap<String, Path> now = find(roots);
         TreeSet<String> before = new TreeSet<>();
         if (Files.isRegularFile(stateFile)) {
-            for (String line : Fs.read(stateFile).split("\n")) if (!line.isBlank()) before.add(line);
+            for (String line : Fs.read(stateFile).split("\n"))
+                if (!line.isBlank()) before.add(line);
         }
         boolean changed = false;
         try {
@@ -111,7 +113,9 @@ public final class Resources {
         if (!Files.isDirectory(dir)) return out;
         List<Path> files;
         try (var s = Files.list(dir)) {
-            files = s.filter(f -> f.getFileName().toString().endsWith(".properties") && Files.isRegularFile(f)).sorted().toList();
+            files = s.filter(f -> f.getFileName().toString().endsWith(".properties") && Files.isRegularFile(f))
+                    .sorted()
+                    .toList();
         } catch (IOException e) {
             throw JpmException.io("Could not read " + dir, e);
         }
@@ -134,5 +138,4 @@ public final class Resources {
         Files.setLastModifiedTime(target, Files.getLastModifiedTime(src));
         return true;
     }
-
 }

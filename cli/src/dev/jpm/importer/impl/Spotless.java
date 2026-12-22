@@ -18,8 +18,7 @@ import static dev.jpm.importer.impl.MavenImport.elements;
 final class Spotless {
     static final String FILE = "jpm-format.jsonc";
 
-    private Spotless() {
-    }
+    private Spotless() {}
 
     record Step(String name, List<String> args, Map<String, String> options) {
         String arg(int i) {
@@ -27,26 +26,34 @@ final class Spotless {
         }
 
         String option(String... names) {
-            for (String n : names) if (options.get(n) != null) return options.get(n);
+            for (String n : names)
+                if (options.get(n) != null) return options.get(n);
             return null;
         }
     }
 
-    record Section(String language, List<String> includes, List<Step> steps) {
-    }
+    record Section(String language, List<String> includes, List<Step> steps) {}
 
     private static final Map<String, List<String>> DEFAULT_INCLUDES = Map.of(
-            "kotlin", List.of("**/*.kt"),
-            "kotlinGradle", List.of("**/*.gradle.kts"),
-            "scala", List.of("**/*.scala"),
-            "groovy", List.of("**/*.groovy"),
-            "groovyGradle", List.of("**/*.gradle"),
-            "json", List.of("**/*.json"),
-            "yaml", List.of("**/*.yaml", "**/*.yml"),
-            "sql", List.of("**/*.sql"));
+            "kotlin",
+            List.of("**/*.kt"),
+            "kotlinGradle",
+            List.of("**/*.gradle.kts"),
+            "scala",
+            List.of("**/*.scala"),
+            "groovy",
+            List.of("**/*.groovy"),
+            "groovyGradle",
+            List.of("**/*.gradle"),
+            "json",
+            List.of("**/*.json"),
+            "yaml",
+            List.of("**/*.yaml", "**/*.yml"),
+            "sql",
+            List.of("**/*.sql"));
 
-    private static final List<String> LANGUAGES = List.of("java", "kotlin", "kotlinGradle", "scala", "groovy", "groovyGradle",
-            "json", "yaml", "sql");
+    private static final List<String> LANGUAGES =
+            List.of("java", "kotlin", "kotlinGradle", "scala", "groovy", "groovyGradle", "json", "yaml", "sql");
 
     private static final List<String> WHITESPACE = List.of("trimTrailingWhitespace", "endWithNewline", "toggleOffOn");
 
@@ -65,7 +72,8 @@ final class Spotless {
         return convert(sections, imp, where);
     }
 
-    static Map<String, Object> fromMaven(Element configuration, UnaryOperator<String> interp, Imported imp, String where) {
+    static Map<String, Object> fromMaven(
+            Element configuration, UnaryOperator<String> interp, Imported imp, String where) {
         List<Section> sections = new ArrayList<>();
         for (String lang : LANGUAGES) {
             Element e = childOf(configuration, lang);
@@ -86,7 +94,10 @@ final class Spotless {
             if (!e.getKey().isEmpty()) {
                 if (cfg.equals(root)) continue;
                 if (cfg.remove("files") != null) {
-                    imp.warn(e.getKey(), "Spotless's steps for files other than Java are not carried over from a module; jpm-format reads \"files\" from the root only");
+                    imp.warn(
+                            e.getKey(),
+                            "Spotless's steps for files other than Java are not carried over from a module; jpm-format "
+                                    + "reads \"files\" from the root only");
                 }
                 if (cfg.isEmpty()) continue;
             }
@@ -94,8 +105,10 @@ final class Spotless {
             placed = true;
         }
         if (placed) {
-            imp.warn(null, "the Spotless settings are in " + FILE + " for jpm-format; add it with `jpm add format`,"
-                    + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck");
+            imp.warn(
+                    null,
+                    "the Spotless settings are in " + FILE + " for jpm-format; add it with `jpm add format`,"
+                            + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck");
         }
     }
 
@@ -145,7 +158,9 @@ final class Spotless {
     }
 
     private static String path(String s) {
-        return s == null ? null : s.replaceFirst("^\\$\\{(project\\.basedir|basedir|maven\\.multiModuleProjectDirectory)}/", "");
+        return s == null
+                ? null
+                : s.replaceFirst("^\\$\\{(project\\.basedir|basedir|maven\\.multiModuleProjectDirectory)}/", "");
     }
 
     private static Map<String, Object> convert(List<Section> sections, Imported imp, String where) {
@@ -182,7 +197,10 @@ final class Spotless {
                     formatter.put("style", versioned("google-java-format", st.arg(0)));
                     String style = st.option("style");
                     if (st.options.containsKey("aosp") || (style != null && style.equalsIgnoreCase("AOSP"))) {
-                        imp.warn(where, "Spotless's googleJavaFormat AOSP style is not carried over; jpm-format uses google-java-format's default style");
+                        imp.warn(
+                                where,
+                                "Spotless's googleJavaFormat AOSP style is not carried over; jpm-format uses "
+                                        + "google-java-format's default style");
                     }
                 }
                 case "eclipse" -> {
@@ -197,14 +215,20 @@ final class Spotless {
                     List<String> order = st.args;
                     if (st.options.get("order") != null) order = List.of(st.options.get("order").split(",", -1));
                     if (st.options.get("file") != null) {
-                        imp.warn(where, "Spotless's import order file " + st.options.get("file") + " is not carried over; imports are sorted in jpm-format's groups");
+                        imp.warn(
+                                where,
+                                "Spotless's import order file " + st.options.get("file")
+                                        + " is not carried over; imports are sorted in jpm-format's groups");
                     } else if (!order.isEmpty()) {
                         imports.put("groups", groups(order));
                     }
                 }
                 case "importOrderFile" -> {
                     sorted = true;
-                    imp.warn(where, "Spotless's import order file " + st.arg(0) + " is not carried over; imports are sorted in jpm-format's groups");
+                    imp.warn(
+                            where,
+                            "Spotless's import order file " + st.arg(0)
+                                    + " is not carried over; imports are sorted in jpm-format's groups");
                 }
                 case "licenseHeader" -> {
                     String content = st.option("content");
@@ -218,7 +242,9 @@ final class Spotless {
                     if (file != null) formatter.put("licenseHeader", Map.of("file", file));
                 }
                 default -> {
-                    if (!WHITESPACE.contains(st.name) && !st.name.equals("indent") && !st.name.startsWith("indentWith")
+                    if (!WHITESPACE.contains(st.name)
+                            && !st.name.equals("indent")
+                            && !st.name.startsWith("indentWith")
                             && !st.name.startsWith("leading")) {
                         imp.warn(where, "Spotless's java step " + st.name + " is not carried over");
                     }
@@ -246,7 +272,11 @@ final class Spotless {
         }
         if (steps.isEmpty()) return null;
         Map<String, Object> entry = new LinkedHashMap<>();
-        entry.put("include", includes.stream().map(i -> i.startsWith("**/") || i.startsWith("/") ? i : i.contains("/") ? i : "**/" + i).toList());
+        entry.put(
+                "include",
+                includes.stream()
+                        .map(i -> i.startsWith("**/") || i.startsWith("/") ? i : i.contains("/") ? i : "**/" + i)
+                        .toList());
         entry.put("steps", steps);
         return entry;
     }
@@ -276,8 +306,8 @@ final class Spotless {
             case "removeSemicolons" -> "removeSemicolons";
             case "indentWithSpaces", "leadingTabsToSpaces" -> indent("space", st.arg(0));
             case "indentWithTabs", "leadingSpacesToTabs" -> indent("tab", st.arg(0));
-            case "indent" ->
-                    indent("true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
+            case "indent" -> indent(
+                    "true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
             default -> null;
         };
     }
@@ -384,12 +414,21 @@ final class Spotless {
                 int close = GradleScripts.closing(stmt, i, '(', ')');
                 args = args(stmt.substring(i + 1, Math.min(close, n)));
                 i = close + 1;
-            } else if (out.isEmpty() && i < n && stmt.charAt(i) != '.' && stmt.charAt(i) != '{' && stmt.charAt(i) != '=') {
+            } else if (out.isEmpty()
+                    && i < n
+                    && stmt.charAt(i) != '.'
+                    && stmt.charAt(i) != '{'
+                    && stmt.charAt(i) != '=') {
                 int end = i;
                 while (end < n && stmt.charAt(end) != '{') {
                     if (stmt.charAt(end) == '"' || stmt.charAt(end) == '\'') end = stringEnd(stmt, end);
-                    else if (stmt.charAt(end) == '.' && end + 1 < n && Character.isJavaIdentifierStart(stmt.charAt(end + 1))
-                            && end > i && (stmt.charAt(end - 1) == '\'' || stmt.charAt(end - 1) == '"' || stmt.charAt(end - 1) == ')'))
+                    else if (stmt.charAt(end) == '.'
+                            && end + 1 < n
+                            && Character.isJavaIdentifierStart(stmt.charAt(end + 1))
+                            && end > i
+                            && (stmt.charAt(end - 1) == '\''
+                                    || stmt.charAt(end - 1) == '"'
+                                    || stmt.charAt(end - 1) == ')'))
                         break;
                     else end++;
                 }
@@ -427,7 +466,10 @@ final class Spotless {
         if (file.matches()) a = file.group(1).trim();
         if (a.startsWith("\"\"\"") && a.endsWith("\"\"\"") && a.length() >= 6) return a.substring(3, a.length() - 3);
         if (a.length() >= 2 && (a.charAt(0) == '"' || a.charAt(0) == '\'') && a.charAt(a.length() - 1) == a.charAt(0)) {
-            return a.substring(1, a.length() - 1).replace("\\n", "\n").replace("\\\\", "\\").replace("\\$", "$");
+            return a.substring(1, a.length() - 1)
+                    .replace("\\n", "\n")
+                    .replace("\\\\", "\\")
+                    .replace("\\$", "$");
         }
         return a;
     }

@@ -32,8 +32,7 @@ public final class CompileState {
         public final Set<String> names = new TreeSet<>();
     }
 
-    public record Other(ClassInfo info, String bytes) {
-    }
+    public record Other(ClassInfo info, String bytes) {}
 
     private static final String VERSION = "4";
 
@@ -174,6 +173,7 @@ public final class CompileState {
     }
 
     private static void strings(Object list, Set<String> out) {
-        if (list instanceof List<?> l) for (Object o : l) out.add((String) o);
+        if (list instanceof List<?> l)
+            for (Object o : l) out.add((String) o);
     }
 }

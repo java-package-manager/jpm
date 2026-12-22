@@ -19,6 +19,7 @@ import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,11 +30,19 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 final class Checker {
-    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {
-    }
+    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {}
 
-    static final List<String> OWN = List.of("manifest", "dependencies", "release-age", "repositories", "paths", "license", "compile", "unused-dependencies",
-            "module-requires", "duplicate-classes");
+    static final List<String> OWN = List.of(
+            "manifest",
+            "dependencies",
+            "release-age",
+            "repositories",
+            "paths",
+            "license",
+            "compile",
+            "unused-dependencies",
+            "module-requires",
+            "duplicate-classes");
 
     private final Path cwd;
     private final Options o;
@@ -53,7 +62,8 @@ final class Checker {
         known.add("tests");
         List<String> unknown = o.only().stream().filter(id -> !known.contains(id)).toList();
         if (!unknown.isEmpty() && listedExtensions) {
-            throw new JpmException("No check named " + String.join(", ", unknown), 2).withHint("the checks are " + String.join(", ", known));
+            throw new JpmException("No check named " + String.join(", ", unknown), 2)
+                    .withHint("the checks are " + String.join(", ", known));
         }
         return out;
     }
@@ -63,18 +73,28 @@ final class Checker {
         if (p == null) return skipRest("the project does not load");
         root = p.dir;
         MavenRepo repo = new MavenRepo(p.repositories());
-        Graph g = step("dependencies", "dependencies resolve", () -> Install.run(p, repo, new Install.Options(o.frozen(), false, Set.of(), true)));
+        Graph g = step(
+                "dependencies",
+                "dependencies resolve",
+                () -> Install.run(p, repo, new Install.Options(o.frozen(), false, Set.of(), true)));
         if (p.root.minimumReleaseAge != null || !p.root.releaseAgeExceptions.isEmpty()) {
-            list("release-age", "locked versions are at least the minimum release age old", g == null ? null : () -> ProjectChecks.releaseAge(p, g, repo));
+            list(
+                    "release-age",
+                    "locked versions are at least the minimum release age old",
+                    g == null ? null : () -> ProjectChecks.releaseAge(p, g, repo));
         } else {
             known.add("release-age");
         }
-        list("repositories", "every listed repository serves a locked package", g == null ? null : () -> ProjectChecks.repositories(p, g, repo));
+        list(
+                "repositories",
+                "every listed repository serves a locked package",
+                g == null ? null : () -> ProjectChecks.repositories(p, g, repo));
         list("paths", "files and folders the manifests name exist", () -> ProjectChecks.paths(p));
         list("license", "the license is an SPDX id and agrees with the license file", () -> ProjectChecks.license(p));
         if (g == null) return skipRest("the dependencies do not resolve");
         Builder b = new Builder(p, g, repo, Env.Mode.DEVELOPMENT);
-        List<Project.Module> compiled = new ArrayList<>(), jvm = p.modules.stream().filter(m -> m.manifest.jvm()).toList();
+        List<Project.Module> compiled = new ArrayList<>(),
+                jvm = p.modules.stream().filter(m -> m.manifest.jvm()).toList();
         list("compile", "the sources compile", () -> {
             List<Problem> out = new ArrayList<>();
             for (Project.Module m : p.buildOrder()) {
@@ -93,25 +113,43 @@ final class Checker {
             return out;
         });
         boolean any = !compiled.isEmpty() || jvm.isEmpty();
-        list("unused-dependencies", "every declared dependency is used", any ? () -> {
-            List<Problem> out = new ArrayList<>();
-            for (Project.Module m : compiled) out.addAll(ProjectChecks.unusedDependencies(b.forModule(m), m));
-            return out;
-        } : null);
+        list(
+                "unused-dependencies",
+                "every declared dependency is used",
+                any
+                        ? () -> {
+                            List<Problem> out = new ArrayList<>();
+                            for (Project.Module m : compiled)
+                                out.addAll(ProjectChecks.unusedDependencies(b.forModule(m), m));
+                            return out;
+                        }
+                        : null);
         if (p.modules.stream().anyMatch(m -> Modules.moduleInfo(m.srcDirs()) != null)) {
-            list("module-requires", "modules require the dependencies they use", any ? () -> {
-                List<Problem> out = new ArrayList<>();
-                for (Project.Module m : compiled) out.addAll(ProjectChecks.moduleRequires(b.forModule(m), m));
-                return out;
-            } : null);
+            list(
+                    "module-requires",
+                    "modules require the dependencies they use",
+                    any
+                            ? () -> {
+                                List<Problem> out = new ArrayList<>();
+                                for (Project.Module m : compiled)
+                                    out.addAll(ProjectChecks.moduleRequires(b.forModule(m), m));
+                                return out;
+                            }
+                            : null);
         } else {
             known.add("module-requires");
         }
-        list("duplicate-classes", "no class is on a runtime classpath twice", any ? () -> {
-            List<Problem> out = new ArrayList<>();
-            for (Project.Module m : compiled) out.addAll(ProjectChecks.duplicateClasses(b.forModule(m), m));
-            return out;
-        } : null);
+        list(
+                "duplicate-classes",
+                "no class is on a runtime classpath twice",
+                any
+                        ? () -> {
+                            List<Problem> out = new ArrayList<>();
+                            for (Project.Module m : compiled)
+                                out.addAll(ProjectChecks.duplicateClasses(b.forModule(m), m));
+                            return out;
+                        }
+                        : null);
         extensionChecks(p, g);
         listedExtensions = true;
         if (o.tests()) {
@@ -144,7 +182,7 @@ final class Checker {
         Fs.mkdirs(file.getParent());
         try {
             Files.deleteIfExists(file);
-        } catch (java.io.IOException ex) {
+        } catch (IOException ex) {
             throw JpmException.io("Could not remove " + file, ex);
         }
         int exit = ExtensionCommand.launch(p.dir, p, e, c.run(), Map.of("JPM_CHECK_PROBLEMS", file.toString()));
@@ -155,22 +193,31 @@ final class Checker {
                 parsed = Jsonc.parse(Fs.read(file));
             } catch (Jsonc.ParseException ex) {
                 parsed = null;
-                out.add(Problem.error(id, e.id() + " wrote problems that are not JSON: " + ex.getMessage(), file, null));
+                out.add(Problem.error(
+                        id, e.id() + " wrote problems that are not JSON: " + ex.getMessage(), file, null));
             }
             if (parsed instanceof List<?> list) {
                 for (Object x : list) {
                     if (!(x instanceof Map<?, ?> m)) continue;
                     Map<String, Object> pm = (Map<String, Object>) m;
-                    Problem.Severity sev = "warning".equals(pm.get("severity")) ? Problem.Severity.WARNING : Problem.Severity.ERROR;
+                    Problem.Severity sev =
+                            "warning".equals(pm.get("severity")) ? Problem.Severity.WARNING : Problem.Severity.ERROR;
                     Path f = pm.get("file") instanceof String s ? p.dir.resolve(s) : null;
                     Integer line = pm.get("line") instanceof Number n ? n.intValue() : null;
-                    Problem pr = new Problem(sev, String.valueOf(pm.get("message")), f, line, pm.get("hint") instanceof String h ? h : null, id);
+                    Problem pr = new Problem(
+                            sev,
+                            String.valueOf(pm.get("message")),
+                            f,
+                            line,
+                            pm.get("hint") instanceof String h ? h : null,
+                            id);
                     out.add(pr);
                 }
             }
         }
         if (exit != 0 && out.stream().noneMatch(x -> x.severity() == Problem.Severity.ERROR)) {
-            out.add(Problem.error(id, e.id() + " " + String.join(" ", c.run()) + " failed (exit " + exit + ")", null, null));
+            out.add(Problem.error(
+                    id, e.id() + " " + String.join(" ", c.run()) + " failed (exit " + exit + ")", null, null));
         }
         return out;
     }
@@ -193,7 +240,11 @@ final class Checker {
             int code = TestRunner.run(mb, m, new TestRunner.Selection(List.of(), List.of(), o.excludedTags()), reports);
             if (code == 0 || code == TestRunner.NO_MATCH) continue;
             List<Problem> failed = ProjectChecks.testFailures(reports, m);
-            out.addAll(failed.isEmpty() ? List.of(Problem.error("tests", m.name() + ": the tests failed (exit " + code + ")", null, null)) : failed);
+            out.addAll(
+                    failed.isEmpty()
+                            ? List.of(Problem.error(
+                                    "tests", m.name() + ": the tests failed (exit " + code + ")", null, null))
+                            : failed);
         }
         return out;
     }
@@ -264,16 +315,23 @@ final class Checker {
     }
 
     static Problem problem(String check, JpmException e) {
-        Problem p = new Problem(Problem.Severity.ERROR, e.getMessage(), e.file(), e.line() > 0 ? e.line() : null, null, check);
+        Problem p = new Problem(
+                Problem.Severity.ERROR, e.getMessage(), e.file(), e.line() > 0 ? e.line() : null, null, check);
         return e.hint() == null ? p : p.withHint(e.hint());
     }
 
     static int errors(List<CheckResult> rs) {
-        return (int) rs.stream().flatMap(r -> r.problems().stream()).filter(p -> p.severity() == Problem.Severity.ERROR).count();
+        return (int) rs.stream()
+                .flatMap(r -> r.problems().stream())
+                .filter(p -> p.severity() == Problem.Severity.ERROR)
+                .count();
     }
 
     static int warnings(List<CheckResult> rs) {
-        return (int) rs.stream().flatMap(r -> r.problems().stream()).filter(p -> p.severity() == Problem.Severity.WARNING).count();
+        return (int) rs.stream()
+                .flatMap(r -> r.problems().stream())
+                .filter(p -> p.severity() == Problem.Severity.WARNING)
+                .count();
     }
 
     Path root() {

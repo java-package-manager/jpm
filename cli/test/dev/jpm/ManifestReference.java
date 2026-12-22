@@ -73,7 +73,8 @@ final class ManifestReference {
         if (!(node.get("type") instanceof String t)) return null;
         return switch (t) {
             case "array" -> node.get("items") instanceof Map<?, ?> items && type((Map<String, Object>) items) != null
-                    ? "a list of " + plural(type((Map<String, Object>) items)) : "a list";
+                    ? "a list of " + plural(type((Map<String, Object>) items))
+                    : "a list";
             case "object" -> "an object";
             case "string" -> "a string";
             case "boolean" -> "`true` or `false`";
@@ -103,11 +104,13 @@ final class ManifestReference {
             for (Map.Entry<?, ?> e : props.entrySet()) {
                 Map<String, Object> child = (Map<String, Object>) e.getValue();
                 if ("#/definitions/versionSpec".equals(child.get("$ref")) && !child.containsKey("description")) {
-                    lines.add(indent + "- `" + e.getKey() + "`: a version or range, see [Versions](dependencies.md#versions)");
+                    lines.add(indent + "- `" + e.getKey()
+                            + "`: a version or range, see [Versions](dependencies.md#versions)");
                     continue;
                 }
                 String d = description(child), t = type(child);
-                lines.add(indent + "- `" + e.getKey() + "`" + (t != null ? " (" + t + ")" : "") + (d != null ? ": " + d : ""));
+                lines.add(indent + "- `" + e.getKey() + "`" + (t != null ? " (" + t + ")" : "")
+                        + (d != null ? ": " + d : ""));
                 members(child, indent + "  ", lines, depth + 1);
             }
         }
@@ -117,7 +120,8 @@ final class ManifestReference {
                 List<String> inner = new ArrayList<>();
                 members(each, indent + "  ", inner, depth + 1);
                 if (!inner.isEmpty()) {
-                    lines.add(indent + "- each entry" + (type(each) != null ? " is " + type(each) : "") + (inner.isEmpty() ? "" : "; an object has:"));
+                    lines.add(indent + "- each entry" + (type(each) != null ? " is " + type(each) : "")
+                            + (inner.isEmpty() ? "" : "; an object has:"));
                     lines.addAll(inner);
                 }
             }

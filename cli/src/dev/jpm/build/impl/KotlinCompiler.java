@@ -6,6 +6,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
+import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
@@ -25,20 +26,30 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 public final class KotlinCompiler {
-    private KotlinCompiler() {
-    }
+    private KotlinCompiler() {}
 
     public static final String MAIN = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler";
 
-    public record Request(String label, String moduleName, Manifest.Kotlin kotlin, Jdk jdk, int release,
-                          List<Path> sourceRoots,
-                          List<Path> excludes, List<Path> classpath, List<Path> friends, Path outDir, Path stateFile,
-                          Path javaState) {
-    }
+    public record Request(
+            String label,
+            String moduleName,
+            Manifest.Kotlin kotlin,
+            Jdk jdk,
+            int release,
+            List<Path> sourceRoots,
+            List<Path> excludes,
+            List<Path> classpath,
+            List<Path> friends,
+            Path outDir,
+            Path stateFile,
+            Path javaState) {}
 
-    record State(String key, String classpath, Map<String, String> kotlin, Map<String, String> java,
-                 Map<String, String> declarations) {
-    }
+    record State(
+            String key,
+            String classpath,
+            Map<String, String> kotlin,
+            Map<String, String> java,
+            Map<String, String> declarations) {}
 
     public static List<Path> sources(List<Path> roots, List<Path> excludes) {
         List<Path> out = new ArrayList<>();
@@ -59,15 +70,21 @@ public final class KotlinCompiler {
             return false;
         }
         if (r.kotlin == null) {
-            throw new JpmException(r.label + " has Kotlin sources (" + kt.getFirst() + "), but no \"kotlin\" version in its "
-                    + Manifest.FILE + ". Add one, e.g. \"kotlin\": \"2.2.20\", and the standard library,"
+            throw new JpmException(r.label + " has Kotlin sources (" + kt.getFirst()
+                    + "), but no \"kotlin\" version in its " + Manifest.FILE
+                    + ". Add one, e.g. \"kotlin\": \"2.2.20\", and the standard library,"
                     + " org.jetbrains.kotlin:kotlin-stdlib, to \"runtime\"");
         }
         List<Path> java = new ArrayList<>();
         for (Path root : r.sourceRoots) {
-            for (Path p : Fs.files(root, ".java")) if (r.excludes.stream().noneMatch(p::startsWith)) java.add(p);
+            for (Path p : Fs.files(root, ".java"))
+                if (r.excludes.stream().noneMatch(p::startsWith)) java.add(p);
         }
-        Hash h = new Hash().add("kotlinc-v3").add(r.kotlin.toString()).add(r.jdk.id()).add(Integer.toString(r.release))
+        Hash h = new Hash()
+                .add("kotlinc-v3")
+                .add(r.kotlin.toString())
+                .add(r.jdk.id())
+                .add(Integer.toString(r.release))
                 .add(r.moduleName);
         for (Path p : r.friends) h.add("friend " + p);
         String key = h.hex();
@@ -89,16 +106,21 @@ public final class KotlinCompiler {
 
         if (r.classpath.stream().noneMatch(p -> p.getFileName().toString().startsWith("kotlin-stdlib"))) {
             throw new JpmException(r.label + ": the Kotlin standard library is not on the classpath. Add"
-                    + " \"org.jetbrains.kotlin:kotlin-stdlib\": \"" + r.kotlin.version() + "\" to \"runtime\" (or to \"dev\""
+                    + " \"org.jetbrains.kotlin:kotlin-stdlib\": \"" + r.kotlin.version()
+                    + "\" to \"runtime\" (or to \"dev\""
                     + " when the platform provides it, as Gradle does for plugins)");
         }
         List<Path> plugins = new ArrayList<>();
         for (String coords : r.kotlin.pluginCoordinates()) plugins.add(plugin(b, coords));
         List<Path> driver = driver(b, r, java);
         if (driver == null || !incremental(r, driver, plugins, kt, java, before, now)) {
-            List<Path> compiler = b.resolveTool(List.of(new Resolver.Root("kotlinc " + r.kotlin.version(),
-                            DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"), r.kotlin.version())), null,
-                    dev.jpm.resolve.Graph.Walk.RUNTIME);
+            List<Path> compiler = b.resolveTool(
+                    List.of(new Resolver.Root(
+                            "kotlinc " + r.kotlin.version(),
+                            DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"),
+                            r.kotlin.version())),
+                    null,
+                    Graph.Walk.RUNTIME);
             full(r, compiler, plugins, kt, java);
         }
         writeState(r.stateFile, now);
@@ -123,18 +145,26 @@ public final class KotlinCompiler {
             if (!now.declarations().containsKey(e.getKey())) return false;
             changed.add(Path.of(e.getKey()));
         }
-        return Compiler.declarations(r.jdk, changed, r.stateFile.resolveSibling(r.stateFile.getFileName() + ".declarations"))
+        return Compiler.declarations(
+                r.jdk, changed, r.stateFile.resolveSibling(r.stateFile.getFileName() + ".declarations"))
                 .equals(changed.stream().map(p -> now.declarations().get(p.toString())).toList());
     }
 
     private static List<Path> driver(Builder b, Request r, List<Path> java) {
-        if (r.javaState == null || r.kotlin.args().contains(Fragments.MULTIPLATFORM) || java.stream().anyMatch(p -> p.toString().contains(",")))
+        if (r.javaState == null
+                || r.kotlin.args().contains(Fragments.MULTIPLATFORM)
+                || java.stream().anyMatch(p -> p.toString().contains(",")))
             return null;
         String version = r.kotlin.version();
         if (version.startsWith("0.") || version.startsWith("1.")) return null;
         try {
-            List<Path> tools = b.resolveTool(List.of(new Resolver.Root("Kotlin build tools " + version,
-                    DepKey.maven("org.jetbrains.kotlin", "kotlin-build-tools-impl"), version)), null, dev.jpm.resolve.Graph.Walk.RUNTIME);
+            List<Path> tools = b.resolveTool(
+                    List.of(new Resolver.Root(
+                            "Kotlin build tools " + version,
+                            DepKey.maven("org.jetbrains.kotlin", "kotlin-build-tools-impl"),
+                            version)),
+                    null,
+                    Graph.Walk.RUNTIME);
             return Helpers.classpath(r.jdk, KotlinDriver.CLASS, KotlinDriver.SOURCE, tools);
         } catch (JpmException e) {
             Log.debug(r.label + ": compiling every Kotlin file, without Kotlin's build tools: " + e.getMessage());
@@ -142,8 +172,8 @@ public final class KotlinCompiler {
         }
     }
 
-    private static boolean incremental(Request r, List<Path> driver, List<Path> plugins, List<Path> kt, List<Path> java, State before,
-                                       State now) {
+    private static boolean incremental(
+            Request r, List<Path> driver, List<Path> plugins, List<Path> kt, List<Path> java, State before, State now) {
         Path work = work(r);
         if (before == null || !Files.isDirectory(work.resolve("caches"))) {
             Fs.deleteTree(work);
@@ -155,7 +185,8 @@ public final class KotlinCompiler {
         String outputs = Builder.treeKey(List.of(r.outDir)), state = before == null ? null : Fs.read(r.stateFile);
         Fs.deleteTree(r.stateFile);
 
-        List<String> lines = new ArrayList<>(List.of(work.toString(), r.stateFile.toAbsolutePath().getParent().toString()));
+        List<String> lines =
+                new ArrayList<>(List.of(work.toString(), r.stateFile.toAbsolutePath().getParent().toString()));
         List<String> entries = new ArrayList<>(), snapshots = new ArrayList<>();
         Set<String> own = new TreeSet<>();
         for (Path p : r.classpath) {
@@ -166,7 +197,12 @@ public final class KotlinCompiler {
                 snapshots.add(work.resolve("snapshots").resolve(name).toString());
                 own.add(name);
             } else {
-                snapshots.add(Fs.home().resolve("cache").resolve("kotlin-snapshots").resolve(r.kotlin.version()).resolve(name).toString());
+                snapshots.add(Fs.home()
+                        .resolve("cache")
+                        .resolve("kotlin-snapshots")
+                        .resolve(r.kotlin.version())
+                        .resolve(name)
+                        .toString());
             }
         }
         for (Path p : Fs.files(work.resolve("snapshots"), null))
@@ -189,8 +225,8 @@ public final class KotlinCompiler {
         for (Path p : java) lines.add(p.toString());
         Path argFile = r.stateFile.resolveSibling(r.outDir.getFileName() + ".args");
         Fs.write(argFile, String.join("\n", lines) + "\n");
-        Log.debug(r.label + ": kotlinc " + r.kotlin.version() + (before == null ? " on " : ", incrementally, on ") + kt.size()
-                + " Kotlin and " + java.size() + " Java file(s)");
+        Log.debug(r.label + ": kotlinc " + r.kotlin.version() + (before == null ? " on " : ", incrementally, on ")
+                + kt.size() + " Kotlin and " + java.size() + " Java file(s)");
         List<String> command = command(r, driver, KotlinDriver.CLASS);
         command.add(argFile.toString());
         Exec.Result res = kotlinc(r, command);
@@ -214,10 +250,12 @@ public final class KotlinCompiler {
         lines.addAll(list);
     }
 
-    private static void difference(Map<String, String> before, Map<String, String> now, List<String> modified, List<String> removed) {
+    private static void difference(
+            Map<String, String> before, Map<String, String> now, List<String> modified, List<String> removed) {
         for (Map.Entry<String, String> e : now.entrySet())
             if (!e.getValue().equals(before.get(e.getKey()))) modified.add(e.getKey());
-        for (String f : before.keySet()) if (!now.containsKey(f)) removed.add(f);
+        for (String f : before.keySet())
+            if (!now.containsKey(f)) removed.add(f);
     }
 
     private static Path work(Request r) {
@@ -225,7 +263,8 @@ public final class KotlinCompiler {
     }
 
     private static void full(Request r, List<Path> compiler, List<Path> plugins, List<Path> kt, List<Path> java) {
-        Log.debug(r.label + ": kotlinc " + r.kotlin.version() + " on " + kt.size() + " Kotlin and " + java.size() + " Java file(s)");
+        Log.debug(r.label + ": kotlinc " + r.kotlin.version() + " on " + kt.size() + " Kotlin and " + java.size()
+                + " Java file(s)");
         Path tmp = r.outDir.resolveSibling(r.outDir.getFileName() + ".tmp");
         Fs.deleteTree(r.stateFile);
         Fs.deleteTree(work(r));
@@ -260,14 +299,16 @@ public final class KotlinCompiler {
         for (Path p : plugins) args.add("-Xplugin=" + p);
         if (!r.friends.isEmpty())
             args.add("-Xfriend-paths=" + String.join(",", r.friends.stream().map(Path::toString).toList()));
-        for (String a : r.kotlin.args()) if (!a.startsWith("-J")) args.add(a);
+        for (String a : r.kotlin.args())
+            if (!a.startsWith("-J")) args.add(a);
         return args;
     }
 
     private static List<String> command(Request r, List<Path> classpath, String main) {
         List<String> command = new ArrayList<>();
         command.add(r.jdk.java());
-        for (String a : r.kotlin.args()) if (a.startsWith("-J")) command.add(a.substring(2));
+        for (String a : r.kotlin.args())
+            if (a.startsWith("-J")) command.add(a.substring(2));
         command.add("-Djava.awt.headless=true");
         command.add("-cp");
         command.add(Compiler.join(classpath));
@@ -275,7 +316,8 @@ public final class KotlinCompiler {
         return command;
     }
 
-    private static void run(Request r, List<Path> compiler, List<Path> plugins, List<Path> kt, List<Path> java, Path tmp) {
+    private static void run(
+            Request r, List<Path> compiler, List<Path> plugins, List<Path> kt, List<Path> java, Path tmp) {
         Fs.deleteTree(tmp);
         Fs.mkdirs(tmp);
         List<String> args = arguments(r, plugins, tmp);
@@ -305,8 +347,12 @@ public final class KotlinCompiler {
         if (!Files.isRegularFile(file)) return null;
         try {
             if (!(Jsonc.parse(Fs.read(file)) instanceof Map<?, ?> root)) return null;
-            return new State(String.valueOf(root.get("key")), String.valueOf(root.get("classpath")), strings(root.get("kotlin")),
-                    strings(root.get("java")), strings(root.get("declarations")));
+            return new State(
+                    String.valueOf(root.get("key")),
+                    String.valueOf(root.get("classpath")),
+                    strings(root.get("kotlin")),
+                    strings(root.get("java")),
+                    strings(root.get("declarations")));
         } catch (RuntimeException e) {
             return null;
         }
@@ -330,10 +376,13 @@ public final class KotlinCompiler {
 
     static Path plugin(Builder b, String coords) {
         String[] p = coords.split(":");
-        List<Path> jars = b.resolveTool(List.of(new Resolver.Root("kotlin plugin " + coords, DepKey.maven(p[0], p[1]), p[2])), null,
-                dev.jpm.resolve.Graph.Walk.RUNTIME);
+        List<Path> jars = b.resolveTool(
+                List.of(new Resolver.Root("kotlin plugin " + coords, DepKey.maven(p[0], p[1]), p[2])),
+                null,
+                Graph.Walk.RUNTIME);
         String prefix = p[1] + "-" + p[2];
-        for (Path j : jars) if (j.getFileName().toString().startsWith(prefix)) return j;
+        for (Path j : jars)
+            if (j.getFileName().toString().startsWith(prefix)) return j;
         if (jars.isEmpty()) throw new JpmException("Kotlin compiler plugin " + coords + " has no jar");
         return jars.getFirst();
     }

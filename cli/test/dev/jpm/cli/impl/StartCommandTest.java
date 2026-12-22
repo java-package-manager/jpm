@@ -4,6 +4,7 @@ import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import javax.tools.ToolProvider;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
@@ -11,6 +12,7 @@ import java.util.Set;
 import java.util.jar.Attributes;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
+import java.util.zip.ZipEntry;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
@@ -24,14 +26,14 @@ class StartCommandTest {
         Path src = dir.resolve("src");
         Fs.write(src.resolve("module-info.java"), "module com.example.api { }");
         Path api = dir.resolve("api-classes");
-        int rc = javax.tools.ToolProvider.getSystemJavaCompiler().run(null, null, null, "-d", api.toString(),
-                src.resolve("module-info.java").toString());
+        int rc = ToolProvider.getSystemJavaCompiler()
+                .run(null, null, null, "-d", api.toString(), src.resolve("module-info.java").toString());
         assertEquals(0, rc);
         Path apiJar = dir.resolve("api-1.0.jar");
         Manifest mf = new Manifest();
         mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(apiJar), mf)) {
-            out.putNextEntry(new java.util.zip.ZipEntry("module-info.class"));
+            out.putNextEntry(new ZipEntry("module-info.class"));
             out.write(Files.readAllBytes(api.resolve("module-info.class")));
             out.closeEntry();
         }
@@ -40,13 +42,15 @@ class StartCommandTest {
         auto.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
         auto.getMainAttributes().putValue("Automatic-Module-Name", "org.auto");
         try (JarOutputStream out = new JarOutputStream(Files.newOutputStream(automatic), auto)) {
-            out.putNextEntry(new java.util.zip.ZipEntry("x/Y.class"));
+            out.putNextEntry(new ZipEntry("x/Y.class"));
             out.closeEntry();
         }
 
-        assertEquals(Set.of("com.example.app", "com.example.api"),
+        assertEquals(
+                Set.of("com.example.app", "com.example.api"),
                 StartCommand.classPathReaders("com.example.app", List.of(api, automatic)));
-        assertEquals(Set.of("com.example.app", "com.example.api"),
+        assertEquals(
+                Set.of("com.example.app", "com.example.api"),
                 StartCommand.classPathReaders("com.example.app", List.of(apiJar, automatic)));
     }
 }

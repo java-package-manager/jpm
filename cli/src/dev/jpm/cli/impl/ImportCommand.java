@@ -3,6 +3,8 @@ package dev.jpm.cli.impl;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.importer.Imported;
+import dev.jpm.importer.Importer;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Install;
 import dev.jpm.util.Fs;
@@ -14,7 +16,6 @@ import java.util.List;
 import java.util.Set;
 
 final class ImportCommand extends Command {
-
     ImportCommand(Path cwd) {
         super(cwd);
     }
@@ -26,9 +27,11 @@ final class ImportCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.PROJECT, "import [dir]", "Create project.jsonc from a Maven or Gradle build (--dry-run, --static, --force)",
-                        "Create `project.jsonc` from a Maven or Gradle build (`--dry-run`, `--static`, `--force`)"));
+        return List.of(new Usage(
+                Group.PROJECT,
+                "import [dir]",
+                "Create project.jsonc from a Maven or Gradle build (--dry-run, --static, --force)",
+                "Create `project.jsonc` from a Maven or Gradle build (`--dry-run`, `--static`, `--force`)"));
     }
 
     @Override
@@ -49,7 +52,7 @@ final class ImportCommand extends Command {
         boolean staticRead = flag(args, "--static");
         noMoreFlags(args);
         Path dir = args.isEmpty() ? cwd : cwd.resolve(args.getFirst()).normalize();
-        dev.jpm.importer.Imported imp = dev.jpm.importer.Importer.run(dir, new MavenRepo(List.of()), staticRead);
+        Imported imp = Importer.run(dir, new MavenRepo(List.of()), staticRead);
         if (!dryRun && !force) {
             for (String rel : imp.manifests.keySet()) {
                 Path f = dir.resolve(rel).resolve(Manifest.FILE);

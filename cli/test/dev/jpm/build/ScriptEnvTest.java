@@ -5,6 +5,7 @@ import dev.jpm.Project;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Install;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Self;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -22,7 +23,9 @@ class ScriptEnvTest {
     void scriptsGetJpmExe(@TempDir Path dir) {
         System.setProperty("jpm.home", dir.resolve("home").toString());
         Path ws = dir.resolve("p");
-        Fs.write(ws.resolve("project.jsonc"), "{ \"name\": \"p\", \"version\": \"1.0.0\", \"scripts\": { \"env\": \"Env.java\" } }");
+        Fs.write(
+                ws.resolve("project.jsonc"),
+                "{ \"name\": \"p\", \"version\": \"1.0.0\", \"scripts\": { \"env\": \"Env.java\" } }");
         Fs.write(ws.resolve("Env.java"), """
                 public class Env {
                     public static void main(String[] a) throws Exception {
@@ -34,10 +37,10 @@ class ScriptEnvTest {
         Project p = Project.load(ws);
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(p, Install.run(p, r, Install.Options.normal()), r, Env.Mode.DEVELOPMENT);
-        assertEquals(0, Scripts.run(b, p.modules.get(0), "env", List.of(), Env.Mode.DEVELOPMENT));
+        assertEquals(0, Scripts.run(b, p.modules.getFirst(), "env", List.of(), Env.Mode.DEVELOPMENT));
         String[] out = Fs.read(ws.resolve("out.txt")).split("\n");
         assertFalse(out[0].isBlank() || out[0].equals("null"), "JPM_EXE: " + out[0]);
-        assertEquals(dev.jpm.util.Self.exe(), out[0]);
+        assertEquals(Self.exe(), out[0]);
         assertEquals(BuildConfig.VERSION, out[1]);
     }
 }

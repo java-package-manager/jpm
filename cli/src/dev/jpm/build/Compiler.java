@@ -46,40 +46,93 @@ import java.util.TreeSet;
  * </ul>
  */
 public final class Compiler {
-    private Compiler() {
-    }
+    private Compiler() {}
 
     /**
      * One javac run. The files annotation processors write next to the classes go to {@code filesDir}, or with the
      * classes into {@code outDir} when it is null. The module's classes from other languages are in {@code otherClasses},
      * folders on the classpath whose changes recompile the sources that use them.
      */
-    public record Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
-                          List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs,
-                          String inputsKey, List<Path> excludes, Path filesDir, List<Path> otherClasses) {
+    public record Request(
+            String label,
+            Jdk jdk,
+            int release,
+            List<Path> sourceRoots,
+            List<Path> classpath,
+            List<Path> processorPath,
+            Path outDir,
+            Path stateFile,
+            List<String> extraArgs,
+            String inputsKey,
+            List<Path> excludes,
+            Path filesDir,
+            List<Path> otherClasses) {
         /**
          * A request that puts the files processors write with the classes.
          */
-        public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
-                       List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs, String inputsKey,
-                       List<Path> excludes) {
-            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, excludes, null, List.of());
+        public Request(
+                String label,
+                Jdk jdk,
+                int release,
+                List<Path> sourceRoots,
+                List<Path> classpath,
+                List<Path> processorPath,
+                Path outDir,
+                Path stateFile,
+                List<String> extraArgs,
+                String inputsKey,
+                List<Path> excludes) {
+            this(
+                    label,
+                    jdk,
+                    release,
+                    sourceRoots,
+                    classpath,
+                    processorPath,
+                    outDir,
+                    stateFile,
+                    extraArgs,
+                    inputsKey,
+                    excludes,
+                    null,
+                    List.of());
         }
 
         /**
          * A request without folders to leave out of the sources.
          */
-        public Request(String label, Jdk jdk, int release, List<Path> sourceRoots, List<Path> classpath,
-                       List<Path> processorPath, Path outDir, Path stateFile, List<String> extraArgs, String inputsKey) {
-            this(label, jdk, release, sourceRoots, classpath, processorPath, outDir, stateFile, extraArgs, inputsKey, List.of(), null, List.of());
+        public Request(
+                String label,
+                Jdk jdk,
+                int release,
+                List<Path> sourceRoots,
+                List<Path> classpath,
+                List<Path> processorPath,
+                Path outDir,
+                Path stateFile,
+                List<String> extraArgs,
+                String inputsKey) {
+            this(
+                    label,
+                    jdk,
+                    release,
+                    sourceRoots,
+                    classpath,
+                    processorPath,
+                    outDir,
+                    stateFile,
+                    extraArgs,
+                    inputsKey,
+                    List.of(),
+                    null,
+                    List.of());
         }
     }
 
     /**
      * What one javac run reported and wrote: classes in {@code classes}, generated sources in {@code generated}.
      */
-    private record Compiled(CompileState state, Path classes, Path generated) {
-    }
+    private record Compiled(CompileState state, Path classes, Path generated) {}
 
     /**
      * Compiles if needed. Returns true if javac ran.
@@ -117,7 +170,8 @@ public final class Compiler {
             full(r, sources, hashes, key, stamp, old.alwaysFull);
             return true;
         }
-        Map<String, CompileState.Other> others = othersChanged ? CompileState.readOthers(r.otherClasses) : Map.copyOf(old.others);
+        Map<String, CompileState.Other> others =
+                othersChanged ? CompileState.readOthers(r.otherClasses) : Map.copyOf(old.others);
         Changes start = new Changes();
         for (String c : union(old.others.keySet(), others.keySet())) {
             CompileState.Other was = old.others.get(c), now = others.get(c);
@@ -128,9 +182,12 @@ public final class Compiler {
             full(r, sources, hashes, key, stamp, old.alwaysFull);
             return true;
         }
-        for (String s : removed) for (String c : old.sources.get(s).classes) start.compare(c, old.classes.get(c), null);
+        for (String s : removed)
+            for (String c : old.sources.get(s).classes) start.compare(c, old.classes.get(c), null);
         for (String s : removed) start.declarations.addAll(old.sources.get(s).classes);
-        List<ClassInfo> otherInfos = others.values().stream().map(CompileState.Other::info).toList();
+        List<ClassInfo> otherInfos = others.values().stream()
+                .map(CompileState.Other::info)
+                .toList();
         Set<String> batch = new TreeSet<>(changed);
         batch.addAll(dependents(old, start, otherInfos));
         batch.removeAll(removed);
@@ -179,12 +236,22 @@ public final class Compiler {
      * Then, and when the compilation fails, the classes and the state are as they were. A build that is interrupted
      * leaves no state, so the next one compiles everything.
      */
-    private static String incremental(Request r, Map<String, Path> sources, Map<String, String> hashes, CompileState old,
-                                      Map<String, CompileState.Other> others, List<ClassInfo> otherInfos, String stamp,
-                                      Changes start, Set<String> removed, Set<String> batch) {
+    private static String incremental(
+            Request r,
+            Map<String, Path> sources,
+            Map<String, String> hashes,
+            CompileState old,
+            Map<String, CompileState.Other> others,
+            List<ClassInfo> otherInfos,
+            String stamp,
+            Changes start,
+            Set<String> removed,
+            Set<String> batch) {
         for (String s : sources.keySet()) {
             CompileState.Source before = old.sources.get(s);
-            if (before != null && before.aggregated || s.endsWith("module-info.java") || s.endsWith("package-info.java"))
+            if (before != null && before.aggregated
+                    || s.endsWith("module-info.java")
+                    || s.endsWith("package-info.java"))
                 batch.add(s);
         }
         CompileState.Source aggregate = old.sources.get(JavacDriver.AGGREGATING);
@@ -196,13 +263,15 @@ public final class Compiler {
         boolean installing = false;
         try {
             Files.deleteIfExists(r.stateFile);
-            if (moduleInfo != null) for (String c : union(old.others.keySet(), others.keySet())) moved.drop(c);
+            if (moduleInfo != null)
+                for (String c : union(old.others.keySet(), others.keySet())) moved.drop(c);
             while (true) {
                 if (batch.containsAll(sources.keySet())) return "every source is affected";
                 gone.addAll(removed);
                 gone.addAll(batch);
                 if (old.aggregating) gone.add(JavacDriver.AGGREGATING);
-                for (String s : gone) if (old.sources.containsKey(s)) moved.aside(old.sources.get(s));
+                for (String s : gone)
+                    if (old.sources.containsKey(s)) moved.aside(old.sources.get(s));
                 if (batch.isEmpty()) {
                     if (aggregate != null) return "an annotation processor has nothing left to read";
                     break;
@@ -219,7 +288,8 @@ public final class Compiler {
                     if (renamedInCase(old, cls)) return "the case of a package changed to " + packageOf(cls);
                 }
                 for (CompileState.Source s : now.sources.values())
-                    for (String f : s.files) if (moved.exists(f)) return f + " is generated twice";
+                    for (String f : s.files)
+                        if (moved.exists(f)) return f + " is generated twice";
                 Changes all = changes(old, now, gone, start);
                 Set<String> next = new TreeSet<>(batch);
                 next.addAll(dependents(old, all, concat(otherInfos, now.classes.values())));
@@ -271,7 +341,10 @@ public final class Compiler {
         for (String s : gone) {
             CompileState.Source was = old.sources.get(s), is = now.sources.get(s);
             if (was != null) before.addAll(was.classes);
-            if (was == null || is == null || !was.declarations.equals(is.declarations) || !was.generated.equals(is.generated)) {
+            if (was == null
+                    || is == null
+                    || !was.declarations.equals(is.declarations)
+                    || !was.generated.equals(is.generated)) {
                 if (was != null) all.declarations.addAll(was.classes);
                 if (is != null) all.declarations.addAll(is.classes);
             }
@@ -280,9 +353,11 @@ public final class Compiler {
             all.compare(c, before.contains(c) ? old.classes.get(c) : null, now.classes.get(c));
         Set<String> packages = new TreeSet<>();
         for (Map.Entry<String, CompileState.Source> e : old.sources.entrySet())
-            if (!gone.contains(e.getKey())) for (String c : e.getValue().classes) packages.add(packageOf(c));
+            if (!gone.contains(e.getKey()))
+                for (String c : e.getValue().classes) packages.add(packageOf(c));
         for (String c : now.classes.keySet()) packages.add(packageOf(c));
-        for (String c : before) if (!packages.contains(packageOf(c))) all.classes.add(packageOf(c) + "/*");
+        for (String c : before)
+            if (!packages.contains(packageOf(c))) all.classes.add(packageOf(c) + "/*");
         return all;
     }
 
@@ -291,7 +366,8 @@ public final class Compiler {
     }
 
     private static boolean newPackage(CompileState old, String cls) {
-        return !cls.endsWith("module-info") && old.classes.keySet().stream().noneMatch(c -> packageOf(c).equals(packageOf(cls)));
+        return !cls.endsWith("module-info")
+                && old.classes.keySet().stream().noneMatch(c -> packageOf(c).equals(packageOf(cls)));
     }
 
     /**
@@ -299,7 +375,9 @@ public final class Compiler {
      */
     private static boolean renamedInCase(CompileState old, String cls) {
         String now = packageOf(cls);
-        return old.classes.keySet().stream().map(Compiler::packageOf).anyMatch(p -> p.equalsIgnoreCase(now) && !p.equals(now));
+        return old.classes.keySet().stream()
+                .map(Compiler::packageOf)
+                .anyMatch(p -> p.equalsIgnoreCase(now) && !p.equals(now));
     }
 
     /**
@@ -313,8 +391,10 @@ public final class Compiler {
         for (Map.Entry<String, CompileState.Source> e : st.sources.entrySet()) {
             CompileState.Source s = e.getValue();
             if (e.getKey().equals(JavacDriver.AGGREGATING)) continue;
-            if (!Collections.disjoint(s.refs, classes) || !Collections.disjoint(s.names, changes.names)
-                    || s.processed && !Collections.disjoint(s.refs, declarations)) out.add(e.getKey());
+            if (!Collections.disjoint(s.refs, classes)
+                    || !Collections.disjoint(s.names, changes.names)
+                    || s.processed && !Collections.disjoint(s.refs, declarations))
+                out.add(e.getKey());
         }
         return out;
     }
@@ -358,7 +438,8 @@ public final class Compiler {
         }
     }
 
-    private static void full(Request r, Map<String, Path> sources, Map<String, String> hashes, String key, String stamp, String reason) {
+    private static void full(
+            Request r, Map<String, Path> sources, Map<String, String> hashes, String key, String stamp, String reason) {
         Log.debug(r.label + ": full compile of " + sources.size() + " file(s): " + reason);
         try {
             Compiled c = javac(r, sources, sources.keySet(), null);
@@ -396,7 +477,11 @@ public final class Compiler {
      * What every class of the module depends on. Lombok reads {@code lombok.config} files in and above the sources.
      */
     private static String key(Request r) {
-        Hash h = new Hash().add(r.inputsKey).add(r.jdk.id()).add(Integer.toString(r.release)).add(String.join("\u0001", r.extraArgs));
+        Hash h = new Hash()
+                .add(r.inputsKey)
+                .add(r.jdk.id())
+                .add(Integer.toString(r.release))
+                .add(String.join("\u0001", r.extraArgs));
         Path moduleInfo = Modules.moduleInfo(r.sourceRoots);
         if (moduleInfo != null) h.add(moduleInfo.toString()).addFile(moduleInfo);
         if (!r.processorPath.isEmpty()) {
@@ -471,7 +556,8 @@ public final class Compiler {
     public static List<String> declarations(Jdk jdk, List<Path> files, Path list) {
         if (jdk.major() < 9) return List.of();
         Fs.write(list, String.join("\n", files.stream().map(f -> f.toAbsolutePath().toString()).toList()) + "\n");
-        List<String> cmd = new ArrayList<>(List.of(jdk.java(), "-cp", join(driver(jdk)), JavacDriver.CLASS, JavacDriver.DECLARATIONS, list.toString()));
+        List<String> cmd = new ArrayList<>(List.of(
+                jdk.java(), "-cp", join(driver(jdk)), JavacDriver.CLASS, JavacDriver.DECLARATIONS, list.toString()));
         Exec.Result res = Exec.capture(null, cmd);
         Fs.deleteTree(list);
         return res.ok() ? res.out().strip().lines().toList() : List.of();
@@ -532,16 +618,21 @@ public final class Compiler {
         Fs.deleteTree(gen);
         Path declared = Modules.moduleInfo(r.sourceRoots);
         if (declared != null && r.release < 9) {
-            throw JpmException.at(declared, 0, r.label + " is a Java module (module-info.java), and modules need target 9 or newer;"
-                    + " the target is " + r.release).withHint("set \"target\" to 9 or newer, or remove module-info.java to build for "
-                    + r.release);
+            throw JpmException.at(
+                    declared,
+                    0,
+                    r.label + " is a Java module (module-info.java), and modules need target 9 or newer;"
+                            + " the target is " + r.release)
+                    .withHint("set \"target\" to 9 or newer, or remove module-info.java to build for " + r.release);
         }
         List<String> args = new ArrayList<>();
         if (r.jdk.major() >= 9) {
             String refused = r.release < r.jdk.major() ? refusedWithRelease(r.extraArgs) : null;
             if (refused != null) {
-                throw new JpmException(r.label + ": \"javacArgs\" has " + refused + ", which javac allows only when the JDK is the"
-                        + " target version; build with JDK " + r.release + " (" + r.jdk.id() + " targets " + r.release + " with --release)");
+                throw new JpmException(r.label + ": \"javacArgs\" has " + refused
+                        + ", which javac allows only when the JDK is the"
+                        + " target version; build with JDK " + r.release + " (" + r.jdk.id() + " targets " + r.release
+                        + " with --release)");
             }
             if (r.release < r.jdk.major()) {
                 args.add("--release");
@@ -599,9 +690,11 @@ public final class Compiler {
         }
         Map<String, String> keyOf = new HashMap<>();
         for (String k : keys) keyOf.put(sources.get(k).toAbsolutePath().toString(), k);
-        for (String a : r.extraArgs) if (!a.startsWith("-J")) args.add(a);
+        for (String a : r.extraArgs)
+            if (!a.startsWith("-J")) args.add(a);
         Path argFile = r.stateFile.resolveSibling(r.outDir.getFileName() + ".args");
-        CompileState st = r.jdk.major() < 9 ? plainJavac(r, args, keyOf, argFile) : driver(r, args, keyOf, argFile, tmp, gen);
+        CompileState st =
+                r.jdk.major() < 9 ? plainJavac(r, args, keyOf, argFile) : driver(r, args, keyOf, argFile, tmp, gen);
         if (st.alwaysFull == null && r.extraArgs.stream().anyMatch(a -> a.startsWith("--patch-module")))
             st.alwaysFull = "\"javacArgs\" has --patch-module";
         for (Path f : Fs.files(tmp, ".class")) {
@@ -614,7 +707,8 @@ public final class Compiler {
                 owned.add(c);
                 ClassInfo info = st.classes.get(c);
                 if (info == null) continue;
-                for (String ref : info.refs()) if (!ref.startsWith("java/")) s.refs.add(ref);
+                for (String ref : info.refs())
+                    if (!ref.startsWith("java/")) s.refs.add(ref);
             }
         }
         for (String c : st.classes.keySet())
@@ -623,14 +717,17 @@ public final class Compiler {
         return new Compiled(st, tmp, gen);
     }
 
-    private static CompileState driver(Request r, List<String> args, Map<String, String> keyOf, Path argFile, Path tmp, Path gen) {
+    private static CompileState driver(
+            Request r, List<String> args, Map<String, String> keyOf, Path argFile, Path tmp, Path gen) {
         Path report = r.stateFile.resolveSibling(r.outDir.getFileName() + ".report");
-        List<String> lines = new ArrayList<>(List.of(report.toString(), join(r.processorPath), Integer.toString(args.size())));
+        List<String> lines =
+                new ArrayList<>(List.of(report.toString(), join(r.processorPath), Integer.toString(args.size())));
         lines.addAll(args);
         lines.addAll(sorted(keyOf));
         Fs.write(argFile, String.join("\n", lines) + "\n");
         List<String> command = new ArrayList<>(List.of(r.jdk.java()));
-        for (String a : r.extraArgs) if (a.startsWith("-J")) command.add(a.substring(2));
+        for (String a : r.extraArgs)
+            if (a.startsWith("-J")) command.add(a.substring(2));
         command.addAll(List.of("-cp", join(driver(r.jdk)), JavacDriver.CLASS, argFile.toString()));
         run(r, command);
         CompileState st = report(Fs.read(report), keyOf, tmp, gen);
@@ -646,7 +743,8 @@ public final class Compiler {
         all.addAll(sorted(keyOf));
         Fs.write(argFile, String.join("\n", all.stream().map(Compiler::argQuote).toList()) + "\n");
         List<String> command = new ArrayList<>(List.of(r.jdk.javac()));
-        for (String a : r.extraArgs) if (a.startsWith("-J")) command.add(a);
+        for (String a : r.extraArgs)
+            if (a.startsWith("-J")) command.add(a);
         command.add("@" + argFile);
         run(r, command);
         CompileState st = new CompileState();
@@ -659,7 +757,10 @@ public final class Compiler {
      * The files in the order of their keys, so that a processor meets the sources in the same order in every build.
      */
     private static List<String> sorted(Map<String, String> keyOf) {
-        return keyOf.entrySet().stream().sorted(Map.Entry.comparingByValue()).map(Map.Entry::getKey).toList();
+        return keyOf.entrySet().stream()
+                .sorted(Map.Entry.comparingByValue())
+                .map(Map.Entry::getKey)
+                .toList();
     }
 
     private static void run(Request r, List<String> command) {
@@ -711,7 +812,8 @@ public final class Compiler {
                 case "full" -> st.alwaysFull = value;
                 case "aggregating" -> st.aggregating = true;
                 case "source" ->
-                        s = st.sources.computeIfAbsent(byPath.getOrDefault(value, JavacDriver.AGGREGATING), k -> new CompileState.Source());
+                        s = st.sources.computeIfAbsent(
+                                byPath.getOrDefault(value, JavacDriver.AGGREGATING), k -> new CompileState.Source());
                 case "decl" -> s.declarations = value;
                 case "generated" -> s.generated = value;
                 case "processed" -> s.processed = true;

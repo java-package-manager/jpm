@@ -78,7 +78,8 @@ public final class NpmRange implements VersionSpec {
             if (s.isEmpty() || s.equals("*") || s.equalsIgnoreCase("x")) return new Part(out, pre);
             String[] parts = s.split("\\.");
             if (parts.length > 3)
-                throw new IllegalArgumentException("Invalid version \"" + s + "\" in a range: at most major.minor.patch");
+                throw new IllegalArgumentException(
+                        "Invalid version \"" + s + "\" in a range: at most major.minor.patch");
             for (int i = 0; i < parts.length; i++) {
                 String p = parts[i];
                 if (p.equalsIgnoreCase("x") || p.equals("*")) break;

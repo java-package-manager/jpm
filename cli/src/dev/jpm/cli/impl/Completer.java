@@ -12,14 +12,15 @@ import dev.jpm.toolchain.Jdk;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Supplier;
 
 public final class Completer {
-    private Completer() {
-    }
+    private Completer() {}
 
     public static final String COMMAND = "__complete";
 
@@ -46,7 +47,8 @@ public final class Completer {
         }
     }
 
-    private static final List<String> GLOBAL = List.of("--verbose", "--quiet", "--color", "--offline", "--help", "--version");
+    private static final List<String> GLOBAL =
+            List.of("--verbose", "--quiet", "--color", "--offline", "--help", "--version");
 
     public static int run(Path cwd, List<String> args) {
         Log.configure(Log.Level.ERROR, Log.Color.NEVER);
@@ -74,7 +76,7 @@ public final class Completer {
         Values v = complete(cwd, program, before, current);
         List<String> out = new ArrayList<>();
         if (v.files()) out.add(":files");
-        java.util.Set<String> seen = new java.util.HashSet<>();
+        Set<String> seen = new HashSet<>();
         for (Candidate c : v.candidates()) {
             if (!c.value().startsWith(current) || !seen.add(c.value())) continue;
             String d = c.description() == null ? "" : c.description().replaceAll("[\\t\\n\\r]+", " ").strip();
@@ -130,7 +132,7 @@ public final class Completer {
 
     static Values extension(ExtensionSet set, List<String> words, String current) {
         Path cwd = set.cwd;
-        java.util.Set<String> names = set.names();
+        Set<String> names = set.names();
         List<String> rest = new ArrayList<>(words.subList(1, words.size()));
         String name = ExtensionCommand.longest(names, words.getFirst(), rest);
         String typed = name != null ? name : String.join(" ", words);
@@ -150,8 +152,10 @@ public final class Completer {
             arguments = action.command().arguments();
         } else {
             declared.addAll(Calls.union(set.alias(name)).values());
-            declared.add(new Manifest.ExtensionOption("--fail-fast", null, false, "Stop at the first action that fails", List.of(), null));
-            declared.add(new Manifest.ExtensionOption("--parallel", null, false, "Run the actions at the same time", List.of(), null));
+            declared.add(new Manifest.ExtensionOption(
+                    "--fail-fast", null, false, "Stop at the first action that fails", List.of(), null));
+            declared.add(new Manifest.ExtensionOption(
+                    "--parallel", null, false, "Run the actions at the same time", List.of(), null));
         }
         Map<String, Manifest.ExtensionOption> options = Calls.lookup(declared);
         if (rest.contains("--")) return Values.FILES;
@@ -174,8 +178,8 @@ public final class Completer {
             else if (!a.startsWith("-")) n++;
         }
         if (arguments.isEmpty()) return Values.of(subs);
-        Manifest.ExtensionArgument arg = n < arguments.size() ? arguments.get(n)
-                : arguments.getLast().repeatable() ? arguments.getLast() : null;
+        Manifest.ExtensionArgument arg =
+                n < arguments.size() ? arguments.get(n) : arguments.getLast().repeatable() ? arguments.getLast() : null;
         if (arg == null) return Values.of(subs);
         Values v = kind(cwd, arg.argument());
         List<Candidate> all = new ArrayList<>(subs);
@@ -239,7 +243,11 @@ public final class Completer {
     static Values entries(Path cwd) {
         Project p = project(cwd);
         if (p == null) return Values.NONE;
-        return Values.of(here(p, cwd).manifest.mains.entrySet().stream().map(e -> new Candidate(e.getKey(), e.getValue())).toList());
+        return Values.of(here(p, cwd)
+                .manifest.mains.entrySet()
+                .stream()
+                .map(e -> new Candidate(e.getKey(), e.getValue()))
+                .toList());
     }
 
     static Values dependencies(Path cwd) {
@@ -247,7 +255,12 @@ public final class Completer {
         if (p == null) return Values.NONE;
         List<Candidate> out = new ArrayList<>();
         for (Manifest.Dependency d : here(p, cwd).manifest.declaredDependencies()) {
-            out.add(new Candidate(d.key().toString(), d.spec() + (d.target() == null && d.scope() == Manifest.Scope.RUNTIME ? "" : " (" + d.scopeName() + ")")));
+            out.add(new Candidate(
+                    d.key().toString(),
+                    d.spec()
+                            + (d.target() == null && d.scope() == Manifest.Scope.RUNTIME
+                                    ? ""
+                                    : " (" + d.scopeName() + ")")));
         }
         return Values.of(out);
     }
@@ -283,8 +296,12 @@ public final class Completer {
     }
 
     static Values licenses() {
-        return Values.of(quietly(() -> Licenses.all().values().stream().filter(l -> !l.deprecated())
-                .map(l -> new Candidate(l.id(), l.name())).toList(), List.of()));
+        return Values.of(quietly(
+                () -> Licenses.all().values().stream()
+                        .filter(l -> !l.deprecated())
+                        .map(l -> new Candidate(l.id(), l.name()))
+                        .toList(),
+                List.of()));
     }
 
     static Values jdks(boolean onlyRemovable) {
@@ -307,8 +324,19 @@ public final class Completer {
             return Values.of(out);
         }
         for (String v : lts) out.add(new Candidate(v, "the newest Temurin " + v));
-        for (String d : List.of("temurin", "zulu", "corretto", "liberica", "microsoft", "sap_machine", "semeru", "oracle", "graalvm",
-                "oracle-graalvm", "mandrel", "jetbrains")) {
+        for (String d : List.of(
+                "temurin",
+                "zulu",
+                "corretto",
+                "liberica",
+                "microsoft",
+                "sap_machine",
+                "semeru",
+                "oracle",
+                "graalvm",
+                "oracle-graalvm",
+                "mandrel",
+                "jetbrains")) {
             out.add(new Candidate(d + "-" + lts.get(1)));
         }
         return Values.of(out);

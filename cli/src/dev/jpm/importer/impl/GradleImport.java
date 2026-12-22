@@ -22,8 +22,7 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public final class GradleImport {
-    private GradleImport() {
-    }
+    private GradleImport() {}
 
     static final class GProject {
         String path = ":";
@@ -42,8 +41,15 @@ public final class GradleImport {
         List<String> testJava = List.of();
     }
 
-    record GDep(String project, String group, String name, String version, String category, String raw,
-                String classifier, List<String> excludes) {
+    record GDep(
+            String project,
+            String group,
+            String name,
+            String version,
+            String category,
+            String raw,
+            String classifier,
+            List<String> excludes) {
         GDep(String project, String group, String name, String version, String category, String raw) {
             this(project, group, name, version, category, raw, null, List.of());
         }
@@ -53,8 +59,10 @@ public final class GradleImport {
         Path launcher = launcher(dir);
         if (launcher == null) {
             Imported imp = GradleScripts.runStatic(dir, repo);
-            imp.warn(null, "Gradle was not found (no gradlew and no gradle on PATH), so the build files were read as text;"
-                    + " check the result");
+            imp.warn(
+                    null,
+                    "Gradle was not found (no gradlew and no gradle on PATH), so the build files were read as text;"
+                            + " check the result");
             return imp;
         }
         return runModel(dir, launcher, repo);
@@ -84,10 +92,19 @@ public final class GradleImport {
             List<String> cmd = new ArrayList<>();
             if (launcher.getFileName().toString().equals("gradlew") && !Files.isExecutable(launcher)) cmd.add("sh");
             cmd.add(launcher.toString());
-            cmd.addAll(List.of("-q", "--no-daemon", "--console=plain", "--init-script", script.toString(),
-                    "-Djpm.model.output=" + out, "-Dorg.gradle.configuration-cache=false",
-                    "-Dorg.gradle.unsafe.isolated-projects=false", "jpmModel"));
-            Log.step("Reading", "the Gradle build with " + launcher.getFileName() + Log.dim(" (runs the build scripts)"));
+            cmd.addAll(List.of(
+                    "-q",
+                    "--no-daemon",
+                    "--console=plain",
+                    "--init-script",
+                    script.toString(),
+                    "-Djpm.model.output=" + out,
+                    "-Dorg.gradle.configuration-cache=false",
+                    "-Dorg.gradle.unsafe.isolated-projects=false",
+                    "jpmModel"));
+            Log.step(
+                    "Reading",
+                    "the Gradle build with " + launcher.getFileName() + Log.dim(" (runs the build scripts)"));
             Map<String, String> env = new LinkedHashMap<>();
             env.put("JAVA_HOME", jdk.home().toString());
             Exec.Result r;
@@ -96,8 +113,8 @@ public final class GradleImport {
             }
             List<Path> reports = Fs.files(out, ".json");
             if (!r.ok() || reports.isEmpty()) {
-                throw new JpmException("Gradle could not evaluate the build:\n" + (r.err() + r.out()).strip()
-                ).withHint("fix the build, or import without running Gradle: `jpm import --static`");
+                throw new JpmException("Gradle could not evaluate the build:\n" + (r.err() + r.out()).strip())
+                        .withHint("fix the build, or import without running Gradle: `jpm import --static`");
             }
             List<Map<String, Object>> models = new ArrayList<>();
             for (Path f : reports) models.add((Map<String, Object>) Jsonc.parse(Fs.read(f)));
@@ -108,8 +125,10 @@ public final class GradleImport {
             for (Map<String, Object> pm : models) {
                 projects.add(fromModel(pm));
                 if (pm.get("resolveError") != null) {
-                    imp.warn((String) pm.get("dir"), "Gradle could not resolve " + pm.get("resolveError")
-                            + "; versions it did not resolve are read from the platforms' POMs instead");
+                    imp.warn(
+                            (String) pm.get("dir"),
+                            "Gradle could not resolve " + pm.get("resolveError")
+                                    + "; versions it did not resolve are read from the platforms' POMs instead");
                 }
             }
             GradleScripts.applyPlatforms(projects, repo, imp);
@@ -148,8 +167,15 @@ public final class GradleImport {
                     String g = (String) xm.get("group"), mod = (String) xm.get("module");
                     if (g != null) ex.add(g + ":" + (mod == null ? "*" : mod));
                 }
-                list.add(new GDep((String) d.get("project"), (String) d.get("group"), (String) d.get("name"),
-                        (String) d.get("version"), (String) d.get("category"), null, (String) d.get("classifier"), ex));
+                list.add(new GDep(
+                        (String) d.get("project"),
+                        (String) d.get("group"),
+                        (String) d.get("name"),
+                        (String) d.get("version"),
+                        (String) d.get("category"),
+                        null,
+                        (String) d.get("classifier"),
+                        ex));
             }
             p.deps.put(e.getKey(), list);
         }

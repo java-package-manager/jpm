@@ -13,5 +13,5 @@ for d in artifacts/jpm-*; do
   done
 done
 cp install.sh install.ps1 cli/src/assets/dev/jpm/project.schema.json release/
-printf '%s\n' "$version" > release/VERSION
-cd release && sha256sum * > SHA256SUMS && cat SHA256SUMS
+printf '%s\n' "$version" >release/VERSION
+cd release && sha256sum * >SHA256SUMS && cat SHA256SUMS

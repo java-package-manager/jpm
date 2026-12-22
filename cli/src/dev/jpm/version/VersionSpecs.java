@@ -24,8 +24,7 @@ import java.util.Optional;
  * reading, where {@code 1.2} means {@code 1.2.x}.
  */
 public final class VersionSpecs {
-    private VersionSpecs() {
-    }
+    private VersionSpecs() {}
 
     /**
      * Reads a requirement of a Maven dependency: a bare version is exact.
@@ -62,7 +61,11 @@ public final class VersionSpecs {
     public static boolean isBareVersion(String s) {
         if (s == null || s.isBlank()) return true;
         s = s.trim();
-        return !(s.contains("!!") || MavenRange.isRange(s) || Any.named(s, s) != null || s.endsWith("+") || looksLikeNpm(s));
+        return !(s.contains("!!")
+                || MavenRange.isRange(s)
+                || Any.named(s, s) != null
+                || s.endsWith("+")
+                || looksLikeNpm(s));
     }
 
     /**
@@ -96,7 +99,8 @@ public final class VersionSpecs {
 
         Preferring(String text, VersionSpec inner, Version preferred) {
             if (!inner.matches(preferred)) {
-                throw new IllegalArgumentException("Invalid version \"" + text + "\": " + preferred + " is outside " + inner.text());
+                throw new IllegalArgumentException(
+                        "Invalid version \"" + text + "\": " + preferred + " is outside " + inner.text());
             }
             this.text = text;
             this.inner = inner;
@@ -110,7 +114,8 @@ public final class VersionSpecs {
 
         @Override
         public Optional<Version> best(Collection<Version> candidates) {
-            for (Version v : candidates) if (v.equals(preferred)) return Optional.of(v);
+            for (Version v : candidates)
+                if (v.equals(preferred)) return Optional.of(v);
             return inner.best(candidates);
         }
 
@@ -152,8 +157,9 @@ public final class VersionSpecs {
         static Any named(String s, String text) {
             return switch (s.toLowerCase(Locale.ROOT)) {
                 case "+", "latest.integration" -> new Any(text, true, true);
-                case "*", "x", "latest", "latest.release", "release" ->
-                        s.equals("LATEST") ? new Any(text, true, true) : new Any(text, false, false);
+                case "*", "x", "latest", "latest.release", "release" -> s.equals("LATEST")
+                        ? new Any(text, true, true)
+                        : new Any(text, false, false);
                 case "latest.milestone" -> new Any(text, true, false);
                 default -> null;
             };
@@ -161,13 +167,15 @@ public final class VersionSpecs {
 
         @Override
         public boolean matches(Version v) {
-            return (preReleases || !v.isPreRelease() || (snapshots && v.isSnapshot())) && (snapshots || !v.isSnapshot());
+            return (preReleases || !v.isPreRelease() || (snapshots && v.isSnapshot()))
+                    && (snapshots || !v.isSnapshot());
         }
 
         @Override
         public Optional<Version> best(Collection<Version> candidates) {
             Version best = null;
-            for (Version v : candidates) if (matches(v) && (best == null || v.compareTo(best) > 0)) best = v;
+            for (Version v : candidates)
+                if (matches(v) && (best == null || v.compareTo(best) > 0)) best = v;
             return Optional.ofNullable(best);
         }
 
@@ -205,7 +213,8 @@ public final class VersionSpecs {
             if (prefix.startsWith("v") && prefix.length() > 1 && Character.isDigit(prefix.charAt(1)))
                 prefix = prefix.substring(1);
             if (!prefix.matches("[0-9A-Za-z][0-9A-Za-z._-]*")) {
-                throw new IllegalArgumentException("Invalid version \"" + text + "\": a + goes after a version prefix, as in 1.+ or 1.2.+");
+                throw new IllegalArgumentException(
+                        "Invalid version \"" + text + "\": a + goes after a version prefix, as in 1.+ or 1.2.+");
             }
             return new GradlePrefix(text, prefix);
         }
@@ -213,7 +222,8 @@ public final class VersionSpecs {
         @Override
         public Optional<Version> best(Collection<Version> candidates) {
             Version best = null;
-            for (Version v : candidates) if (matches(v) && (best == null || v.compareTo(best) > 0)) best = v;
+            for (Version v : candidates)
+                if (matches(v) && (best == null || v.compareTo(best) > 0)) best = v;
             return Optional.ofNullable(best);
         }
 

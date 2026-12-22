@@ -10,6 +10,8 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.MalformedURLException;
+import java.net.URL;
 import java.net.URLClassLoader;
 import java.nio.file.Path;
 import java.util.List;
@@ -24,12 +26,18 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class JvmLanguagesTest {
     @Test
     void settingsAndMavenLayoutFolders(@TempDir Path dir) {
-        Manifest m = Manifest.parse(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"layout\": \"maven\", \"groovy\": \"4.99.0-stub\", \"scala\": \"3.99.0-stub\" }");
+        Manifest m = Manifest.parse(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"a\", \"layout\": \"maven\", \"groovy\": \"4.99.0-stub\", \"scala\": \"3.99.0-stub\" }");
         assertEquals("4.99.0-stub", m.groovy);
         assertEquals("3.99.0-stub", m.scala);
-        assertTrue(m.sourceDirs(dir).containsAll(List.of(dir.resolve("src/main/groovy"), dir.resolve("src/main/scala"))));
-        assertTrue(m.testSourceDirs(dir).containsAll(List.of(dir.resolve("src/test/groovy"), dir.resolve("src/test/scala"))));
-        JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"scala\": \"3\" }"));
+        assertTrue(
+                m.sourceDirs(dir).containsAll(List.of(dir.resolve("src/main/groovy"), dir.resolve("src/main/scala"))));
+        assertTrue(m.testSourceDirs(dir)
+                .containsAll(List.of(dir.resolve("src/test/groovy"), dir.resolve("src/test/scala"))));
+        JpmException e = assertThrows(
+                JpmException.class,
+                () -> Manifest.parse(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"scala\": \"3\" }"));
         assertTrue(e.getMessage().contains("exact Scala version"), e.getMessage());
     }
 
@@ -40,8 +48,10 @@ class JvmLanguagesTest {
         Project project = Project.load(dir);
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
-        JpmException e = assertThrows(JpmException.class, () -> b.compileMain(project.modules.get(0)));
-        assertTrue(e.getMessage().contains("no \"groovy\" version") && e.getMessage().contains("org.apache.groovy:groovy"), e.getMessage());
+        JpmException e = assertThrows(JpmException.class, () -> b.compileMain(project.modules.getFirst()));
+        assertTrue(
+                e.getMessage().contains("no \"groovy\" version") && e.getMessage().contains("org.apache.groovy:groovy"),
+                e.getMessage());
     }
 
     /**
@@ -89,33 +99,59 @@ class JvmLanguagesTest {
     private static String repo(Path dir, String compiler, String main, String library) {
         TestRepo repo = new TestRepo(dir.resolve("repo"));
         String pkg = main.substring(0, main.lastIndexOf('.')), cls = main.substring(main.lastIndexOf('.') + 1);
-        repo.artifact(compiler).javaClass(main, "package " + pkg + ";\n" + STUB.replace("class Stub", "class " + cls)).publish();
+        repo.artifact(compiler)
+                .javaClass(main, "package " + pkg + ";\n" + STUB.replace("class Stub", "class " + cls))
+                .publish();
         if (library != null) repo.artifact(library).publish();
         return repo.root().toUri().toString();
     }
 
     @Test
     void groovyAndJavaTogether(@TempDir Path dir) throws Exception {
-        String repo = repo(dir, "org.apache.groovy:groovy:4.99.0-stub", "org.codehaus.groovy.tools.FileSystemCompiler", null);
+        String repo =
+                repo(dir, "org.apache.groovy:groovy:4.99.0-stub", "org.codehaus.groovy.tools.FileSystemCompiler", null);
         Path p = dir.resolve("p");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"g\", \"version\": \"1.0.0\", \"java\": \"21\", \"groovy\": \"4.99.0-stub\", \"repositories\": [\"" + repo
-                + "\"], \"runtime\": { \"org.apache.groovy:groovy\": \"4.99.0-stub\" } }");
-        Fs.write(p.resolve("src/g/Greeter.groovy"), "package g; public class Greeter { public String greet() { return \"Hi \" + new Twice().of(21); } }");
-        Fs.write(p.resolve("src/g/Twice.java"), "package g; public class Twice { public int of(int x) { return 2 * x; } }");
-        Fs.write(p.resolve("src/g/Run.java"), "package g; public class Run { public static String run() { return new Greeter().greet(); } }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"g\", \"version\": \"1.0.0\", \"java\": \"21\", \"groovy\": \"4.99.0-stub\", "
+                        + "\"repositories\": [\"" + repo
+                        + "\"], \"runtime\": { \"org.apache.groovy:groovy\": \"4.99.0-stub\" } }");
+        Fs.write(
+                p.resolve("src/g/Greeter.groovy"),
+                "package g; public class Greeter { public String greet() { return \"Hi \" + new Twice().of(21); } }");
+        Fs.write(
+                p.resolve("src/g/Twice.java"),
+                "package g; public class Twice { public int of(int x) { return 2 * x; } }");
+        Fs.write(
+                p.resolve("src/g/Run.java"),
+                "package g; public class Run { public static String run() { return new Greeter().greet(); } }");
         assertEquals("Hi 42", run(p, "g.Run"));
         assertTrue(Fs.read(p.resolve(".cache/build/g/groovy-classes.key")).length() > 0);
     }
 
     @Test
     void scalaAndJavaTogether(@TempDir Path dir) throws Exception {
-        String repo = repo(dir, "org.scala-lang:scala3-compiler_3:3.99.0-stub", "dotty.tools.dotc.Main", "org.scala-lang:scala3-library_3:3.99.0-stub");
+        String repo = repo(
+                dir,
+                "org.scala-lang:scala3-compiler_3:3.99.0-stub",
+                "dotty.tools.dotc.Main",
+                "org.scala-lang:scala3-library_3:3.99.0-stub");
         Path p = dir.resolve("p");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"s\", \"version\": \"1.0.0\", \"java\": \"21\", \"scala\": \"3.99.0-stub\", \"repositories\": [\"" + repo
-                + "\"], \"runtime\": { \"org.scala-lang:scala3-library_3\": \"3.99.0-stub\" } }");
-        Fs.write(p.resolve("src/s/Square.scala"), "package s; public class Square { public int area(int side) { return side * side * Unit1.one(); } }");
-        Fs.write(p.resolve("src/s/Unit1.java"), "package s; public class Unit1 { public static int one() { return 1; } }");
-        Fs.write(p.resolve("src/s/Run.java"), "package s; public class Run { public static String run() { return \"area \" + new Square().area(3); } }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"s\", \"version\": \"1.0.0\", \"java\": \"21\", \"scala\": \"3.99.0-stub\", "
+                        + "\"repositories\": [\"" + repo
+                        + "\"], \"runtime\": { \"org.scala-lang:scala3-library_3\": \"3.99.0-stub\" } }");
+        Fs.write(
+                p.resolve("src/s/Square.scala"),
+                "package s; public class Square { public int area(int side) { return side * side * Unit1.one(); } }");
+        Fs.write(
+                p.resolve("src/s/Unit1.java"),
+                "package s; public class Unit1 { public static int one() { return 1; } }");
+        Fs.write(
+                p.resolve("src/s/Run.java"),
+                "package s; public class Run { public static String run() { return \"area \" + new Square().area(3); } "
+                        + "}");
         assertEquals("area 9", run(p, "s.Run"));
     }
 
@@ -123,7 +159,10 @@ class JvmLanguagesTest {
     void aMissingRuntimeLibrarySaysWhichToAdd(@TempDir Path dir) {
         String repo = repo(dir, "org.scala-lang:scala3-compiler_3:3.99.0-stub", "dotty.tools.dotc.Main", null);
         Path p = dir.resolve("p");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"s\", \"version\": \"1.0.0\", \"scala\": \"3.99.0-stub\", \"repositories\": [\"" + repo + "\"] }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"s\", \"version\": \"1.0.0\", \"scala\": \"3.99.0-stub\", \"repositories\": [\"" + repo
+                        + "\"] }");
         Fs.write(p.resolve("src/s/A.scala"), "package s; class A {}");
         JpmException e = assertThrows(JpmException.class, () -> run(p, "s.A"));
         assertTrue(e.getMessage().contains("\"org.scala-lang:scala3-library_3\": \"3.99.0-stub\""), e.getMessage());
@@ -133,17 +172,18 @@ class JvmLanguagesTest {
         Project project = Project.load(p);
         MavenRepo r = new MavenRepo(project.root.repositories);
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
-        Project.Module m = project.modules.get(0);
+        Project.Module m = project.modules.getFirst();
         b.jar(m);
-        try (URLClassLoader cl = new URLClassLoader(b.runtimeClasspath(m).stream().map(JvmLanguagesTest::url).toArray(java.net.URL[]::new), null)) {
+        try (URLClassLoader cl = new URLClassLoader(
+                b.runtimeClasspath(m).stream().map(JvmLanguagesTest::url).toArray(URL[]::new), null)) {
             return cl.loadClass(cls).getMethod("run").invoke(null);
         }
     }
 
-    private static java.net.URL url(Path p) {
+    private static URL url(Path p) {
         try {
             return p.toUri().toURL();
-        } catch (java.net.MalformedURLException e) {
+        } catch (MalformedURLException e) {
             throw new IllegalStateException(e);
         }
     }

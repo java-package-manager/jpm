@@ -18,8 +18,7 @@ import java.util.Map;
 final class FakeExtension {
     private static OutputStream out;
 
-    private FakeExtension() {
-    }
+    private FakeExtension() {}
 
     public static void main(String[] args) throws Exception {
         out = Log.claimStdout();
@@ -45,9 +44,26 @@ final class FakeExtension {
             if (method == null) continue;
             if (method.equals("exit")) return;
             if (method.equals("initialize")) {
-                answer(m, Map.of("capabilities", Map.of("textDocumentSync", Map.of("openClose", true, "change", 1, "save", Map.of("includeText", true)),
-                        "documentFormattingProvider", !behavior.equals("cannot"), "codeActionProvider", Map.of("resolveProvider", true))));
-                send(Map.of("jsonrpc", "2.0", "id", "q", "method", "workspace/configuration", "params", Map.of("items", List.of(Map.of()))));
+                answer(
+                        m,
+                        Map.of(
+                                "capabilities",
+                                Map.of(
+                                        "textDocumentSync",
+                                        Map.of("openClose", true, "change", 1, "save", Map.of("includeText", true)),
+                                        "documentFormattingProvider",
+                                        !behavior.equals("cannot"),
+                                        "codeActionProvider",
+                                        Map.of("resolveProvider", true))));
+                send(Map.of(
+                        "jsonrpc",
+                        "2.0",
+                        "id",
+                        "q",
+                        "method",
+                        "workspace/configuration",
+                        "params",
+                        Map.of("items", List.of(Map.of()))));
             } else if (method.equals("shutdown")) answer(m, null);
             else if (method.startsWith("textDocument/did")) changed(behavior, name, method, params);
             else if (behavior.equals("silent")) System.err.println("silent about " + method);
@@ -55,7 +71,11 @@ final class FakeExtension {
             else if (method.equals("textDocument/formatting"))
                 answer(m, List.of(Map.of("range", LspClient.range(0, 0, 0), "newText", name)));
             else if (method.equals("textDocument/codeAction")) {
-                answer(m, List.of(Map.of("title", name, "data", Map.of("of", name)), Map.of("title", "runs a command", "command", "x")));
+                answer(
+                        m,
+                        List.of(
+                                Map.of("title", name, "data", Map.of("of", name)),
+                                Map.of("title", "runs a command", "command", "x")));
             } else if (method.equals("codeAction/resolve")) {
                 Map<String, Object> action = new LinkedHashMap<>(params);
                 action.put("edit", Map.of("changes", params.get("data")));
@@ -64,7 +84,8 @@ final class FakeExtension {
         }
     }
 
-    private static void changed(String behavior, String name, String method, Map<String, Object> params) throws IOException {
+    private static void changed(String behavior, String name, String method, Map<String, Object> params)
+            throws IOException {
         Map<String, Object> file = (Map<String, Object>) params.get("textDocument");
         String text = switch (method) {
             case "textDocument/didOpen" -> (String) file.get("text");
@@ -74,9 +95,18 @@ final class FakeExtension {
             default -> "";
         };
         if (behavior.equals("crashes") && text.contains("crash")) System.exit(4);
-        Object diagnostics = behavior.equals("malformed") ? List.of(1, Map.of("message", "no range"))
-                : text.isEmpty() ? List.of() : List.of(diagnostic(name + ": " + text, name), diagnostic("jpm's own", "jpm"));
-        send(Map.of("jsonrpc", "2.0", "method", "textDocument/publishDiagnostics", "params", Map.of("uri", file.get("uri"), "diagnostics", diagnostics)));
+        Object diagnostics = behavior.equals("malformed")
+                ? List.of(1, Map.of("message", "no range"))
+                : text.isEmpty()
+                ? List.of()
+                : List.of(diagnostic(name + ": " + text, name), diagnostic("jpm's own", "jpm"));
+        send(Map.of(
+                "jsonrpc",
+                "2.0",
+                "method",
+                "textDocument/publishDiagnostics",
+                "params",
+                Map.of("uri", file.get("uri"), "diagnostics", diagnostics)));
     }
 
     private static Map<String, Object> diagnostic(String message, String source) {

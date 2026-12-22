@@ -26,8 +26,15 @@ import java.util.regex.Pattern;
  * interpolation, dependency management (including imported BOMs) and relocation.
  */
 public final class Pom {
-    public record Dep(String group, String artifact, String version, String scope, boolean optional,
-                      String type, String classifier, Set<String> exclusions) {
+    public record Dep(
+            String group,
+            String artifact,
+            String version,
+            String scope,
+            boolean optional,
+            String type,
+            String classifier,
+            Set<String> exclusions) {
         /**
          * {@code group:artifact}.
          */
@@ -152,7 +159,8 @@ public final class Pom {
             return parent;
         }
 
-        private Pom buildFrom(Element project, Path localFile, String group, String artifact, String version, Set<String> stack) {
+        private Pom buildFrom(
+                Element project, Path localFile, String group, String artifact, String version, Set<String> stack) {
             String key = localFile != null ? "file:" + localFile : group + ":" + artifact + ":" + version;
             if (!stack.add(key)) throw new JpmException("Cycle in POM parents: " + stack);
             Pom pom = new Pom();
@@ -227,7 +235,8 @@ public final class Pom {
             }
 
             Map<String, Dep> deps = new LinkedHashMap<>();
-            if (parent != null) for (Dep d : parent.dependencies) deps.put(mgmtKey(d), d);
+            if (parent != null)
+                for (Dep d : parent.dependencies) deps.put(mgmtKey(d), d);
             for (Element section : sections) {
                 Element depsEl = child(section, "dependencies");
                 if (depsEl == null) continue;
@@ -248,9 +257,9 @@ public final class Pom {
             Element dist = child(project, "distributionManagement");
             Element reloc = dist == null ? null : child(dist, "relocation");
             if (reloc != null) {
-                pom.relocation = or(interp(text(reloc, "groupId"), pom.properties), pom.group) + ":"
-                        + or(interp(text(reloc, "artifactId"), pom.properties), pom.artifact) + ":"
-                        + or(interp(text(reloc, "version"), pom.properties), pom.version);
+                pom.relocation = or(interp(text(reloc, "groupId"), pom.properties), pom.group)
+                        + ":" + or(interp(text(reloc, "artifactId"), pom.properties), pom.artifact)
+                        + ":" + or(interp(text(reloc, "version"), pom.properties), pom.version);
             }
             stack.remove(key);
             return pom;
@@ -258,7 +267,8 @@ public final class Pom {
     }
 
     private static String mgmtKey(Dep d) {
-        return d.group + ":" + d.artifact + ":" + (d.type == null ? "jar" : d.type) + (d.classifier == null ? "" : ":" + d.classifier);
+        return d.group + ":" + d.artifact + ":" + (d.type == null ? "jar" : d.type)
+                + (d.classifier == null ? "" : ":" + d.classifier);
     }
 
     private static Dep dep(Element d, Map<String, String> props) {
@@ -270,9 +280,15 @@ public final class Pom {
             }
         }
         String type = or(interp(text(d, "type"), props), "jar");
-        return new Dep(interp(text(d, "groupId"), props), interp(text(d, "artifactId"), props),
-                interp(text(d, "version"), props), interp(text(d, "scope"), props),
-                "true".equals(interp(text(d, "optional"), props)), type, interp(text(d, "classifier"), props), excl);
+        return new Dep(
+                interp(text(d, "groupId"), props),
+                interp(text(d, "artifactId"), props),
+                interp(text(d, "version"), props),
+                interp(text(d, "scope"), props),
+                "true".equals(interp(text(d, "optional"), props)),
+                type,
+                interp(text(d, "classifier"), props),
+                excl);
     }
 
     private static final Pattern PROP = Pattern.compile("\\$\\{([^}]+)}");
@@ -327,13 +343,15 @@ public final class Pom {
     static List<Element> children(Element parent) {
         List<Element> out = new ArrayList<>();
         NodeList nl = parent.getChildNodes();
-        for (int i = 0; i < nl.getLength(); i++) if (nl.item(i) instanceof Element e) out.add(e);
+        for (int i = 0; i < nl.getLength(); i++)
+            if (nl.item(i) instanceof Element e) out.add(e);
         return out;
     }
 
     static List<Element> children(Element parent, String name) {
         List<Element> out = new ArrayList<>();
-        for (Element e : children(parent)) if (e.getTagName().equals(name)) out.add(e);
+        for (Element e : children(parent))
+            if (e.getTagName().equals(name)) out.add(e);
         return out;
     }
 

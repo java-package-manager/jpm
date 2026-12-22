@@ -9,8 +9,7 @@ import java.util.List;
  * What a test's code prints, through {@link Log#sink}: caught or thrown away instead of reaching the console.
  */
 public final class Logs {
-    private Logs() {
-    }
+    private Logs() {}
 
     /**
      * Runs {@code r} and returns every message it logged, one per line.

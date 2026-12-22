@@ -10,8 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class VersionSpecsTest {
-    private static final List<Version> VERSIONS = List.of("1.0", "1.2.0", "1.10.0", "2.0.0", "2.1.0-beta", "2.2.0-SNAPSHOT")
-            .stream().map(Version::of).toList();
+    private static final List<Version> VERSIONS =
+            List.of("1.0", "1.2.0", "1.10.0", "2.0.0", "2.1.0-beta", "2.2.0-SNAPSHOT")
+                    .stream()
+                    .map(Version::of)
+                    .toList();
 
     private static String best(String spec) {
         return VersionSpecs.parse(spec).best(VERSIONS).map(Version::toString).orElse("none");
@@ -35,7 +38,8 @@ class VersionSpecsTest {
         assertTrue(m("[33.0,34.0)", "33.0") && m("[33.0,34.0)", "33.4.0-jre"));
         assertFalse(m("[33.0,34.0)", "34.0"));
         assertTrue(VersionSpecs.parse("[1.5]").isExact());
-        assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("1.0,2.0"), "a range without its brackets");
+        assertThrows(
+                IllegalArgumentException.class, () -> VersionSpecs.parse("1.0,2.0"), "a range without its brackets");
         assertEquals("2.0.0", best("RELEASE"));
         assertEquals("2.2.0-SNAPSHOT", best("LATEST"));
     }
@@ -56,7 +60,9 @@ class VersionSpecsTest {
         assertEquals("1.2.0", best("1.2.0!!"));
         assertTrue(VersionSpecs.parse("1.2.0!!").isExact());
         assertEquals("1.2.0", best("[1.0,2.0)!!1.2.0"), "the preferred version inside the range");
-        assertEquals("1.10.0", VersionSpecs.parse("[1.0,2.0)!!1.5").best(VERSIONS).map(Version::toString).orElse("none"),
+        assertEquals(
+                "1.10.0",
+                VersionSpecs.parse("[1.0,2.0)!!1.5").best(VERSIONS).map(Version::toString).orElse("none"),
                 "a preferred version that is not published falls back to the range");
         assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("[1.0,2.0)!!3.0"));
         assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("!!1.0"));
@@ -83,7 +89,10 @@ class VersionSpecsTest {
 
     @Test
     void npmRangesWorkOnMavenVersionsWithQualifiers() {
-        List<Version> guava = List.of("32.1.3-jre", "33.0.0-jre", "33.4.8-jre", "33.4.8-android", "34.0.0-rc1").stream().map(Version::of).toList();
+        List<Version> guava = List.of("32.1.3-jre", "33.0.0-jre", "33.4.8-jre", "33.4.8-android", "34.0.0-rc1")
+                .stream()
+                .map(Version::of)
+                .toList();
         assertTrue(m("^33", "33.4.8-jre"));
         assertFalse(m("^33", "34.0.0-rc1"));
         assertEquals("33.4.8-jre", VersionSpecs.parse("^33").best(guava).map(Version::toString).orElse("none"));
@@ -106,7 +115,18 @@ class VersionSpecsTest {
         for (String bare : List.of("1.2.3", "33.0-jre", "5.3.0.Final", "1.0-SNAPSHOT")) {
             assertTrue(VersionSpecs.isBareVersion(bare), bare);
         }
-        for (String spec : List.of("[1.0,2.0)", "1.+", "+", "^1.2", "~1", ">=0.1", "1.x", "1.0 - 2.0", "latest.release", "RELEASE", "1.2!!")) {
+        for (String spec : List.of(
+                "[1.0,2.0)",
+                "1.+",
+                "+",
+                "^1.2",
+                "~1",
+                ">=0.1",
+                "1.x",
+                "1.0 - 2.0",
+                "latest.release",
+                "RELEASE",
+                "1.2!!")) {
             assertFalse(VersionSpecs.isBareVersion(spec), spec);
             assertTrue(VersionSpecs.looksLikeSpec(spec), spec);
         }

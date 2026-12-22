@@ -38,14 +38,20 @@ class SnapshotRepoTest {
                 </metadata>
                 """);
         MavenRepo r = new MavenRepo(List.of(repo.toUri().toString()));
-        assertEquals("<project>new</project>", Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "pom")));
-        assertEquals("jar", Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "jar")));
-        assertEquals("sources", Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", "sources", "jar")));
+        assertEquals(
+                "<project>new</project>",
+                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "pom")));
+        assertEquals(
+                "jar", Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "jar")));
+        assertEquals(
+                "sources",
+                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", "sources", "jar")));
     }
 
     @Test
     void readsMaven2StyleSnapshotMetadata() {
-        String meta = "<metadata><versioning><snapshot><timestamp>20240101.000000</timestamp><buildNumber>7</buildNumber></snapshot></versioning></metadata>";
+        String meta =
+                "<metadata><versioning><snapshot><timestamp>20240101.000000</timestamp><buildNumber>7</buildNumber></snapshot></versioning></metadata>";
         assertEquals("1.0-20240101.000000-7", MavenRepo.snapshotVersion(meta, "1.0-SNAPSHOT", null, "jar"));
         assertNotNull(MavenRepo.snapshotVersion(meta, "1.0-SNAPSHOT", "sources", "jar"));
     }

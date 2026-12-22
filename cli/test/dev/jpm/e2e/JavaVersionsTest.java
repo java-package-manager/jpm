@@ -11,6 +11,7 @@ import org.junit.jupiter.params.provider.Arguments;
 import org.junit.jupiter.params.provider.MethodSource;
 
 import java.io.DataInputStream;
+import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.UncheckedIOException;
@@ -32,7 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * like PATH), as the CI matrix passes them.
  */
 @Execution(ExecutionMode.CONCURRENT)
-@DisabledOnOs(value = OS.WINDOWS, disabledReason = "the fixtures run through sh-free jpm start, but CI covers this on Linux")
+@DisabledOnOs(
+        value = OS.WINDOWS, disabledReason = "the fixtures run through sh-free jpm start, but CI covers this on Linux")
 class JavaVersionsTest {
     static final List<Integer> TARGETS = List.of(8, 11, 17, 21, 25, 27);
 
@@ -41,17 +43,25 @@ class JavaVersionsTest {
     void everyTargetWithEveryJdk(Path home, String fixture, int jdk, int target, @TempDir Path tmp) {
         Session s = new Session(tmp).fixture(fixture).env("JAVA_HOME", home.toString());
         String manifest = Fs.read(s.project.resolve("project.jsonc"));
-        Fs.write(s.project.resolve("project.jsonc"), manifest.replace("\"version\": \"1.0.0\"",
-                "\"version\": \"1.0.0\", \"java\": \"" + jdk + "\", \"target\": \"" + target + "\""));
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                manifest.replace(
+                        "\"version\": \"1.0.0\"",
+                        "\"version\": \"1.0.0\", \"java\": \"" + jdk + "\", \"target\": \"" + target + "\""));
         boolean module = fixture.equals("java-module");
         String build = s.jpm("build");
         if (module && target < 9) {
-            assertTrue(build.contains("modules need target 9 or newer"), "expected the error for modules on 8, got\n" + build);
+            assertTrue(
+                    build.contains("modules need target 9 or newer"),
+                    "expected the error for modules on 8, got\n" + build);
             return;
         }
         Path jar = s.project.resolve("dist/" + (module ? "module-app" : "plain") + "-1.0.0.jar");
         assertTrue(Files.exists(jar), "build failed\n" + build);
-        assertEquals(44 + target, classVersion(jar, module ? "demo/mod/Main.class" : "plain/Main.class"), "class file version");
+        assertEquals(
+                44 + target,
+                classVersion(jar, module ? "demo/mod/Main.class" : "plain/Main.class"),
+                "class file version");
         String run = s.jpm("start");
         assertTrue(run.contains(module ? "module demo.mod" : "plain ok"), "jpm start printed\n" + run);
     }
@@ -73,7 +83,9 @@ class JavaVersionsTest {
         String env = System.getenv("JPM_TEST_JDKS");
         List<Path> out = new ArrayList<>();
         if (env == null || env.isBlank()) out.add(Path.of(System.getProperty("java.home")));
-        else for (String h : env.split(java.io.File.pathSeparator)) if (!h.isBlank()) out.add(Path.of(h));
+        else
+            for (String h : env.split(File.pathSeparator))
+                if (!h.isBlank()) out.add(Path.of(h));
         return out;
     }
 

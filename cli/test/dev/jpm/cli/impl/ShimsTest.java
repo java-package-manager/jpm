@@ -12,7 +12,6 @@ import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ShimsTest {
-
     @Test
     void recognizesShimNames() {
         assertTrue(Shims.isTool("/home/u/.jpm/bin/java"));

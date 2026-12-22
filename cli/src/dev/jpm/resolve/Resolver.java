@@ -4,9 +4,11 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.maven.GradleMetadata;
 import dev.jpm.maven.KotlinVariant;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Pom;
+import dev.jpm.maven.Profiles;
 import dev.jpm.resolve.impl.GitVersions;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
@@ -42,21 +44,23 @@ import java.util.TreeSet;
  * edit does not move unrelated packages.
  */
 public final class Resolver {
-
     /**
      * One request for a package: its spec, whether it is a requirement (not a preference), whether the project asks for it directly, and who asks.
      */
-    public record Request(String spec, boolean hard, boolean direct, String from) {
-    }
+    public record Request(String spec, boolean hard, boolean direct, String from) {}
 
     /**
      * The version chosen for a package, with its commit and tag for Git packages.
      */
-    public record Selected(String version, String commit, String tag) {
-    }
+    public record Selected(String version, String commit, String tag) {}
 
-    private record EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions,
-                           boolean compileOnly) {
+    private record EdgeReq(
+            String target,
+            Graph.Kind kind,
+            String spec,
+            boolean runtimeOnly,
+            Set<String> exclusions,
+            boolean compileOnly) {
         EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions) {
             this(target, kind, spec, runtimeOnly, exclusions, false);
         }
@@ -104,10 +108,12 @@ public final class Resolver {
          */
         public JpmException explained() {
             Set<String> modules = new TreeSet<>();
-            for (Request r : reqs) if (r.from.startsWith("workspace:")) modules.add(r.from);
+            for (Request r : reqs)
+                if (r.from.startsWith("workspace:")) modules.add(r.from);
             if (modules.size() < 2) return this;
-            return withHint("modules of a workspace share one version of each package; only a dev dependency that is not"
-                    + " \"api\" can have a version of its own in a module");
+            return withHint(
+                    "modules of a workspace share one version of each package; only a dev dependency that is not"
+                            + " \"api\" can have a version of its own in a module");
         }
     }
 
@@ -137,8 +143,13 @@ public final class Resolver {
      * A resolver for a project whose modules resolve the dev dependencies {@code ownDev} names for them (package ids
      * by module name) on their own ({@link #ownDev}), so these are left out here.
      */
-    public Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll,
-                    Map<String, Set<String>> ownDev) {
+    public Resolver(
+            Project project,
+            MavenRepo repo,
+            Graph previous,
+            Set<String> unlocked,
+            boolean unlockAll,
+            Map<String, Set<String>> ownDev) {
         this(project, repo, previous, unlocked, unlockAll, true, null);
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
@@ -167,8 +178,14 @@ public final class Resolver {
      * module asks for a version of the same package that they rule out. {@code previous} is best the project's graph
      * with the module's earlier own versions laid over it, so the module keeps the shared versions wherever it can.
      */
-    public static Resolver ownDev(Project project, Project.Module m, Set<String> ids, MavenRepo repo, Graph previous,
-                                  Set<String> unlocked, boolean unlockAll) {
+    public static Resolver ownDev(
+            Project project,
+            Project.Module m,
+            Set<String> ids,
+            MavenRepo repo,
+            Graph previous,
+            Set<String> unlocked,
+            boolean unlockAll) {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false, null);
         for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
             if (!splittable(d) || !ids.contains(ResolveInputs.idOf(d.key()))) continue;
@@ -182,8 +199,8 @@ public final class Resolver {
      * The resolver for a Kotlin target other than the JVM: what the modules built for it use there, in one graph, each
      * library in its variant for the target.
      */
-    public static Resolver forTarget(Project project, String target, MavenRepo repo, Graph previous, Set<String> unlocked,
-                                     boolean unlockAll) {
+    public static Resolver forTarget(
+            Project project, String target, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll) {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, true, target);
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.targetDeps(m, target)) {
@@ -195,14 +212,20 @@ public final class Resolver {
         return r;
     }
 
-    private Resolver(Project project, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll, boolean addLocal,
-                     String target) {
+    private Resolver(
+            Project project,
+            MavenRepo repo,
+            Graph previous,
+            Set<String> unlocked,
+            boolean unlockAll,
+            boolean addLocal,
+            String target) {
         this.project = project;
         this.roots = new ArrayList<>();
         this.addLocal = addLocal;
         this.repo = repo;
         this.target = target;
-        this.poms = new Pom.Loader(repo, dev.jpm.maven.Profiles.Context.forJava(project.root.java));
+        this.poms = new Pom.Loader(repo, Profiles.Context.forJava(project.root.java));
         this.previous = previous;
         this.age = ReleaseAge.of(project.root, repo);
         this.gitVersions = new GitVersions(previous, this::locked, age);
@@ -254,8 +277,9 @@ public final class Resolver {
                     for (Root r : roots) {
                         String id = ResolveInputs.idOf(r.key());
                         kinds.put(id, ResolveInputs.kindOf(r.key()));
-                        requests.computeIfAbsent(id, k -> new ArrayList<>()).add(new Request(r.spec(), true, true, r.from()));
-                        queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
+                        requests.computeIfAbsent(id, k -> new ArrayList<>())
+                                .add(new Request(r.spec(), true, true, r.from()));
+                        queue.add(new Object[] {id, new LinkedHashSet<>(r.exclusions())});
                     }
                     while (!queue.isEmpty()) {
                         Object[] item = queue.poll();
@@ -283,11 +307,12 @@ public final class Resolver {
                             if (Graph.excluded(e.target, ex)) continue;
                             kinds.putIfAbsent(e.target, e.kind);
                             boolean hard = e.kind == Graph.Kind.GIT || !VersionSpecs.isBareVersion(e.spec);
-                            requests.computeIfAbsent(e.target, k -> new ArrayList<>()).add(new Request(e.spec, hard, false, id));
+                            requests.computeIfAbsent(e.target, k -> new ArrayList<>())
+                                    .add(new Request(e.spec, hard, false, id));
                             visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
                             Set<String> next = new LinkedHashSet<>(ex);
                             next.addAll(e.exclusions);
-                            queue.add(new Object[]{e.target, next});
+                            queue.add(new Object[] {e.target, next});
                         }
                     }
                     Map<String, Selected> next = new HashMap<>();
@@ -295,7 +320,8 @@ public final class Resolver {
                         Selected cur = provisional.get(e.getKey());
                         Selected s = choose(e.getKey(), e.getValue());
                         next.put(e.getKey(), s);
-                        Log.debug("select " + e.getKey() + " -> " + s.version + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
+                        Log.debug("select " + e.getKey() + " -> " + s.version
+                                + (Objects.equals(cur, s) ? "" : " (was " + (cur == null ? "-" : cur.version) + ")"));
                     }
                     if (next.equals(selected)) break;
                     selected = next;
@@ -356,10 +382,14 @@ public final class Resolver {
         if (!Files.isRegularFile(pom)) return;
         p.pomSha256 = Hash.sha256(pom);
         Graph.Pkg before = previous == null ? null : previous.get(p.id);
-        if (before != null && p.version.equals(before.version) && before.pomSha256 != null && !before.pomSha256.equals(p.pomSha256)) {
-            throw new JpmException("Checksum mismatch for the POM of " + p.id + " " + p.version + ":\n  locked:   " + before.pomSha256
-                    + "\n  download: " + p.pomSha256).withHint("the POM the lock was made from is not the one the repository serves now;"
-                    + " if the cached file is corrupt, delete " + pom + " and try again");
+        if (before != null
+                && p.version.equals(before.version)
+                && before.pomSha256 != null
+                && !before.pomSha256.equals(p.pomSha256)) {
+            throw new JpmException("Checksum mismatch for the POM of " + p.id + " " + p.version
+                    + ":\n  locked:   " + before.pomSha256 + "\n  download: " + p.pomSha256)
+                    .withHint("the POM the lock was made from is not the one the repository serves now;"
+                            + " if the cached file is corrupt, delete " + pom + " and try again");
         }
     }
 
@@ -370,11 +400,14 @@ public final class Resolver {
             if (Boolean.TRUE.equals(exp.isPublic)) continue;
             DepKey key = DepKey.parse(p.id);
             for (Request r : requests.get(p.id)) {
-                boolean sameRepo = r.from.contains(":") && !r.from.startsWith("workspace:")
-                        && DepKey.parse(r.from).isGit() && DepKey.parse(r.from).repoKey().equals(key.repoKey());
+                boolean sameRepo = r.from.contains(":")
+                        && !r.from.startsWith("workspace:")
+                        && DepKey.parse(r.from).isGit()
+                        && DepKey.parse(r.from).repoKey().equals(key.repoKey());
                 if (!sameRepo) {
-                    throw new JpmException(p.id + " is an internal module and cannot be used from outside "
-                            + key.repoKey() + " (required by " + r.from + ")")
+                    throw new JpmException(p.id
+                            + " is an internal module and cannot be used from outside " + key.repoKey()
+                            + " (required by " + r.from + ")")
                             .withHint("depend on one of its public modules");
                 }
             }
@@ -417,8 +450,8 @@ public final class Resolver {
         for (Request r : reqs) {
             String v = r.spec == null ? "" : r.spec.strip();
             if (!GradleDist.validVersion(v)) {
-                throw new JpmException(id + " (required by " + r.from + "): the version is an exact Gradle version such as 9.8.0, not \""
-                        + v + "\"");
+                throw new JpmException(id + " (required by " + r.from
+                        + "): the version is an exact Gradle version such as 9.8.0, not \"" + v + "\"");
             }
             if (version != null && !version.equals(v)) throw conflict(id, reqs);
             version = v;
@@ -450,7 +483,9 @@ public final class Resolver {
         for (Version v : declared ? List.<Version>of() : soft) {
             if (satisfies(v, hard) && (maxSoft == null || v.compareTo(maxSoft) > 0)) maxSoft = v;
         }
-        if (pref != null && satisfies(pref, hard) && (maxSoft == null || pref.compareTo(maxSoft) >= 0)
+        if (pref != null
+                && satisfies(pref, hard)
+                && (maxSoft == null || pref.compareTo(maxSoft) >= 0)
                 && (!hard.isEmpty() || soft.contains(pref))) {
             return new Selected(pref.toString(), null, null);
         }
@@ -470,7 +505,8 @@ public final class Resolver {
     }
 
     private static boolean satisfies(Version v, List<VersionSpec> specs) {
-        for (VersionSpec s : specs) if (!s.matches(v)) return false;
+        for (VersionSpec s : specs)
+            if (!s.matches(v)) return false;
         return true;
     }
 
@@ -519,7 +555,9 @@ public final class Resolver {
             case GRADLE -> new Expanded(List.of(), true, null);
             case EXTENSION -> {
                 List<EdgeReq> edges = new ArrayList<>();
-                for (Map.Entry<String, String> d : ExtensionDeps.resolve(DepKey.parse(id), sel.version).dependencies().entrySet()) {
+                for (Map.Entry<String, String> d : ExtensionDeps.resolve(DepKey.parse(id), sel.version)
+                        .dependencies()
+                        .entrySet()) {
                     edges.add(new EdgeReq(d.getKey(), Graph.Kind.MAVEN, d.getValue(), false, Set.of()));
                 }
                 yield new Expanded(edges, true, null);
@@ -542,11 +580,11 @@ public final class Resolver {
             }
         }
         if (target != null) return expandTarget(id, version, pom);
-        dev.jpm.maven.GradleMetadata meta = null;
+        GradleMetadata meta = null;
         if (pom.gradleMetadata) {
-            java.nio.file.Path module = repo.fetch(ga[0], ga[1], version, null, "module");
+            Path module = repo.fetch(ga[0], ga[1], version, null, "module");
             if (module != null) {
-                String at = ga.length == 2 ? dev.jpm.maven.GradleMetadata.jvmVariantAt(module) : null;
+                String at = ga.length == 2 ? GradleMetadata.jvmVariantAt(module) : null;
                 if (at != null) {
                     String[] t = at.split(":");
                     if (!(t[0] + ":" + t[1]).equals(id)) {
@@ -554,7 +592,7 @@ public final class Resolver {
                         return new Expanded(edges, false, null);
                     }
                 }
-                meta = dev.jpm.maven.GradleMetadata.read(module);
+                meta = GradleMetadata.read(module);
             }
         }
         for (Pom.Dep d : pom.dependencies) {
@@ -575,7 +613,8 @@ public final class Resolver {
                 if (meta.compileOnly(d.key())) compileOnly = true;
                 else if (meta.runtimeOnly(d.key())) runtimeOnly = true;
             }
-            edges.add(new EdgeReq(target, Graph.Kind.MAVEN, d.version(), runtimeOnly && !compileOnly, d.exclusions(), compileOnly));
+            edges.add(new EdgeReq(
+                    target, Graph.Kind.MAVEN, d.version(), runtimeOnly && !compileOnly, d.exclusions(), compileOnly));
         }
         return new Expanded(edges, !"pom".equals(pom.packaging), null);
     }
@@ -586,8 +625,9 @@ public final class Resolver {
         KotlinVariant variant = module == null ? null : KotlinVariant.read(module, id, target);
         if (variant == null && KotlinVariant.onlyShared(id)) return new Expanded(List.of(), false, null, "klib");
         if (variant == null) {
-            throw new JpmException(id + " " + version + " is not published for the Kotlin target " + target)
-                    .withHint("a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library brings along"
+            throw new JpmException(id + " " + version + " is not published for the Kotlin target " + target).withHint(
+                    "a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library "
+                            + "brings along"
                             + " can be left out with \"exclude\"");
         }
         List<EdgeReq> edges = new ArrayList<>();
@@ -607,8 +647,8 @@ public final class Resolver {
         DepKey key = DepKey.parse(id);
         GitModule mod = GitModule.locate(key, sel.commit);
         if (!mod.manifest().jvm()) {
-            throw new JpmException(id + " " + sel.version + " is not built for the JVM, only for "
-                    + String.join(" and ", mod.manifest().targets.keySet()));
+            throw new JpmException(id + " " + sel.version
+                    + " is not built for the JVM, only for " + String.join(" and ", mod.manifest().targets.keySet()));
         }
         repo.addRepositories(mod.root().repositories);
         repo.addRepositories(mod.manifest().repositories);
@@ -617,21 +657,26 @@ public final class Resolver {
             if (d.key().isWorkspace()) {
                 String sib = d.key().artifact();
                 if (!mod.siblings().containsKey(sib)) {
-                    throw new JpmException(id + ": depends on workspace:" + sib + ", which is not a module of " + key.repoKey());
+                    throw new JpmException(
+                            id + ": depends on workspace:" + sib + ", which is not a module of " + key.repoKey());
                 }
                 GitModule sm = GitModule.locate(key.withModule(sib), sel.commit);
                 boolean runtimeOnly = !sm.isPublic();
                 String target = ResolveInputs.idOf(key.withModule(sib));
                 edges.add(new EdgeReq(target, Graph.Kind.GIT, "@" + sel.commit, runtimeOnly, Set.of()));
             } else {
-                edges.add(new EdgeReq(ResolveInputs.idOf(d.key()), ResolveInputs.kindOf(d.key()), d.spec(),
-                        d.runtimeOnly(), d.exclusions()));
+                edges.add(new EdgeReq(
+                        ResolveInputs.idOf(d.key()),
+                        ResolveInputs.kindOf(d.key()),
+                        d.spec(),
+                        d.runtimeOnly(),
+                        d.exclusions()));
             }
         }
         for (Manifest.Dependency d : mod.manifest().deps(Manifest.Scope.DEV)) {
             if (!d.api() || d.key().isWorkspace()) continue;
-            edges.add(new EdgeReq(ResolveInputs.idOf(d.key()), ResolveInputs.kindOf(d.key()), d.spec(),
-                    false, d.exclusions(), true));
+            edges.add(new EdgeReq(
+                    ResolveInputs.idOf(d.key()), ResolveInputs.kindOf(d.key()), d.spec(), false, d.exclusions(), true));
         }
         return new Expanded(edges, true, mod.isPublic());
     }

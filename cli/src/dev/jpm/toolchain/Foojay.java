@@ -21,21 +21,25 @@ import java.util.TreeSet;
  * {@code JPM_FOOJAY_URL} points it at a mirror.
  */
 public final class Foojay {
-    private Foojay() {
-    }
+    private Foojay() {}
 
     /**
      * A downloadable JDK package.
      */
-    public record Package(String id, String distribution, String javaVersion, int major, String filename,
-                          String archiveType, String libc, String infoUri) {
-    }
+    public record Package(
+            String id,
+            String distribution,
+            String javaVersion,
+            int major,
+            String filename,
+            String archiveType,
+            String libc,
+            String infoUri) {}
 
     /**
      * Where the package lives and how to verify it.
      */
-    public record Download(String url, String sha256) {
-    }
+    public record Download(String url, String sha256) {}
 
     static String base() {
         String b = System.getenv("JPM_FOOJAY_URL");
@@ -77,9 +81,13 @@ public final class Foojay {
     public static Package find(JavaSpec spec) {
         String dist = spec.installDistribution();
         String os = os();
-        StringBuilder url = new StringBuilder(base()).append("/packages?distribution=").append(q(dist))
-                .append("&architecture=").append(q(arch()))
-                .append("&operating_system=").append(q(os.equals("alpine_linux") ? "linux" : os))
+        StringBuilder url = new StringBuilder(base())
+                .append("/packages?distribution=")
+                .append(q(dist))
+                .append("&architecture=")
+                .append(q(arch()))
+                .append("&operating_system=")
+                .append(q(os.equals("alpine_linux") ? "linux" : os))
                 .append("&package_type=jdk&release_status=ga&directly_downloadable=true");
         for (String t : archiveTypes()) url.append("&archive_type=").append(q(t));
         if (spec.version() != null) url.append("&version=").append(q(spec.version()));
@@ -93,8 +101,9 @@ public final class Foojay {
         }
         Package best = choose(all, spec, os.equals("alpine_linux") ? "musl" : os.equals("linux") ? "glibc" : null);
         if (best == null) {
-            throw new JpmException("No " + spec + " download found for " + os + "/" + arch()
-                    + " (distribution " + dist + ")").withHint("`jpm jvm list --available " + dist + "` lists what there is");
+            throw new JpmException(
+                    "No " + spec + " download found for " + os + "/" + arch() + " (distribution " + dist + ")")
+                    .withHint("`jpm jvm list --available " + dist + "` lists what there is");
         }
         return best;
     }
@@ -151,8 +160,15 @@ public final class Foojay {
             Map<String, Object> links = (Map<String, Object>) p.get("links");
             if (!(major instanceof BigDecimal m) || links == null) continue;
             String libc = String.valueOf(p.getOrDefault("lib_c_type", ""));
-            out.add(new Package((String) p.get("id"), (String) p.get("distribution"), (String) p.get("java_version"),
-                    m.intValue(), (String) p.get("filename"), (String) p.get("archive_type"), libc, (String) links.get("pkg_info_uri")));
+            out.add(new Package(
+                    (String) p.get("id"),
+                    (String) p.get("distribution"),
+                    (String) p.get("java_version"),
+                    m.intValue(),
+                    (String) p.get("filename"),
+                    (String) p.get("archive_type"),
+                    libc,
+                    (String) links.get("pkg_info_uri")));
         }
         return out;
     }
@@ -183,9 +199,13 @@ public final class Foojay {
      */
     public static List<String> available(String distribution) {
         String os = os();
-        StringBuilder url = new StringBuilder(base()).append("/packages?distribution=").append(q(distribution))
-                .append("&architecture=").append(q(arch()))
-                .append("&operating_system=").append(q(os.equals("alpine_linux") ? "linux" : os))
+        StringBuilder url = new StringBuilder(base())
+                .append("/packages?distribution=")
+                .append(q(distribution))
+                .append("&architecture=")
+                .append(q(arch()))
+                .append("&operating_system=")
+                .append(q(os.equals("alpine_linux") ? "linux" : os))
                 .append("&package_type=jdk&release_status=ga&latest=available");
         for (String t : archiveTypes()) url.append("&archive_type=").append(q(t));
         TreeSet<String> versions = new TreeSet<>((a, b) -> Version.of(b).compareTo(Version.of(a)));

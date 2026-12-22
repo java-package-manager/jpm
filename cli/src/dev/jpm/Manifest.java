@@ -39,7 +39,8 @@ public final class Manifest {
     /**
      * The JSON Schema of project.jsonc, src/assets/dev/jpm/project.schema.json, as attached to every release.
      */
-    public static final String SCHEMA_URL = "https://github.com/java-package-manager/jpm/releases/latest/download/project.schema.json";
+    public static final String SCHEMA_URL =
+            "https://github.com/java-package-manager/jpm/releases/latest/download/project.schema.json";
 
     /**
      * The schema of one jpm release, which never changes: what a manifest pins to describe exactly that jpm's fields.
@@ -51,9 +52,50 @@ public final class Manifest {
     /**
      * Every top-level field jpm reads. The schema describes the same set (SchemaTest checks).
      */
-    public static final Set<String> FIELDS = Set.of("name", "version", "group", "java", "target", "main", "runtime", "dev", "test",
-            "define", "scripts", "hooks", "patches", "workspace", "visibility", "isolated", "repositories", "defineClass",
-            "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "layout", "sources", "resources", "filter", "relocate", "minify", "package", "artifactName", "description", "license", "url", "extensions", "extension", "minimumReleaseAge", "releaseAgeExceptions", "trustedKeys", "jpm", "$schema");
+    public static final Set<String> FIELDS = Set.of(
+            "name",
+            "version",
+            "group",
+            "java",
+            "target",
+            "main",
+            "runtime",
+            "dev",
+            "test",
+            "define",
+            "scripts",
+            "hooks",
+            "patches",
+            "workspace",
+            "visibility",
+            "isolated",
+            "repositories",
+            "defineClass",
+            "javacArgs",
+            "nativeArgs",
+            "testJvmArgs",
+            "kotlin",
+            "groovy",
+            "scala",
+            "exclude",
+            "layout",
+            "sources",
+            "resources",
+            "filter",
+            "relocate",
+            "minify",
+            "package",
+            "artifactName",
+            "description",
+            "license",
+            "url",
+            "extensions",
+            "extension",
+            "minimumReleaseAge",
+            "releaseAgeExceptions",
+            "trustedKeys",
+            "jpm",
+            "$schema");
 
     /**
      * The dependency sections of a manifest; {@link #key} is the section's name in {@code project.jsonc}.
@@ -71,12 +113,11 @@ public final class Manifest {
      * A script with {@code "generates"}: jpm runs it before compiling, into a folder of its own ({@code JPM_GENERATED}),
      * whenever its inputs or its definition changed, and adds the folder to the module's sources or resources.
      *
-     * @param name   the script's name
-     * @param kind   {@code sources} or {@code resources}
+     * @param name the script's name
+     * @param kind {@code sources} or {@code resources}
      * @param inputs files and folders, relative to the module, whose changes make it run again
      */
-    public record Generator(String name, String kind, List<String> inputs) {
-    }
+    public record Generator(String name, String kind, List<String> inputs) {}
 
     /**
      * The type of a define, which is the type of its constant in the generated class.
@@ -99,8 +140,7 @@ public final class Manifest {
      * project, never on anyone's runtime classpath); {@code release} compiles them for a newer Java than
      * the library's own bytecode level.
      */
-    public record PatchOptions(List<Dependency> dependencies, Integer release) {
-    }
+    public record PatchOptions(List<Dependency> dependencies, Integer release) {}
 
     /**
      * A declared dependency. Written as a version string, or as an object
@@ -113,14 +153,28 @@ public final class Manifest {
      * <p>{@code target}: the one of the module's {@link #targets} that the dependency is for, in whose section it is
      * declared; null for a dependency in the manifest's own sections, which every target has.
      */
-    public record Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions,
-                             boolean runtimeOnly, boolean api,
-                             boolean tests, String target) {
+    public record Dependency(
+            DepKey key,
+            String spec,
+            Scope scope,
+            int line,
+            Set<String> exclusions,
+            boolean runtimeOnly,
+            boolean api,
+            boolean tests,
+            String target) {
         /**
          * A dependency in the manifest's own sections.
          */
-        public Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions, boolean runtimeOnly,
-                          boolean api, boolean tests) {
+        public Dependency(
+                DepKey key,
+                String spec,
+                Scope scope,
+                int line,
+                Set<String> exclusions,
+                boolean runtimeOnly,
+                boolean api,
+                boolean tests) {
             this(key, spec, scope, line, exclusions, runtimeOnly, api, tests, null);
         }
 
@@ -163,7 +217,14 @@ public final class Manifest {
         /**
          * A dependency with exclusions, runtime-only or not, and {@code "api"} or not.
          */
-        public Dependency(DepKey key, String spec, Scope scope, int line, Set<String> exclusions, boolean runtimeOnly, boolean api) {
+        public Dependency(
+                DepKey key,
+                String spec,
+                Scope scope,
+                int line,
+                Set<String> exclusions,
+                boolean runtimeOnly,
+                boolean api) {
             this(key, spec, scope, line, exclusions, runtimeOnly, api, false);
         }
     }
@@ -178,8 +239,18 @@ public final class Manifest {
         /**
          * Kotlin's own compiler plugins, by the short names "plugins" accepts.
          */
-        public static final Set<String> BUILT_IN = Set.of("assignment", "sam-with-receiver", "allopen", "noarg", "serialization",
-                "lombok", "power-assert", "parcelize", "atomicfu", "js-plain-objects", "compose");
+        public static final Set<String> BUILT_IN = Set.of(
+                "assignment",
+                "sam-with-receiver",
+                "allopen",
+                "noarg",
+                "serialization",
+                "lombok",
+                "power-assert",
+                "parcelize",
+                "atomicfu",
+                "js-plain-objects",
+                "compose");
 
         /**
          * Maven coordinates (group:artifact:version) of each plugin.
@@ -198,10 +269,10 @@ public final class Manifest {
     /**
      * A platform the module's Kotlin is built for ({@code "kotlin": {"targets": {...}}}).
      *
-     * @param name         Kotlin's name for it: {@link #JVM} or {@link #JS}
-     * @param args         arguments of the compiler for this target, after the module's
+     * @param name Kotlin's name for it: {@link #JVM} or {@link #JS}
+     * @param args arguments of the compiler for this target, after the module's
      * @param dependencies dependencies of this target alone
-     * @param line         its line in the manifest
+     * @param line its line in the manifest
      */
     public record KotlinTarget(String name, List<String> args, List<Dependency> dependencies, int line) {
         /**
@@ -386,23 +457,32 @@ public final class Manifest {
      * An extension's description of itself ({@code "extension"} in its own manifest): its id, its commands, what it
      * runs after built-in commands, what makes its {@code ext:} dependencies, and the checks it adds to {@code jpm check}.
      *
-     * @param id          unique, {@code <owner>/<name>}, such as {@code java-package-manager/maven-publish}
+     * @param id unique, {@code <owner>/<name>}, such as {@code java-package-manager/maven-publish}
      * @param description what it does, or null
-     * @param commands    its commands, in the manifest's order
-     * @param after       what it runs after a built-in command, by the command's name as hooks take it ({@code build:release})
-     * @param resolve     what makes its {@code ext:} dependencies (jpm appends {@code <name> <version>}), or an empty list
-     * @param checks      the checks it adds to {@code jpm check}
+     * @param commands its commands, in the manifest's order
+     * @param after what it runs after a built-in command, by the command's name as hooks take it ({@code build:release})
+     * @param resolve what makes its {@code ext:} dependencies (jpm appends {@code <name> <version>}), or an empty list
+     * @param checks the checks it adds to {@code jpm check}
      * @param nativeImage whether jpm builds its {@code java:} runs natively when it installs it ({@code "native"}, ADR 0024)
-     * @param settings    the settings file it reads and that file's schema ({@code "settings"}, ADR 0026), or null
-     * @param lsp         the language server {@code jpm lsp} runs for it ({@code "lsp"}), or null
-     * @param scope       where it can be used ({@code "scope"}, ADR 0030)
-     * @param file        the manifest it was read from, for messages
-     * @param line        the line of {@code "extension"}, for messages
+     * @param settings the settings file it reads and that file's schema ({@code "settings"}, ADR 0026), or null
+     * @param lsp the language server {@code jpm lsp} runs for it ({@code "lsp"}), or null
+     * @param scope where it can be used ({@code "scope"}, ADR 0030)
+     * @param file the manifest it was read from, for messages
+     * @param line the line of {@code "extension"}, for messages
      */
-    public record ExtensionDescriptor(String id, String description, List<ExtensionCommand> commands,
-                                      Map<String, List<String>> after, List<String> resolve,
-                                      List<ExtensionCheck> checks, boolean nativeImage, ExtensionSettings settings,
-                                      ExtensionLsp lsp, ExtensionScope scope, Path file, int line) {
+    public record ExtensionDescriptor(
+            String id,
+            String description,
+            List<ExtensionCommand> commands,
+            Map<String, List<String>> after,
+            List<String> resolve,
+            List<ExtensionCheck> checks,
+            boolean nativeImage,
+            ExtensionSettings settings,
+            ExtensionLsp lsp,
+            ExtensionScope scope,
+            Path file,
+            int line) {
         /**
          * The last part of the id, which names the extension in {@code ext:<name>/...} and in check ids.
          */
@@ -414,7 +494,8 @@ public final class Manifest {
          * The command named {@code name}, or null.
          */
         public ExtensionCommand command(String name) {
-            for (ExtensionCommand c : commands) if (c.name().equals(name)) return c;
+            for (ExtensionCommand c : commands)
+                if (c.name().equals(name)) return c;
             return null;
         }
 
@@ -441,25 +522,34 @@ public final class Manifest {
     /**
      * A command an extension adds: {@code name} is what follows {@code jpm} ({@code maven-publish}, {@code format check}).
      *
-     * @param name        the command
+     * @param name the command
      * @param description what it does, or null
-     * @param run         what jpm runs: {@code java:<class>}, a file of the extension or a program on PATH, then arguments
-     * @param requires    built-in commands that run first, such as {@code build --bundle}
-     * @param aliases     other names, which other extensions may share
-     * @param parallel    whether it may run at the same time as other actions on an alias
-     * @param breaks      ids of extensions it must not share an alias with
-     * @param arguments   its arguments without a flag, in order
-     * @param options     its options
-     * @param line        its line in the manifest
+     * @param run what jpm runs: {@code java:<class>}, a file of the extension or a program on PATH, then arguments
+     * @param requires built-in commands that run first, such as {@code build --bundle}
+     * @param aliases other names, which other extensions may share
+     * @param parallel whether it may run at the same time as other actions on an alias
+     * @param breaks ids of extensions it must not share an alias with
+     * @param arguments its arguments without a flag, in order
+     * @param options its options
+     * @param line its line in the manifest
      */
-    public record ExtensionCommand(String name, String description, List<String> run, List<String> requires,
-                                   List<String> aliases, boolean parallel, List<String> breaks,
-                                   List<ExtensionArgument> arguments, List<ExtensionOption> options, int line) {
+    public record ExtensionCommand(
+            String name,
+            String description,
+            List<String> run,
+            List<String> requires,
+            List<String> aliases,
+            boolean parallel,
+            List<String> breaks,
+            List<ExtensionArgument> arguments,
+            List<ExtensionOption> options,
+            int line) {
         /**
          * The option named {@code name}, or null.
          */
         public ExtensionOption option(String name) {
-            for (ExtensionOption o : options) if (o.name().equals(name)) return o;
+            for (ExtensionOption o : options)
+                if (o.name().equals(name)) return o;
             return null;
         }
     }
@@ -467,37 +557,40 @@ public final class Manifest {
     /**
      * An argument of an extension's command, without a flag.
      *
-     * @param name        what it is called in help
-     * @param argument    its kind ({@code module}, {@code file}, {@code dir} or another word), or null
+     * @param name what it is called in help
+     * @param argument its kind ({@code module}, {@code file}, {@code dir} or another word), or null
      * @param description what it is, or null
-     * @param repeatable  whether it may be given more than once (only the last argument)
-     * @param required    whether it must be given
+     * @param repeatable whether it may be given more than once (only the last argument)
+     * @param required whether it must be given
      */
-    public record ExtensionArgument(String name, String argument, String description, boolean repeatable,
-                                    boolean required) {
-    }
+    public record ExtensionArgument(
+            String name, String argument, String description, boolean repeatable, boolean required) {}
 
     /**
      * An option of an extension's command; {@code argument} names the kind of its value, null for a flag.
      *
-     * @param name        such as {@code --module}
-     * @param argument    the kind of its value ({@code module}, {@code file}, {@code dir} or another word), or null for a flag
-     * @param repeatable  whether it may be given more than once
+     * @param name such as {@code --module}
+     * @param argument the kind of its value ({@code module}, {@code file}, {@code dir} or another word), or null for a flag
+     * @param repeatable whether it may be given more than once
      * @param description what it does, or null
-     * @param breaks      ids of extensions whose actions on an alias this one must not share it with
-     * @param shortName   its short form, such as {@code -m}, or null; jpm passes the extension the long form
+     * @param breaks ids of extensions whose actions on an alias this one must not share it with
+     * @param shortName its short form, such as {@code -m}, or null; jpm passes the extension the long form
      */
-    public record ExtensionOption(String name, String argument, boolean repeatable, String description,
-                                  List<String> breaks, String shortName) {
-    }
+    public record ExtensionOption(
+            String name,
+            String argument,
+            boolean repeatable,
+            String description,
+            List<String> breaks,
+            String shortName) {}
 
     /**
      * The settings file an extension reads in a project or module folder, and its JSON Schema (ADR 0026), which
      * editors map to the file without a {@code "$schema"} line.
      *
-     * @param file         the file's name, such as {@code jpm-format.jsonc}; never a path
-     * @param schema       an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
-     *                     inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
+     * @param file the file's name, such as {@code jpm-format.jsonc}; never a path
+     * @param schema an {@code https://} URL, or a path relative to the extension's own manifest folder that stays
+     *     inside it, normalized and with {@code /} as separator, such as {@code schema/jpm-format.schema.json}
      * @param affectsBuild whether the file changes what a build makes, so that jpm recommends {@code jpm clean} when it
      *                     is not as the last build had it, as it does for {@code project.jsonc}
      */
@@ -514,21 +607,22 @@ public final class Manifest {
      * The language server of an extension, which {@code jpm lsp} starts when a file it is for is opened, and keeps
      * running: a program that speaks LSP on its stdin and stdout.
      *
-     * @param run       what starts it, in the form of a command's {@code "run"}
-     * @param files     globs of the files it is for: of the file's name, or with a {@code /} of its path in the project
+     * @param run what starts it, in the form of a command's {@code "run"}
+     * @param files globs of the files it is for: of the file's name, or with a {@code /} of its path in the project
      * @param languages LSP language ids of the files it is for, such as {@code java}, whatever their names
-     * @param features  what jpm asks it for, of {@link #FEATURES}
+     * @param features what jpm asks it for, of {@link #FEATURES}
      */
     public record ExtensionLsp(List<String> run, List<String> files, List<String> languages, List<String> features) {
         /**
          * The features an extension can declare.
          */
-        public static final List<String> FEATURES = List.of("diagnostics", "formatting", "rangeFormatting", "codeActions");
+        public static final List<String> FEATURES =
+                List.of("diagnostics", "formatting", "rangeFormatting", "codeActions");
 
         /**
          * Whether a file is one it is for.
          *
-         * @param path     the file, relative to the project's folder
+         * @param path the file, relative to the project's folder
          * @param language the language id the editor gave it, or null
          */
         public boolean handles(Path path, String language) {
@@ -546,8 +640,7 @@ public final class Manifest {
      * A check an extension adds to {@code jpm check}, by id; {@code jpm check} runs {@code run} (in the form of a
      * command's {@code "run"}).
      */
-    public record ExtensionCheck(String id, String description, List<String> run) {
-    }
+    public record ExtensionCheck(String id, String description, List<String> run) {}
 
     /**
      * An extension declared in {@code "extensions"}: {@code "github:me/jpm-foo": "^1.0"}.
@@ -567,7 +660,21 @@ public final class Manifest {
      * {@code javacArgs}, {@code nativeArgs} and {@code testJvmArgs} are the root's followed by the module's own;
      * {@code exclude} and {@code relocate} add to the module's own, a module's relocation of a package winning.
      */
-    public static final List<String> INHERITED = List.of("java", "target", "group", "license", "url", "layout", "javacArgs", "nativeArgs", "testJvmArgs", "kotlin", "groovy", "scala", "exclude", "relocate");
+    public static final List<String> INHERITED = List.of(
+            "java",
+            "target",
+            "group",
+            "license",
+            "url",
+            "layout",
+            "javacArgs",
+            "nativeArgs",
+            "testJvmArgs",
+            "kotlin",
+            "groovy",
+            "scala",
+            "exclude",
+            "relocate");
 
     private Manifest(Path file, String source) {
         this(file, source, null);
@@ -583,8 +690,10 @@ public final class Manifest {
             this.root = Jsonc.parseNode(source);
             this.reader = new ManifestReader(file, source, root);
         } catch (Jsonc.ParseException e) {
-            throw JpmException.at(file, e.line, e.getMessage().replaceFirst(" at line \\d+, column \\d+$", "")
-                    + " (column " + e.column + ")");
+            throw JpmException.at(
+                    file,
+                    e.line,
+                    e.getMessage().replaceFirst(" at line \\d+, column \\d+$", "") + " (column " + e.column + ")");
         }
         if (!root.isObject()) throw err(root, "the manifest must be a JSON object");
 
@@ -688,7 +797,11 @@ public final class Manifest {
                     continue;
                 }
                 if (!e.value.isObject()) {
-                    throw err(e.value, "patches." + e.key + " must be a patch file or {\"file\": ..., \"dependencies\": {...}, \"release\": N}");
+                    throw err(
+                            e.value,
+                            "patches." + e.key
+                                    + " must be a patch file or {\"file\": ..., \"dependencies\": {...}, \"release\": "
+                                    + "N}");
                 }
                 for (String k : e.value.members.keySet()) {
                     if (!Set.of("file", "dependencies", "release").contains(k))
@@ -728,7 +841,9 @@ public final class Manifest {
         this.patchOptions = po;
         for (String h : hooks.keySet()) {
             if (!h.matches("(pre|post)(build|test|install|start)(:[A-Za-z0-9_-]+)?")) {
-                throw err(root.get("hooks").get(h), "unknown hook \"" + h + "\" (expected e.g. prebuild, postbuild:release, pretest)");
+                throw err(
+                        root.get("hooks").get(h),
+                        "unknown hook \"" + h + "\" (expected e.g. prebuild, postbuild:release, pretest)");
             }
         }
         this.workspace = reader.stringList("workspace");
@@ -741,9 +856,15 @@ public final class Manifest {
         this.jpmVersion = jpmVersion(parent);
         this.releaseAgeExceptions = releaseAgeExceptions(parent);
         this.trustedKeys = trustedKeys(parent);
-        this.javacArgs = parent == null ? reader.stringList("javacArgs") : concat(parent.javacArgs, reader.stringList("javacArgs"));
-        this.nativeArgs = parent == null ? reader.stringList("nativeArgs") : concat(parent.nativeArgs, reader.stringList("nativeArgs"));
-        this.testJvmArgs = parent == null ? reader.stringList("testJvmArgs") : concat(parent.testJvmArgs, reader.stringList("testJvmArgs"));
+        this.javacArgs = parent == null
+                ? reader.stringList("javacArgs")
+                : concat(parent.javacArgs, reader.stringList("javacArgs"));
+        this.nativeArgs = parent == null
+                ? reader.stringList("nativeArgs")
+                : concat(parent.nativeArgs, reader.stringList("nativeArgs"));
+        this.testJvmArgs = parent == null
+                ? reader.stringList("testJvmArgs")
+                : concat(parent.testJvmArgs, reader.stringList("testJvmArgs"));
         Kotlin ownKotlin = reader.parseKotlin(parent == null ? null : parent.kotlin);
         this.kotlin = ownKotlin != null || parent == null ? ownKotlin : parent.kotlin;
         String ownGroovy = reader.languageVersion("groovy"), ownScala = reader.languageVersion("scala");
@@ -760,12 +881,19 @@ public final class Manifest {
         if (ext != null) {
             for (Jsonc.Member e : ext.members.values()) {
                 if (!e.key.contains(":")) {
-                    throw JpmException.at(file, line(e.keyStart), "\"" + e.key + "\" in extensions is not an extension:"
-                            + " \"extensions\" holds only extension dependency keys and their versions, such as"
-                            + " \"github:me/jpm-foo\": \"^1.0\"; an extension reads its settings from its own files");
+                    throw JpmException.at(
+                            file,
+                            line(e.keyStart),
+                            "\"" + e.key + "\" in extensions is not an extension:"
+                                    + " \"extensions\" holds only extension dependency keys and their versions, such as"
+                                    + " \"github:me/jpm-foo\": \"^1.0\"; an extension reads its settings from its own "
+                                    + "files");
                 }
                 if (parent != null)
-                    throw JpmException.at(file, line(e.keyStart), "declare extensions in the workspace root's " + FILE + ", not in a module's");
+                    throw JpmException.at(
+                            file,
+                            line(e.keyStart),
+                            "declare extensions in the workspace root's " + FILE + ", not in a module's");
                 DepKey key;
                 try {
                     key = DepKey.parse(e.key);
@@ -773,15 +901,21 @@ public final class Manifest {
                     throw ex.in(file, line(e.keyStart));
                 }
                 if (key.isWorkspace() || key.isExtension() || key.isGradle()) {
-                    throw JpmException.at(file, line(e.keyStart), e.key + " cannot be an extension: use a Maven or Git dependency key");
+                    throw JpmException.at(
+                            file,
+                            line(e.keyStart),
+                            e.key + " cannot be an extension: use a Maven or Git dependency key");
                 }
                 if (!(e.value.value instanceof String spec))
                     throw err(e.value, "the extension " + e.key + " needs a version, such as \"^1.0\"");
                 ExtensionDecl d = new ExtensionDecl(key, spec, line(e.keyStart));
                 for (ExtensionDecl o : decls) {
                     if (o.name().equals(d.name()))
-                        throw JpmException.at(file, d.line(), o.key() + " and " + key + " would both be locked as " + d.name()
-                                + "; declare only one of them");
+                        throw JpmException.at(
+                                file,
+                                d.line(),
+                                o.key() + " and " + key + " would both be locked as " + d.name()
+                                        + "; declare only one of them");
                 }
                 decls.add(d);
             }
@@ -789,15 +923,21 @@ public final class Manifest {
         this.declaredExtensions = List.copyOf(decls);
         Jsonc.Node marker = root.get("extension");
         if (marker != null && !marker.isObject())
-            throw err(marker, "extension must be an object describing the extension, such as {\"id\": \"me/lint\", \"commands\": {...}}");
+            throw err(
+                    marker,
+                    "extension must be an object describing the extension, such as {\"id\": \"me/lint\", \"commands\": "
+                            + "{...}}");
         this.isExtension = marker != null;
         this.extension = marker == null ? null : descriptor(marker);
         if (!packaging.equals("jar") && !packaging.equals("bundle"))
             throw err(root.get("package"), "package must be \"jar\" or \"bundle\"");
         String ownArtifactName = reader.str("artifactName", false);
         if (ownArtifactName != null && !ownArtifactName.matches("[A-Za-z0-9][A-Za-z0-9._+-]*")) {
-            throw err(root.get("artifactName"), "invalid artifactName \"" + ownArtifactName + "\": it is the start of a file name in dist/,"
-                    + " such as \"my-app\" (letters, digits, '.', '_', '+' and '-', starting with a letter or digit)");
+            throw err(
+                    root.get("artifactName"),
+                    "invalid artifactName \"" + ownArtifactName + "\": it is the start of a file name in dist/,"
+                            + " such as \"my-app\" (letters, digits, '.', '_', '+' and '-', starting with a letter or "
+                            + "digit)");
         }
         this.artifactName = inherit(ownArtifactName, name);
         String layoutName = reader.str("layout", false);
@@ -809,7 +949,9 @@ public final class Manifest {
         Map<String, String> ownRelocate = reader.stringMap("relocate");
         for (Map.Entry<String, String> e : ownRelocate.entrySet()) {
             if (!e.getKey().matches("[\\w$]+(\\.[\\w$]+)*") || !e.getValue().matches("[\\w$]+(\\.[\\w$]+)*")) {
-                throw err(root.get("relocate"), "relocate maps a package to a package, e.g. \"org.yaml.snakeyaml\": \"my.shaded.snakeyaml\"");
+                throw err(
+                        root.get("relocate"),
+                        "relocate maps a package to a package, e.g. \"org.yaml.snakeyaml\": \"my.shaded.snakeyaml\"");
             }
         }
         Map<String, String> relocations = new LinkedHashMap<>();
@@ -838,7 +980,9 @@ public final class Manifest {
      * The targets the module is built for other than the JVM.
      */
     public List<KotlinTarget> otherTargets() {
-        return targets.values().stream().filter(t -> !t.name().equals(KotlinTarget.JVM)).toList();
+        return targets.values().stream()
+                .filter(t -> !t.name().equals(KotlinTarget.JVM))
+                .toList();
     }
 
     /**
@@ -881,7 +1025,8 @@ public final class Manifest {
         if (d.target() != null) return List.of(d.target());
         List<String> out = new ArrayList<>();
         if (jvm()) out.add(KotlinTarget.JVM);
-        if (d.scope() == Scope.RUNTIME) for (KotlinTarget t : otherTargets()) out.add(t.name());
+        if (d.scope() == Scope.RUNTIME)
+            for (KotlinTarget t : otherTargets()) out.add(t.name());
         return out;
     }
 
@@ -909,14 +1054,18 @@ public final class Manifest {
         if (!n.isObject()) throw err(n, "minify must be true, false, or an object with \"include\" or \"exclude\"");
         for (Jsonc.Member m : n.members.values()) {
             if (!m.key.equals("include") && !m.key.equals("exclude"))
-                throw JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\" in minify; it has include, exclude");
+                throw JpmException.at(
+                        file, line(m.keyStart), "unknown field \"" + m.key + "\" in minify; it has include, exclude");
         }
         String message = " must be a list of dependencies (group:artifact, group:*) or packages (com.example.lib)";
         List<String> include = strings(n, "include", "minify.include" + message);
         List<String> exclude = strings(n, "exclude", "minify.exclude" + message);
         for (String e : concat(include, exclude)) {
             if (!e.matches("[^:\\s]+:[^:\\s]+") && !e.matches("[\\w$]+(\\.[\\w$]+)*"))
-                throw err(n, "minify takes dependencies (group:artifact, group:*) or packages (com.example.lib), not \"" + e + "\"");
+                throw err(
+                        n,
+                        "minify takes dependencies (group:artifact, group:*) or packages (com.example.lib), not \"" + e
+                                + "\"");
         }
         return new Minify(include, exclude);
     }
@@ -958,9 +1107,11 @@ public final class Manifest {
      * The failure of a command that needs a manifest and has none: names the Maven or Gradle build that is there instead.
      */
     static JpmException notFound(String message, Path dir) {
-        for (String build : List.of("pom.xml", "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle")) {
+        for (String build : List.of(
+                "pom.xml", "build.gradle.kts", "build.gradle", "settings.gradle.kts", "settings.gradle")) {
             if (Files.exists(dir.resolve(build)))
-                return new JpmException(message).withHint("there is a " + build + ": `jpm import` makes a " + FILE + " from it");
+                return new JpmException(message)
+                        .withHint("there is a " + build + ": `jpm import` makes a " + FILE + " from it");
         }
         return new JpmException(message).withHint("`jpm init` creates a project here");
     }
@@ -1008,13 +1159,31 @@ public final class Manifest {
     public static final List<String> RESERVED_OPTIONS = List.of("--fail-fast", "--parallel", "--help");
 
     private ExtensionDescriptor descriptor(Jsonc.Node n) {
-        fields(n, "extension", "id", "description", "commands", "after", "resolve", "checks", "native", "settings", "lsp", "scope");
+        fields(
+                n,
+                "extension",
+                "id",
+                "description",
+                "commands",
+                "after",
+                "resolve",
+                "checks",
+                "native",
+                "settings",
+                "lsp",
+                "scope");
         Jsonc.Node idNode = n.get("id");
         if (idNode == null)
-            throw err(n, "extension needs an \"id\", unique among extensions, such as \"java-package-manager/maven-publish\"");
+            throw err(
+                    n,
+                    "extension needs an \"id\", unique among extensions, such as "
+                            + "\"java-package-manager/maven-publish\"");
         String id = idNode.value instanceof String text ? text : "";
         if (!id.matches(EXTENSION_ID))
-            throw err(idNode, "extension.id must be \"<owner>/<name>\" in lowercase letters, digits, '.', '_' and '-', such as \"me/lint\"");
+            throw err(
+                    idNode,
+                    "extension.id must be \"<owner>/<name>\" in lowercase letters, digits, '.', '_' and '-', such as "
+                            + "\"me/lint\"");
         List<ExtensionCommand> commands = new ArrayList<>();
         Set<String> aliases = new TreeSet<>();
         Jsonc.Node cs = n.get("commands");
@@ -1022,8 +1191,11 @@ public final class Manifest {
             if (!cs.isObject()) throw err(cs, "extension.commands must be an object of command to its description");
             for (Jsonc.Member c : cs.members.values()) {
                 if (!c.key.matches(COMMAND_NAME)) {
-                    throw JpmException.at(file, line(c.keyStart), "the command \"" + c.key + "\" must be lowercase letters, digits and -,"
-                            + " with one space before a subcommand (\"format check\")");
+                    throw JpmException.at(
+                            file,
+                            line(c.keyStart),
+                            "the command \"" + c.key + "\" must be lowercase letters, digits and -,"
+                                    + " with one space before a subcommand (\"format check\")");
                 }
                 if (!c.value.isObject()) throw err(c.value, "extension.commands." + c.key + " must be an object");
                 commands.add(command(c));
@@ -1031,7 +1203,10 @@ public final class Manifest {
             }
             for (ExtensionCommand c : commands) {
                 if (aliases.contains(c.name()))
-                    throw JpmException.at(file, c.line(), "the command \"" + c.name() + "\" is also an alias; a command is never an alias");
+                    throw JpmException.at(
+                            file,
+                            c.line(),
+                            "the command \"" + c.name() + "\" is also an alias; a command is never an alias");
             }
         }
         Map<String, List<String>> after = new LinkedHashMap<>();
@@ -1041,8 +1216,12 @@ public final class Manifest {
                 throw err(an, "extension.after must be an object of built-in command to what runs after it");
             for (Jsonc.Member a : an.members.values()) {
                 if (!a.key.matches("(build|test|install|start)(:[A-Za-z0-9_-]+)?")) {
-                    throw JpmException.at(file, line(a.keyStart), "extension.after takes a built-in command as hooks name it"
-                            + " (build, test, install, start, or with a profile: build:release), not \"" + a.key + "\"");
+                    throw JpmException.at(
+                            file,
+                            line(a.keyStart),
+                            "extension.after takes a built-in command as hooks name it"
+                                    + " (build, test, install, start, or with a profile: build:release), not \"" + a.key
+                                    + "\"");
                 }
                 after.put(a.key, run(a.value, "extension.after." + a.key));
             }
@@ -1055,7 +1234,10 @@ public final class Manifest {
             if (!ks.isObject()) throw err(ks, "extension.checks must be an object of check id to its description");
             for (Jsonc.Member k : ks.members.values()) {
                 if (!k.key.matches("[a-z][a-z0-9-]*"))
-                    throw JpmException.at(file, line(k.keyStart), "a check id is lowercase letters, digits and -, not \"" + k.key + "\"");
+                    throw JpmException.at(
+                            file,
+                            line(k.keyStart),
+                            "a check id is lowercase letters, digits and -, not \"" + k.key + "\"");
                 if (!k.value.isObject()) throw err(k.value, "the check " + k.key + " must be an object");
                 fields(k.value, "the check " + k.key, "description", "run");
                 Jsonc.Node r = k.value.get("run");
@@ -1068,14 +1250,27 @@ public final class Manifest {
                     all.add(k.key);
                     run = List.copyOf(all);
                 } else {
-                    throw err(k.value, "the check " + k.key + " needs a \"run\", since the extension has no command to run it with");
+                    throw err(
+                            k.value,
+                            "the check " + k.key
+                                    + " needs a \"run\", since the extension has no command to run it with");
                 }
                 checks.add(new ExtensionCheck(k.key, text(k.value, "description"), run));
             }
         }
-        return new ExtensionDescriptor(id, text(n, "description"), List.copyOf(commands), Collections.unmodifiableMap(after),
-                resolve, List.copyOf(checks), bool(n, "native"), settings(n.get("settings")),
-                lsp(n.get("lsp")), extensionScope(n), file, line(n.start));
+        return new ExtensionDescriptor(
+                id,
+                text(n, "description"),
+                List.copyOf(commands),
+                Collections.unmodifiableMap(after),
+                resolve,
+                List.copyOf(checks),
+                bool(n, "native"),
+                settings(n.get("settings")),
+                lsp(n.get("lsp")),
+                extensionScope(n),
+                file,
+                line(n.start));
     }
 
     private ExtensionScope extensionScope(Jsonc.Node n) {
@@ -1083,40 +1278,56 @@ public final class Manifest {
         if (s == null) return ExtensionScope.ANY;
         for (ExtensionScope scope : ExtensionScope.values())
             if (scope.name().toLowerCase(Locale.ROOT).equals(s)) return scope;
-        throw err(n.get("scope"), "extension.scope must be \"project\" (only in a project that declares it), \"global\" (only with `jpm add -g`"
-                + " and `jpm x`) or \"any\", not \"" + s + "\"");
+        throw err(
+                n.get("scope"),
+                "extension.scope must be \"project\" (only in a project that declares it), \"global\" (only with `jpm "
+                        + "add -g`"
+                        + " and `jpm x`) or \"any\", not \"" + s + "\"");
     }
 
     private ExtensionLsp lsp(Jsonc.Node n) {
         if (n == null) return null;
         String what = "extension.lsp";
         if (!n.isObject())
-            throw err(n, what + " must be an object such as { \"run\": [\"java:me.lint.Lsp\"], \"files\": [\"*.java\"], \"features\": [\"diagnostics\"] }");
+            throw err(
+                    n,
+                    what + " must be an object such as { \"run\": [\"java:me.lint.Lsp\"], \"files\": [\"*.java\"], "
+                            + "\"features\": [\"diagnostics\"] }");
         fields(n, what, "run", "files", "languages", "features");
         Jsonc.Node r = n.get("run");
         if (r == null)
             throw err(n, what + " needs a \"run\": what starts the language server, in the form of a command's");
-        List<String> files = strings(n, "files", what + ".files must be a list of globs, such as \"*.java\" or \"config/**.yml\"");
+        List<String> files =
+                strings(n, "files", what + ".files must be a list of globs, such as \"*.java\" or \"config/**.yml\"");
         for (String glob : files) {
             try {
                 if (glob.isBlank() || glob.startsWith("/") || glob.contains("\\"))
                     throw new PatternSyntaxException("not relative", glob, -1);
                 FileSystems.getDefault().getPathMatcher("glob:" + glob);
             } catch (PatternSyntaxException e) {
-                throw err(n.get("files"), what + ".files takes globs of file names (\"*.java\") or of paths in the project"
-                        + " (\"config/**.yml\"), not \"" + glob + "\"");
+                throw err(
+                        n.get("files"),
+                        what + ".files takes globs of file names (\"*.java\") or of paths in the project"
+                                + " (\"config/**.yml\"), not \"" + glob + "\"");
             }
         }
-        List<String> languages = strings(n, "languages", what + ".languages must be a list of LSP language ids, such as \"java\"");
+        List<String> languages =
+                strings(n, "languages", what + ".languages must be a list of LSP language ids, such as \"java\"");
         if (files.isEmpty() && languages.isEmpty())
             throw err(n, what + " needs \"files\" or \"languages\": the files the language server is for");
-        List<String> features = strings(n, "features", what + ".features must be a list of " + String.join(", ", ExtensionLsp.FEATURES));
+        List<String> features = strings(
+                n, "features", what + ".features must be a list of " + String.join(", ", ExtensionLsp.FEATURES));
         for (String f : features) {
             if (!ExtensionLsp.FEATURES.contains(f))
-                throw err(n.get("features"), what + ".features takes " + String.join(", ", ExtensionLsp.FEATURES) + ", not \"" + f + "\"");
+                throw err(
+                        n.get("features"),
+                        what + ".features takes " + String.join(", ", ExtensionLsp.FEATURES) + ", not \"" + f + "\"");
         }
         if (features.isEmpty())
-            throw err(n, what + " needs \"features\": what the language server does, of " + String.join(", ", ExtensionLsp.FEATURES));
+            throw err(
+                    n,
+                    what + " needs \"features\": what the language server does, of "
+                            + String.join(", ", ExtensionLsp.FEATURES));
         return new ExtensionLsp(run(r, what + ".run"), files, languages, features);
     }
 
@@ -1128,18 +1339,26 @@ public final class Manifest {
         fields(n, "extension.settings", "file", "schema", "affectsBuild");
         Jsonc.Node f = n.get("file");
         if (f == null)
-            throw err(n, "extension.settings needs a \"file\", the name of the file the extension reads, such as \"lint.jsonc\"");
+            throw err(
+                    n,
+                    "extension.settings needs a \"file\", the name of the file the extension reads, such as "
+                            + "\"lint.jsonc\"");
         String name = f.value instanceof String text ? text : "";
         if (!name.matches("[A-Za-z0-9._-]+") || name.equals(".") || name.equals("..")) {
-            throw err(f, "extension.settings.file must be a file name (letters, digits, '.', '_' and '-'), such as \"lint.jsonc\";"
-                    + " it is read in a project or module folder, so it is not a path");
+            throw err(
+                    f,
+                    "extension.settings.file must be a file name (letters, digits, '.', '_' and '-'), such as "
+                            + "\"lint.jsonc\";"
+                            + " it is read in a project or module folder, so it is not a path");
         }
         if (name.equals(FILE) || name.equals(LOCK))
             throw err(f, "extension.settings.file cannot be " + name + ", which is jpm's own");
         Jsonc.Node s = n.get("schema");
         if (s == null) {
-            throw err(n, "extension.settings needs a \"schema\": the file's JSON Schema, as a path in the extension"
-                    + " (\"lint.schema.json\") or an https:// URL");
+            throw err(
+                    n,
+                    "extension.settings needs a \"schema\": the file's JSON Schema, as a path in the extension"
+                            + " (\"lint.schema.json\") or an https:// URL");
         }
         return new ExtensionSettings(name, schemaRef(s), bool(n, "affectsBuild"));
     }
@@ -1159,8 +1378,10 @@ public final class Manifest {
         }
         if (ref.contains("://")) throw err(s, what + " must be a path in the extension or an https:// URL, not " + ref);
         if (ref.isBlank() || ref.contains("\\") || ref.startsWith("/") || ref.matches("[A-Za-z]:.*")) {
-            throw err(s, what + " must be a path relative to the extension's project.jsonc, with / between folders"
-                    + " (\"lint.schema.json\", \"schema/lint.json\"), or an https:// URL");
+            throw err(
+                    s,
+                    what + " must be a path relative to the extension's project.jsonc, with / between folders"
+                            + " (\"lint.schema.json\", \"schema/lint.json\"), or an https:// URL");
         }
         List<String> parts = new ArrayList<>();
         for (String part : ref.split("/", -1)) {
@@ -1179,7 +1400,8 @@ public final class Manifest {
         Jsonc.Node rn = v.get("run");
         if (rn == null) throw err(v, what + " needs a \"run\", such as [\"java:com.example.Main\"]");
         List<String> run = run(rn, "extension.commands." + c.key + ".run");
-        List<String> requires = strings(v, "requires", what + ".requires must be a list of built-in commands, such as [\"build --bundle\"]");
+        List<String> requires = strings(
+                v, "requires", what + ".requires must be a list of built-in commands, such as [\"build --bundle\"]");
         for (String r : requires) {
             if (r.isBlank()) throw err(v.get("requires"), what + ".requires has an empty command");
         }
@@ -1202,11 +1424,13 @@ public final class Manifest {
                 String name = text(a, "name");
                 if (name == null || name.isBlank()) throw err(a, "an argument of " + what + " needs a \"name\"");
                 if (!arguments.isEmpty() && arguments.getLast().repeatable())
-                    throw err(a, "the argument " + name + " follows a repeatable one; only the last argument can repeat");
+                    throw err(
+                            a, "the argument " + name + " follows a repeatable one; only the last argument can repeat");
                 boolean required = bool(a, "required");
                 if (required && !arguments.isEmpty() && !arguments.getLast().required())
                     throw err(a, "the argument " + name + " is required but follows an optional one");
-                arguments.add(new ExtensionArgument(name, text(a, "argument"), text(a, "description"), bool(a, "repeatable"), required));
+                arguments.add(new ExtensionArgument(
+                        name, text(a, "argument"), text(a, "description"), bool(a, "repeatable"), required));
             }
         }
         List<ExtensionOption> options = new ArrayList<>();
@@ -1215,18 +1439,38 @@ public final class Manifest {
             if (!os.isObject()) throw err(os, "options must be an object of option to its description");
             for (Jsonc.Member o : os.members.values()) {
                 if (!o.key.matches("--?[A-Za-z0-9][A-Za-z0-9-]*"))
-                    throw JpmException.at(file, line(o.keyStart), "the option \"" + o.key + "\" must start with -, such as --dry-run");
+                    throw JpmException.at(
+                            file,
+                            line(o.keyStart),
+                            "the option \"" + o.key + "\" must start with -, such as --dry-run");
                 if (RESERVED_OPTIONS.contains(o.key)) {
-                    throw JpmException.at(file, line(o.keyStart), "the option " + o.key + " is jpm's own; an extension cannot declare it");
+                    throw JpmException.at(
+                            file,
+                            line(o.keyStart),
+                            "the option " + o.key + " is jpm's own; an extension cannot declare it");
                 }
                 if (!o.value.isObject()) throw err(o.value, "the option " + o.key + " must be an object");
                 fields(o.value, "the option " + o.key, "argument", "repeatable", "description", "breaks", "short");
-                options.add(new ExtensionOption(o.key, text(o.value, "argument"), bool(o.value, "repeatable"), text(o.value, "description"),
-                        breaks(o.value, "the option " + o.key), shortForm(o, options)));
+                options.add(new ExtensionOption(
+                        o.key,
+                        text(o.value, "argument"),
+                        bool(o.value, "repeatable"),
+                        text(o.value, "description"),
+                        breaks(o.value, "the option " + o.key),
+                        shortForm(o, options)));
             }
         }
-        return new ExtensionCommand(c.key, text(v, "description"), run, requires, aliases, pn != null && (Boolean) pn.value, breaks,
-                List.copyOf(arguments), List.copyOf(options), line(c.keyStart));
+        return new ExtensionCommand(
+                c.key,
+                text(v, "description"),
+                run,
+                requires,
+                aliases,
+                pn != null && (Boolean) pn.value,
+                breaks,
+                List.copyOf(arguments),
+                List.copyOf(options),
+                line(c.keyStart));
     }
 
     private String shortForm(Jsonc.Member o, List<ExtensionOption> before) {
@@ -1252,18 +1496,27 @@ public final class Manifest {
         List<String> all = List.of(known);
         for (Jsonc.Member m : n.members.values()) {
             if (!all.contains(m.key)) {
-                throw JpmException.at(file, line(m.keyStart), "unknown field \"" + m.key + "\" in " + what + "; it has " + String.join(", ", all));
+                throw JpmException.at(
+                        file,
+                        line(m.keyStart),
+                        "unknown field \"" + m.key + "\" in " + what + "; it has " + String.join(", ", all));
             }
         }
     }
 
     private List<String> run(Jsonc.Node r, String what) {
         if (!(r.value instanceof List<?> l) || l.isEmpty() || l.stream().anyMatch(x -> !(x instanceof String))) {
-            throw err(r, what + " must be a list of strings: what jpm runs, such as [\"java:com.example.Main\"] or [\"bin/tool-{os}-{arch}\"]");
+            throw err(
+                    r,
+                    what + " must be a list of strings: what jpm runs, such as [\"java:com.example.Main\"] or "
+                            + "[\"bin/tool-{os}-{arch}\"]");
         }
         String first = (String) l.getFirst();
         if (first.isBlank() || first.startsWith("java:") && !first.substring(5).matches("[\\w$]+(\\.[\\w$]+)*"))
-            throw err(r, what + " starts with \"" + first + "\"; java: takes a fully qualified class name, such as java:com.example.Main");
+            throw err(
+                    r,
+                    what + " starts with \"" + first
+                            + "\"; java: takes a fully qualified class name, such as java:com.example.Main");
         return l.stream().map(String::valueOf).toList();
     }
 
@@ -1278,7 +1531,9 @@ public final class Manifest {
         List<String> out = strings(obj, "breaks", what + ".breaks must be a list of extension ids");
         for (String id : out) {
             if (!id.matches(EXTENSION_ID))
-                throw err(obj.get("breaks"), what + ".breaks takes extension ids such as \"me/lint\", not \"" + id + "\"");
+                throw err(
+                        obj.get("breaks"),
+                        what + ".breaks takes extension ids such as \"me/lint\", not \"" + id + "\"");
         }
         return out;
     }
@@ -1316,7 +1571,8 @@ public final class Manifest {
         if (entry != null && m.value.members != null && m.value.members.get(entry) != null)
             return line(m.value.members.get(entry).keyStart);
         if (entry != null && m.value.items != null) {
-            for (Jsonc.Node n : m.value.items) if (entry.equals(n.value)) return line(n.start);
+            for (Jsonc.Node n : m.value.items)
+                if (entry.equals(n.value)) return line(n.start);
         }
         return line(m.keyStart);
     }
@@ -1359,10 +1615,15 @@ public final class Manifest {
         if (n == null) return null;
         if (parent != null) throw err(n, "pin jpm's version in the workspace root's " + FILE + ", not in a module's");
         if (!(n.value instanceof String v) || !v.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?")) {
-            throw err(n, "jpm must be one released version, such as \"" + FIRST_PINNABLE + "\": a range would let two machines run different jpm versions");
+            throw err(
+                    n,
+                    "jpm must be one released version, such as \"" + FIRST_PINNABLE
+                            + "\": a range would let two machines run different jpm versions");
         }
         if (!pinnable(v)) {
-            throw err(n, "jpm " + v + " cannot be pinned: only jpm " + FIRST_PINNABLE + " and later know the \"jpm\" field");
+            throw err(
+                    n,
+                    "jpm " + v + " cannot be pinned: only jpm " + FIRST_PINNABLE + " and later know the \"jpm\" field");
         }
         return v;
     }
@@ -1405,7 +1666,10 @@ public final class Manifest {
         for (Jsonc.Member e : n.members.values()) {
             String fpr = dev.jpm.signing.Signatures.fingerprint(e.key);
             if (!fpr.matches("[0-9A-F]{40}")) {
-                throw JpmException.at(file, line(e.keyStart), "trustedKeys: \"" + e.key + "\" is not a key fingerprint (40 hexadecimal digits)")
+                throw JpmException.at(
+                        file,
+                        line(e.keyStart),
+                        "trustedKeys: \"" + e.key + "\" is not a key fingerprint (40 hexadecimal digits)")
                         .withHint("`gpg --fingerprint <key>` shows it; a short key id is not enough to trust a key by");
             }
             List<String> patterns = new ArrayList<>();
@@ -1425,8 +1689,10 @@ public final class Manifest {
         if (parent != null)
             throw err(n, "set releaseAgeExceptions in the workspace root's " + FILE + ", not in a module's");
         if (!n.isObject())
-            throw err(n, "releaseAgeExceptions must be an object of package to the version that may be younger, such as"
-                    + " {\"com.example:lib\": \"1.4.2\"}");
+            throw err(
+                    n,
+                    "releaseAgeExceptions must be an object of package to the version that may be younger, such as"
+                            + " {\"com.example:lib\": \"1.4.2\"}");
         Map<String, String> out = new LinkedHashMap<>();
         for (Jsonc.Member e : n.members.values()) {
             DepKey key;
@@ -1436,9 +1702,13 @@ public final class Manifest {
                 throw ex.in(file, line(e.keyStart));
             }
             if (!key.isMaven() && !key.isGit())
-                throw JpmException.at(file, line(e.keyStart), e.key + " has no releases to wait for: name a Maven or Git package");
+                throw JpmException.at(
+                        file, line(e.keyStart), e.key + " has no releases to wait for: name a Maven or Git package");
             if (!e.value.isString() || ((String) e.value.value).isBlank()) {
-                throw err(e.value, "releaseAgeExceptions." + e.key + " must be the one version that may be younger, such as \"1.4.2\"");
+                throw err(
+                        e.value,
+                        "releaseAgeExceptions." + e.key
+                                + " must be the one version that may be younger, such as \"1.4.2\"");
             }
             out.put(key.toString(), ((String) e.value.value).strip());
         }
@@ -1464,8 +1734,10 @@ public final class Manifest {
      * The source folders of a target: those every target shares, then its own.
      */
     public List<Path> sourceDirs(Path moduleDir, String target) {
-        List<Path> out = new ArrayList<>(sources.isEmpty() ? List.of(moduleDir.resolve(layout.shared("Main")))
-                : sources.stream().map(moduleDir::resolve).toList());
+        List<Path> out = new ArrayList<>(
+                sources.isEmpty()
+                        ? List.of(moduleDir.resolve(layout.shared("Main")))
+                        : sources.stream().map(moduleDir::resolve).toList());
         out.addAll(layout.ownSources(moduleDir, target, "Main"));
         return out;
     }
@@ -1476,7 +1748,8 @@ public final class Manifest {
     public List<Path> resourceDirs(Path moduleDir, String target) {
         List<Path> out = new ArrayList<>(List.of(layout.ownResources(moduleDir, target, "Main")));
         if (resources.isEmpty()) out.add(layout.sharedResources(moduleDir, "Main"));
-        else for (String r : resources) out.add(moduleDir.resolve(r));
+        else
+            for (String r : resources) out.add(moduleDir.resolve(r));
         return out;
     }
 

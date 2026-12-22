@@ -40,8 +40,14 @@ class JarsTest {
         }
         for (String jar : List.of("app.jar", "flat.jar", "rewritten.jar")) {
             byte[] utc = Files.readAllBytes(tmp.resolve("UTC").resolve(jar));
-            assertEquals(-1, Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("Pacific-Kiritimati").resolve(jar)), jar);
-            assertEquals(-1, Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("America-Los_Angeles").resolve(jar)), jar);
+            assertEquals(
+                    -1,
+                    Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("Pacific-Kiritimati").resolve(jar)),
+                    jar);
+            assertEquals(
+                    -1,
+                    Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("America-Los_Angeles").resolve(jar)),
+                    jar);
             assertEquals(0x0041, (utc[12] & 0xff) | (utc[13] & 0xff) << 8, jar + ": 1980-02-01 as a DOS date");
         }
     }

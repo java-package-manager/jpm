@@ -32,7 +32,8 @@ public record GradleMetadata(Set<String> api, Set<String> runtime) {
         boolean any = false;
         for (Object v : variants) {
             if (!(v instanceof Map<?, ?> variant)) continue;
-            Map<String, Object> attrs = variant.get("attributes") instanceof Map<?, ?> a ? (Map<String, Object>) a : Map.of();
+            Map<String, Object> attrs =
+                    variant.get("attributes") instanceof Map<?, ?> a ? (Map<String, Object>) a : Map.of();
             Object category = attrs.get("org.gradle.category");
             if (category != null && !"library".equals(category)) continue;
             Object usage = attrs.get("org.gradle.usage");
@@ -68,7 +69,8 @@ public record GradleMetadata(Set<String> api, Set<String> runtime) {
         String jvm = null, fallback = null;
         for (Object v : variants) {
             if (!(v instanceof Map<?, ?> variant)) continue;
-            Map<String, Object> attrs = variant.get("attributes") instanceof Map<?, ?> a ? (Map<String, Object>) a : Map.of();
+            Map<String, Object> attrs =
+                    variant.get("attributes") instanceof Map<?, ?> a ? (Map<String, Object>) a : Map.of();
             if (!"java-runtime".equals(attrs.get("org.gradle.usage"))) continue;
             Object category = attrs.get("org.gradle.category");
             if (category != null && !"library".equals(category)) continue;

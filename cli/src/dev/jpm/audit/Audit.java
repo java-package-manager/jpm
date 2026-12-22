@@ -21,8 +21,7 @@ import java.util.Set;
  * packages by name and version, Git packages by commit.
  */
 public final class Audit {
-    private Audit() {
-    }
+    private Audit() {}
 
     /**
      * Where OSV is: {@code JPM_OSV_URL}, else https://api.osv.dev.
@@ -35,20 +34,26 @@ public final class Audit {
     /**
      * One vulnerability of one package.
      *
-     * @param pkg      the package id, such as {@code org.apache.logging.log4j:log4j-core}
-     * @param version  its locked version
-     * @param id       the OSV id, such as {@code GHSA-jfh8-c2jp-5v3q}
-     * @param aliases  other ids, such as {@code CVE-2021-44228}
+     * @param pkg the package id, such as {@code org.apache.logging.log4j:log4j-core}
+     * @param version its locked version
+     * @param id the OSV id, such as {@code GHSA-jfh8-c2jp-5v3q}
+     * @param aliases other ids, such as {@code CVE-2021-44228}
      * @param severity {@code CRITICAL}, {@code HIGH}, {@code MODERATE}, {@code LOW}, or null when OSV gives none
-     * @param summary  a one-line summary
-     * @param fixed    the lowest version that fixes it for this version, or null when OSV names none
-     * @param path     how the project gets the package: the module, then each package down to it
-     * @param scope    the module's scope that the path starts from: {@code runtime}, {@code dev} or {@code test}
+     * @param summary a one-line summary
+     * @param fixed the lowest version that fixes it for this version, or null when OSV names none
+     * @param path how the project gets the package: the module, then each package down to it
+     * @param scope the module's scope that the path starts from: {@code runtime}, {@code dev} or {@code test}
      */
-    public record Finding(String pkg, String version, String id, List<String> aliases, String severity, String summary,
-                          String fixed,
-                          List<String> path, String scope) {
-    }
+    public record Finding(
+            String pkg,
+            String version,
+            String id,
+            List<String> aliases,
+            String severity,
+            String summary,
+            String fixed,
+            List<String> path,
+            String scope) {}
 
     /**
      * Every finding for the project's graph (its modules' packages, not tools), without the ignored ids.
@@ -78,12 +83,27 @@ public final class Audit {
             for (String id : ids.get(i)) {
                 Map<String, Object> v = osv.vulnerability(id);
                 List<String> aliases = new ArrayList<>();
-                if (v.get("aliases") instanceof List<?> l) for (Object a : l) aliases.add(String.valueOf(a));
+                if (v.get("aliases") instanceof List<?> l)
+                    for (Object a : l) aliases.add(String.valueOf(a));
                 if (ignore.contains(id) || aliases.stream().anyMatch(ignore::contains)) continue;
-                String severity = v.get("database_specific") instanceof Map<?, ?> d && d.get("severity") instanceof String s ? s : null;
-                String summary = v.get("summary") instanceof String s ? s : v.get("details") instanceof String d ? d.lines().findFirst().orElse("") : "";
+                String severity = v.get("database_specific") instanceof Map<?, ?> d
+                        && d.get("severity") instanceof String s
+                        ? s
+                        : null;
+                String summary = v.get("summary") instanceof String s
+                        ? s
+                        : v.get("details") instanceof String d ? d.lines().findFirst().orElse("") : "";
                 Route route = routes.getOrDefault(p.id, new Route(List.of(p.id), Manifest.Scope.RUNTIME));
-                out.add(new Finding(p.id, p.version, id, List.copyOf(aliases), severity, summary, fixed(v, p), route.path(), route.scope().key));
+                out.add(new Finding(
+                        p.id,
+                        p.version,
+                        id,
+                        List.copyOf(aliases),
+                        severity,
+                        summary,
+                        fixed(v, p),
+                        route.path(),
+                        route.scope().key));
             }
         }
         out.sort((a, b) -> Integer.compare(rank(b.severity()), rank(a.severity())));
@@ -111,7 +131,9 @@ public final class Audit {
         Version current = Version.of(p.version);
         String best = null;
         for (Object o : affected) {
-            if (!(o instanceof Map<?, ?> a) || !(a.get("package") instanceof Map<?, ?> pk) || !name.equals(pk.get("name")))
+            if (!(o instanceof Map<?, ?> a)
+                    || !(a.get("package") instanceof Map<?, ?> pk)
+                    || !name.equals(pk.get("name")))
                 continue;
             if (!(a.get("ranges") instanceof List<?> ranges)) continue;
             for (Object r : ranges) {
@@ -121,7 +143,9 @@ public final class Audit {
                     if (!(e instanceof Map<?, ?> em)) continue;
                     if (em.get("introduced") instanceof String in) introduced = in;
                     if (em.get("fixed") instanceof String fx) {
-                        boolean inRange = (introduced == null || introduced.equals("0") || current.compareTo(Version.of(introduced)) >= 0)
+                        boolean inRange = (introduced == null
+                                || introduced.equals("0")
+                                || current.compareTo(Version.of(introduced)) >= 0)
                                 && current.compareTo(Version.of(fx)) < 0;
                         if (inRange && (best == null || Version.of(fx).compareTo(Version.of(best)) < 0)) best = fx;
                     }
@@ -131,18 +155,17 @@ public final class Audit {
         return best;
     }
 
-    private record Route(List<String> path, Manifest.Scope scope) {
-    }
+    private record Route(List<String> path, Manifest.Scope scope) {}
 
     private static Map<String, Route> routes(Project project, Graph graph, String target) {
         Map<String, Route> out = new LinkedHashMap<>();
         for (Project.Module m : project.modules) {
             Deque<Route> queue = new ArrayDeque<>();
             for (Manifest.Scope s : Manifest.Scope.values()) {
-                List<Graph.Edge> edges = target == null ? ResolveInputs.rootEdges(m, s)
+                List<Graph.Edge> edges = target == null
+                        ? ResolveInputs.rootEdges(m, s)
                         : s == Manifest.Scope.RUNTIME ? ResolveInputs.targetEdges(m, target) : List.of();
-                for (Graph.Edge e : edges)
-                    queue.add(new Route(List.of(m.name(), e.target()), s));
+                for (Graph.Edge e : edges) queue.add(new Route(List.of(m.name(), e.target()), s));
             }
             while (!queue.isEmpty()) {
                 Route route = queue.poll();

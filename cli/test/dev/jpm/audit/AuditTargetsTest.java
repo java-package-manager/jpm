@@ -26,23 +26,33 @@ class AuditTargetsTest {
     void findsWhatOnlyJavaScriptUses(@TempDir Path dir) throws Exception {
         TestRepo repo = new TestRepo(dir.resolve("repo"));
         KotlinStubs.library(repo, "g:lib:1.0").publish();
-        Fs.write(dir.resolve("p/project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.uri() + "\"],"
-                + " \"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"js\": {} } }, \"runtime\": { \"g:lib\": \"1.0\" } }");
+        Fs.write(
+                dir.resolve("p/project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.uri() + "\"],"
+                        + " \"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"js\": {} } }, \"runtime\": { "
+                        + "\"g:lib\": \"1.0\" } }");
         Project p = Project.load(dir.resolve("p"));
         HttpServer osv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         osv.createContext("/", ex -> {
             String body = new String(ex.getRequestBody().readAllBytes(), StandardCharsets.UTF_8);
-            byte[] answer = (ex.getRequestURI().getPath().endsWith("querybatch")
-                    ? body.contains("g:lib-js") ? "{\"results\": [{}, {\"vulns\": [{\"id\": \"V-1\"}]}]}" : "{\"results\": []}"
-                    : "{\"id\": \"V-1\", \"summary\": \"bad\"}").getBytes(StandardCharsets.UTF_8);
+            byte[] answer =
+                    (ex.getRequestURI().getPath().endsWith("querybatch")
+                            ? body.contains("g:lib-js")
+                                    ? "{\"results\": [{}, {\"vulns\": [{\"id\": \"V-1\"}]}]}"
+                                    : "{\"results\": []}"
+                            : "{\"id\": \"V-1\", \"summary\": \"bad\"}")
+                            .getBytes(StandardCharsets.UTF_8);
             ex.sendResponseHeaders(200, answer.length);
             ex.getResponseBody().write(answer);
             ex.close();
         });
         osv.start();
         try {
-            List<Audit.Finding> found = Audit.run(p, Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()),
-                    "http://127.0.0.1:" + osv.getAddress().getPort(), Set.of());
+            List<Audit.Finding> found = Audit.run(
+                    p,
+                    Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()),
+                    "http://127.0.0.1:" + osv.getAddress().getPort(),
+                    Set.of());
             assertEquals(List.of("g:lib-js"), found.stream().map(Audit.Finding::pkg).toList());
             assertEquals(List.of("app", "g:lib", "g:lib-js"), found.getFirst().path());
         } finally {

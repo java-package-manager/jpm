@@ -11,9 +11,13 @@ import java.util.Set;
 final class JsonCursor {
     static final String ITEM = "[]";
 
-    enum Kind {KEY, VALUE, NONE}
+    enum Kind {
+        KEY, VALUE, NONE
+    }
 
-    private enum State {KEY, COLON, VALUE, DONE}
+    private enum State {
+        KEY, COLON, VALUE, DONE
+    }
 
     private static final class Frame {
         final boolean object;
@@ -71,7 +75,9 @@ final class JsonCursor {
             State state = frame == null ? top : frame.state;
             boolean key = frame != null && frame.object && state != State.VALUE;
             if (found == null && (word ? offset <= e : offset <= s)) {
-                found = offset < s ? empty(stack, top, offset) : word ? token(stack, key, text.substring(s, e), s, e) : empty(stack, top, offset);
+                found = offset < s
+                        ? empty(stack, top, offset)
+                        : word ? token(stack, key, text.substring(s, e), s, e) : empty(stack, top, offset);
                 if (found.kind != Kind.KEY) return found;
                 within = frame;
                 if (word && offset >= s) {
@@ -146,7 +152,9 @@ final class JsonCursor {
 
     private static int wordEnd(String text, int start) {
         int i = start + 1;
-        while (i < text.length() && "{}[],:\"/".indexOf(text.charAt(i)) < 0 && !Character.isWhitespace(text.charAt(i)))
+        while (i < text.length()
+                && "{}[],:\"/".indexOf(text.charAt(i)) < 0
+                && !Character.isWhitespace(text.charAt(i)))
             i++;
         return i;
     }

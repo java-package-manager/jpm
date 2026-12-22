@@ -12,8 +12,7 @@ import java.util.Map;
  * Machine-readable reports of {@code jpm check}: SARIF, which GitHub code scanning shows as annotations, and JUnit XML.
  */
 public final class Reports {
-    private Reports() {
-    }
+    private Reports() {}
 
     /**
      * A SARIF 2.1.0 log: one rule per check, one result per problem, paths relative to {@code root}.
@@ -59,9 +58,14 @@ public final class Reports {
         int failures = 0, skipped = 0;
         StringBuilder cases = new StringBuilder();
         for (CheckResult r : results) {
-            cases.append("    <testcase classname=\"jpm check\" name=\"").append(xml(r.id())).append("\"");
-            List<Problem> errors = r.problems().stream().filter(p -> p.severity() == Problem.Severity.ERROR).toList();
-            List<Problem> warnings = r.problems().stream().filter(p -> p.severity() == Problem.Severity.WARNING).toList();
+            cases.append("    <testcase classname=\"jpm check\" name=\"")
+                    .append(xml(r.id()))
+                    .append("\"");
+            List<Problem> errors = r.problems().stream()
+                    .filter(p -> p.severity() == Problem.Severity.ERROR)
+                    .toList();
+            List<Problem> warnings =
+                    r.problems().stream().filter(p -> p.severity() == Problem.Severity.WARNING).toList();
             if (r.skipped() == null && errors.isEmpty() && warnings.isEmpty()) {
                 cases.append("/>\n");
                 continue;
@@ -73,15 +77,19 @@ public final class Reports {
             }
             if (!errors.isEmpty()) {
                 failures++;
-                cases.append("      <failure message=\"").append(xml(errors.size() + (errors.size() == 1 ? " error" : " errors"))).append("\">")
-                        .append(xml(lines(errors, root))).append("</failure>\n");
+                cases.append("      <failure message=\"")
+                        .append(xml(errors.size() + (errors.size() == 1 ? " error" : " errors")))
+                        .append("\">")
+                        .append(xml(lines(errors, root)))
+                        .append("</failure>\n");
             }
             if (!warnings.isEmpty())
                 cases.append("      <system-out>").append(xml(lines(warnings, root))).append("</system-out>\n");
             cases.append("    </testcase>\n");
         }
-        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n  <testsuite name=\"jpm check\" tests=\"" + results.size()
-                + "\" failures=\"" + failures + "\" errors=\"0\" skipped=\"" + skipped + "\">\n" + cases + "  </testsuite>\n</testsuites>\n";
+        return "<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<testsuites>\n  <testsuite name=\"jpm check\" tests=\""
+                + results.size() + "\" failures=\"" + failures + "\" errors=\"0\" skipped=\"" + skipped
+                + "\">\n" + cases + "  </testsuite>\n</testsuites>\n";
     }
 
     /**
@@ -91,8 +99,13 @@ public final class Reports {
         StringBuilder sb = new StringBuilder();
         for (Problem p : problems) {
             if (p.file() != null)
-                sb.append(relative(root, p.file())).append(p.line() == null ? "" : ":" + p.line()).append(": ");
-            sb.append(p.severity() == Problem.Severity.ERROR ? "error" : "warning").append(": ").append(p.message()).append('\n');
+                sb.append(relative(root, p.file()))
+                        .append(p.line() == null ? "" : ":" + p.line())
+                        .append(": ");
+            sb.append(p.severity() == Problem.Severity.ERROR ? "error" : "warning")
+                    .append(": ")
+                    .append(p.message())
+                    .append('\n');
         }
         return sb.toString();
     }

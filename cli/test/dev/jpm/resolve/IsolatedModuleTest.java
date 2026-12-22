@@ -30,7 +30,8 @@ class IsolatedModuleTest {
     }
 
     private static String dep(String a, String v) {
-        return "<dependency><groupId>g</groupId><artifactId>" + a + "</artifactId><version>" + v + "</version></dependency>";
+        return "<dependency><groupId>g</groupId><artifactId>" + a + "</artifactId><version>" + v
+                + "</version></dependency>";
     }
 
     private Path workspace(Path dir) {
@@ -41,10 +42,14 @@ class IsolatedModuleTest {
         publish(repo, "lib", "1.0", dep("annotations", "1.0"));
         publish(repo, "tool", "1.0", dep("annotations", "2.0"));
         Path ws = dir.resolve("ws");
-        Fs.write(ws.resolve("project.jsonc"), "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"server\", \"tools\"],"
-                + " \"repositories\": [\"" + repo.toUri() + "\"] }");
+        Fs.write(
+                ws.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"server\", \"tools\"],"
+                        + " \"repositories\": [\"" + repo.toUri() + "\"] }");
         Fs.write(ws.resolve("server/project.jsonc"), "{ \"name\": \"server\", \"runtime\": { \"g:lib\": \"1.0\" } }");
-        Fs.write(ws.resolve("tools/project.jsonc"), "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"g:tool\": \"1.0\" } }");
+        Fs.write(
+                ws.resolve("tools/project.jsonc"),
+                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"g:tool\": \"1.0\" } }");
         return ws;
     }
 
@@ -71,7 +76,8 @@ class IsolatedModuleTest {
 
         Project q = Project.load(ws);
         Builder b = new Builder(q, again, repo, Env.Mode.PRODUCTION);
-        List<String> serverCp = names(b.forModule(q.module("server")).classpath(q.module("server"), Builder.Cp.RUNTIME));
+        List<String> serverCp =
+                names(b.forModule(q.module("server")).classpath(q.module("server"), Builder.Cp.RUNTIME));
         List<String> toolsCp = names(b.forModule(q.module("tools")).classpath(q.module("tools"), Builder.Cp.RUNTIME));
         assertEquals(List.of("lib-1.0.jar", "annotations-1.0.jar"), serverCp);
         assertEquals(List.of("tool-1.0.jar", "annotations-2.0.jar"), toolsCp);
@@ -84,11 +90,15 @@ class IsolatedModuleTest {
     @Test
     void nothingDependsOnAnIsolatedModule(@TempDir Path dir) {
         Path ws = workspace(dir);
-        Fs.write(ws.resolve("server/project.jsonc"), "{ \"name\": \"server\", \"runtime\": { \"workspace:tools\": \"*\" } }");
+        Fs.write(
+                ws.resolve("server/project.jsonc"),
+                "{ \"name\": \"server\", \"runtime\": { \"workspace:tools\": \"*\" } }");
         JpmException e = assertThrows(JpmException.class, () -> Project.load(ws));
         assertTrue(e.getMessage().contains("tools is isolated"), e.getMessage());
         Fs.write(ws.resolve("server/project.jsonc"), "{ \"name\": \"server\" }");
-        Fs.write(ws.resolve("tools/project.jsonc"), "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"workspace:server\": \"*\" } }");
+        Fs.write(
+                ws.resolve("tools/project.jsonc"),
+                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"workspace:server\": \"*\" } }");
         e = assertThrows(JpmException.class, () -> Project.load(ws));
         assertTrue(e.getMessage().contains("cannot depend on workspace modules"), e.getMessage());
     }

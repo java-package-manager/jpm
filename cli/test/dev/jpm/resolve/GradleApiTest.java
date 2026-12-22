@@ -12,6 +12,7 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -40,8 +41,12 @@ class GradleApiTest {
         Path zip = home.resolve("gradle/gradle-" + version + "-bin.zip");
         Files.createDirectories(zip.getParent());
         try (OutputStream out = Files.newOutputStream(zip); ZipOutputStream z = new ZipOutputStream(out)) {
-            for (String f : List.of("lib/gradle-core-api-" + version + ".jar", "lib/groovy-4.0.jar",
-                    "lib/plugins/gradle-test-kit-" + version + ".jar", "lib/gradle-core-api.properties", "bin/gradle")) {
+            for (String f : List.of(
+                    "lib/gradle-core-api-" + version + ".jar",
+                    "lib/groovy-4.0.jar",
+                    "lib/plugins/gradle-test-kit-" + version + ".jar",
+                    "lib/gradle-core-api.properties",
+                    "bin/gradle")) {
                 z.putNextEntry(new ZipEntry("gradle-" + version + "/" + f));
                 z.write(f.endsWith(".jar") ? emptyJar() : "x".getBytes());
             }
@@ -50,7 +55,7 @@ class GradleApiTest {
     }
 
     private static byte[] emptyJar() throws IOException {
-        java.io.ByteArrayOutputStream b = new java.io.ByteArrayOutputStream();
+        ByteArrayOutputStream b = new ByteArrayOutputStream();
         try (ZipOutputStream z = new ZipOutputStream(b)) {
             z.putNextEntry(new ZipEntry("META-INF/MANIFEST.MF"));
             z.write("Manifest-Version: 1.0\n".getBytes());
@@ -93,10 +98,15 @@ class GradleApiTest {
         assertEquals(sha, lock.graph.get("gradle:api").sha256);
 
         Builder b = new Builder(project, g, repo, Env.Mode.DEVELOPMENT);
-        Project.Module m = project.modules.get(0);
-        List<String> cp = b.classpath(m, Builder.Cp.COMPILE).stream().map(x -> x.getFileName().toString()).toList();
+        Project.Module m = project.modules.getFirst();
+        List<String> cp = b.classpath(m, Builder.Cp.COMPILE)
+                .stream()
+                .map(x -> x.getFileName().toString())
+                .toList();
         assertEquals(List.of("gradle-core-api-9.9.0.jar", "groovy-4.0.jar", "gradle-test-kit-9.9.0.jar"), cp);
-        assertTrue(b.classpath(m, Builder.Cp.RUNTIME).isEmpty(), "the plugin's runtime classpath has no Gradle: Gradle provides it");
+        assertTrue(
+                b.classpath(m, Builder.Cp.RUNTIME).isEmpty(),
+                "the plugin's runtime classpath has no Gradle: Gradle provides it");
         assertEquals(3, b.classpath(m, Builder.Cp.TEST_RUNTIME).size());
         assertTrue(Files.isRegularFile(home.resolve("gradle/9.9.0/gradle-9.9.0/bin/gradle")));
 
@@ -123,9 +133,12 @@ class GradleApiTest {
     void versionsAreExact(@TempDir Path tmp) {
         System.setProperty("jpm.home", tmp.resolve("home").toString());
         Path p = tmp.resolve("plugin");
-        Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"pl\", \"version\": \"1.0.0\", \"dev\": { \"gradle:api\": \"9.+\" } }");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"pl\", \"version\": \"1.0.0\", \"dev\": { \"gradle:api\": \"9.+\" } }");
         Project project = Project.load(p);
-        JpmException e = assertThrows(JpmException.class, () -> Install.run(project, new MavenRepo(List.of()), Install.Options.normal()));
+        JpmException e = assertThrows(
+                JpmException.class, () -> Install.run(project, new MavenRepo(List.of()), Install.Options.normal()));
         assertTrue(e.getMessage().contains("exact Gradle version"), e.getMessage());
     }
 
@@ -136,7 +149,11 @@ class GradleApiTest {
         Fs.write(p.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\" }");
         Project project = Project.load(p);
         MavenRepo repo = new MavenRepo(List.of());
-        Builder b = new Builder(project, Install.run(project, repo, new Install.Options(false, true, Set.of(), true)), repo, Env.Mode.DEVELOPMENT);
-        assertNull(b.pluginUnderTestMetadata(project.modules.get(0)));
+        Builder b = new Builder(
+                project,
+                Install.run(project, repo, new Install.Options(false, true, Set.of(), true)),
+                repo,
+                Env.Mode.DEVELOPMENT);
+        assertNull(b.pluginUnderTestMetadata(project.modules.getFirst()));
     }
 }

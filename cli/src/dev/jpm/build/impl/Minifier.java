@@ -75,7 +75,8 @@ public final class Minifier {
 
         Set<String> reached = new HashSet<>();
         Deque<String> queue = new ArrayDeque<>();
-        for (String cls : entriesOf.keySet()) if (!candidates.contains(cls)) queue.add(cls);
+        for (String cls : entriesOf.keySet())
+            if (!candidates.contains(cls)) queue.add(cls);
         for (String root : roots) queue.add(root.replace('.', '/'));
         for (Map.Entry<String, List<String>> e : implementations.entrySet())
             if (!candidates.contains(e.getKey())) queue.addAll(e.getValue());
@@ -95,7 +96,8 @@ public final class Minifier {
         drop.removeAll(reached);
         if (drop.isEmpty()) return;
         removed = drop.size();
-        for (String cls : drop) for (String name : entriesOf.get(cls)) entries.remove(name);
+        for (String cls : drop)
+            for (String name : entriesOf.get(cls)) entries.remove(name);
         Iterator<Map.Entry<String, byte[]>> it = entries.entrySet().iterator();
         while (it.hasNext()) {
             Map.Entry<String, byte[]> e = it.next();

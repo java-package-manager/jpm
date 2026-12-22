@@ -1,11 +1,15 @@
 package dev.jpm.api.log;
 
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
 
 import java.io.ByteArrayOutputStream;
+import java.io.IOException;
 import java.io.PrintStream;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.function.UnaryOperator;
 
@@ -16,7 +20,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class LogTest {
     private static UnaryOperator<String> env(String... pairs) {
-        Map<String, String> m = new java.util.HashMap<>();
+        Map<String, String> m = new HashMap<>();
         for (int i = 0; i < pairs.length; i += 2) m.put(pairs[i], pairs[i + 1]);
         return m::get;
     }
@@ -79,9 +83,13 @@ class LogTest {
 
     @Test
     void annotationsEscapeWhatGitHubReads() {
-        assertEquals("::error file=a/project.jsonc,line=3,title=jpm::bad \"x\"", Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3));
+        assertEquals(
+                "::error file=a/project.jsonc,line=3,title=jpm::bad \"x\"",
+                Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3));
         assertEquals("::warning title=jpm::50%25 done%0Anext", Log.annotation("warning", "50% done\nnext", null, 0));
-        assertEquals("::error file=C%3A/w/a%2Cb.java,title=jpm::m", Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0));
+        assertEquals(
+                "::error file=C%3A/w/a%2Cb.java,title=jpm::m",
+                Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0));
     }
 
     @Test
@@ -97,19 +105,26 @@ class LogTest {
     }
 
     @Test
-    void annotationFilesAreRelativeToTheWorkspaceThroughSymlinks(@org.junit.jupiter.api.io.TempDir Path dir) throws Exception {
-        Path real = java.nio.file.Files.createDirectories(dir.resolve("real/ws"));
-        java.nio.file.Files.writeString(real.resolve("project.jsonc"), "{}");
-        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString()));
+    void annotationFilesAreRelativeToTheWorkspaceThroughSymlinks(@TempDir Path dir) throws Exception {
+        Path real = Files.createDirectories(dir.resolve("real/ws"));
+        Files.writeString(real.resolve("project.jsonc"), "{}");
+        assertEquals(
+                "::error file=project.jsonc,line=2,title=jpm::m",
+                Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString()));
         Path link;
         try {
-            link = java.nio.file.Files.createSymbolicLink(dir.resolve("link"), real);
-        } catch (java.io.IOException | UnsupportedOperationException e) {
+            link = Files.createSymbolicLink(dir.resolve("link"), real);
+        } catch (IOException | UnsupportedOperationException e) {
             return;
         }
-        assertEquals("::error file=project.jsonc,line=2,title=jpm::m", Log.annotation("error", "m", real.resolve("project.jsonc"), 2, link.toString()),
+        assertEquals(
+                "::error file=project.jsonc,line=2,title=jpm::m",
+                Log.annotation("error", "m", real.resolve("project.jsonc"), 2, link.toString()),
                 "as on macOS, where /var is /private/var");
-        assertEquals("::error file=a/b.java,title=jpm::m", Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()), "a file that does not exist");
+        assertEquals(
+                "::error file=a/b.java,title=jpm::m",
+                Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()),
+                "a file that does not exist");
     }
 
     @Test
@@ -117,12 +132,15 @@ class LogTest {
         assertEquals("[============>           ] 2/4 modules: app", Log.render("modules", "app", 2, 4, false));
         assertEquals("[========================] 4/4 modules", Log.render("modules", null, 4, 4, false));
         assertEquals("[>                       ] 0/8 packages", Log.render("packages", null, 0, 8, false));
-        assertEquals("[======>                 ] 1.0/4.0 MB Temurin 21", Log.render("Temurin 21", null, 1 << 20, 4 << 20, true));
+        assertEquals(
+                "[======>                 ] 1.0/4.0 MB Temurin 21",
+                Log.render("Temurin 21", null, 1 << 20, 4 << 20, true));
     }
 
     @Test
     void withoutATotalOnlyTheCountShows() {
-        assertEquals("42 packages: com.google.guava:guava", Log.render("packages", "com.google.guava:guava", 42, 0, false));
+        assertEquals(
+                "42 packages: com.google.guava:guava", Log.render("packages", "com.google.guava:guava", 42, 0, false));
         assertEquals("2.5 MB Gradle 9.2", Log.render("Gradle 9.2", null, 5 << 19, 0, true));
     }
 

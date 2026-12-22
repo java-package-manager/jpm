@@ -41,8 +41,7 @@ import java.util.function.UnaryOperator;
  * {@code JPM_ANNOTATIONS=0} turns that off.
  */
 public final class Log {
-    private Log() {
-    }
+    private Log() {}
 
     /**
      * How much is printed, from least to most.
@@ -102,8 +101,16 @@ public final class Log {
          */
         NEVER;
 
-        private static final List<String> CI_WITH_COLORS = List.of("GITHUB_ACTIONS", "GITEA_ACTIONS", "GITLAB_CI", "BUILDKITE",
-                "CIRCLECI", "TF_BUILD", "DRONE", "TRAVIS", "TEAMCITY_VERSION");
+        private static final List<String> CI_WITH_COLORS = List.of(
+                "GITHUB_ACTIONS",
+                "GITEA_ACTIONS",
+                "GITLAB_CI",
+                "BUILDKITE",
+                "CIRCLECI",
+                "TF_BUILD",
+                "DRONE",
+                "TRAVIS",
+                "TEAMCITY_VERSION");
 
         /**
          * Parses a color mode.
@@ -127,8 +134,8 @@ public final class Log {
          * (never), {@code FORCE_COLOR} (always, unless it is {@code 0}); then a terminal that is not {@code dumb},
          * and the log of a CI service that shows colors ({@link #ci}).
          *
-         * @param flag     the {@code --color} flag, or null
-         * @param env      the environment
+         * @param flag the {@code --color} flag, or null
+         * @param env the environment
          * @param terminal whether stderr is a terminal
          * @return true to color
          */
@@ -167,8 +174,12 @@ public final class Log {
          */
         public static boolean has256(UnaryOperator<String> env) {
             String term = env.apply("TERM");
-            return (term != null && term.contains("256color")) || present(env.apply("COLORTERM")) || present(env.apply("WT_SESSION"))
-                    || present(env.apply("TERM_PROGRAM")) || present(env.apply("TERMINAL_EMULATOR")) || ci(env);
+            return (term != null && term.contains("256color"))
+                    || present(env.apply("COLORTERM"))
+                    || present(env.apply("WT_SESSION"))
+                    || present(env.apply("TERM_PROGRAM"))
+                    || present(env.apply("TERMINAL_EMULATOR"))
+                    || ci(env);
         }
     }
 
@@ -218,7 +229,7 @@ public final class Log {
     /**
      * Sets the level and color mode from the command line.
      *
-     * @param newLevel  the level, or null to keep the one the environment chose
+     * @param newLevel the level, or null to keep the one the environment chose
      * @param colorFlag the {@code --color} flag, or null
      */
     public static void configure(Level newLevel, Color colorFlag) {
@@ -284,7 +295,7 @@ public final class Log {
         /**
          * One message.
          *
-         * @param level   its level
+         * @param level its level
          * @param message its text, without colors
          */
         void log(Level level, String message);
@@ -352,7 +363,7 @@ public final class Log {
     /**
      * An error about a place in a file, always shown, in red; in GitHub Actions an annotation on that line.
      *
-     * @param msg  what went wrong
+     * @param msg what went wrong
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
      */
@@ -375,7 +386,7 @@ public final class Log {
      * A warning about a place in a file, shown unless only errors are, in orange; in GitHub Actions an annotation
      * on that line.
      *
-     * @param msg  what is wrong
+     * @param msg what is wrong
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
      */
@@ -384,14 +395,16 @@ public final class Log {
         if (!enabled(Level.WARN)) return;
         if (ANNOTATIONS) line(err(), annotation("warning", msg, file, line));
         else
-            line(err(), c(COLORS_256 ? "1;38;5;208" : "1;33", "warning:") + " " + c(COLORS_256 ? "38;5;208" : "33", msg));
+            line(
+                    err(),
+                    c(COLORS_256 ? "1;38;5;208" : "1;33", "warning:") + " " + c(COLORS_256 ? "38;5;208" : "33", msg));
     }
 
     /**
      * A GitHub workflow command for an error or a warning.
      *
      * @param kind {@code error} or {@code warning}
-     * @param msg  the message
+     * @param msg the message
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
      * @return the command, such as {@code ::error file=project.jsonc,line=3,title=jpm::message}
@@ -449,7 +462,7 @@ public final class Log {
      * A status line: the verb right-aligned in green, then the message ({@code    Compiled app 1.0.0}).
      *
      * @param verb what happened, such as {@code Compiled}
-     * @param msg  to what
+     * @param msg to what
      */
     public static void step(String verb, String msg) {
         if (toSink(Level.INFO, verb + " " + msg)) return;
@@ -506,7 +519,7 @@ public final class Log {
      * Output of a child process, passed on unchanged at every level, above the progress line. The progress line stays
      * away until the child has ended its line.
      *
-     * @param bytes  what the child wrote
+     * @param bytes what the child wrote
      * @param length how many of the bytes count
      * @param stderr whether the child wrote it to stderr
      */
@@ -638,7 +651,10 @@ public final class Log {
         File tty = new File("/dev/tty");
         if (!tty.exists()) return 80;
         try {
-            Process p = new ProcessBuilder("stty", "size").redirectInput(tty).redirectError(ProcessBuilder.Redirect.DISCARD).start();
+            Process p = new ProcessBuilder("stty", "size")
+                    .redirectInput(tty)
+                    .redirectError(ProcessBuilder.Redirect.DISCARD)
+                    .start();
             String out = new String(p.getInputStream().readAllBytes(), StandardCharsets.UTF_8).strip();
             if (p.waitFor() == 0 && out.matches("\\d+ [1-9]\\d{0,4}"))
                 return Integer.parseInt(out.substring(out.indexOf(' ') + 1));
@@ -674,7 +690,7 @@ public final class Log {
      * Nothing is drawn unless stderr is a terminal and info messages are shown, so logs and CI output stay clean;
      * nor for the first 150 milliseconds, so what is quick does not flicker.
      *
-     * @param verb  what is happening, such as {@code Downloading}
+     * @param verb what is happening, such as {@code Downloading}
      * @param label to what
      * @return the progress line, to update and close
      */
@@ -686,7 +702,7 @@ public final class Log {
      * A progress line for a number of things, such as packages or modules, drawn like
      * {@link #progress(String, String)}: {@code    Building [=====>     ] 2/5 modules: app}.
      *
-     * @param verb  what is happening, such as {@code Building}
+     * @param verb what is happening, such as {@code Building}
      * @param label what is counted, such as {@code modules}, or null
      * @param total how many there are, or 0 when that is not known yet
      * @return the progress line, to {@link Progress#advance advance} and close
@@ -750,8 +766,7 @@ public final class Log {
     public static final class Paused implements AutoCloseable {
         private boolean closed;
 
-        private Paused() {
-        }
+        private Paused() {}
 
         /**
          * Shows the progress line again, unless something else still hides it.
@@ -789,7 +804,7 @@ public final class Log {
         /**
          * Shows how far it is.
          *
-         * @param done  the bytes (or things) done
+         * @param done the bytes (or things) done
          * @param total the bytes (or things) in all, or 0 or less when unknown
          */
         public void update(long done, long total) {

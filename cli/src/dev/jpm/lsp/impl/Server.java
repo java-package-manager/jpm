@@ -25,13 +25,16 @@ import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
 
 public final class Server {
-    private enum State {NEW, INITIALIZING, RUNNING, SHUTDOWN}
-
-    private record Pending(Object id, Map<Connection, Connection.Call> calls) {
+    private enum State {
+        NEW, INITIALIZING, RUNNING, SHUTDOWN
     }
 
+    private record Pending(Object id, Map<Connection, Connection.Call> calls) {}
+
     private static final long SETTLE_MILLIS = 150, STOP_MILLIS = 2000;
-    private static final String FORMATTING = "formatting", RANGE_FORMATTING = "rangeFormatting", CODE_ACTIONS = "codeActions";
+    private static final String FORMATTING = "formatting",
+            RANGE_FORMATTING = "rangeFormatting",
+            CODE_ACTIONS = "codeActions";
     private static final String OWNER = "jpmExtension", DATA = "data";
 
     private final InputStream in;
@@ -43,8 +46,8 @@ public final class Server {
     private final ScheduledExecutorService timers = executor("jpm-lsp-timer"), checks = executor("jpm-lsp-check");
     private final Map<String, Document> documents = new LinkedHashMap<>();
     private final Map<Object, Pending> pending = new HashMap<>();
-    private final Diagnostics diagnostics = new Diagnostics((uri, list) ->
-            send(Rpc.notification("textDocument/publishDiagnostics", Map.of("uri", uri, "diagnostics", list))));
+    private final Diagnostics diagnostics = new Diagnostics((uri, list) -> send(
+            Rpc.notification("textDocument/publishDiagnostics", Map.of("uri", uri, "diagnostics", list))));
     private volatile List<ExtensionServer> extensions = List.of();
     private ManifestAssist assist;
     private State state = State.NEW;
@@ -72,12 +75,15 @@ public final class Server {
         reader.setDaemon(true);
         reader.start();
         Log.configure(null, Log.Color.NEVER);
-        Log.sink((level, message) -> send(Rpc.notification("window/logMessage", Map.of("type", switch (level) {
-            case ERROR -> 1;
-            case WARN -> 2;
-            case INFO -> 3;
-            default -> 4;
-        }, "message", message))));
+        Log.sink((level, message) -> send(
+                Rpc.notification(
+                        "window/logMessage",
+                        Map.of("type", switch (level) {
+                            case ERROR -> 1;
+                            case WARN -> 2;
+                            case INFO -> 3;
+                            default -> 4;
+                        }, "message", message))));
         Thread killer = new Thread(() -> extensions.forEach(ExtensionServer::kill));
         Runtime.getRuntime().addShutdownHook(killer);
         try {
@@ -108,7 +114,10 @@ public final class Server {
     }
 
     private void stop() {
-        List<Connection> running = extensions.stream().map(ExtensionServer::shutdown).filter(Objects::nonNull).toList();
+        List<Connection> running = extensions.stream()
+                .map(ExtensionServer::shutdown)
+                .filter(Objects::nonNull)
+                .toList();
         long deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(STOP_MILLIS);
         for (Connection c : running) c.stop(deadline);
         timers.shutdownNow();
@@ -206,15 +215,19 @@ public final class Server {
         switch (method) {
             case "$/cancelRequest" -> cancel(Rpc.at(params, "id"));
             case "textDocument/didOpen" -> {
-                Document d = new Document(Rpc.text(params, "textDocument", "uri"), Rpc.text(params, "textDocument", "languageId"),
-                        Rpc.number(params, "textDocument", "version"), Rpc.text(params, "textDocument", "text"));
+                Document d = new Document(
+                        Rpc.text(params, "textDocument", "uri"),
+                        Rpc.text(params, "textDocument", "languageId"),
+                        Rpc.number(params, "textDocument", "version"),
+                        Rpc.text(params, "textDocument", "text"));
                 documents.put(d.key, d);
                 diagnostics.opened(d.uri);
                 extensions.forEach(e -> e.open(d));
                 if (d.manifest()) checkManifests();
             }
             case "textDocument/didChange" -> {
-                Document d = document(params).changed(Rpc.number(params, "textDocument", "version"), Rpc.list(params, "contentChanges"));
+                Document d = document(params)
+                        .changed(Rpc.number(params, "textDocument", "version"), Rpc.list(params, "contentChanges"));
                 documents.put(d.key, d);
                 extensions.forEach(e -> e.change(d));
                 if (d.manifest()) checkManifests();
@@ -251,7 +264,8 @@ public final class Server {
         if (Rpc.at(params, "processId") instanceof Number pid)
             ProcessHandle.of(pid.longValue()).ifPresent(p -> p.onExit().thenRun(() -> inbox.add(this::disconnected)));
         Object client = Rpc.at(params, "capabilities");
-        assist = new ManifestAssist(host.schema().get(),
+        assist = new ManifestAssist(
+                host.schema().get(),
                 Boolean.TRUE.equals(Rpc.at(client, "textDocument", "completion", "completionItem", "snippetSupport")));
         Path folder = folder(params);
         CompletableFuture<List<LanguageServer.Provider>> loading = new CompletableFuture<>();
@@ -269,7 +283,9 @@ public final class Server {
     }
 
     private Path folder(Object params) {
-        Object first = Rpc.at(params, "workspaceFolders") instanceof List<?> l && !l.isEmpty() ? Rpc.at(l.getFirst(), "uri") : null;
+        Object first = Rpc.at(params, "workspaceFolders") instanceof List<?> l && !l.isEmpty()
+                ? Rpc.at(l.getFirst(), "uri")
+                : null;
         Object uri = Rpc.at(params, "rootUri") instanceof String root ? root : first;
         Path p = uri instanceof String s ? Document.path(s) : null;
         if (p != null) return p;
@@ -281,11 +297,13 @@ public final class Server {
         if (failure != null) Log.warn("the extensions could not be read, so only project.jsonc is served: " + failure);
         List<ExtensionServer> all = new ArrayList<>();
         for (LanguageServer.Provider p : providers == null ? List.<LanguageServer.Provider>of() : providers)
-            all.add(new ExtensionServer(p, all.size(), limits, extensionParams(p, client), timers, inbox::add, diagnostics));
+            all.add(new ExtensionServer(
+                    p, all.size(), limits, extensionParams(p, client), timers, inbox::add, diagnostics));
         extensions = List.copyOf(all);
         Map<String, Object> capabilities = new LinkedHashMap<>();
         capabilities.put("positionEncoding", "utf-16");
-        capabilities.put("textDocumentSync", Map.of("openClose", true, "change", 2, "save", Map.of("includeText", false)));
+        capabilities.put(
+                "textDocumentSync", Map.of("openClose", true, "change", 2, "save", Map.of("includeText", false)));
         capabilities.put("completionProvider", Map.of("triggerCharacters", List.of("\"")));
         capabilities.put("hoverProvider", true);
         if (offered(FORMATTING)) capabilities.put("documentFormattingProvider", true);
@@ -295,7 +313,9 @@ public final class Server {
             capabilities.put("codeActionProvider", literals ? Map.of("resolveProvider", true) : true);
         }
         state = State.RUNNING;
-        send(Rpc.result(id, Map.of("capabilities", capabilities, "serverInfo", Map.of("name", "jpm", "version", host.version()))));
+        send(Rpc.result(
+                id,
+                Map.of("capabilities", capabilities, "serverInfo", Map.of("name", "jpm", "version", host.version()))));
     }
 
     private boolean offered(String feature) {
@@ -304,7 +324,8 @@ public final class Server {
 
     private Map<String, Object> extensionParams(LanguageServer.Provider p, Object client) {
         Map<String, Object> textDocument = new LinkedHashMap<>();
-        for (String name : List.of("synchronization", "publishDiagnostics", "formatting", "rangeFormatting", "codeAction")) {
+        for (String name : List.of(
+                "synchronization", "publishDiagnostics", "formatting", "rangeFormatting", "codeAction")) {
             if (!(Rpc.at(client, "textDocument", name) instanceof Map<?, ?> m)) continue;
             Map<Object, Object> copy = new LinkedHashMap<>(m);
             copy.remove("dynamicRegistration");
@@ -319,13 +340,24 @@ public final class Server {
         out.put("clientInfo", Map.of("name", "jpm", "version", host.version()));
         out.put("rootUri", uri);
         out.put("workspaceFolders", List.of(Map.of("uri", uri, "name", String.valueOf(p.root().getFileName()))));
-        out.put("capabilities", Map.of("general", Map.of("positionEncodings", List.of("utf-16")), "textDocument", textDocument, "workspace", workspace));
+        out.put(
+                "capabilities",
+                Map.of(
+                        "general",
+                        Map.of("positionEncodings", List.of("utf-16")),
+                        "textDocument",
+                        textDocument,
+                        "workspace",
+                        workspace));
         return out;
     }
 
     private void format(Object id, String method, Object params, String feature) {
         Document d = document(params);
-        ExtensionServer first = extensions.stream().filter(e -> e.offers(feature) && e.has(d)).findFirst().orElse(null);
+        ExtensionServer first = extensions.stream()
+                .filter(e -> e.offers(feature) && e.has(d))
+                .findFirst()
+                .orElse(null);
         if (first == null) {
             send(Rpc.result(id, null));
             return;
@@ -337,14 +369,17 @@ public final class Server {
             if (documents.get(d.key) != d)
                 throw new Rpc.Failure(Rpc.CONTENT_MODIFIED, "the file changed while it was formatted");
             if (a.result() != null && !(a.result() instanceof List<?> l && l.stream().allMatch(Rpc::isEdit)))
-                throw new Rpc.Failure(Rpc.REQUEST_FAILED, first.provider.id() + " answered with something other than text edits");
+                throw new Rpc.Failure(
+                        Rpc.REQUEST_FAILED, first.provider.id() + " answered with something other than text edits");
             return a.result();
         });
     }
 
     private void codeActions(Object id, String method, Object params) {
         Document d = document(params);
-        List<ExtensionServer> asked = extensions.stream().filter(e -> e.offers(CODE_ACTIONS) && e.has(d)).toList();
+        List<ExtensionServer> asked = extensions.stream()
+                .filter(e -> e.offers(CODE_ACTIONS) && e.has(d))
+                .toList();
         ask(id, asked, method, params, answers -> {
             List<Object> all = new ArrayList<>();
             for (Answer a : answers) {
@@ -370,7 +405,10 @@ public final class Server {
 
     private void resolve(Object id, String method, Object action) {
         Object owner = Rpc.at(action, DATA, OWNER);
-        ExtensionServer e = extensions.stream().filter(x -> x.provider.id().equals(owner)).findFirst().orElse(null);
+        ExtensionServer e = extensions.stream()
+                .filter(x -> x.provider.id().equals(owner))
+                .findFirst()
+                .orElse(null);
         if (e == null || !(action instanceof Map<?, ?> given)) {
             send(Rpc.result(id, action));
             return;
@@ -387,21 +425,27 @@ public final class Server {
         });
     }
 
-    private record Answer(ExtensionServer from, Object result, String failure, boolean resolves) {
-    }
+    private record Answer(ExtensionServer from, Object result, String failure, boolean resolves) {}
 
-    private void ask(Object id, List<ExtensionServer> asked, String method, Object params, Function<List<Answer>, Object> merge) {
+    private void ask(
+            Object id,
+            List<ExtensionServer> asked,
+            String method,
+            Object params,
+            Function<List<Answer>, Object> merge) {
         Map<Connection, Connection.Call> calls = new LinkedHashMap<>();
         List<CompletableFuture<Answer>> answers = new ArrayList<>();
         for (ExtensionServer e : asked) {
             Connection c = e.connect();
             if (c == null) {
-                answers.add(CompletableFuture.completedFuture(new Answer(e, null, "its language server is not running", false)));
+                answers.add(CompletableFuture.completedFuture(
+                        new Answer(e, null, "its language server is not running", false)));
                 continue;
             }
             Connection.Call call = c.request(method, params);
             calls.put(c, call);
-            answers.add(call.result().handle((r, x) -> new Answer(e, r, x == null ? null : x.getMessage(), c.resolves())));
+            answers.add(
+                    call.result().handle((r, x) -> new Answer(e, r, x == null ? null : x.getMessage(), c.resolves())));
         }
         Pending p = new Pending(id, calls);
         pending.put(key(id), p);

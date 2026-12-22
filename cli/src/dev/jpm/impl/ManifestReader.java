@@ -49,11 +49,14 @@ public final class ManifestReader {
         }
         Jsonc.Node v = n.get("version");
         if (v == null && inherited != null) {
-            return new Manifest.Kotlin(inherited.version(), n.get("plugins") == null ? inherited.plugins() : plugins(n),
+            return new Manifest.Kotlin(
+                    inherited.version(),
+                    n.get("plugins") == null ? inherited.plugins() : plugins(n),
                     n.get("args") == null ? inherited.args() : strings(n.get("args"), "kotlin.args"));
         }
         if (v == null || !v.isString()) throw err(n, "kotlin needs a \"version\", such as \"2.2.20\"");
-        return new Manifest.Kotlin(checkKotlinVersion(v, (String) v.value), plugins(n), strings(n.get("args"), "kotlin.args"));
+        return new Manifest.Kotlin(
+                checkKotlinVersion(v, (String) v.value), plugins(n), strings(n.get("args"), "kotlin.args"));
     }
 
     private List<String> plugins(Jsonc.Node n) {
@@ -61,8 +64,10 @@ public final class ManifestReader {
         for (String p : plugins) {
             boolean coords = p.matches("[^:\\s]+:[^:\\s]+(:[^:\\s]+)?");
             if (!coords && !Manifest.Kotlin.BUILT_IN.contains(p)) {
-                throw err(n.get("plugins"), "kotlin.plugins: \"" + p + "\" is neither group:artifact[:version] nor one of Kotlin's own: "
-                        + String.join(", ", new TreeSet<>(Manifest.Kotlin.BUILT_IN)));
+                throw err(
+                        n.get("plugins"),
+                        "kotlin.plugins: \"" + p + "\" is neither group:artifact[:version] nor one of Kotlin's own: "
+                                + String.join(", ", new TreeSet<>(Manifest.Kotlin.BUILT_IN)));
             }
         }
         return plugins;
@@ -72,8 +77,10 @@ public final class ManifestReader {
         Jsonc.Node n = root.get(key);
         if (n == null) return null;
         if (!n.isString() || !((String) n.value).matches("\\d+\\.\\d+\\.\\d+([-.][0-9A-Za-z.-]+)?")) {
-            throw err(n, key + " must be an exact " + (key.equals("groovy") ? "Groovy" : "Scala") + " version, such as \""
-                    + (key.equals("groovy") ? "4.0.24" : "3.5.2") + "\"");
+            throw err(
+                    n,
+                    key + " must be an exact " + (key.equals("groovy") ? "Groovy" : "Scala")
+                            + " version, such as \"" + (key.equals("groovy") ? "4.0.24" : "3.5.2") + "\"");
         }
         return (String) n.value;
     }
@@ -101,7 +108,11 @@ public final class ManifestReader {
         Set<String> moduleExcludes = exclude == null || s == Manifest.Scope.TEST ? Set.of() : exclude;
         if (v.isString()) return new Manifest.Dependency(key, (String) v.value, s, ln, moduleExcludes, false);
         if (!v.isObject()) {
-            throw err(v, "dependency " + e.key + " must be a version string or {\"version\": ..., \"exclude\": [...], \"runtimeOnly\": true}");
+            throw err(
+                    v,
+                    "dependency " + e.key
+                            + " must be a version string or {\"version\": ..., \"exclude\": [...], \"runtimeOnly\": "
+                            + "true}");
         }
         for (String k : v.members.keySet()) {
             if (!Set.of("version", "exclude", "runtimeOnly", "api", "tests").contains(k))
@@ -122,15 +133,21 @@ public final class ManifestReader {
         boolean api = apiNode != null && Boolean.TRUE.equals(apiNode.value);
         if (apiNode != null && !(apiNode.value instanceof Boolean)) throw err(apiNode, "api must be true or false");
         if (api && s != Manifest.Scope.DEV) {
-            throw err(apiNode, "api applies to \"dev\" dependencies only" + (s == Manifest.Scope.RUNTIME
-                    ? ": runtime dependencies are always passed on to consumers" : ""));
+            throw err(
+                    apiNode,
+                    "api applies to \"dev\" dependencies only"
+                            + (s == Manifest.Scope.RUNTIME
+                                    ? ": runtime dependencies are always passed on to consumers"
+                                    : ""));
         }
         Jsonc.Node testsNode = v.get("tests");
         boolean tests = testsNode != null && Boolean.TRUE.equals(testsNode.value);
         if (testsNode != null && !(testsNode.value instanceof Boolean))
             throw err(testsNode, "tests must be true or false");
         if (tests && (s != Manifest.Scope.TEST || !key.isWorkspace())) {
-            throw err(testsNode, "tests applies to \"test\" dependencies on workspace modules (\"workspace:<module>\") only");
+            throw err(
+                    testsNode,
+                    "tests applies to \"test\" dependencies on workspace modules (\"workspace:<module>\") only");
         }
         return new Manifest.Dependency(key, (String) ver.value, s, ln, excl, runtimeOnly, api, tests);
     }
@@ -151,7 +168,8 @@ public final class ManifestReader {
         Jsonc.Node v = e.value;
         int ln = line(e.keyStart);
         if (!v.isObject()) {
-            Manifest.DefineType t = v.value instanceof Boolean ? Manifest.DefineType.BOOLEAN
+            Manifest.DefineType t = v.value instanceof Boolean
+                    ? Manifest.DefineType.BOOLEAN
                     : v.value instanceof BigDecimal ? Manifest.DefineType.INT : Manifest.DefineType.STRING;
             if (v.value == null) throw err(v, "define " + e.key + " needs a value or {\"type\": ...}");
             return new Manifest.Define(e.key, t, v.value, null, null, ln);
@@ -171,9 +189,13 @@ public final class ManifestReader {
         }
         Jsonc.Node env = v.get("env");
         if (env != null && !env.isString()) throw err(env, "env must be a variable name");
-        return new Manifest.Define(e.key, type, v.get("value") == null ? null : v.get("value").value,
+        return new Manifest.Define(
+                e.key,
+                type,
+                v.get("value") == null ? null : v.get("value").value,
                 env == null ? null : (String) env.value,
-                v.get("default") == null ? null : v.get("default").value, ln);
+                v.get("default") == null ? null : v.get("default").value,
+                ln);
     }
 
     public String str(String key, boolean required) {
@@ -187,9 +209,10 @@ public final class ManifestReader {
         return (String) n.value;
     }
 
-    public record Scripts(Map<String, String> commands, Map<String, Map<String, String>> dependencies,
-                          Map<String, Manifest.Generator> generators) {
-    }
+    public record Scripts(
+            Map<String, String> commands,
+            Map<String, Map<String, String>> dependencies,
+            Map<String, Manifest.Generator> generators) {}
 
     public Scripts scripts() {
         Map<String, String> commands = new LinkedHashMap<>();
@@ -204,7 +227,8 @@ public final class ManifestReader {
                 continue;
             }
             if (!e.value.isObject())
-                throw err(e.value, "scripts." + e.key + " must be a command or {\"run\": ..., \"dependencies\": {...}}");
+                throw err(
+                        e.value, "scripts." + e.key + " must be a command or {\"run\": ..., \"dependencies\": {...}}");
             for (String k : e.value.members.keySet()) {
                 if (!Set.of("run", "dependencies", "generates", "inputs").contains(k))
                     throw err(e.value.get(k), "unknown script option \"" + k + "\"");
@@ -218,9 +242,17 @@ public final class ManifestReader {
                 if (!gen.isString() || !Set.of("sources", "resources").contains(gen.value)) {
                     throw err(gen, "scripts." + e.key + ".generates must be \"sources\" or \"resources\"");
                 }
-                generators.put(e.key, new Manifest.Generator(e.key, (String) gen.value, strings(e.value.get("inputs"), "scripts." + e.key + ".inputs")));
+                generators.put(
+                        e.key,
+                        new Manifest.Generator(
+                                e.key,
+                                (String) gen.value,
+                                strings(e.value.get("inputs"), "scripts." + e.key + ".inputs")));
             } else if (e.value.get("inputs") != null) {
-                throw err(e.value.get("inputs"), "scripts." + e.key + ".inputs is for generators: add \"generates\": \"sources\" or \"resources\"");
+                throw err(
+                        e.value.get("inputs"),
+                        "scripts." + e.key
+                                + ".inputs is for generators: add \"generates\": \"sources\" or \"resources\"");
             }
             Jsonc.Node dn = e.value.get("dependencies");
             if (dn == null) continue;

@@ -20,10 +20,20 @@ class CredentialsTest {
     @Test
     void aTokenWinsOverAUsernameAndPassword() {
         String url = "https://repo.example.dev/releases";
-        assertEquals("Bearer t0k", Credentials.authorization(url, Map.of("JPM_REPO_REPO_EXAMPLE_DEV_TOKEN", "t0k",
-                "JPM_REPO_REPO_EXAMPLE_DEV_USERNAME", "me")));
-        assertEquals("Basic bWU6c2VjcmV0", Credentials.authorization(url, Map.of("JPM_REPO_REPO_EXAMPLE_DEV_USERNAME", "me",
-                "JPM_REPO_REPO_EXAMPLE_DEV_PASSWORD", "secret")));
+        assertEquals(
+                "Bearer t0k",
+                Credentials.authorization(
+                        url,
+                        Map.of("JPM_REPO_REPO_EXAMPLE_DEV_TOKEN", "t0k", "JPM_REPO_REPO_EXAMPLE_DEV_USERNAME", "me")));
+        assertEquals(
+                "Basic bWU6c2VjcmV0",
+                Credentials.authorization(
+                        url,
+                        Map.of(
+                                "JPM_REPO_REPO_EXAMPLE_DEV_USERNAME",
+                                "me",
+                                "JPM_REPO_REPO_EXAMPLE_DEV_PASSWORD",
+                                "secret")));
         assertNull(Credentials.authorization(url, Map.of()));
     }
 

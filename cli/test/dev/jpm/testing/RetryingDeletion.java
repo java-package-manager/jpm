@@ -19,7 +19,8 @@ public final class RetryingDeletion implements TempDirDeletionStrategy {
 
     @Override
     @SuppressWarnings("BusyWait")
-    public DeletionResult delete(Path dir, AnnotatedElementContext element, ExtensionContext context) throws IOException {
+    public DeletionResult delete(Path dir, AnnotatedElementContext element, ExtensionContext context)
+            throws IOException {
         long until = System.currentTimeMillis() + TIMEOUT_MILLIS;
         while (true) {
             DeletionResult result = Standard.INSTANCE.delete(dir, element, context);

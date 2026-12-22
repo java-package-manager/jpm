@@ -27,8 +27,7 @@ import java.util.function.Function;
  */
 @SuppressWarnings("unchecked")
 public final class Results {
-    private Results() {
-    }
+    private Results() {}
 
     /**
      * A {@code project/load} result.
@@ -37,33 +36,84 @@ public final class Results {
      * @return the project
      */
     public static Project project(Map<String, Object> m) {
-        return new Project(path(m, "dir"), str(m, "name"), str(m, "version"), bool(m, "workspace"), strings(m, "repositories"),
-                list(m, "scripts", Results::script), list(m, "modules", Results::module), bool(m, "lockfileChanged"));
+        return new Project(
+                path(m, "dir"),
+                str(m, "name"),
+                str(m, "version"),
+                bool(m, "workspace"),
+                strings(m, "repositories"),
+                list(m, "scripts", Results::script),
+                list(m, "modules", Results::module),
+                bool(m, "lockfileChanged"));
     }
 
     static Module module(Map<String, Object> m) {
         Map<String, String> main = new LinkedHashMap<>();
         map(m, "main").forEach((k, v) -> main.put(k, String.valueOf(v)));
         Map<String, Object> f = map(m, "folders"), j = map(m, "jdk");
-        Folders folders = new Folders(paths(f, "sources"), paths(f, "resources"), paths(f, "tests"), paths(f, "testResources"),
-                paths(f, "generatedSources"), paths(f, "exclude"));
+        Folders folders = new Folders(
+                paths(f, "sources"),
+                paths(f, "resources"),
+                paths(f, "tests"),
+                paths(f, "testResources"),
+                paths(f, "generatedSources"),
+                paths(f, "exclude"));
         Jdk jdk = new Jdk(str(j, "spec"), path(j, "home"), integer(j, "release"), str(j, "error"));
-        return new Module(str(m, "name"), str(m, "group"), str(m, "version"), str(m, "description"), str(m, "license"), str(m, "url"),
-                path(m, "dir"), str(m, "relativeDir"), str(m, "visibility"), str(m, "package"), str(m, "layout"), main, folders,
-                path(m, "jar"), jdk, list(m, "dependencies", Results::dependency), list(m, "packages", Results::pkg),
-                list(m, "defines", Results::define), list(m, "scripts", Results::script), split(m.get("modulePath")),
+        return new Module(
+                str(m, "name"),
+                str(m, "group"),
+                str(m, "version"),
+                str(m, "description"),
+                str(m, "license"),
+                str(m, "url"),
+                path(m, "dir"),
+                str(m, "relativeDir"),
+                str(m, "visibility"),
+                str(m, "package"),
+                str(m, "layout"),
+                main,
+                folders,
+                path(m, "jar"),
+                jdk,
+                list(m, "dependencies", Results::dependency),
+                list(m, "packages", Results::pkg),
+                list(m, "defines", Results::define),
+                list(m, "scripts", Results::script),
+                split(m.get("modulePath")),
                 strings(m, "javacArgs"));
     }
 
     static Dependency dependency(Map<String, Object> m) {
-        return new Dependency(str(m, "key"), str(m, "kind"), str(m, "scope"), str(m, "spec"), str(m, "resolved"), str(m, "commit"),
-                strings(m, "exclude"), bool(m, "runtimeOnly"), bool(m, "api"), bool(m, "tests"), str(m, "group"), str(m, "artifact"),
-                str(m, "classifier"), str(m, "module"), str(m, "host"));
+        return new Dependency(
+                str(m, "key"),
+                str(m, "kind"),
+                str(m, "scope"),
+                str(m, "spec"),
+                str(m, "resolved"),
+                str(m, "commit"),
+                strings(m, "exclude"),
+                bool(m, "runtimeOnly"),
+                bool(m, "api"),
+                bool(m, "tests"),
+                str(m, "group"),
+                str(m, "artifact"),
+                str(m, "classifier"),
+                str(m, "module"),
+                str(m, "host"));
     }
 
     static Package pkg(Map<String, Object> m) {
-        return new Package(str(m, "id"), str(m, "kind"), str(m, "version"), str(m, "commit"), str(m, "scope"), str(m, "module"),
-                paths(m, "jars"), path(m, "classes"), path(m, "sources"), strings(m, "dependencies"));
+        return new Package(
+                str(m, "id"),
+                str(m, "kind"),
+                str(m, "version"),
+                str(m, "commit"),
+                str(m, "scope"),
+                str(m, "module"),
+                paths(m, "jars"),
+                path(m, "classes"),
+                path(m, "sources"),
+                strings(m, "dependencies"));
     }
 
     static Define define(Map<String, Object> m) {
@@ -79,18 +129,37 @@ public final class Results {
      * @return the extension
      */
     public static Extension extension(Map<String, Object> m) {
-        List<Extension.Command> commands = list(m, "commands", c -> new Extension.Command(str(c, "name"), str(c, "description"),
+        List<Extension.Command> commands = list(m, "commands", c -> new Extension.Command(
+                str(c, "name"),
+                str(c, "description"),
                 strings(c, "aliases"),
-                list(c, "arguments", a -> new Extension.Argument(str(a, "name"), str(a, "argument"), str(a, "description"),
-                        bool(a, "repeatable"), bool(a, "required"))),
-                list(c, "options", o -> new Extension.Option(str(o, "name"), str(o, "argument"), bool(o, "repeatable"), str(o, "description"),
+                list(c, "arguments", a -> new Extension.Argument(
+                        str(a, "name"),
+                        str(a, "argument"),
+                        str(a, "description"),
+                        bool(a, "repeatable"),
+                        bool(a, "required"))),
+                list(c, "options", o -> new Extension.Option(
+                        str(o, "name"),
+                        str(o, "argument"),
+                        bool(o, "repeatable"),
+                        str(o, "description"),
                         str(o, "short"))),
-                strings(c, "requires"), bool(c, "parallel")));
+                strings(c, "requires"),
+                bool(c, "parallel")));
         List<Extension.Check> checks = list(m, "checks", c -> new Extension.Check(str(c, "id"), str(c, "description")));
         Map<String, Object> sm = map(m, "settings");
         Extension.Settings settings = sm.isEmpty() ? null : new Extension.Settings(str(sm, "file"), str(sm, "schema"));
-        return new Extension(str(m, "id"), str(m, "key"), str(m, "version"), str(m, "source"), str(m, "description"), commands,
-                strings(m, "after"), checks, settings);
+        return new Extension(
+                str(m, "id"),
+                str(m, "key"),
+                str(m, "version"),
+                str(m, "source"),
+                str(m, "description"),
+                commands,
+                strings(m, "after"),
+                checks,
+                settings);
     }
 
     static Script script(Map<String, Object> m) {
@@ -106,8 +175,13 @@ public final class Results {
      * @return its classpaths
      */
     public static Classpaths classpaths(Map<String, Object> m) {
-        return new Classpaths(list(m, "compile", Results::pkg), list(m, "processor", Results::pkg), list(m, "runtime", Results::pkg),
-                list(m, "testCompile", Results::pkg), list(m, "testRuntime", Results::pkg), split(m.get("modulePath")));
+        return new Classpaths(
+                list(m, "compile", Results::pkg),
+                list(m, "processor", Results::pkg),
+                list(m, "runtime", Results::pkg),
+                list(m, "testCompile", Results::pkg),
+                list(m, "testRuntime", Results::pkg),
+                split(m.get("modulePath")));
     }
 
     static ModuleSplit split(Object o) {
@@ -126,8 +200,14 @@ public final class Results {
         if (!(o instanceof Map<?, ?> raw)) return null;
         Map<String, Object> m = (Map<String, Object>) raw;
         Map<String, Object> loc = map(m, "location");
-        return new Problem(str(m, "severity"), str(m, "message"), path(loc, "file"), integer(loc, "line"), integer(loc, "column"),
-                str(m, "hint"), str(m, "check"));
+        return new Problem(
+                str(m, "severity"),
+                str(m, "message"),
+                path(loc, "file"),
+                integer(loc, "line"),
+                integer(loc, "column"),
+                str(m, "hint"),
+                str(m, "check"));
     }
 
     private static String str(Map<String, Object> m, String k) {
@@ -154,7 +234,8 @@ public final class Results {
 
     private static List<String> strings(Map<String, Object> m, String k) {
         List<String> out = new ArrayList<>();
-        if (m.get(k) instanceof List<?> l) for (Object o : l) out.add(String.valueOf(o));
+        if (m.get(k) instanceof List<?> l)
+            for (Object o : l) out.add(String.valueOf(o));
         return List.copyOf(out);
     }
 
@@ -165,7 +246,8 @@ public final class Results {
     private static <T> List<T> list(Map<String, Object> m, String k, Function<Map<String, Object>, T> f) {
         List<T> out = new ArrayList<>();
         if (m.get(k) instanceof List<?> l)
-            for (Object o : l) if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
+            for (Object o : l)
+                if (o instanceof Map<?, ?> e) out.add(f.apply((Map<String, Object>) e));
         return List.copyOf(out);
     }
 }

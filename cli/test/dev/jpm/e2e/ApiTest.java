@@ -6,12 +6,16 @@ import dev.jpm.api.protocol.Protocol;
 import dev.jpm.testing.TestRepo;
 import dev.jpm.util.Fs;
 import org.junit.jupiter.api.AfterEach;
+import org.junit.jupiter.api.Tag;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
+import org.junit.jupiter.api.parallel.Execution;
+import org.junit.jupiter.api.parallel.ExecutionMode;
 
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -29,8 +33,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * {@code jpm api} spoken to over its real stdin and stdout, as docs/protocol.md specifies it.
  */
 @SuppressWarnings("unchecked")
-@org.junit.jupiter.api.Tag("e2e")
-@org.junit.jupiter.api.parallel.Execution(org.junit.jupiter.api.parallel.ExecutionMode.CONCURRENT)
+@Tag("e2e")
+@Execution(ExecutionMode.CONCURRENT)
 class ApiTest {
     private Process process;
     private OutputStream in;
@@ -41,7 +45,8 @@ class ApiTest {
     private void start(Session s) throws IOException {
         List<String> cmd = new ArrayList<>(Session.binary());
         cmd.add("api");
-        ProcessBuilder pb = new ProcessBuilder(cmd).directory(s.project.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
+        ProcessBuilder pb =
+                new ProcessBuilder(cmd).directory(s.project.toFile()).redirectError(ProcessBuilder.Redirect.DISCARD);
         pb.environment().keySet().removeIf(k -> k.startsWith("JPM_"));
         pb.environment().putAll(s.env());
         process = pb.start();
@@ -74,7 +79,9 @@ class ApiTest {
     }
 
     private Map<String, Object> initialize() throws IOException {
-        return call("initialize", Map.of("protocolVersion", Protocol.VERSION, "client", Map.of("name", "ApiTest", "version", "1")));
+        return call(
+                "initialize",
+                Map.of("protocolVersion", Protocol.VERSION, "client", Map.of("name", "ApiTest", "version", "1")));
     }
 
     private static Map<String, Object> result(Map<String, Object> response) {
@@ -89,8 +96,13 @@ class ApiTest {
 
     private Session workspace(Path tmp) {
         Session s = new Session(tmp).fixture("workspace-demo");
-        new TestRepo(s.repo.root()).artifact("org.example:money:1.2.0").javaClass("org.example.money.Money",
-                "package org.example.money; public final class Money { public static String format(long c) { return \"\" + c; } }").publish();
+        new TestRepo(s.repo.root())
+                .artifact("org.example:money:1.2.0")
+                .javaClass(
+                        "org.example.money.Money",
+                        "package org.example.money; public final class Money { public static String format(long c) { "
+                                + "return \"\" + c; } }")
+                .publish();
         return s;
     }
 
@@ -98,7 +110,8 @@ class ApiTest {
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
         assertEquals("1.7", Protocol.VERSION, "a module's javacArgs came with 1.7");
         start(workspace(tmp));
-        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));
+        Map<String, Object> ok = result(call(
+                "initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("extensions/list"));
         assertNull(call("shutdown", Map.of()).get("result"));
@@ -107,12 +120,19 @@ class ApiTest {
     @Test
     void handshake(@TempDir Path tmp) throws Exception {
         start(workspace(tmp));
-        assertEquals(Protocol.NOT_INITIALIZED, ((Number) error(call("project/load", Map.of("dir", "."))).get("code")).intValue());
-        Map<String, Object> mismatch = error(call("initialize", Map.of("protocolVersion", "2.0", "client", Map.of("name", "ide", "version", "9"))));
+        assertEquals(
+                Protocol.NOT_INITIALIZED,
+                ((Number) error(call("project/load", Map.of("dir", "."))).get("code")).intValue());
+        Map<String, Object> mismatch = error(
+                call("initialize", Map.of("protocolVersion", "2.0", "client", Map.of("name", "ide", "version", "9"))));
         assertEquals(Protocol.PROTOCOL_MISMATCH, ((Number) mismatch.get("code")).intValue());
-        assertTrue(mismatch.get("message").toString().contains("speaks protocol " + Protocol.VERSION + ", ide 9 speaks protocol 2.0"),
+        assertTrue(
+                mismatch.get("message")
+                        .toString()
+                        .contains("speaks protocol " + Protocol.VERSION + ", ide 9 speaks protocol 2.0"),
                 mismatch.toString());
-        Map<String, Object> ok = result(call("initialize", Map.of("protocolVersion", "1.8", "client", Map.of("name", "newer", "version", "1"))));
+        Map<String, Object> ok = result(call(
+                "initialize", Map.of("protocolVersion", "1.8", "client", Map.of("name", "newer", "version", "1"))));
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("project/load"));
         assertEquals(-32601, ((Number) error(call("no/such", Map.of())).get("code")).intValue());
@@ -142,13 +162,24 @@ class ApiTest {
         assertFalse((Boolean) p.get("lockfileChanged"));
         assertEquals("shop", p.get("name"));
         assertTrue((Boolean) p.get("workspace"));
-        assertEquals(List.of(Map.of("name", "hello", "run", "echo hello from a script", "kind", "command", "dependencies", Map.of())),
+        assertEquals(
+                List.of(Map.of(
+                        "name",
+                        "hello",
+                        "run",
+                        "echo hello from a script",
+                        "kind",
+                        "command",
+                        "dependencies",
+                        Map.of())),
                 p.get("scripts"));
         List<Map<String, Object>> modules = (List<Map<String, Object>>) p.get("modules");
         assertEquals(List.of("core", "app"), modules.stream().map(m -> m.get("name")).toList());
         Map<String, Object> core = modules.getFirst(), app = modules.get(1);
         assertEquals(21, ((Number) ((Map<String, Object>) core.get("jdk")).get("release")).intValue());
-        assertEquals(List.of(s.project.resolve("core/src").toString()), ((Map<String, Object>) core.get("folders")).get("sources"));
+        assertEquals(
+                List.of(s.project.resolve("core/src").toString()),
+                ((Map<String, Object>) core.get("folders")).get("sources"));
         Map<String, Object> money = ((List<Map<String, Object>>) core.get("dependencies")).getFirst();
         assertEquals("org.example:money", money.get("key"));
         assertEquals("maven", money.get("kind"));
@@ -159,9 +190,11 @@ class ApiTest {
         for (Map<String, Object> pk : packages) scopes.put(pk.get("id").toString(), pk.get("scope").toString());
         assertEquals("compile", scopes.get("workspace:core"));
         assertEquals("compile", scopes.get("org.example:money"));
-        assertEquals(List.of(Map.of("name", "GREETING", "type", "string", "value", "Welcome", "class", "shop.app.Config")), app.get("defines"));
+        assertEquals(
+                List.of(Map.of("name", "GREETING", "type", "string", "value", "Welcome", "class", "shop.app.Config")),
+                app.get("defines"));
         assertTrue(((List<?>) ((Map<String, Object>) app.get("folders")).get("generatedSources")).size() == 1);
-        assertFalse(java.nio.file.Files.exists(s.project.resolve("core/dist")), "project/load builds nothing");
+        assertFalse(Files.exists(s.project.resolve("core/dist")), "project/load builds nothing");
     }
 
     @Test
@@ -169,10 +202,13 @@ class ApiTest {
         Session s = workspace(tmp);
         start(s);
         initialize();
-        Map<String, Object> cps = (Map<String, Object>) result(call("project/classpaths",
-                Map.of("dir", s.project.toString(), "modules", List.of("app")))).get("modules");
+        Map<String, Object> cps =
+                (Map<String, Object>) result(
+                        call("project/classpaths", Map.of("dir", s.project.toString(), "modules", List.of("app"))))
+                        .get("modules");
         assertEquals(List.of("app"), new ArrayList<>(cps.keySet()));
-        List<Map<String, Object>> runtime = (List<Map<String, Object>>) ((Map<String, Object>) cps.get("app")).get("runtime");
+        List<Map<String, Object>> runtime =
+                (List<Map<String, Object>>) ((Map<String, Object>) cps.get("app")).get("runtime");
         assertEquals(List.of("workspace:core", "org.example:money"), runtime.stream().map(m -> m.get("id")).toList());
         Map<String, Object> schema = result(call("schema/manifest", Map.of()));
         assertEquals("jpm project.jsonc", ((Map<String, Object>) schema.get("schema")).get("title"));
@@ -186,8 +222,11 @@ class ApiTest {
         start(s);
         Map<String, Object> init = result(initialize());
         assertTrue(((List<?>) init.get("methods")).contains("dependencies/versions"));
-        Map<String, Object> v = (Map<String, Object>) result(call("dependencies/versions",
-                Map.of("dir", s.project.toString(), "keys", List.of("org.example:money")))).get("versions");
+        Map<String, Object> v =
+                (Map<String, Object>) result(call(
+                        "dependencies/versions",
+                        Map.of("dir", s.project.toString(), "keys", List.of("org.example:money"))))
+                        .get("versions");
         Map<String, Object> money = (Map<String, Object>) v.get("org.example:money");
         assertEquals(List.of("1.0.0", "1.2.0", "2.0.0", "2.1.0-rc1"), money.get("versions"));
         assertEquals("2.0.0", money.get("latest"));
@@ -200,14 +239,25 @@ class ApiTest {
     void resolveGivesTheJarsOfDependencies(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         s.repo.artifact("org.example:fmt-core:1.0.0").publish();
-        s.repo.artifact("org.example:fmt:2.0.0").dependsOn("org.example:fmt-core:1.0.0").publish();
+        s.repo.artifact("org.example:fmt:2.0.0")
+                .dependsOn("org.example:fmt-core:1.0.0")
+                .publish();
         start(s);
         assertTrue(((List<?>) result(initialize()).get("methods")).contains("dependencies/resolve"));
-        List<String> cp = (List<String>) result(call("dependencies/resolve",
-                Map.of("dir", s.project.toString(), "dependencies", Map.of("org.example:fmt", "^2.0")))).get("classpath");
-        assertEquals(List.of("fmt-2.0.0.jar", "fmt-core-1.0.0.jar"), cp.stream().map(p -> Path.of(p).getFileName().toString()).toList());
-        for (String p : cp) assertTrue(java.nio.file.Files.isRegularFile(Path.of(p)), p);
-        assertEquals(-32602, ((Number) error(call("dependencies/resolve", Map.of("dependencies", Map.of("github:me/x", "1.0")))).get("code")).intValue());
+        List<String> cp =
+                (List<String>) result(call(
+                        "dependencies/resolve",
+                        Map.of("dir", s.project.toString(), "dependencies", Map.of("org.example:fmt", "^2.0"))))
+                        .get("classpath");
+        assertEquals(
+                List.of("fmt-2.0.0.jar", "fmt-core-1.0.0.jar"),
+                cp.stream().map(p -> Path.of(p).getFileName().toString()).toList());
+        for (String p : cp) assertTrue(Files.isRegularFile(Path.of(p)), p);
+        assertEquals(
+                -32602,
+                ((Number) error(call("dependencies/resolve", Map.of("dependencies", Map.of("github:me/x", "1.0"))))
+                        .get("code"))
+                        .intValue());
         assertEquals(-32602, ((Number) error(call("dependencies/resolve", Map.of())).get("code")).intValue());
     }
 
@@ -235,31 +285,50 @@ class ApiTest {
         initialize();
         send(Map.of("jsonrpc", "2.0", "method", "$/cancelRequest", "params", Map.of("id", nextId + 1)));
         assertEquals(Protocol.CANCELLED, ((Number) error(call("schema/manifest", Map.of())).get("code")).intValue());
-        assertEquals("jpm project.jsonc", ((Map<String, Object>) result(call("schema/manifest", Map.of())).get("schema")).get("title"));
+        assertEquals(
+                "jpm project.jsonc",
+                ((Map<String, Object>) result(call("schema/manifest", Map.of())).get("schema")).get("title"));
     }
 
     @Test
     void logsAreNotifications(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         start(s);
-        call("initialize", Map.of("protocolVersion", Protocol.VERSION, "client", Map.of("name", "t", "version", "1"), "logLevel", "debug"));
+        call(
+                "initialize",
+                Map.of(
+                        "protocolVersion",
+                        Protocol.VERSION,
+                        "client",
+                        Map.of("name", "t", "version", "1"),
+                        "logLevel",
+                        "debug"));
         result(call("project/load", Map.of("dir", s.project.toString())));
-        assertTrue(notifications.stream().anyMatch(n -> "log".equals(n.get("method"))
-                && "debug".equals(((Map<String, Object>) n.get("params")).get("level"))), notifications.toString());
+        assertTrue(
+                notifications.stream().anyMatch(n -> "log".equals(n.get("method"))
+                        && "debug".equals(((Map<String, Object>) n.get("params")).get("level"))),
+                notifications.toString());
     }
 
     @Test
     void jvmListGivesTheJdksWithTheirDebugSymbols(@TempDir Path tmp) throws Exception {
         Session s = new Session(tmp);
         Path jdk = s.home.resolve("jdks").resolve("temurin-21.0.5");
-        Fs.write(jdk.resolve("bin").resolve(System.getProperty("os.name").toLowerCase().contains("win") ? "javac.exe" : "javac"), "");
+        Fs.write(
+                jdk.resolve("bin")
+                        .resolve(System.getProperty("os.name").toLowerCase().contains("win") ? "javac.exe" : "javac"),
+                "");
         Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.5\"\n");
-        Fs.write(jdk.resolve(".jpm-jdk"), "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n");
+        Fs.write(
+                jdk.resolve(".jpm-jdk"),
+                "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n");
         Fs.write(s.home.resolve("default-java"), "temurin-21.0.5\n");
         start(s);
         assertTrue(((List<?>) result(initialize()).get("methods")).contains("jvm/list"));
         List<Map<String, Object>> jdks = (List<Map<String, Object>>) result(call("jvm/list", Map.of())).get("jdks");
-        Map<String, Object> temurin = jdks.stream().filter(j -> "temurin-21.0.5".equals(j.get("name"))).findFirst()
+        Map<String, Object> temurin = jdks.stream()
+                .filter(j -> "temurin-21.0.5".equals(j.get("name")))
+                .findFirst()
                 .orElseThrow(() -> new AssertionError("no temurin-21.0.5 in " + jdks));
         assertEquals(jdk.toRealPath().toString(), temurin.get("home"));
         assertEquals("21.0.5", temurin.get("version"));
@@ -270,6 +339,8 @@ class ApiTest {
         assertEquals(false, temurin.get("nativeImage"));
         assertEquals(true, temurin.get("debugSymbols"));
         assertEquals(true, temurin.get("default"));
-        assertTrue(jdks.stream().filter(j -> !j.equals(temurin)).noneMatch(j -> Boolean.TRUE.equals(j.get("default"))), jdks.toString());
+        assertTrue(
+                jdks.stream().filter(j -> !j.equals(temurin)).noneMatch(j -> Boolean.TRUE.equals(j.get("default"))),
+                jdks.toString());
     }
 }

@@ -1,5 +1,6 @@
 package dev.jpm.cli;
 
+import dev.jpm.BuildConfig;
 import dev.jpm.api.log.Log;
 import dev.jpm.cli.impl.Commands;
 import dev.jpm.cli.impl.Completer;
@@ -9,7 +10,10 @@ import dev.jpm.cli.impl.Upgrade;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Self;
 
+import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -23,11 +27,9 @@ public final class Main {
     /**
      * From project.jsonc, through jpm's own build-time defines.
      */
-    public static final String VERSION = dev.jpm.BuildConfig.VERSION;
+    public static final String VERSION = BuildConfig.VERSION;
 
-    private Main() {
-    }
-
+    private Main() {}
 
     /**
      * Runs jpm, or a shim when started as {@code java}, {@code javac} and so on, and exits with the command's code.
@@ -48,7 +50,8 @@ public final class Main {
             unexpected(e);
             code = 70;
         } catch (OutOfMemoryError e) {
-            report(new JpmException("jpm ran out of memory", e).withHint("JAVA_TOOL_OPTIONS=-Xmx2g gives it more, when it runs on a JVM"));
+            report(new JpmException("jpm ran out of memory", e)
+                    .withHint("JAVA_TOOL_OPTIONS=-Xmx2g gives it more, when it runs on a JVM"));
             Log.stackTrace(e);
             code = 1;
         } catch (Error e) {
@@ -83,7 +86,8 @@ public final class Main {
      */
     static String commandOf(String path) {
         if (path == null) return null;
-        String name = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
+        String name =
+                path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
         return Self.PROGRAMS.get(name.endsWith(".exe") ? name.substring(0, name.length() - 4) : name);
     }
 
@@ -93,15 +97,14 @@ public final class Main {
      */
     static String invokedName() {
         try {
-            java.nio.file.Path cmdline = java.nio.file.Path.of("/proc/self/cmdline");
-            if (java.nio.file.Files.isReadable(cmdline)) {
-                byte[] b = java.nio.file.Files.readAllBytes(cmdline);
+            Path cmdline = Path.of("/proc/self/cmdline");
+            if (Files.isReadable(cmdline)) {
+                byte[] b = Files.readAllBytes(cmdline);
                 int end = 0;
                 while (end < b.length && b[end] != 0) end++;
-                if (end > 0) return new String(b, 0, end, java.nio.charset.StandardCharsets.UTF_8);
+                if (end > 0) return new String(b, 0, end, StandardCharsets.UTF_8);
             }
-        } catch (java.io.IOException | RuntimeException ignored) {
-        }
+        } catch (IOException | RuntimeException ignored) {}
         try {
             return ProcessHandle.current().info().command().orElse("");
         } catch (RuntimeException e) {

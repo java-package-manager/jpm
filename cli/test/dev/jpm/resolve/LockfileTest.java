@@ -95,7 +95,9 @@ class LockfileTest {
         assertEquals(3, e.line(), e.getMessage());
         assertTrue(e.hint().contains("jpm install"), e.hint());
         Fs.write(file, "{ \"lockfileVersion\": 1, \"packages\": { \"a:b\": 3 } }");
-        assertTrue(assertThrows(JpmException.class, () -> Lockfile.read(file)).getMessage().startsWith("project.lock is corrupt"));
+        assertTrue(assertThrows(JpmException.class, () -> Lockfile.read(file))
+                .getMessage()
+                .startsWith("project.lock is corrupt"));
         Fs.write(file, "{ \"lockfileVersion\": 99 }");
         assertTrue(assertThrows(JpmException.class, () -> Lockfile.read(file)).hint().contains("jpm upgrade"));
     }

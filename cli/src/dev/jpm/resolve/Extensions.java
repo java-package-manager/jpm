@@ -14,8 +14,7 @@ import java.util.List;
  * its {@code "extensions"} section.
  */
 public final class Extensions {
-    private Extensions() {
-    }
+    private Extensions() {}
 
     /**
      * The folder of a declared extension's own project, in the project's cache.
@@ -35,7 +34,9 @@ public final class Extensions {
      * Writes the manifest of an extension's own project into {@code dir} (only when it changed) and returns {@code dir}.
      */
     public static Path write(Path dir, String key, String spec, List<String> repositories) {
-        StringBuilder sb = new StringBuilder("{\n  \"name\": ").append(Jsonc.quote("jpm-extension-" + dir.getFileName())).append(",\n");
+        StringBuilder sb = new StringBuilder("{\n  \"name\": ")
+                .append(Jsonc.quote("jpm-extension-" + dir.getFileName()))
+                .append(",\n");
         sb.append("  \"version\": \"0.0.0\",\n");
         if (!repositories.isEmpty()) {
             sb.append("  \"repositories\": [");
@@ -43,7 +44,11 @@ public final class Extensions {
                 sb.append(i == 0 ? "" : ", ").append(Jsonc.quote(repositories.get(i)));
             sb.append("],\n");
         }
-        sb.append("  \"runtime\": { ").append(Jsonc.quote(key)).append(": ").append(Jsonc.quote(spec)).append(" }\n}\n");
+        sb.append("  \"runtime\": { ")
+                .append(Jsonc.quote(key))
+                .append(": ")
+                .append(Jsonc.quote(spec))
+                .append(" }\n}\n");
         Fs.mkdirs(dir);
         Fs.writeIfChanged(dir.resolve(Manifest.FILE), sb.toString());
         return dir;

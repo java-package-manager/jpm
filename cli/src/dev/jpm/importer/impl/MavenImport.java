@@ -24,24 +24,55 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 public final class MavenImport {
-    private MavenImport() {
-    }
+    private MavenImport() {}
 
-    private static final Set<String> KNOWN_PLUGINS = Set.of("maven-compiler-plugin", "maven-surefire-plugin",
-            "maven-failsafe-plugin", "maven-jar-plugin", "maven-source-plugin", "maven-javadoc-plugin",
-            "maven-install-plugin", "maven-deploy-plugin", "maven-resources-plugin", "maven-clean-plugin",
-            "maven-site-plugin", "maven-enforcer-plugin", "maven-gpg-plugin", "maven-release-plugin",
-            "exec-maven-plugin", "maven-shade-plugin", "maven-assembly-plugin", "spring-boot-maven-plugin",
-            "jacoco-maven-plugin", "maven-checkstyle-plugin", "spotless-maven-plugin", "maven-dependency-plugin",
-            "versions-maven-plugin", "flatten-maven-plugin", "maven-project-info-reports-plugin",
-            "central-publishing-maven-plugin", "nexus-staging-maven-plugin", "maven-bundle-plugin",
-            "maven-antrun-plugin", "animal-sniffer-maven-plugin", "maven-pmd-plugin", "spotbugs-maven-plugin",
-            "native-maven-plugin", "license-maven-plugin", "apache-rat-plugin", "maven-scm-publish-plugin",
-            "japicmp-maven-plugin", "maven-remote-resources-plugin", "moditect-maven-plugin", "maven-toolchains-plugin",
-            "build-helper-maven-plugin", "git-commit-id-maven-plugin", "git-commit-id-plugin", "maven-help-plugin");
+    private static final Set<String> KNOWN_PLUGINS = Set.of(
+            "maven-compiler-plugin",
+            "maven-surefire-plugin",
+            "maven-failsafe-plugin",
+            "maven-jar-plugin",
+            "maven-source-plugin",
+            "maven-javadoc-plugin",
+            "maven-install-plugin",
+            "maven-deploy-plugin",
+            "maven-resources-plugin",
+            "maven-clean-plugin",
+            "maven-site-plugin",
+            "maven-enforcer-plugin",
+            "maven-gpg-plugin",
+            "maven-release-plugin",
+            "exec-maven-plugin",
+            "maven-shade-plugin",
+            "maven-assembly-plugin",
+            "spring-boot-maven-plugin",
+            "jacoco-maven-plugin",
+            "maven-checkstyle-plugin",
+            "spotless-maven-plugin",
+            "maven-dependency-plugin",
+            "versions-maven-plugin",
+            "flatten-maven-plugin",
+            "maven-project-info-reports-plugin",
+            "central-publishing-maven-plugin",
+            "nexus-staging-maven-plugin",
+            "maven-bundle-plugin",
+            "maven-antrun-plugin",
+            "animal-sniffer-maven-plugin",
+            "maven-pmd-plugin",
+            "spotbugs-maven-plugin",
+            "native-maven-plugin",
+            "license-maven-plugin",
+            "apache-rat-plugin",
+            "maven-scm-publish-plugin",
+            "japicmp-maven-plugin",
+            "maven-remote-resources-plugin",
+            "moditect-maven-plugin",
+            "maven-toolchains-plugin",
+            "build-helper-maven-plugin",
+            "git-commit-id-maven-plugin",
+            "git-commit-id-plugin",
+            "maven-help-plugin");
 
-    private record Module(String dir, Pom pom) {
-    }
+    private record Module(String dir, Pom pom) {}
 
     public static Imported run(Path root, MavenRepo repo) {
         Path rootPom = root.resolve("pom.xml");
@@ -94,13 +125,14 @@ public final class MavenImport {
         return null;
     }
 
-    private static void collect(Path root, Path pomFile, String dir, Pom.Loader loader, List<Module> out,
-                                Set<Path> seen, Imported imp) {
+    private static void collect(
+            Path root, Path pomFile, String dir, Pom.Loader loader, List<Module> out, Set<Path> seen, Imported imp) {
         if (!seen.add(pomFile.toAbsolutePath().normalize())) return;
         Pom pom = loader.loadFile(pomFile);
         List<String> subs = new ArrayList<>();
         Element modulesEl = childOf(pom.chain.getFirst(), "modules");
-        if (modulesEl != null) for (Element e : elements(modulesEl, "module")) subs.add(e.getTextContent().trim());
+        if (modulesEl != null)
+            for (Element e : elements(modulesEl, "module")) subs.add(e.getTextContent().trim());
         Element profiles = childOf(pom.chain.getFirst(), "profiles");
         if (profiles != null) {
             for (Element pr : elements(profiles, "profile")) {
@@ -108,7 +140,8 @@ public final class MavenImport {
                 boolean byDefault = act != null && "true".equals(textOf(act, "activeByDefault"));
                 Element pm = childOf(pr, "modules");
                 if (pm == null) continue;
-                if (byDefault) for (Element e : elements(pm, "module")) subs.add(e.getTextContent().trim());
+                if (byDefault)
+                    for (Element e : elements(pm, "module")) subs.add(e.getTextContent().trim());
                 else imp.warn(dir, "modules of profile " + textOf(pr, "id") + " are not imported");
             }
         }
@@ -129,7 +162,8 @@ public final class MavenImport {
         }
     }
 
-    private static Map<String, Object> module(Module m, Pom rootModel, Map<String, String> siblings, boolean workspace, Imported imp) {
+    private static Map<String, Object> module(
+            Module m, Pom rootModel, Map<String, String> siblings, boolean workspace, Imported imp) {
         Pom pom = m.pom;
         String where = m.dir;
         Map<String, Object> man = new LinkedHashMap<>();
@@ -140,7 +174,10 @@ public final class MavenImport {
             if (pom.version != null) man.put("version", pom.version);
         }
         if (workspace && !Objects.equals(pom.version, rootModel.version)) {
-            imp.warn(where, "version " + pom.version + " differs from the workspace version " + rootModel.version + "; jpm versions workspaces in lockstep by default");
+            imp.warn(
+                    where,
+                    "version " + pom.version + " differs from the workspace version " + rootModel.version
+                            + "; jpm versions workspaces in lockstep by default");
         }
         String license = license(pom, imp, where);
         if (license != null && !(workspace && license.equals(license(rootModel, null, ""))))
@@ -186,7 +223,8 @@ public final class MavenImport {
                 imp.warn(where, "no version for " + key + "; skipped");
                 continue;
             }
-            target.put(classified ? key + ":" + d.classifier() : key,
+            target.put(
+                    classified ? key + ":" + d.classifier() : key,
                     depValue(d.version(), d.exclusions(), scope.equals("runtime")));
         }
         for (String[] ap : processorPaths(pom)) {
@@ -213,7 +251,10 @@ public final class MavenImport {
             for (String custom : List.of("sourceDirectory", "testSourceDirectory")) {
                 String v = textOf(build, custom);
                 if (v != null && !v.endsWith("src/main/java") && !v.endsWith("src/test/java")) {
-                    imp.warn(where, "custom " + custom + " " + v + " is not supported; jpm uses src/main/java and src/test/java");
+                    imp.warn(
+                            where,
+                            "custom " + custom + " " + v
+                                    + " is not supported; jpm uses src/main/java and src/test/java");
                 }
             }
         }
@@ -241,7 +282,8 @@ public final class MavenImport {
     }
 
     private static String managedVersion(Pom pom, String key) {
-        for (Pom.Dep d : pom.management.values()) if (d.key().equals(key)) return d.version();
+        for (Pom.Dep d : pom.management.values())
+            if (d.key().equals(key)) return d.version();
         return null;
     }
 
@@ -314,7 +356,7 @@ public final class MavenImport {
             for (Element p : elements(paths, "path")) {
                 String g = interp(pom, textOf(p, "groupId")), a = interp(pom, textOf(p, "artifactId"));
                 String v = textOf(p, "version");
-                if (g != null && a != null) out.add(new String[]{g, a, v == null ? null : interp(pom, v)});
+                if (g != null && a != null) out.add(new String[] {g, a, v == null ? null : interp(pom, v)});
             }
             if (!out.isEmpty()) break;
         }
@@ -331,7 +373,10 @@ public final class MavenImport {
                 String id = Licenses.forNameOrUrl(name, url);
                 if (id == null) {
                     if (imp != null)
-                        imp.warn(where, "the license \"" + (name != null ? name : url) + "\" is not on the SPDX license list; set \"license\" by hand");
+                        imp.warn(
+                                where,
+                                "the license \"" + (name != null ? name : url)
+                                        + "\" is not on the SPDX license list; set \"license\" by hand");
                     continue;
                 }
                 if (!ids.contains(id)) ids.add(id);

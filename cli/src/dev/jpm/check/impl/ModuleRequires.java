@@ -22,18 +22,69 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class ModuleRequires {
-    private static final Set<String> KEYWORDS = Set.of("abstract", "assert", "boolean", "break", "byte", "case", "catch", "char", "class", "const",
-            "continue", "default", "do", "double", "else", "enum", "extends", "false", "final", "finally", "float", "for", "goto", "if", "implements",
-            "import", "instanceof", "int", "interface", "long", "native", "new", "null", "package", "private", "protected", "public", "return", "short",
-            "static", "strictfp", "super", "switch", "synchronized", "this", "throw", "throws", "transient", "true", "try", "void", "volatile", "while", "_");
+    private static final Set<String> KEYWORDS = Set.of(
+            "abstract",
+            "assert",
+            "boolean",
+            "break",
+            "byte",
+            "case",
+            "catch",
+            "char",
+            "class",
+            "const",
+            "continue",
+            "default",
+            "do",
+            "double",
+            "else",
+            "enum",
+            "extends",
+            "false",
+            "final",
+            "finally",
+            "float",
+            "for",
+            "goto",
+            "if",
+            "implements",
+            "import",
+            "instanceof",
+            "int",
+            "interface",
+            "long",
+            "native",
+            "new",
+            "null",
+            "package",
+            "private",
+            "protected",
+            "public",
+            "return",
+            "short",
+            "static",
+            "strictfp",
+            "super",
+            "switch",
+            "synchronized",
+            "this",
+            "throw",
+            "throws",
+            "transient",
+            "true",
+            "try",
+            "void",
+            "volatile",
+            "while",
+            "_");
 
-    private ModuleRequires() {
-    }
+    private ModuleRequires() {}
 
-    public record Missing(Path jar, String module, String usedClass) {
-    }
+    public record Missing(Path jar, String module, String usedClass) {}
 
-    public static List<Missing> missing(Modules.Declaration declaration, Path classes, List<Path> classpath, Jdk jdk, int release) throws IOException {
+    public static List<Missing> missing(
+            Modules.Declaration declaration, Path classes, List<Path> classpath, Jdk jdk, int release)
+            throws IOException {
         Map<Path, String> names = new LinkedHashMap<>();
         for (Path p : classpath) {
             String declared = Modules.declaredName(p);
@@ -64,7 +115,8 @@ public final class ModuleRequires {
             if (platform == null) platform = platformPackages(jdk, release);
             Set<String> own = new HashSet<>();
             for (String c : e.getValue()) own.add(packageOf(c));
-            boolean split = own.stream().anyMatch(platform::contains) || own.stream().anyMatch(x -> !packages.getOrDefault(x, jar).equals(jar));
+            boolean split = own.stream().anyMatch(platform::contains)
+                    || own.stream().anyMatch(x -> !packages.getOrDefault(x, jar).equals(jar));
             if (split || !isModuleName(names.get(jar))) continue;
             own.forEach(x -> packages.put(x, jar));
             out.add(new Missing(jar, names.get(jar), hit.get().replace('/', '.')));

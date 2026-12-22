@@ -16,6 +16,7 @@ import java.io.IOException;
 import java.net.URISyntaxException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
 
@@ -64,8 +65,12 @@ public class SignaturesTest {
             Files.delete(changed);
         }
         OpenPgp.KeyRing ed = OpenPgp.readKeys(Fs.read(assets().resolve("keys/" + ED25519 + ".asc")));
-        assertEquals(List.of("10342BFD2CBEDD238F4CF1E1E5F090C1B714B560"), ed.subkeys().stream()
-                .filter(k -> k.algorithm() == 22).map(OpenPgp.Key::fingerprint).toList());
+        assertEquals(
+                List.of("10342BFD2CBEDD238F4CF1E1E5F090C1B714B560"),
+                ed.subkeys().stream()
+                        .filter(k -> k.algorithm() == 22)
+                        .map(OpenPgp.Key::fingerprint)
+                        .toList());
     }
 
     @Test
@@ -80,11 +85,14 @@ public class SignaturesTest {
 
     @Test
     void theManifestNamesKeysByFingerprint() {
-        Manifest m = Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"app\", \"trustedKeys\": { \"bfcd 855f e7dc 80e9 1f2d"
-                + "  06ba 9e15 3708 47b8 d788\": \"com.example\", \"" + ED25519 + "\": [\"org.a\", \"org.b:c\"] } }");
+        Manifest m = Manifest.parse(
+                Path.of("project.jsonc"),
+                "{ \"name\": \"app\", \"trustedKeys\": { \"bfcd 855f e7dc 80e9 1f2d"
+                        + "  06ba 9e15 3708 47b8 d788\": \"com.example\", \"" + ED25519
+                        + "\": [\"org.a\", \"org.b:c\"] } }");
         assertEquals(Map.of(RSA, List.of("com.example"), ED25519, List.of("org.a", "org.b:c")), m.trustedKeys);
-        JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(Path.of("project.jsonc"),
-                "{ \"name\": \"app\", \"trustedKeys\": { \"9E15370847B8D788\": \"*\" } }"));
+        JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
+                Path.of("project.jsonc"), "{ \"name\": \"app\", \"trustedKeys\": { \"9E15370847B8D788\": \"*\" } }"));
         assertTrue(e.getMessage().contains("not a key fingerprint"), e.getMessage());
     }
 
@@ -98,23 +106,31 @@ public class SignaturesTest {
         System.setProperty("jpm.keyserver", assets().resolve("keys").toUri() + "/");
         Path dir = tmp.resolve("app");
         String deps = "\"runtime\": { \"com.example:signed\": \"1.0.0\", \"com.example:unsigned\": \"1.0.0\" }";
-        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", " + deps
-                + ", \"trustedKeys\": { \"" + RSA + "\": \"com.example\" } }");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", " + deps + ", \"trustedKeys\": { \"" + RSA
+                        + "\": \"com.example\" } }");
         install(dir);
         assertTrue(Files.isRegularFile(Fs.home().resolve("keys/" + RSA + ".asc")));
         Path signed = new MavenRepo(List.of()).local("com.example", "signed", "1.0.0", null, "jar.asc.ok");
         assertTrue(Fs.read(signed).endsWith(" " + RSA), "the signed jar was not checked");
         install(dir);
 
-        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.other:lib\": \"1.0.0\" }"
-                + ", \"trustedKeys\": { \"" + RSA + "\": \"com.example\" } }");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.other:lib\": \"1.0.0\" }"
+                        + ", \"trustedKeys\": { \"" + RSA + "\": \"com.example\" } }");
         JpmException untrusted = assertThrows(JpmException.class, () -> install(dir));
-        assertTrue(untrusted.getMessage().contains("org.other:lib 1.0.0 is signed by key " + OTHER + ", which \"trustedKeys\" does not trust"),
+        assertTrue(
+                untrusted.getMessage().contains(
+                        "org.other:lib 1.0.0 is signed by key " + OTHER + ", which \"trustedKeys\" does not trust"),
                 untrusted.getMessage());
         assertTrue(untrusted.hint().contains("\"" + OTHER + "\": \"org.other\""), untrusted.hint());
 
-        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.other:lib\": \"1.0.0\" }"
-                + ", \"trustedKeys\": { \"" + OTHER + "\": \"org.*\" } }");
+        Fs.write(
+                dir.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.other:lib\": \"1.0.0\" }"
+                        + ", \"trustedKeys\": { \"" + OTHER + "\": \"org.*\" } }");
         install(dir);
         Path jar = new MavenRepo(List.of()).local("org.other", "lib", "1.0.0", null, "jar");
         Files.writeString(jar, "jpm signature test data, changed\n");
@@ -126,7 +142,8 @@ public class SignaturesTest {
 
     private static void sign(TestRepo repo, String group, String artifact, String key) throws IOException {
         Path v = repo.root().resolve(group.replace('.', '/')).resolve(artifact).resolve("1.0.0");
-        Files.copy(assets().resolve("data.txt"), v.resolve(artifact + "-1.0.0.jar"), java.nio.file.StandardCopyOption.REPLACE_EXISTING);
+        Files.copy(
+                assets().resolve("data.txt"), v.resolve(artifact + "-1.0.0.jar"), StandardCopyOption.REPLACE_EXISTING);
         Files.copy(assets().resolve("data.txt." + key + ".asc"), v.resolve(artifact + "-1.0.0.jar.asc"));
     }
 

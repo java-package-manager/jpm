@@ -6,6 +6,7 @@ import dev.jpm.build.Builder;
 import dev.jpm.build.Env;
 import dev.jpm.build.Scripts;
 import dev.jpm.build.TestRunner;
+import dev.jpm.cli.Main;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
@@ -13,7 +14,6 @@ import java.util.ArrayList;
 import java.util.List;
 
 final class TestCommand extends Command {
-
     TestCommand(Path cwd) {
         super(cwd);
     }
@@ -25,11 +25,14 @@ final class TestCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(
-                new Usage(Group.BUILD, "test [filter...]", "Run tests on the JUnit Platform (--tag, --exclude-tag select by JUnit tag)",
-                        "Run tests on the JUnit Platform: a class, `Class#method` or a pattern selects tests, `--tag` and `--exclude-tag` select by JUnit tag;"
-                                + " `--reports <dir>` writes JUnit XML reports for CI (one folder per module in a workspace); in a workspace, "
-                                + WorkspaceFilter.USAGE));
+        return List.of(new Usage(
+                Group.BUILD,
+                "test [filter...]",
+                "Run tests on the JUnit Platform (--tag, --exclude-tag select by JUnit tag)",
+                "Run tests on the JUnit Platform: a class, `Class#method` or a pattern selects tests, `--tag` and "
+                        + "`--exclude-tag` select by JUnit tag;"
+                        + " `--reports <dir>` writes JUnit XML reports for CI (one folder per module in a workspace); "
+                        + "in a workspace, " + WorkspaceFilter.USAGE));
     }
 
     @Override
@@ -44,7 +47,9 @@ final class TestCommand extends Command {
 
     @Override
     Completer.Values completeOption(String option) {
-        return option.equals("--tag") || option.equals("--exclude-tag") ? Completer.Values.NONE : super.completeOption(option);
+        return option.equals("--tag") || option.equals("--exclude-tag")
+                ? Completer.Values.NONE
+                : super.completeOption(option);
     }
 
     @Override
@@ -78,9 +83,10 @@ final class TestCommand extends Command {
                 snapshot = now;
                 try {
                     int code = once(false, module, filters, reports, selection);
-                    Log.info(Log.dim((code == 0 ? "tests passed" : "tests failed") + "; watching for changes (Ctrl+C to stop)"));
+                    Log.info(Log.dim(
+                            (code == 0 ? "tests passed" : "tests failed") + "; watching for changes (Ctrl+C to stop)"));
                 } catch (JpmException e) {
-                    dev.jpm.cli.Main.report(e);
+                    Main.report(e);
                     Log.info(Log.dim("waiting for changes (Ctrl+C to stop)"));
                 }
             }
@@ -92,7 +98,8 @@ final class TestCommand extends Command {
         }
     }
 
-    private int once(boolean frozen, String module, List<String> filters, String reports, TestRunner.Selection selection) {
+    private int once(
+            boolean frozen, String module, List<String> filters, String reports, TestRunner.Selection selection) {
         List<String> args = selection.filters();
         Ctx c = open(frozen);
         Builder b = c.builder(Env.Mode.DEVELOPMENT);
@@ -110,15 +117,20 @@ final class TestCommand extends Command {
                 }
                 Builder mb = b.forModule(m);
                 Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
-                Path dir = reports == null ? null : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
+                Path dir = reports == null
+                        ? null
+                        : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
                 int code = TestRunner.run(mb, m, selection, dir);
                 if (code == TestRunner.NO_MATCH) {
                     progress.advance();
                     continue;
                 }
                 if (selection.trace()) {
-                    Log.step("Traced", m.name() + ": what the tests use merged into " + m.dir.relativize(dev.jpm.build.Builder.nativeConfigDir(m))
-                            + "; `jpm build --native` uses it");
+                    Log.step(
+                            "Traced",
+                            m.name()
+                                    + ": what the tests use merged into " + m.dir.relativize(Builder.nativeConfigDir(m))
+                                    + "; `jpm build --native` uses it");
                 }
                 matched = true;
                 TargetSupport.warnAboutTests(m);
@@ -131,12 +143,16 @@ final class TestCommand extends Command {
         }
         if (mods.size() > 1 && !failed.isEmpty()) {
             Log.info("Tests failed in " + String.join(", ", failed) + ". Run them again with `jpm test "
-                    + (failed.size() == 1 ? "--module " + failed.getFirst() : "--filter " + String.join(" --filter ", failed)) + "`.");
+                    + (failed.size() == 1
+                            ? "--module " + failed.getFirst()
+                            : "--filter " + String.join(" --filter ", failed)) + "`.");
         }
         recommendCleaning(c.project(), c.graph());
         if (!matched && !args.isEmpty()) {
-            throw new JpmException("No test class " + String.join(", ", args) + " in " + (mods.size() == 1 ? mods.getFirst().name()
-                    : "any module")).withHint("name a class of the module's tests, such as com.example.FooTest, or a pattern such as 'com.example.*'");
+            throw new JpmException("No test class " + String.join(", ", args)
+                    + " in " + (mods.size() == 1 ? mods.getFirst().name() : "any module"))
+                    .withHint("name a class of the module's tests, such as com.example.FooTest, or a pattern such as "
+                            + "'com.example.*'");
         }
         if (worst == 0) AfterRuns.run(cwd, c.project(), c.graph(), "test", null);
         return worst;

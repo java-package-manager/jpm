@@ -24,10 +24,10 @@ import java.util.zip.ZipException;
  * name as its message, or none at all.
  */
 public final class Reasons {
-    private Reasons() {
-    }
+    private Reasons() {}
 
-    private static final Pattern PROCESS = Pattern.compile("(?s)Cannot run program .*?(?:error=\\d+, (.*)|error: \\d+ \\((.*)\\)\\s*)");
+    private static final Pattern PROCESS =
+            Pattern.compile("(?s)Cannot run program .*?(?:error=\\d+, (.*)|error: \\d+ \\((.*)\\)\\s*)");
 
     /**
      * Why it failed, such as {@code permission denied}, in lower case unless the system said it.
@@ -62,7 +62,8 @@ public final class Reasons {
     }
 
     private static boolean untrusted(IOException e) {
-        return e instanceof SSLException && String.valueOf(e.getMessage()).contains("unable to find valid certification path");
+        return e instanceof SSLException
+                && String.valueOf(e.getMessage()).contains("unable to find valid certification path");
     }
 
     /**
@@ -74,7 +75,9 @@ public final class Reasons {
         if (network(e) != null && !(e instanceof EOFException))
             return "check the network connection and the proxy settings (HTTPS_PROXY, NO_PROXY)";
         String reason = reason(e).toLowerCase();
-        if (reason.contains("no space left") || reason.contains("not enough space") || reason.contains("quota exceeded"))
+        if (reason.contains("no space left")
+                || reason.contains("not enough space")
+                || reason.contains("quota exceeded"))
             return "free some space; `jpm cache size` shows what jpm's caches take, `jpm cache clean` empties them";
         Path file = file(e);
         if (file == null || !file.toAbsolutePath().normalize().startsWith(Fs.home())) return null;
@@ -88,7 +91,8 @@ public final class Reasons {
      * Whether it is about this machine's files or disk and not about the network.
      */
     public static boolean local(IOException e) {
-        return e instanceof FileSystemException || reason(e).toLowerCase().contains("no space left")
+        return e instanceof FileSystemException
+                || reason(e).toLowerCase().contains("no space left")
                 || reason(e).toLowerCase().contains("not enough space");
     }
 
@@ -101,6 +105,7 @@ public final class Reasons {
      */
     static String corrupt(Path file, IOException e) {
         return e instanceof ZipException && file.toAbsolutePath().normalize().startsWith(Fs.home())
-                ? "delete " + file + " and try again: jpm downloads or builds it again" : null;
+                ? "delete " + file + " and try again: jpm downloads or builds it again"
+                : null;
     }
 }

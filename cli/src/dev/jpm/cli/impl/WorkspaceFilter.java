@@ -16,12 +16,13 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 final class WorkspaceFilter {
-    private WorkspaceFilter() {
-    }
+    private WorkspaceFilter() {}
 
-    static final String USAGE = "`--filter <pattern>` (repeatable) picks workspace modules: a name or glob (`app`, `lib-*`), a folder"
-            + " (`./libs/*`), `<pattern>...` with what it depends on, `...<pattern>` with what depends on it, `!<pattern>` leaves"
-            + " modules out";
+    static final String USAGE =
+            "`--filter <pattern>` (repeatable) picks workspace modules: a name or glob (`app`, `lib-*`), a folder"
+                    + " (`./libs/*`), `<pattern>...` with what it depends on, `...<pattern>` with what depends on it, "
+                    + "`!<pattern>` leaves"
+                    + " modules out";
 
     static List<String> options(List<String> args) {
         List<String> out = new ArrayList<>();
@@ -43,8 +44,10 @@ final class WorkspaceFilter {
             if (pat.isEmpty()) throw new JpmException("Empty --filter pattern \"" + raw + "\"", 2);
             Set<String> hit = new LinkedHashSet<>(match(p, cwd, pat));
             if (hit.isEmpty())
-                throw new JpmException("--filter " + raw + " matches no workspace module; the modules are "
-                        + String.join(", ", p.modules.stream().map(Project.Module::name).toList()), 2);
+                throw new JpmException(
+                        "--filter " + raw + " matches no workspace module; the modules are "
+                                + String.join(", ", p.modules.stream().map(Project.Module::name).toList()),
+                        2);
             if (deps) hit.addAll(closure(p, hit, true));
             if (dependents) hit.addAll(closure(p, hit, false));
             if (exclude) excluded.addAll(hit);
@@ -53,10 +56,12 @@ final class WorkspaceFilter {
                 onlyExclusions = false;
             }
         }
-        if (onlyExclusions) for (Project.Module m : p.modules) chosen.add(m.name());
+        if (onlyExclusions)
+            for (Project.Module m : p.modules) chosen.add(m.name());
         chosen.removeAll(excluded);
         List<Project.Module> out = new ArrayList<>();
-        for (Project.Module m : p.buildOrder()) if (chosen.contains(m.name())) out.add(m);
+        for (Project.Module m : p.buildOrder())
+            if (chosen.contains(m.name())) out.add(m);
         return out;
     }
 
@@ -68,13 +73,15 @@ final class WorkspaceFilter {
             PathMatcher pm = FileSystems.getDefault().getPathMatcher("glob:" + glob);
             for (Project.Module m : p.modules) {
                 Path dir = m.dir.toAbsolutePath().normalize();
-                if (pm.matches(Path.of(dir.toString().replace('\\', '/'))) || dir.toString().replace('\\', '/').equals(glob))
+                if (pm.matches(Path.of(dir.toString().replace('\\', '/')))
+                        || dir.toString().replace('\\', '/').equals(glob))
                     out.add(m.name());
             }
             return out;
         }
         Pattern re = Pattern.compile(glob(pat));
-        for (Project.Module m : p.modules) if (re.matcher(m.name()).matches()) out.add(m.name());
+        for (Project.Module m : p.modules)
+            if (re.matcher(m.name()).matches()) out.add(m.name());
         return out;
     }
 
@@ -96,7 +103,8 @@ final class WorkspaceFilter {
             for (Project.Module m : p.modules) {
                 for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
                     if (!d.key().isWorkspace()) continue;
-                    String next = dependencies ? (m.name().equals(name) ? d.key().artifact() : null)
+                    String next = dependencies
+                            ? (m.name().equals(name) ? d.key().artifact() : null)
                             : (d.key().artifact().equals(name) ? m.name() : null);
                     if (next != null && out.add(next)) queue.add(next);
                 }

@@ -13,14 +13,16 @@ import java.util.List;
 import java.util.Map;
 
 final class ExtensionList {
-    private ExtensionList() {
-    }
+    private ExtensionList() {}
 
     static List<Map<String, Object>> list(Project project) {
         if (project == null) return InstalledExtension.global(true).stream().map(ExtensionList::describe).toList();
         if (project.root.declaredExtensions.isEmpty()) return List.of();
         Graph g = Install.run(project, new MavenRepo(project.repositories()), Install.Options.normal());
-        return InstalledExtension.ofProject(project, g).stream().map(ExtensionList::describe).toList();
+        return InstalledExtension.ofProject(project, g)
+                .stream()
+                .map(ExtensionList::describe)
+                .toList();
     }
 
     static Map<String, Object> describe(InstalledExtension e) {

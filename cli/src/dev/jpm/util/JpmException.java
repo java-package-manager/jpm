@@ -56,7 +56,9 @@ public class JpmException extends RuntimeException {
      */
     public static JpmException io(String what, IOException e) {
         Path file = Reasons.file(e);
-        String at = file == null || what.contains(file.toString()) || file.toString().endsWith(".tmp") ? "" : " (" + file + ")";
+        String at = file == null || what.contains(file.toString()) || file.toString().endsWith(".tmp")
+                ? ""
+                : " (" + file + ")";
         return new JpmException(what + ": " + Reasons.reason(e) + at, e, 1, null, Reasons.hint(e));
     }
 
@@ -80,7 +82,8 @@ public class JpmException extends RuntimeException {
      * The same failure at a line of a file, unless it has a location already.
      */
     public JpmException in(Path file, int line) {
-        return location != null ? this
+        return location != null
+                ? this
                 : new JpmException(getMessage(), getCause(), exitCode, at(file, line, "").location, hint);
     }
 
@@ -118,7 +121,8 @@ public class JpmException extends RuntimeException {
     public Path file() {
         if (location == null) return null;
         int colon = location.lastIndexOf(':');
-        return Path.of(colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location);
+        return Path.of(
+                colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location);
     }
 
     /**
@@ -127,7 +131,9 @@ public class JpmException extends RuntimeException {
     public int line() {
         if (location == null) return 0;
         int colon = location.lastIndexOf(':');
-        return colon > 0 && location.substring(colon + 1).matches("\\d+") ? Integer.parseInt(location.substring(colon + 1)) : 0;
+        return colon > 0 && location.substring(colon + 1).matches("\\d+")
+                ? Integer.parseInt(location.substring(colon + 1))
+                : 0;
     }
 
     /**

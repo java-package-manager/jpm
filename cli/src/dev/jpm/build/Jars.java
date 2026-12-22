@@ -37,8 +37,7 @@ import java.util.zip.ZipFile;
  * Writes reproducible jars.
  */
 public final class Jars {
-    private Jars() {
-    }
+    private Jars() {}
 
     /**
      * 1980-02-01 00:00, the conventional reproducible-build timestamp. It is set as a local date and time,
@@ -138,7 +137,8 @@ public final class Jars {
      * Like {@link #merge(Path, List, Map, Relocator)}, dropping the classes {@code minifier} finds unused
      * (when it is not null) before the jar is written.
      */
-    public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator, Minifier minifier) {
+    public static int merge(
+            Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator, Minifier minifier) {
         Map<String, byte[]> entries = new TreeMap<>();
         Map<String, Integer> origins = new HashMap<>();
         Map<String, String> originals = new HashMap<>();
@@ -152,8 +152,12 @@ public final class Jars {
                 String name = relocator.isEmpty() ? original : relocator.entryName(original);
                 byte[] bytes = relocator.entry(original, raw);
                 String upper = name.toUpperCase(Locale.ROOT);
-                if (upper.startsWith("META-INF/") && !upper.substring(9).contains("/")
-                        && (upper.endsWith(".SF") || upper.endsWith(".RSA") || upper.endsWith(".DSA") || upper.endsWith(".EC")))
+                if (upper.startsWith("META-INF/")
+                        && !upper.substring(9).contains("/")
+                        && (upper.endsWith(".SF")
+                                || upper.endsWith(".RSA")
+                                || upper.endsWith(".DSA")
+                                || upper.endsWith(".EC")))
                     return;
                 if (!own && (name.equals("module-info.class") || name.endsWith("/module-info.class"))) return;
                 if (name.startsWith("META-INF/services/") && name.indexOf('/', 18) < 0) {
@@ -244,20 +248,22 @@ public final class Jars {
         for (Path f : Fs.files(overlay, null)) add.put(Fs.slash(overlay.relativize(f)), f);
         Path tmp = outJar.resolveSibling(outJar.getFileName() + ".tmp");
         try (ZipFile zf = new ZipFile(in.toFile());
-             OutputStream os = Files.newOutputStream(tmp);
-             JarOutputStream out = new JarOutputStream(os)) {
+                OutputStream os = Files.newOutputStream(tmp);
+                JarOutputStream out = new JarOutputStream(os)) {
             Enumeration<? extends ZipEntry> en = zf.entries();
             while (en.hasMoreElements()) {
                 ZipEntry e = en.nextElement();
                 String n = e.getName();
                 if (add.containsKey(n) || drop.test(n)) continue;
-                if (n.startsWith("META-INF/") && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))
+                if (n.startsWith("META-INF/")
+                        && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))
                     continue;
                 ZipEntry ne = entry(n);
                 out.putNextEntry(ne);
-                if (!e.isDirectory()) try (InputStream is = zf.getInputStream(e)) {
-                    is.transferTo(out);
-                }
+                if (!e.isDirectory())
+                    try (InputStream is = zf.getInputStream(e)) {
+                        is.transferTo(out);
+                    }
                 out.closeEntry();
             }
             for (Map.Entry<String, Path> e : add.entrySet()) {

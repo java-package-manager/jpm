@@ -17,15 +17,14 @@ public final class Report {
     private static final int INDENT = 2;
     private static final int SEVERITY = 8;
 
-    private Report() {
-    }
+    private Report() {}
 
     /**
      * The lines for the findings.
      *
      * @param findings what {@link Audit#run} found
-     * @param width    the width to wrap at
-     * @param color    whether to color severities and names
+     * @param width the width to wrap at
+     * @param color whether to color severities and names
      * @return the lines, with an empty line between packages
      */
     public static List<String> lines(List<Audit.Finding> findings, int width, boolean color) {
@@ -46,13 +45,15 @@ public final class Report {
     public static List<List<Audit.Finding>> groups(List<Audit.Finding> findings) {
         Map<String, List<Audit.Finding>> byPkg = new LinkedHashMap<>();
         for (Audit.Finding f : findings) byPkg.computeIfAbsent(f.pkg(), k -> new ArrayList<>()).add(f);
-        Comparator<Audit.Finding> bySeverity = Comparator.comparingInt((Audit.Finding f) -> -Audit.rank(f.severity()))
-                .thenComparing(Audit.Finding::id);
+        Comparator<Audit.Finding> bySeverity =
+                Comparator.comparingInt((Audit.Finding f) -> -Audit.rank(f.severity()))
+                        .thenComparing(Audit.Finding::id);
         List<List<Audit.Finding>> out = new ArrayList<>();
         for (List<Audit.Finding> g : byPkg.values()) out.add(g.stream().sorted(bySeverity).toList());
-        out.sort(Comparator.comparingInt((List<Audit.Finding> g) -> -Audit.rank(g.getFirst().severity()))
-                .thenComparingInt(g -> -g.size())
-                .thenComparing(g -> g.getFirst().pkg()));
+        out.sort(
+                Comparator.comparingInt((List<Audit.Finding> g) -> -Audit.rank(g.getFirst().severity()))
+                        .thenComparingInt(g -> -g.size())
+                        .thenComparing(g -> g.getFirst().pkg()));
         return out;
     }
 
@@ -71,10 +72,13 @@ public final class Report {
             if (n > 0) counts.add(n + " " + (r == 0 ? "of unknown severity" : name(r)));
         }
         long fixable = findings.stream().filter(f -> f.fixed() != null).count();
-        return plural(findings.size(), "vulnerability", "vulnerabilities") + " in " + plural(packages, "package", "packages")
-                + ": " + String.join(", ", counts) + "; "
-                + (fixable == findings.size() ? (findings.size() == 1 ? "it has a fix" : "all have a fix")
-                : fixable == 0 ? "none has a fix yet" : fixable + " " + (fixable == 1 ? "has" : "have") + " a fix");
+        return plural(findings.size(), "vulnerability", "vulnerabilities")
+                + " in " + plural(packages, "package", "packages") + ": " + String.join(", ", counts) + "; "
+                + (fixable == findings.size()
+                        ? (findings.size() == 1 ? "it has a fix" : "all have a fix")
+                        : fixable == 0
+                        ? "none has a fix yet"
+                        : fixable + " " + (fixable == 1 ? "has" : "have") + " a fix");
     }
 
     private static void group(List<String> out, List<Audit.Finding> group, int width, boolean color) {
@@ -83,7 +87,8 @@ public final class Report {
                 + paint("2", "  " + plural(group.size(), "vulnerability", "vulnerabilities"), color));
         String module = first.path().isEmpty() ? "" : first.path().getFirst();
         List<String> between = first.path().size() > 2 ? first.path().subList(1, first.path().size() - 1) : List.of();
-        String where = between.isEmpty() ? "direct " + first.scope() + " dependency of " + module
+        String where = between.isEmpty()
+                ? "direct " + first.scope() + " dependency of " + module
                 : first.scope() + " dependency of " + module + ", pulled in by " + String.join(" > ", between);
         for (String l : wrap(where, width - INDENT)) out.add(" ".repeat(INDENT) + paint("2", l, color));
         int idWidth = group.stream().mapToInt(f -> f.id().length()).max().orElse(0);
@@ -93,8 +98,10 @@ public final class Report {
             String severity = f.severity() == null ? "UNKNOWN" : f.severity().toUpperCase(Locale.ROOT);
             String ids = pad(f.id(), idWidth) + (cveWidth == 0 ? "" : "  " + pad(cve(f), cveWidth));
             String fix = f.fixed() == null ? "no fix yet" : "fixed in " + fixedVersion(f);
-            out.add((" ".repeat(INDENT) + paint(severityColor(f.severity()), pad(severity, SEVERITY), color) + "  " + ids
-                    + "  " + fix).stripTrailing());
+            out.add(
+                    (" ".repeat(INDENT) + paint(severityColor(f.severity()), pad(severity, SEVERITY), color)
+                            + "  " + ids + "  " + fix)
+                            .stripTrailing());
             if (!f.summary().isBlank()) {
                 for (String l : wrap(f.summary().strip(), width - hanging.length())) out.add(hanging + l);
             }
@@ -132,7 +139,7 @@ public final class Report {
     static String fixedVersion(Audit.Finding f) {
         String fixed = f.fixed();
         if (fixed == null) return null;
-        for (String[] pair : new String[][]{{"-jre", "-android"}, {"-android", "-jre"}}) {
+        for (String[] pair : new String[][] {{"-jre", "-android"}, {"-android", "-jre"}}) {
             if (f.version().endsWith(pair[0]) && fixed.endsWith(pair[1]))
                 return fixed.substring(0, fixed.length() - pair[1].length()) + pair[0];
         }

@@ -13,8 +13,7 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 final class Watch {
-    private Watch() {
-    }
+    private Watch() {}
 
     static String snapshot(Project p, boolean tests) {
         return snapshot(p, tests, f -> false);
@@ -27,7 +26,11 @@ final class Watch {
 
     static boolean temporary(Path f) {
         String n = f.getFileName().toString();
-        return n.endsWith(".tmp") || n.endsWith("~") || n.endsWith(".swp") || n.endsWith(".swx") || n.startsWith(".#")
+        return n.endsWith(".tmp")
+                || n.endsWith("~")
+                || n.endsWith(".swp")
+                || n.endsWith(".swx")
+                || n.startsWith(".#")
                 || n.length() > 1 && n.startsWith("#") && n.endsWith("#");
     }
 
@@ -38,9 +41,13 @@ final class Watch {
             for (Path f : Fs.files(r, null)) {
                 if (!code(f) || temporary(f)) continue;
                 try {
-                    sb.append(f).append(' ').append(Files.size(f)).append(' ').append(Files.getLastModifiedTime(f).toMillis()).append('\n');
-                } catch (IOException ignored) {
-                }
+                    sb.append(f)
+                            .append(' ')
+                            .append(Files.size(f))
+                            .append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis())
+                            .append('\n');
+                } catch (IOException ignored) {}
             }
         }
         return Integer.toHexString(Objects.hash(sb.toString())) + sb.length();
@@ -53,7 +60,8 @@ final class Watch {
         for (Project.Module m : p.modules) {
             roots.add(m.dir.resolve(Manifest.FILE));
             roots.addAll(m.srcDirs());
-            for (Path a : m.assetsDirs()) if (m.srcDirs().stream().noneMatch(a::startsWith)) roots.add(a);
+            for (Path a : m.assetsDirs())
+                if (m.srcDirs().stream().noneMatch(a::startsWith)) roots.add(a);
             roots.add(m.dir.resolve("patches"));
             if (tests) {
                 roots.addAll(m.testDirs());
@@ -66,9 +74,13 @@ final class Watch {
             for (Path f : files) {
                 if (temporary(f) || skip.test(f)) continue;
                 try {
-                    sb.append(f).append(' ').append(Files.size(f)).append(' ').append(Files.getLastModifiedTime(f).toMillis()).append('\n');
-                } catch (IOException ignored) {
-                }
+                    sb.append(f)
+                            .append(' ')
+                            .append(Files.size(f))
+                            .append(' ')
+                            .append(Files.getLastModifiedTime(f).toMillis())
+                            .append('\n');
+                } catch (IOException ignored) {}
             }
         }
         return Integer.toHexString(Objects.hash(sb.toString())) + sb.length();

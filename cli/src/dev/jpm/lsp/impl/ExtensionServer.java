@@ -26,8 +26,14 @@ final class ExtensionServer {
     private int failures;
     private boolean stopped;
 
-    ExtensionServer(LanguageServer.Provider provider, int rank, LanguageServer.Limits limits, Object initialize,
-                    ScheduledExecutorService timers, Consumer<Runnable> main, Diagnostics diagnostics) {
+    ExtensionServer(
+            LanguageServer.Provider provider,
+            int rank,
+            LanguageServer.Limits limits,
+            Object initialize,
+            ScheduledExecutorService timers,
+            Consumer<Runnable> main,
+            Diagnostics diagnostics) {
         this.provider = provider;
         this.rank = rank;
         this.limits = limits;
@@ -47,7 +53,9 @@ final class ExtensionServer {
 
     void open(Document d) {
         Path root = provider.root().toAbsolutePath().normalize();
-        if (d.path == null || !d.path.startsWith(root) || !provider.lsp().handles(root.relativize(d.path), d.language))
+        if (d.path == null
+                || !d.path.startsWith(root)
+                || !provider.lsp().handles(root.relativize(d.path), d.language))
             return;
         open.put(d.key, d);
         if (connection == null) connect();
@@ -93,9 +101,15 @@ final class ExtensionServer {
     private void publish(Connection from, Object params) {
         if (from != connection || !offers("diagnostics")) return;
         if (!(Rpc.at(params, "uri") instanceof String uri)) return;
-        diagnostics.set(uri, rank, Rpc.list(params, "diagnostics").stream().map(d -> (Object) d)
-                .filter(d -> Rpc.isRange(Rpc.at(d, "range")) && Rpc.at(d, "message") instanceof String)
-                .filter(d -> !Diagnostics.JPM.equals(Rpc.at(d, "source"))).toList());
+        diagnostics.set(
+                uri,
+                rank,
+                Rpc.list(params, "diagnostics")
+                        .stream()
+                        .map(d -> (Object) d)
+                        .filter(d -> Rpc.isRange(Rpc.at(d, "range")) && Rpc.at(d, "message") instanceof String)
+                        .filter(d -> !Diagnostics.JPM.equals(Rpc.at(d, "source")))
+                        .toList());
     }
 
     private void ended(Connection from, String reason) {

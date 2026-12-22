@@ -1,19 +1,28 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.DepKey;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.api.protocol.Frames;
 import dev.jpm.api.protocol.Protocol;
+import dev.jpm.build.Builder;
+import dev.jpm.build.Env;
+import dev.jpm.check.CheckResult;
+import dev.jpm.check.Problem;
 import dev.jpm.cli.Main;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.maven.MavenSearch;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.ResolveInputs;
+import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.version.Version;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -22,16 +31,30 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
 
 final class ApiServer {
-    static final List<String> METHODS = List.of("initialize", "shutdown", "exit", "project/load", "project/classpaths",
-            "schema/manifest", "extensions/list", "check/run", "dependencies/versions", "dependencies/resolve", "dependencies/search", "jvm/list", "$/cancelRequest");
+    static final List<String> METHODS = List.of(
+            "initialize",
+            "shutdown",
+            "exit",
+            "project/load",
+            "project/classpaths",
+            "schema/manifest",
+            "extensions/list",
+            "check/run",
+            "dependencies/versions",
+            "dependencies/resolve",
+            "dependencies/search",
+            "jvm/list",
+            "$/cancelRequest");
 
     private static final Object EOF = new Object();
 
@@ -53,7 +76,8 @@ final class ApiServer {
         reader.setDaemon(true);
         reader.start();
         Log.configure(Log.Level.INFO, Log.Color.NEVER);
-        Log.sink((level, message) -> notify("log", Map.of("level", level.name().toLowerCase(Locale.ROOT), "message", message)));
+        Log.sink((level, message) -> notify(
+                "log", Map.of("level", level.name().toLowerCase(Locale.ROOT), "message", message)));
         try {
             while (true) {
                 Object next = queue.take();
@@ -79,7 +103,9 @@ final class ApiServer {
                     send(error(null, -32700, "not JSON: " + e.getMessage(), null));
                     continue;
                 }
-                if (msg instanceof Map<?, ?> m && "$/cancelRequest".equals(m.get("method")) && m.get("params") instanceof Map<?, ?> p) {
+                if (msg instanceof Map<?, ?> m
+                        && "$/cancelRequest".equals(m.get("method"))
+                        && m.get("params") instanceof Map<?, ?> p) {
                     cancelled.add(key(p.get("id")));
                     continue;
                 }
@@ -140,10 +166,11 @@ final class ApiServer {
             case "dependencies/resolve" -> resolve(params);
             case "dependencies/search" -> search(params);
             case "jvm/list" -> jvms();
-            case "extensions/list" ->
-                    Map.of("extensions", ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
-            default ->
-                    throw new ApiError(-32601, "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS), null);
+            case "extensions/list" -> Map.of(
+                    "extensions",
+                    ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
+            default -> throw new ApiError(
+                    -32601, "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS), null);
         };
     }
 
@@ -156,16 +183,23 @@ final class ApiServer {
             throw new ApiError(-32602, e.getMessage(), null);
         }
         if (!Protocol.compatible(theirs, Protocol.VERSION)) {
-            String client = params.get("client") instanceof Map<?, ?> c ? c.get("name") + " " + c.get("version") : "this client";
+            String client = params.get("client") instanceof Map<?, ?> c
+                    ? c.get("name") + " " + c.get("version")
+                    : "this client";
             boolean older = Protocol.major(theirs) < Protocol.major(Protocol.VERSION);
-            throw new ApiError(Protocol.PROTOCOL_MISMATCH, "jpm " + Main.VERSION + " speaks protocol " + Protocol.VERSION + ", " + client
-                    + " speaks protocol " + theirs + ": " + (older ? "upgrade " + client.split(" ")[0] : "upgrade jpm with `jpm upgrade`"), null);
+            throw new ApiError(
+                    Protocol.PROTOCOL_MISMATCH,
+                    "jpm " + Main.VERSION + " speaks protocol " + Protocol.VERSION + ", " + client
+                            + " speaks protocol " + theirs
+                            + ": " + (older ? "upgrade " + client.split(" ")[0] : "upgrade jpm with `jpm upgrade`"),
+                    null);
         }
         if (params.get("logLevel") instanceof String level) {
             try {
                 Log.configure(Log.Level.valueOf(level.toUpperCase(Locale.ROOT)), Log.Color.NEVER);
             } catch (IllegalArgumentException e) {
-                throw new ApiError(-32602, "logLevel must be error, warn, info, debug or trace, not \"" + level + "\"", null);
+                throw new ApiError(
+                        -32602, "logLevel must be error, warn, info, debug or trace, not \"" + level + "\"", null);
             }
         }
         initialized = true;
@@ -180,18 +214,18 @@ final class ApiServer {
         if (!(params.get("keys") instanceof List<?> keys))
             throw new ApiError(-32602, "\"keys\" is required: Maven dependency keys (group:artifact)", null);
         List<String> repos = params.get("dir") instanceof String ? Project.find(dir(params)).repositories() : List.of();
-        dev.jpm.maven.MavenRepo repo = new dev.jpm.maven.MavenRepo(repos);
+        MavenRepo repo = new MavenRepo(repos);
         if (Boolean.TRUE.equals(params.get("refresh"))) repo.setRefreshMetadata(true);
         Map<String, Object> out = new LinkedHashMap<>();
         for (Object k : keys) {
-            dev.jpm.DepKey key;
+            DepKey key;
             try {
-                key = dev.jpm.DepKey.parse(String.valueOf(k));
+                key = DepKey.parse(String.valueOf(k));
             } catch (JpmException e) {
                 throw new ApiError(-32602, e.getMessage(), null);
             }
             if (!key.isMaven()) throw new ApiError(-32602, k + " is not a Maven dependency key", null);
-            List<dev.jpm.version.Version> all = repo.versions(key.group(), key.artifact());
+            List<Version> all = repo.versions(key.group(), key.artifact());
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("versions", all.stream().map(Object::toString).toList());
             if (!all.isEmpty()) entry.put("latest", DepArgs.latestSpec(repo, key));
@@ -227,11 +261,14 @@ final class ApiServer {
 
     private Object search(Map<?, ?> params) {
         if (!(params.get("query") instanceof String query) || query.isBlank()) {
-            throw new ApiError(-32602, "\"query\" is required: a word of a group or artifact, or group: and the start of an artifact", null);
+            throw new ApiError(
+                    -32602,
+                    "\"query\" is required: a word of a group or artifact, or group: and the start of an artifact",
+                    null);
         }
         int limit = params.get("limit") instanceof Number n ? Math.max(1, Math.min(200, n.intValue())) : 20;
         List<Object> out = new ArrayList<>();
-        for (dev.jpm.maven.MavenSearch.Hit h : dev.jpm.maven.MavenSearch.search(query, limit)) {
+        for (MavenSearch.Hit h : MavenSearch.search(query, limit)) {
             Map<String, Object> entry = new LinkedHashMap<>();
             entry.put("key", h.key());
             if (h.latest() != null) entry.put("latest", h.latest());
@@ -242,40 +279,46 @@ final class ApiServer {
 
     private Object resolve(Map<?, ?> params) {
         if (!(params.get("dependencies") instanceof Map<?, ?> deps) || deps.isEmpty()) {
-            throw new ApiError(-32602, "\"dependencies\" is required: Maven dependency keys (group:artifact) and their versions", null);
+            throw new ApiError(
+                    -32602,
+                    "\"dependencies\" is required: Maven dependency keys (group:artifact) and their versions",
+                    null);
         }
         Project project = params.get("dir") instanceof String ? Project.find(dir(params)) : null;
         List<String> repos = project != null ? project.repositories() : List.of();
-        dev.jpm.maven.MavenRepo repo = new dev.jpm.maven.MavenRepo(repos);
-        List<dev.jpm.resolve.Resolver.Root> roots = new ArrayList<>();
+        MavenRepo repo = new MavenRepo(repos);
+        List<Resolver.Root> roots = new ArrayList<>();
         boolean git = false;
         for (Map.Entry<?, ?> d : deps.entrySet()) {
-            dev.jpm.DepKey key;
+            DepKey key;
             try {
-                key = dev.jpm.DepKey.parse(String.valueOf(d.getKey()));
+                key = DepKey.parse(String.valueOf(d.getKey()));
             } catch (JpmException e) {
                 throw new ApiError(-32602, e.getMessage(), null);
             }
             if (key.isGit() && project == null)
-                throw new ApiError(-32602, d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"", null);
+                throw new ApiError(
+                        -32602, d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"", null);
             if (!key.isMaven() && !key.isGit())
                 throw new ApiError(-32602, d.getKey() + " is not a Maven or Git dependency key", null);
             if (!(d.getValue() instanceof String spec) || spec.isBlank())
                 throw new ApiError(-32602, d.getKey() + " needs a version", null);
             git |= key.isGit();
-            roots.add(new dev.jpm.resolve.Resolver.Root("dependencies/resolve", key, spec));
+            roots.add(new Resolver.Root("dependencies/resolve", key, spec));
         }
         List<String> classpath = new ArrayList<>();
-        for (Path jar : git ? buildClasspath(project, roots, repo) : dev.jpm.resolve.Install.classpath(roots, repo))
+        for (Path jar : git ? buildClasspath(project, roots, repo) : Install.classpath(roots, repo))
             classpath.add(jar.toString());
         return Map.of("classpath", classpath);
     }
 
-    private static List<Path> buildClasspath(Project project, List<dev.jpm.resolve.Resolver.Root> roots, dev.jpm.maven.MavenRepo repo) {
-        Graph g = new dev.jpm.resolve.Resolver(roots, repo, null).resolve();
+    private static List<Path> buildClasspath(Project project, List<Resolver.Root> roots, MavenRepo repo) {
+        Graph g = new Resolver(roots, repo, null).resolve();
         Install.fetch(g, repo);
-        dev.jpm.build.Builder b = new dev.jpm.build.Builder(project, g, repo, dev.jpm.build.Env.Mode.DEVELOPMENT);
-        List<Graph.Edge> edges = roots.stream().map(r -> new Graph.Edge(dev.jpm.resolve.ResolveInputs.idOf(r.key()), false, java.util.Set.of())).toList();
+        Builder b = new Builder(project, g, repo, Env.Mode.DEVELOPMENT);
+        List<Graph.Edge> edges = roots.stream()
+                .map(r -> new Graph.Edge(ResolveInputs.idOf(r.key()), false, Set.of()))
+                .toList();
         List<Path> out = new ArrayList<>();
         for (String id : g.closure(edges, Graph.Walk.RUNTIME)) {
             Graph.Pkg pkg = g.get(id);
@@ -295,8 +338,9 @@ final class ApiServer {
         Project p = Project.find(dir(params));
         MavenRepo repo = new MavenRepo(p.repositories());
         String before = lock(p);
-        Graph g = Install.run(p, repo, new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true));
-        boolean changed = !java.util.Objects.equals(before, lock(p));
+        Graph g = Install.run(
+                p, repo, new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true));
+        boolean changed = !Objects.equals(before, lock(p));
         return new ProjectModel(p, repo, g).project(Boolean.TRUE.equals(params.get("sources")), changed);
     }
 
@@ -305,23 +349,25 @@ final class ApiServer {
         MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = Install.run(p, repo, new Install.Options(false, false, Set.of(), true));
         List<String> names = new ArrayList<>();
-        if (params.get("modules") instanceof List<?> l) for (Object o : l) names.add(String.valueOf(o));
+        if (params.get("modules") instanceof List<?> l)
+            for (Object o : l) names.add(String.valueOf(o));
         return Map.of("modules", new ProjectModel(p, repo, g).classpaths(names));
     }
 
     private Object check(Map<?, ?> params) {
-        java.util.Set<String> only = new java.util.LinkedHashSet<>();
-        if (params.get("checks") instanceof List<?> l) for (Object x : l) only.add(String.valueOf(x));
+        Set<String> only = new LinkedHashSet<>();
+        if (params.get("checks") instanceof List<?> l)
+            for (Object x : l) only.add(String.valueOf(x));
         boolean tests = !Boolean.FALSE.equals(params.get("tests"));
         Checker c = new Checker(dir(params), new Checker.Options(tests, only, List.of(), false));
-        List<dev.jpm.check.CheckResult> results = c.run();
+        List<CheckResult> results = c.run();
         List<Object> problems = new ArrayList<>();
         List<Object> ran = new ArrayList<>();
-        for (dev.jpm.check.CheckResult r : results) {
+        for (CheckResult r : results) {
             if (r.skipped() == null) ran.add(r.id());
-            for (dev.jpm.check.Problem p : r.problems()) {
+            for (Problem p : r.problems()) {
                 Map<String, Object> m = new LinkedHashMap<>();
-                m.put("severity", p.severity() == dev.jpm.check.Problem.Severity.ERROR ? "error" : "warning");
+                m.put("severity", p.severity() == Problem.Severity.ERROR ? "error" : "warning");
                 m.put("message", p.message());
                 if (p.file() != null) {
                     Map<String, Object> loc = new LinkedHashMap<>();

@@ -18,8 +18,7 @@ import java.util.stream.Stream;
  * </ul>
  */
 public final class Comments {
-    record Found(int start, int end, int line) {
-    }
+    record Found(int start, int end, int line) {}
 
     public static void main(String[] args) throws IOException {
         if (args.length < 2 || !List.of("list", "strip").contains(args[0])) {
@@ -42,8 +41,8 @@ public final class Comments {
                     String context = before.isEmpty()
                             ? (f.line() < text.length ? "next: " + nextCode(text, f.line()) : "")
                             : "on: " + before;
-                    System.out.println(p + ":" + f.line() + "  "
-                            + t.substring(f.start(), f.end()).replace("\n", " ").strip());
+                    System.out.println(
+                            p + ":" + f.line() + "  " + t.substring(f.start(), f.end()).replace("\n", " ").strip());
                     System.out.println("      " + context);
                 }
             } else {
@@ -62,7 +61,8 @@ public final class Comments {
                         String o = out.toString();
                         if ((o.isEmpty() || o.endsWith("\n\n") || o.endsWith("{\n"))
                                 && pos < t.length()
-                                && t.charAt(pos) == '\n') pos++;
+                                && t.charAt(pos) == '\n')
+                            pos++;
                         int j = pos;
                         while (j < t.length() && (t.charAt(j) == ' ' || t.charAt(j) == '\t')) j++;
                         if (o.endsWith("\n\n") && j < t.length() && t.charAt(j) == '}') out.setLength(out.length() - 1);
@@ -72,12 +72,13 @@ public final class Comments {
                 Files.writeString(p, out.toString());
             }
         }
-        System.err.println(comments + " comments in " + files + " files"
-                + (args[0].equals("strip") ? "; " + lines + " lines removed" : ""));
+        System.err.println(comments + " comments in " + files
+                + " files" + (args[0].equals("strip") ? "; " + lines + " lines removed" : ""));
     }
 
     private static String nextCode(String[] text, int line) {
-        for (int i = line; i < text.length; i++) if (!text[i].isBlank()) return text[i].strip();
+        for (int i = line; i < text.length; i++)
+            if (!text[i].isBlank()) return text[i].strip();
         return "";
     }
 
@@ -109,7 +110,8 @@ public final class Comments {
             } else {
                 end = i + 1;
             }
-            for (int k = i; k < end; k++) if (t.charAt(k) == '\n') line++;
+            for (int k = i; k < end; k++)
+                if (t.charAt(k) == '\n') line++;
             i = end;
         }
         return out;
@@ -129,8 +131,8 @@ public final class Comments {
                 continue;
             }
             try (Stream<Path> s = Files.walk(root)) {
-                s.filter(p -> (p.toString().endsWith(".java") || p.toString().endsWith(".kt"))
-                                && Files.isRegularFile(p))
+                s.filter(
+                        p -> (p.toString().endsWith(".java") || p.toString().endsWith(".kt")) && Files.isRegularFile(p))
                         .sorted()
                         .forEach(out::add);
             }

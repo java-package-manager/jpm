@@ -28,8 +28,7 @@ import java.util.List;
 import java.util.Locale;
 
 public final class OpenPgp {
-    private OpenPgp() {
-    }
+    private OpenPgp() {}
 
     public static final class FormatException extends RuntimeException {
         FormatException(String message) {
@@ -52,8 +51,14 @@ public final class OpenPgp {
         }
     }
 
-    public record Sig(int type, int algorithm, int hash, byte[] hashed, List<byte[]> values, String issuerKeyId,
-                      String issuerFingerprint) {
+    public record Sig(
+            int type,
+            int algorithm,
+            int hash,
+            byte[] hashed,
+            List<byte[]> values,
+            String issuerKeyId,
+            String issuerFingerprint) {
         public String issuer() {
             return issuerFingerprint != null ? issuerFingerprint : issuerKeyId;
         }
@@ -64,8 +69,7 @@ public final class OpenPgp {
         }
     }
 
-    private record Packet(int tag, byte[] body) {
-    }
+    private record Packet(int tag, byte[] body) {}
 
     private static final byte[] ED25519_OID = {0x2B, 0x06, 0x01, 0x04, 0x01, (byte) 0xDA, 0x47, 0x0F, 0x01};
     private static final byte[] ED25519_X509 = HexFormat.of().parseHex("302a300506032b6570032100");
@@ -164,7 +168,7 @@ public final class OpenPgp {
         String fpr;
         try {
             MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            sha1.update(new byte[]{(byte) 0x99, (byte) (body.length >> 8), (byte) body.length});
+            sha1.update(new byte[] {(byte) 0x99, (byte) (body.length >> 8), (byte) body.length});
             fpr = HexFormat.of().withUpperCase().formatHex(sha1.digest(body));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
@@ -191,7 +195,8 @@ public final class OpenPgp {
                     ECParameterSpec spec = params.getParameterSpec(ECParameterSpec.class);
                     int size = (point.length - 1) / 2;
                     if (point[0] != 4) return null;
-                    ECPoint w = new ECPoint(new BigInteger(1, Arrays.copyOfRange(point, 1, 1 + size)),
+                    ECPoint w = new ECPoint(
+                            new BigInteger(1, Arrays.copyOfRange(point, 1, 1 + size)),
                             new BigInteger(1, Arrays.copyOfRange(point, 1 + size, point.length)));
                     return KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(w, spec));
                 }
@@ -332,7 +337,9 @@ public final class OpenPgp {
 
     private static boolean verify(Sig sig, Key key, InputStream in, byte[] prefix) throws IOException {
         String hashName = hashName(sig.hash);
-        if (hashName == null || key.key() == null || sig.algorithm != key.algorithm() && !(sig.algorithm == 1 && key.algorithm() <= 3)) {
+        if (hashName == null
+                || key.key() == null
+                || sig.algorithm != key.algorithm() && !(sig.algorithm == 1 && key.algorithm() <= 3)) {
             return false;
         }
         byte[] trailer = trailer(sig);
@@ -362,7 +369,8 @@ public final class OpenPgp {
                 return v.verify(der(sig.values.getFirst(), sig.values.get(1)));
             }
             if (sig.algorithm == 22 || sig.algorithm == 27) {
-                byte[] raw = sig.algorithm == 27 ? sig.values.getFirst()
+                byte[] raw = sig.algorithm == 27
+                        ? sig.values.getFirst()
                         : concat(leftPad(sig.values.getFirst(), 32), leftPad(sig.values.get(1), 32));
                 Signature v = Signature.getInstance("Ed25519");
                 v.initVerify(key.key());

@@ -64,7 +64,8 @@ public final class Lockfile {
         if (!(parsed instanceof Map<?, ?> root)) throw corrupt(file, 0, "it holds no JSON object");
         Object v = root.get("lockfileVersion");
         if (v instanceof BigDecimal bd && bd.intValue() > VERSION) {
-            throw JpmException.at(file, 0, file.getFileName() + " has lockfileVersion " + bd.intValue() + ", which a newer jpm wrote")
+            throw JpmException.at(
+                    file, 0, file.getFileName() + " has lockfileVersion " + bd.intValue() + ", which a newer jpm wrote")
                     .withHint("`jpm upgrade` installs the newest jpm; or delete the file and run `jpm install`");
         }
         if (!(v instanceof BigDecimal bd) || bd.intValue() != VERSION) {
@@ -78,8 +79,8 @@ public final class Lockfile {
     }
 
     private static JpmException corrupt(Path file, int line, String why) {
-        return JpmException.at(file, line, file.getFileName() + " is corrupt: " + why)
-                .withHint("restore it (`git checkout " + file.getFileName() + "`), or delete it and run `jpm install`,"
+        return JpmException.at(file, line, file.getFileName() + " is corrupt: " + why).withHint(
+                "restore it (`git checkout " + file.getFileName() + "`), or delete it and run `jpm install`,"
                         + " which picks every version again");
     }
 
@@ -126,29 +127,43 @@ public final class Lockfile {
         Lockfile ours = null, theirs = null;
         try {
             ours = parse(file, side(text, true));
-        } catch (JpmException ignored) {
-        }
+        } catch (JpmException ignored) {}
         try {
             theirs = parse(file, side(text, false));
-        } catch (JpmException ignored) {
-        }
+        } catch (JpmException ignored) {}
         if (ours == null && theirs == null) {
-            throw new JpmException(file + " has merge conflicts that jpm cannot read")
-                    .withHint("take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`");
+            throw new JpmException(file + " has merge conflicts that jpm cannot read").withHint(
+                    "take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`");
         }
         if (ours == null || theirs == null) return new Lockfile(null, (ours != null ? ours : theirs).graph, true);
         Graph g = merge(ours.graph, theirs.graph);
         for (String name : union(ours.graph.isolated.keySet(), theirs.graph.isolated.keySet())) {
-            g.isolated.put(name, merge(ours.graph.isolated.getOrDefault(name, new Graph()), theirs.graph.isolated.getOrDefault(name, new Graph())));
+            g.isolated.put(
+                    name,
+                    merge(
+                            ours.graph.isolated.getOrDefault(name, new Graph()),
+                            theirs.graph.isolated.getOrDefault(name, new Graph())));
         }
         for (String name : union(ours.graph.ownDev.keySet(), theirs.graph.ownDev.keySet())) {
-            g.ownDev.put(name, merge(ours.graph.ownDev.getOrDefault(name, new Graph()), theirs.graph.ownDev.getOrDefault(name, new Graph())));
+            g.ownDev.put(
+                    name,
+                    merge(
+                            ours.graph.ownDev.getOrDefault(name, new Graph()),
+                            theirs.graph.ownDev.getOrDefault(name, new Graph())));
         }
         for (String name : union(ours.graph.targets.keySet(), theirs.graph.targets.keySet())) {
-            g.targets.put(name, merge(ours.graph.targets.getOrDefault(name, new Graph()), theirs.graph.targets.getOrDefault(name, new Graph())));
+            g.targets.put(
+                    name,
+                    merge(
+                            ours.graph.targets.getOrDefault(name, new Graph()),
+                            theirs.graph.targets.getOrDefault(name, new Graph())));
         }
         for (String name : union(ours.graph.extensions.keySet(), theirs.graph.extensions.keySet())) {
-            g.extensions.put(name, merge(ours.graph.extensions.getOrDefault(name, new Graph()), theirs.graph.extensions.getOrDefault(name, new Graph())));
+            g.extensions.put(
+                    name,
+                    merge(
+                            ours.graph.extensions.getOrDefault(name, new Graph()),
+                            theirs.graph.extensions.getOrDefault(name, new Graph())));
         }
         return new Lockfile(null, g, true);
     }
@@ -221,8 +236,11 @@ public final class Lockfile {
             for (Map.Entry<?, ?> e : m.entrySet()) {
                 String id = (String) e.getKey();
                 Map<?, ?> entry = (Map<?, ?>) e.getValue();
-                Graph.Kind kind = entry.containsKey("commit") ? Graph.Kind.GIT
-                        : id.equals(GradleDist.ID) ? Graph.Kind.GRADLE : id.startsWith("ext:") ? Graph.Kind.EXTENSION : Graph.Kind.MAVEN;
+                Graph.Kind kind = entry.containsKey("commit")
+                        ? Graph.Kind.GIT
+                        : id.equals(GradleDist.ID)
+                        ? Graph.Kind.GRADLE
+                        : id.startsWith("ext:") ? Graph.Kind.EXTENSION : Graph.Kind.MAVEN;
                 Graph.Pkg p = new Graph.Pkg(id, kind);
                 p.version = (String) entry.get("version");
                 p.commit = (String) entry.get("commit");
@@ -279,7 +297,9 @@ public final class Lockfile {
 
     private static void packages(StringBuilder sb, Graph graph, String indent) {
         sb.append("{");
-        List<Graph.Pkg> pkgs = graph.pkgs.values().stream().filter(p -> p.kind != Graph.Kind.LOCAL).toList();
+        List<Graph.Pkg> pkgs = graph.pkgs.values().stream()
+                .filter(p -> p.kind != Graph.Kind.LOCAL)
+                .toList();
         for (int i = 0; i < pkgs.size(); i++) {
             Graph.Pkg p = pkgs.get(i);
             Map<String, Object> entry = new LinkedHashMap<>();

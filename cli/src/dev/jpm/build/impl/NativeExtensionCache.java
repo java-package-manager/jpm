@@ -43,8 +43,13 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     @Override
-    public Optional<Path> build(String extension, String version, List<Path> classpath, String mainClass, JavaSpec java,
-                                List<String> options) {
+    public Optional<Path> build(
+            String extension,
+            String version,
+            List<Path> classpath,
+            String mainClass,
+            JavaSpec java,
+            List<String> options) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
         Path noGraalvm = base.resolve(NO_GRAALVM + safe(javaLabel(java)) + "-" + platform() + FAILED);
@@ -72,7 +77,8 @@ public final class NativeExtensionCache implements NativeExtensions {
         Path tmp = dir.resolve(".tmp-" + UUID.randomUUID());
         try {
             Fs.mkdirs(tmp);
-            Log.step("Native", extension + " " + mainClass + " with " + graalvm.id() + Log.dim(" (this takes a while)"));
+            Log.step(
+                    "Native", extension + " " + mainClass + " with " + graalvm.id() + Log.dim(" (this takes a while)"));
             int code = image.run(graalvm, options, classpath, mainClass, tmp.resolve("image"));
             Path built = Jdk.windowsExe(tmp.resolve("image"));
             if (code != 0) return fail(failed, extension, mainClass, "native-image exited with " + code);
@@ -81,7 +87,8 @@ public final class NativeExtensionCache implements NativeExtensions {
             Log.step("Built", extension + " " + mainClass + " natively");
             return Optional.of(binary);
         } catch (JpmException | IOException e) {
-            return fail(failed, extension, mainClass, e instanceof IOException io ? Reasons.reason(io) : e.getMessage());
+            return fail(
+                    failed, extension, mainClass, e instanceof IOException io ? Reasons.reason(io) : e.getMessage());
         } finally {
             Fs.deleteTree(tmp);
         }
@@ -110,7 +117,8 @@ public final class NativeExtensionCache implements NativeExtensions {
         }
         String expected = Releases.checksum(sums, release.asset());
         if (expected == null || !expected.matches("[0-9a-f]{64}")) {
-            Log.debug(release.url() + "/" + Releases.SUMS + " lists no " + release.asset() + ": " + extension + " is built from source");
+            Log.debug(release.url() + "/" + Releases.SUMS + " lists no " + release.asset() + ": " + extension
+                    + " is built from source");
             return Optional.empty();
         }
         Path dir = base.resolve(RELEASE + expected.substring(0, 16) + "-" + platform());
@@ -122,11 +130,15 @@ public final class NativeExtensionCache implements NativeExtensions {
             Fs.replace(tmp, binary);
         } catch (Releases.ChecksumMismatch e) {
             Log.debug(release.url() + "/" + release.asset() + " does not match " + Releases.SUMS);
-            throw new JpmException("The binary of " + mainClass + " in the release of " + extension + " does not match the"
-                    + " release's " + Releases.SUMS + " (expected " + e.expected() + ", got " + e.actual() + "); it was deleted")
+            throw new JpmException("The binary of " + mainClass + " in the release of " + extension
+                    + " does not match the"
+                    + " release's " + Releases.SUMS + " (expected " + e.expected() + ", got " + e.actual()
+                    + "); it was deleted")
                     .withHint("tell the extension's author; " + DOWNLOADS + "=0 builds it from source instead");
         } catch (JpmException | IOException e) {
-            Log.warn("Could not download the binary of " + mainClass + " of " + extension + " (" + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()) + "); it is built from source");
+            Log.warn("Could not download the binary of " + mainClass + " of " + extension
+                    + " (" + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage())
+                    + "); it is built from source");
             return Optional.empty();
         } finally {
             try {
@@ -136,7 +148,10 @@ public final class NativeExtensionCache implements NativeExtensions {
             }
         }
         Log.debug("Downloaded " + release.url() + "/" + release.asset() + " to " + binary);
-        Log.step("Downloaded", extension + " " + mainClass + " natively" + Log.dim(" (from its release, checked against " + Releases.SUMS + ")"));
+        Log.step(
+                "Downloaded",
+                extension + " " + mainClass
+                        + " natively" + Log.dim(" (from its release, checked against " + Releases.SUMS + ")"));
         return Optional.of(binary);
     }
 
@@ -159,9 +174,9 @@ public final class NativeExtensionCache implements NativeExtensions {
         String suffix = "-" + platform();
         try (Stream<Path> dirs = Files.list(base)) {
             return dirs.filter(d -> {
-                        String n = d.getFileName().toString();
-                        return Files.isDirectory(d) && n.endsWith(suffix) && n.startsWith(RELEASE) == released;
-                    })
+                String n = d.getFileName().toString();
+                return Files.isDirectory(d) && n.endsWith(suffix) && n.startsWith(RELEASE) == released;
+            })
                     .map(d -> Jdk.windowsExe(d.resolve(name)))
                     .filter(Files::isRegularFile)
                     .max(Comparator.comparing(NativeExtensionCache::modified));
@@ -182,7 +197,8 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     private static Optional<Path> fail(Path marker, String extension, String mainClass, String reason) {
-        Log.warn("Could not build " + mainClass + " of " + extension + " natively (" + reason + "); it runs on the JVM");
+        Log.warn(
+                "Could not build " + mainClass + " of " + extension + " natively (" + reason + "); it runs on the JVM");
         try {
             Fs.write(marker, reason + "\n");
         } catch (JpmException e) {

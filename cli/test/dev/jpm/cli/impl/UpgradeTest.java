@@ -1,6 +1,10 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.util.Fs;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.api.io.TempDir;
+
+import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -22,18 +26,23 @@ class UpgradeTest {
     }
 
     @Test
-    void versionTellsWhatIsNewer(@org.junit.jupiter.api.io.TempDir java.nio.file.Path dir) {
-        java.nio.file.Path latest = dir.resolve("latest"), canary = dir.resolve("canary");
-        dev.jpm.util.Fs.write(latest, "0.6.0\n");
-        dev.jpm.util.Fs.write(canary, "0.7.0-beta.1\n");
+    void versionTellsWhatIsNewer(@TempDir Path dir) {
+        Path latest = dir.resolve("latest"), canary = dir.resolve("canary");
+        Fs.write(latest, "0.6.0\n");
+        Fs.write(canary, "0.7.0-beta.1\n");
         String l = latest.toUri().toString(), c = canary.toUri().toString();
 
         assertEquals("jpm 0.6.0 is available. Run `jpm upgrade`.", Upgrade.updateNotice("0.5.0", l, c));
         assertNull(Upgrade.updateNotice("0.6.0", l, c), "releases hear about releases only");
-        assertEquals("jpm 0.7.0-beta.1 is the newest prerelease. Run `jpm upgrade --canary`.", Upgrade.updateNotice("0.7.0-beta.0", l, c),
+        assertEquals(
+                "jpm 0.7.0-beta.1 is the newest prerelease. Run `jpm upgrade --canary`.",
+                Upgrade.updateNotice("0.7.0-beta.0", l, c),
                 "0.6.0 is older than 0.7.0-beta.0");
-        assertEquals("jpm 0.6.0 is available. Run `jpm upgrade`.\njpm 0.7.0-beta.1 is the newest prerelease. Run `jpm upgrade --canary`.",
-                Upgrade.updateNotice("0.6.0-beta.2", l, c), "0.6.0 is newer than its own prerelease");
+        assertEquals(
+                "jpm 0.6.0 is available. Run `jpm upgrade`.\njpm 0.7.0-beta.1 is the newest prerelease. Run `jpm "
+                        + "upgrade --canary`.",
+                Upgrade.updateNotice("0.6.0-beta.2", l, c),
+                "0.6.0 is newer than its own prerelease");
         assertNull(Upgrade.updateNotice("0.7.0-beta.1", l, c));
         assertNull(Upgrade.updateNotice("0.5.0", c, c));
         assertNull(Upgrade.updateNotice("0.5.0", dir.resolve("missing").toUri().toString(), c));

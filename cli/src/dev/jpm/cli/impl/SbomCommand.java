@@ -1,5 +1,6 @@
 package dev.jpm.cli.impl;
 
+import dev.jpm.BuildConfig;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.maven.Pom;
@@ -23,9 +24,14 @@ final class SbomCommand extends Command {
 
     @Override
     List<Usage> usages() {
-        return List.of(new Usage(Group.DEPENDENCIES, "sbom", "Write a CycloneDX software bill of materials from the lock",
-                "Write a CycloneDX " + Sbom.SPEC_VERSION + " software bill of materials (JSON) for the locked dependencies: package URLs,"
-                        + " SHA-256 hashes, licenses and the dependency graph; the same lock gives the same file. `-o <file>` writes it"
+        return List.of(new Usage(
+                Group.DEPENDENCIES,
+                "sbom",
+                "Write a CycloneDX software bill of materials from the lock",
+                "Write a CycloneDX " + Sbom.SPEC_VERSION
+                        + " software bill of materials (JSON) for the locked dependencies: package URLs,"
+                        + " SHA-256 hashes, licenses and the dependency graph; the same lock gives the same file. `-o "
+                        + "<file>` writes it"
                         + " to a file instead of stdout, `--frozen`"));
     }
 
@@ -47,7 +53,7 @@ final class SbomCommand extends Command {
         noMoreFlags(args);
         if (!args.isEmpty()) throw new JpmException("Usage: jpm sbom [-o <file>] [--frozen]", 2);
         Ctx c = open(frozen);
-        Map<String, Object> bom = Sbom.of(c.project(), c.graph(), new Pom.Loader(c.repo()), dev.jpm.BuildConfig.VERSION);
+        Map<String, Object> bom = Sbom.of(c.project(), c.graph(), new Pom.Loader(c.repo()), BuildConfig.VERSION);
         String json = Jsonc.write(bom) + "\n";
         if (output == null) {
             Log.out(json.stripTrailing());
@@ -56,7 +62,9 @@ final class SbomCommand extends Command {
         Path file = cwd.resolve(output);
         Fs.write(file, json);
         int n = ((List<?>) bom.get("components")).size();
-        Log.step("Wrote", output + " (CycloneDX " + Sbom.SPEC_VERSION + ", " + n + (n == 1 ? " component)" : " components)"));
+        Log.step(
+                "Wrote",
+                output + " (CycloneDX " + Sbom.SPEC_VERSION + ", " + n + (n == 1 ? " component)" : " components)"));
         return 0;
     }
 }

@@ -26,8 +26,7 @@ import java.util.stream.Stream;
  * their address follows from the JDK's.
  */
 public final class DebugSymbols {
-    private DebugSymbols() {
-    }
+    private DebugSymbols() {}
 
     /**
      * The line in a JDK's {@link Jdk#METADATA} file that records its debug symbols.
@@ -38,10 +37,9 @@ public final class DebugSymbols {
      * Where a vendor publishes the debug symbols of one JDK download.
      *
      * @param checksumUrl a file whose first word is the archive's checksum, or null when the vendor publishes none
-     * @param algorithm   the checksum's {@link MessageDigest} algorithm
+     * @param algorithm the checksum's {@link MessageDigest} algorithm
      */
-    record Source(String url, String checksumUrl, String algorithm) {
-    }
+    record Source(String url, String checksumUrl, String algorithm) {}
 
     /**
      * The debug symbols beside a JDK download, or null when the vendor does not publish them.
@@ -67,7 +65,10 @@ public final class DebugSymbols {
                 yield new Source(url, url + ".sha256sum.txt", "SHA-256");
             }
             case "corretto" -> file.startsWith("amazon-corretto-")
-                    ? new Source(dir + "amazon-corretto-debugsymbols-" + file.substring("amazon-corretto-".length()), null, null)
+                    ? new Source(
+                            dir + "amazon-corretto-debugsymbols-" + file.substring("amazon-corretto-".length()),
+                            null,
+                            null)
                     : null;
             case "jetbrains" -> {
                 if (!file.matches(".*\\.(tar\\.gz|zip)")) yield null;
@@ -105,7 +106,8 @@ public final class DebugSymbols {
                     + "; it is installed without them");
             return;
         }
-        String expected = src.checksumUrl() == null ? null
+        String expected = src.checksumUrl() == null
+                ? null
                 : Http.getString(src.checksumUrl()).strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
         Path archive = Fs.home().resolve("downloads").resolve(src.url().substring(src.url().lastIndexOf('/') + 1));
         String label = "debug symbols of " + name;
@@ -115,8 +117,9 @@ public final class DebugSymbols {
             if (expected != null) {
                 String got = src.algorithm().equals("SHA-256") ? sha256 : digest(archive, src.algorithm());
                 if (!expected.equals(got)) {
-                    throw new JpmException("Checksum mismatch for " + archive.getFileName() + ":\n  expected " + expected
-                            + "\n  got      " + got).withHint("the download was deleted; try again");
+                    throw new JpmException("Checksum mismatch for " + archive.getFileName()
+                            + ":\n  expected " + expected + "\n  got      " + got)
+                            .withHint("the download was deleted; try again");
                 }
             } else {
                 Log.warn("no checksum published for " + archive.getFileName() + "; not verified");
@@ -137,8 +140,7 @@ public final class DebugSymbols {
         } finally {
             try {
                 Files.deleteIfExists(archive);
-            } catch (IOException ignored) {
-            }
+            } catch (IOException ignored) {}
         }
         Jdk.reset();
     }
@@ -151,7 +153,8 @@ public final class DebugSymbols {
         Path d = dir;
         for (int depth = 0; depth < 6; depth++) {
             if (Files.isDirectory(d.resolve("Contents").resolve("Home"))) return d.resolve("Contents").resolve("Home");
-            for (String s : List.of("bin", "lib", "jre")) if (Files.isDirectory(d.resolve(s))) return d;
+            for (String s : List.of("bin", "lib", "jre"))
+                if (Files.isDirectory(d.resolve(s))) return d;
             List<Path> subs;
             try (Stream<Path> s = Files.list(d)) {
                 subs = s.filter(p -> !p.getFileName().toString().startsWith(".")).toList();

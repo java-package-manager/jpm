@@ -26,8 +26,7 @@ import java.util.regex.Pattern;
  * expressions, finding the id for a license's name, URL or text, and writing a license file from SPDX's text.
  */
 public final class Licenses {
-    private Licenses() {
-    }
+    private Licenses() {}
 
     /**
      * The files a project's license is in, in the order jpm looks for them.
@@ -37,13 +36,12 @@ public final class Licenses {
     /**
      * One license of the list.
      *
-     * @param id         its SPDX id, such as {@code Apache-2.0}
-     * @param name       its full name
+     * @param id its SPDX id, such as {@code Apache-2.0}
+     * @param name its full name
      * @param deprecated whether SPDX deprecated the id
-     * @param urls       where its text is published
+     * @param urls where its text is published
      */
-    public record License(String id, String name, boolean deprecated, List<String> urls) {
-    }
+    public record License(String id, String name, boolean deprecated, List<String> urls) {}
 
     private static Map<String, License> byId;
     private static String listVersion;
@@ -68,14 +66,22 @@ public final class Licenses {
     private static void load() {
         try (InputStream in = Licenses.class.getResourceAsStream("/dev/jpm/spdx-licenses.json")) {
             if (in == null) throw new JpmException("this jpm build has no SPDX license list");
-            Map<String, Object> root = (Map<String, Object>) Jsonc.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
+            Map<String, Object> root =
+                    (Map<String, Object>) Jsonc.parse(new String(in.readAllBytes(), StandardCharsets.UTF_8));
             Map<String, License> out = new LinkedHashMap<>();
             for (Object o : (List<Object>) root.get("licenses")) {
                 Map<String, Object> m = (Map<String, Object>) o;
                 List<String> urls = new ArrayList<>();
-                if (m.get("urls") instanceof List<?> l) for (Object u : l) urls.add(String.valueOf(u));
+                if (m.get("urls") instanceof List<?> l)
+                    for (Object u : l) urls.add(String.valueOf(u));
                 String id = String.valueOf(m.get("id"));
-                out.put(id, new License(id, String.valueOf(m.get("name")), Boolean.TRUE.equals(m.get("deprecated")), List.copyOf(urls)));
+                out.put(
+                        id,
+                        new License(
+                                id,
+                                String.valueOf(m.get("name")),
+                                Boolean.TRUE.equals(m.get("deprecated")),
+                                List.copyOf(urls)));
             }
             byId = out;
             listVersion = String.valueOf(root.get("version"));
@@ -90,7 +96,8 @@ public final class Licenses {
     public static License find(String id) {
         License exact = all().get(id);
         if (exact != null) return exact;
-        for (License l : all().values()) if (l.id().equalsIgnoreCase(id)) return l;
+        for (License l : all().values())
+            if (l.id().equalsIgnoreCase(id)) return l;
         return null;
     }
 
@@ -176,48 +183,88 @@ public final class Licenses {
             String u = normalizeUrl(url);
             for (License l : all().values()) {
                 if (l.deprecated()) continue;
-                for (String s : l.urls()) if (normalizeUrl(s).equals(u)) return l.id();
+                for (String s : l.urls())
+                    if (normalizeUrl(s).equals(u)) return l.id();
             }
         }
         return null;
     }
 
     private static String normalizeName(String s) {
-        return s.toLowerCase(Locale.ROOT).replace("licence", "license").replaceAll("[,()-]", " ")
-                .replaceAll("\\b(the|software|license|version|v)\\b", " ").replaceAll("[^a-z0-9.]", "");
+        return s.toLowerCase(Locale.ROOT)
+                .replace("licence", "license")
+                .replaceAll("[,()-]", " ")
+                .replaceAll("\\b(the|software|license|version|v)\\b", " ")
+                .replaceAll("[^a-z0-9.]", "");
     }
 
     private static String normalizeUrl(String s) {
-        return s.toLowerCase(Locale.ROOT).replaceFirst("^https?://", "").replaceFirst("^www\\.", "").replaceAll("/+$", "")
+        return s.toLowerCase(Locale.ROOT)
+                .replaceFirst("^https?://", "")
+                .replaceFirst("^www\\.", "")
+                .replaceAll("/+$", "")
                 .replaceAll("\\.(html?|txt|php)$", "");
     }
 
     /**
      * A license family recognised from its text, with the ids that name it.
      */
-    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {
-    }
+    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {}
 
     private static final List<Fingerprint> FINGERPRINTS = List.of(
-            new Fingerprint(List.of("AGPL-3.0-or-later", "AGPL-3.0-only"), List.of("gnu affero general public license", "version 3"), List.of()),
-            new Fingerprint(List.of("LGPL-3.0-or-later", "LGPL-3.0-only"), List.of("gnu lesser general public license", "version 3"), List.of()),
-            new Fingerprint(List.of("LGPL-2.1-or-later", "LGPL-2.1-only"), List.of("gnu lesser general public license", "version 2.1"), List.of()),
-            new Fingerprint(List.of("GPL-3.0-or-later", "GPL-3.0-only"), List.of("gnu general public license", "version 3, 29 june 2007"), List.of()),
-            new Fingerprint(List.of("GPL-2.0-or-later", "GPL-2.0-only"), List.of("gnu general public license", "version 2, june 1991"), List.of()),
+            new Fingerprint(
+                    List.of("AGPL-3.0-or-later", "AGPL-3.0-only"),
+                    List.of("gnu affero general public license", "version 3"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("LGPL-3.0-or-later", "LGPL-3.0-only"),
+                    List.of("gnu lesser general public license", "version 3"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("LGPL-2.1-or-later", "LGPL-2.1-only"),
+                    List.of("gnu lesser general public license", "version 2.1"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("GPL-3.0-or-later", "GPL-3.0-only"),
+                    List.of("gnu general public license", "version 3, 29 june 2007"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("GPL-2.0-or-later", "GPL-2.0-only"),
+                    List.of("gnu general public license", "version 2, june 1991"),
+                    List.of()),
             new Fingerprint(List.of("Apache-2.0"), List.of("apache license", "version 2.0, january 2004"), List.of()),
             new Fingerprint(List.of("MPL-2.0"), List.of("mozilla public license version 2.0"), List.of()),
             new Fingerprint(List.of("EPL-2.0"), List.of("eclipse public license - v 2.0"), List.of()),
             new Fingerprint(List.of("EPL-1.0"), List.of("eclipse public license - v 1.0"), List.of()),
             new Fingerprint(List.of("BSL-1.0"), List.of("boost software license - version 1.0"), List.of()),
-            new Fingerprint(List.of("Unlicense"), List.of("this is free and unencumbered software released into the public domain"), List.of()),
+            new Fingerprint(
+                    List.of("Unlicense"),
+                    List.of("this is free and unencumbered software released into the public domain"),
+                    List.of()),
             new Fingerprint(List.of("CC0-1.0"), List.of("cc0 1.0 universal"), List.of()),
-            new Fingerprint(List.of("MIT"), List.of("permission is hereby granted, free of charge",
-                    "the above copyright notice and this permission notice shall be included"), List.of()),
-            new Fingerprint(List.of("BSD-3-Clause"), List.of("redistribution and use in source and binary forms", "neither the name"), List.of()),
-            new Fingerprint(List.of("BSD-2-Clause"), List.of("redistribution and use in source and binary forms"), List.of("neither the name")),
-            new Fingerprint(List.of("ISC"), List.of("permission to use, copy, modify, and/or distribute this software for any purpose",
-                    "provided that the above copyright notice and this permission notice appear in all copies"), List.of()),
-            new Fingerprint(List.of("0BSD"), List.of("permission to use, copy, modify, and/or distribute this software for any purpose"),
+            new Fingerprint(
+                    List.of("MIT"),
+                    List.of(
+                            "permission is hereby granted, free of charge",
+                            "the above copyright notice and this permission notice shall be included"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("BSD-3-Clause"),
+                    List.of("redistribution and use in source and binary forms", "neither the name"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("BSD-2-Clause"),
+                    List.of("redistribution and use in source and binary forms"),
+                    List.of("neither the name")),
+            new Fingerprint(
+                    List.of("ISC"),
+                    List.of(
+                            "permission to use, copy, modify, and/or distribute this software for any purpose",
+                            "provided that the above copyright notice and this permission notice appear in all copies"),
+                    List.of()),
+            new Fingerprint(
+                    List.of("0BSD"),
+                    List.of("permission to use, copy, modify, and/or distribute this software for any purpose"),
                     List.of("provided that the above copyright notice")));
 
     /**
@@ -244,7 +291,8 @@ public final class Licenses {
      * The license file in {@code dir}, or null when it has none.
      */
     public static Path file(Path dir) {
-        for (String f : FILES) if (Files.isRegularFile(dir.resolve(f))) return dir.resolve(f);
+        for (String f : FILES)
+            if (Files.isRegularFile(dir.resolve(f))) return dir.resolve(f);
         return null;
     }
 
@@ -256,7 +304,9 @@ public final class Licenses {
         for (String i : ids) wanted.add(i.toLowerCase(Locale.ROOT));
         for (String id : ids(expression)) {
             String l = id.toLowerCase(Locale.ROOT);
-            if (wanted.contains(l) || wanted.contains(l.replaceFirst("\\+$", "-or-later")) || wanted.contains(l + "-only"))
+            if (wanted.contains(l)
+                    || wanted.contains(l.replaceFirst("\\+$", "-or-later"))
+                    || wanted.contains(l + "-only"))
                 return true;
         }
         return false;
@@ -271,7 +321,8 @@ public final class Licenses {
         License l = find(id);
         if (l == null) throw new JpmException("\"" + id + "\" is not an SPDX license id");
         String base = System.getenv("JPM_SPDX_BASE");
-        String url = (base == null || base.isBlank() ? "https://spdx.org/licenses" : base.replaceAll("/+$", "")) + "/" + l.id() + ".json";
+        String url = (base == null || base.isBlank() ? "https://spdx.org/licenses" : base.replaceAll("/+$", ""))
+                + "/" + l.id() + ".json";
         String json = url.startsWith("file:") ? Fs.read(Path.of(URI.create(url))) : Http.getString(url);
         Object text = ((Map<String, Object>) Jsonc.parse(json)).get("licenseText");
         if (!(text instanceof String s)) throw new JpmException(url + " has no license text");
@@ -284,7 +335,9 @@ public final class Licenses {
     public static String fill(String text, int year, String holder) {
         String out = text.replaceAll("(?i)<\\s*year\\s*>|\\[yyyy\\]|\\{yyyy\\}", Integer.toString(year));
         if (holder != null && !holder.isBlank()) {
-            out = out.replaceAll("(?i)<\\s*(copyright holders?|owner|name of author|author)\\s*>|\\[name of copyright owner\\]|\\{name of copyright owner\\}",
+            out = out.replaceAll(
+                    "(?i)<\\s*(copyright holders?|owner|name of author|author)\\s*>|\\[name of copyright "
+                            + "owner\\]|\\{name of copyright owner\\}",
                     Matcher.quoteReplacement(holder));
         }
         return out.strip() + "\n";
@@ -297,25 +350,35 @@ public final class Licenses {
      * @param text the placeholder as the text has it
      * @param line the first line it is on, from 1
      */
-    public record Placeholder(String text, int line) {
-    }
+    public record Placeholder(String text, int line) {}
 
-    private static final String VALUE = "year|years|yyyy|xxxx|fullname|author|authors|owner|owners|holder|holders|licensor|organization|organisation"
-            + "|company|institution|name|email|project|projecturl|program|product|asset|date|state|description|login";
-    private static final String WITH_VALUE = "of|or|and|your|full|insert|copyright|software|development|group|first|publication|dates|to|be|included"
-            + "|related|entities|here|author's|holder's|information|notice";
-    private static final Pattern BRACKETS = Pattern.compile("\\$?(?:< *([^<>\n]{1,60}?) *>|\\[ *([^\\[\\]\n]{1,60}?) *\\](?![(\\[:])"
-            + "|\\{{1,2} *([^{}\n]{1,60}?) *\\}{1,2})");
-    private static final Pattern PLACEHOLDER = Pattern.compile("(?i)(?:(?:" + VALUE + "|" + WITH_VALUE + ")[ ,]+)*(?:" + VALUE + ")(?:[ ,]+(?:"
-            + VALUE + "|" + WITH_VALUE + "))*");
-    private static final Pattern INSTRUCTIONS = Pattern.compile("(?i)how to apply|end of (?:the )?terms and conditions|\\bexhibit a\\b|\\bappendix\\b");
+    private static final String VALUE =
+            "year|years|yyyy|xxxx|fullname|author|authors|owner|owners|holder|holders|licensor|organization|organisation"
+                    + "|company|institution|name|email|project|projecturl|program|product|asset|date|state|description|login";
+    private static final String WITH_VALUE =
+            "of|or|and|your|full|insert|copyright|software|development|group|first|publication|dates|to|be|included"
+                    + "|related|entities|here|author's|holder's|information|notice";
+    private static final Pattern BRACKETS = Pattern.compile(
+            "\\$?(?:< *([^<>\n]{1,60}?) *>|\\[ *([^\\[\\]\n]{1,60}?) *\\](?![(\\[:])"
+                    + "|\\{{1,2} *([^{}\n]{1,60}?) *\\}{1,2})");
+    private static final Pattern PLACEHOLDER = Pattern.compile("(?i)(?:(?:" + VALUE + "|" + WITH_VALUE
+            + ")[ ,]+)*(?:" + VALUE + ")(?:[ ,]+(?:" + VALUE + "|" + WITH_VALUE + "))*");
+    private static final Pattern INSTRUCTIONS =
+            Pattern.compile("(?i)how to apply|end of (?:the )?terms and conditions|\\bexhibit a\\b|\\bappendix\\b");
 
     /**
      * Licenses that quote a notice with placeholders among their terms, not in an appendix, by a phrase of their text.
      */
-    private static final List<String> QUOTE_A_NOTICE = List.of("educational community license", "freetype project license",
-            "mulan permissive software license", "mulan psl", "nasa open source agreement", "norwegian licence for open government data",
-            "open government data license", "open publication license", "w3c software and document");
+    private static final List<String> QUOTE_A_NOTICE = List.of(
+            "educational community license",
+            "freetype project license",
+            "mulan permissive software license",
+            "mulan psl",
+            "nasa open source agreement",
+            "norwegian licence for open government data",
+            "open government data license",
+            "open publication license",
+            "w3c software and document");
 
     /**
      * The placeholders a license file still has, each once. Those that belong to the official text and stay are not among them:

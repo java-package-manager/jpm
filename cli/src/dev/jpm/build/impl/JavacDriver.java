@@ -1,8 +1,7 @@
 package dev.jpm.build.impl;
 
 public final class JavacDriver {
-    private JavacDriver() {
-    }
+    private JavacDriver() {}
 
     public static final String CLASS = "dev.jpm.javac.Driver";
 
