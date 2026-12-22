@@ -1,5 +1,17 @@
 # jpm
 
+## 0.36.0
+
+### Minor Changes
+
+- New command `jpm x` (also `jpmx`) runs extensions the project does not declare: a global one (`jpm x format check`), or any extension once (`jpm x format@0.20.0`, `jpm x github:owner/repo`). `jpm` itself now runs only the extensions the project declares, no longer global ones, and an extension says where it can be used with `"scope"`: `"project"`, `"global"` or `"any"`
+
+### Patch Changes
+
+- Several jpm processes in one project at the same time, such as `jpm test` and `jpm check`, no longer break each other's build output: one builds while the others wait, then use what it built
+- Fewer requests to Maven repositories: a download that matches its checksum in `project.lock` no longer asks for the published one as well
+- `jpm lsp` starts the language servers of extensions whose dependencies are in a repository only the extension names
+
 ## 0.35.0
 
 ### Minor Changes
