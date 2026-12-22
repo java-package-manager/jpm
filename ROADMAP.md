@@ -4,6 +4,19 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
+## The project's jpm version
+
+- [ ] `jpm update --check` also reports a newer release of the jpm that `"jpm"` in `project.jsonc` pins, next to the
+      dependencies and extensions.
+- [ ] `"jpm"` takes the same version syntax as a dependency: `latest`, `>=0.35.0`, `~0.20.0`, and so on, not only an
+      exact version. [ADR 0020](docs/adr/0020-pinned-jpm-version.md) rules ranges out so that everyone builds with the
+      same jpm, so `project.lock` has to pin the version a range resolves to, and the ADR changes with it.
+- [ ] `jpm version` says which jpm is installed, as `jpm --version` does. In a project with a `"jpm"` pin it runs the
+      pinned jpm, so it shows that version and suggests `jpm upgrade`, which changes nothing: the installed jpm is the
+      newest already. It could name both, such as `jpm 0.36.0 (this project uses 0.34.0)`.
+- [ ] Decide which command moves the pin: `jpm update`, as for dependencies, or `jpm upgrade`, which would then upgrade
+      the installed jpm and the project's.
+
 ## Build
 
 - [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
