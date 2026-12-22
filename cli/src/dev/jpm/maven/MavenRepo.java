@@ -49,6 +49,7 @@ public final class MavenRepo {
     private final HttpClient http;
     private final ConcurrentHashMap<String, List<Version>> versionsMemo = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> preferred = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<Path, String> pinned = new ConcurrentHashMap<>();
 
     /**
      * Maven Central (or {@code JPM_MAVEN_CENTRAL}), then the extra repositories.
@@ -402,11 +403,24 @@ public final class MavenRepo {
     private static final List<String> CHECKSUMS = List.of("sha512", "sha256", "sha1");
 
     /**
+     * Says which SHA-256 a file has, from {@code project.lock}: a download that matches it needs no checksum from the
+     * repository, which saves a request for each file. One that does not match is checked as if nothing were known.
+     */
+    public void pin(String group, String artifact, String version, String classifier, String ext, String sha256) {
+        if (sha256 != null) pinned.put(local(group, artifact, version, classifier, ext), sha256);
+    }
+
+    /**
      * {@code local}, just downloaded from {@code url}, checked against the strongest checksum the repository publishes
      * next to it; a file that does not match is deleted and fails. A repository that publishes none is trusted, and
      * the lockfile then pins what was downloaded.
      */
     private Path verified(String url, Path local) {
+        String locked = pinned.get(local);
+        if (locked != null && locked.equals(Hash.sha256(local))) {
+            Log.debug("verified " + url + " (project.lock)");
+            return local;
+        }
         for (String algorithm : CHECKSUMS) {
             Path sum = local.resolveSibling(local.getFileName() + "." + algorithm + "." + UUID.randomUUID() + ".download");
             Result r = download(url + "." + algorithm, sum);

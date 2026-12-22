@@ -75,7 +75,7 @@ public final class Install {
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
         boolean fresh = lock != null && inputs.equals(lock.inputs) && !o.updateAll() && o.update().isEmpty() && !o.updateExtensions();
-        if (lock != null) prefer(lock.graph, repo);
+        if (lock != null) useLock(lock.graph, repo);
         Graph graph;
         if (fresh) {
             graph = lock.graph;
@@ -220,11 +220,14 @@ public final class Install {
         return out;
     }
 
-    private static void prefer(Graph lock, MavenRepo repo) {
+    private static void useLock(Graph lock, MavenRepo repo) {
         List<Graph> all = lock.withSections();
         for (Graph g : all) {
             for (Graph.Pkg p : g.pkgs.values()) {
-                if (p.kind == Graph.Kind.MAVEN && p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                if (p.kind != Graph.Kind.MAVEN) continue;
+                if (p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                if (p.hasJar) repo.pin(p.group(), p.name(), p.version, p.classifier(), p.type, p.sha256);
+                repo.pin(p.group(), p.name(), p.version, null, "pom", p.pomSha256);
             }
         }
     }

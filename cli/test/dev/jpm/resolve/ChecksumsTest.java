@@ -1,5 +1,6 @@
 package dev.jpm.resolve;
 
+import com.sun.net.httpserver.HttpServer;
 import dev.jpm.Project;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.testing.TestRepo;
@@ -9,10 +10,12 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -85,6 +88,64 @@ class ChecksumsTest {
         Project changed = Project.load(p);
         JpmException e = assertThrows(JpmException.class, () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal()));
         assertTrue(e.getMessage().contains("Checksum mismatch for the POM of g:lib 1.0"), e.getMessage());
+    }
+
+    @Test
+    void aDownloadThatMatchesTheLockNeedsNoPublishedChecksum(@TempDir Path dir) throws Exception {
+        Path files = dir.resolve("repo");
+        TestRepo r = new TestRepo(files);
+        r.artifact("g:lib:1.0").publish();
+        r.artifact("g:other:1.0").publish();
+        for (String name : List.of("lib-1.0.jar", "lib-1.0.pom")) {
+            Path file = jar(files).resolveSibling(name);
+            Fs.write(file.resolveSibling(name + ".sha512"), Hash.of("sha512", file) + "\n");
+        }
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", x -> {
+            Path file = files.resolve(x.getRequestURI().getPath().substring(1));
+            asked.add(file.getFileName().toString());
+            byte[] body = Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
+            x.sendResponseHeaders(body == null ? 404 : 200, body == null || body.length == 0 ? -1 : body.length);
+            if (body != null && body.length > 0) x.getResponseBody().write(body);
+            x.close();
+        });
+        server.start();
+        try {
+            Path p = project(dir, files, "\"g:lib\": \"1.0\"");
+            Path manifest = p.resolve("project.jsonc");
+            Fs.write(manifest, Fs.read(manifest).replace(files.toUri().toString(), "http://127.0.0.1:" + server.getAddress().getPort() + "/"));
+            install(p);
+            assertTrue(asked.containsAll(List.of("lib-1.0.jar.sha512", "lib-1.0.pom.sha512")), "nothing is pinned yet: " + asked);
+
+            Fs.deleteTree(dir.resolve("home/repository"));
+            asked.clear();
+            install(p);
+            assertTrue(asked.contains("lib-1.0.jar"), asked.toString());
+            assertFalse(asked.contains("lib-1.0.jar.sha512"), asked.toString());
+
+            Fs.deleteTree(dir.resolve("home/repository"));
+            asked.clear();
+            Fs.write(manifest, Fs.read(manifest).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
+            install(p);
+            assertTrue(asked.contains("lib-1.0.pom"), asked.toString());
+            assertFalse(asked.contains("lib-1.0.pom.sha512"), asked.toString());
+
+            Fs.deleteTree(dir.resolve("home/repository"));
+            Files.write(jar(files), new byte[]{1});
+            JpmException broken = assertThrows(JpmException.class, () -> install(p));
+            assertTrue(broken.getMessage().contains("sha512 published"), broken.getMessage());
+            Fs.write(jar(files).resolveSibling("lib-1.0.jar.sha512"), Hash.of("sha512", jar(files)) + "\n");
+            JpmException changed = assertThrows(JpmException.class, () -> install(p));
+            assertTrue(changed.getMessage().contains("locked:"), changed.getMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    private static void install(Path dir) {
+        Project p = Project.load(dir);
+        Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
     }
 
     @Test
