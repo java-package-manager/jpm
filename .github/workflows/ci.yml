@@ -79,10 +79,11 @@ jobs:
       run:
         shell: bash
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       # smoke tests run jpm --version a lot; they should not ask GitHub for newer versions each time
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       # the whole history: `jpm check` runs jpm-changeset's check, which compares with origin/main
       - uses: actions/checkout@v7
         with:
@@ -98,7 +99,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-${{ matrix.name }}-${{ hashFiles('project.lock') }}
           restore-keys: jpm-${{ matrix.name }}-
 
@@ -353,9 +354,10 @@ jobs:
     if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       # the whole history: `jpm check` runs jpm-changeset's check, which compares with origin/main
       - uses: actions/checkout@v7
         with:
@@ -369,7 +371,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap
@@ -392,9 +394,10 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: graalvm/setup-graalvm@v1
         with:
@@ -405,7 +408,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - uses: actions/download-artifact@v8
@@ -423,16 +426,23 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
       JPM_E2E_BINARY: ${{ github.workspace }}/.cache/native/jpm
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.JPM_HOME }}/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       - name: Live tests
         run: .cache/native/jpm test --frozen --tag live
 
@@ -443,9 +453,10 @@ jobs:
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -458,7 +469,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap
@@ -470,16 +481,23 @@ jobs:
     needs: [version, build]
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
       JPM_E2E_BINARY: ${{ github.workspace }}/.cache/native/jpm
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: actions/download-artifact@v8
         with:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
+      - name: Cache jpm downloads
+        uses: actions/cache@v6
+        with:
+          path: ${{ env.JPM_HOME }}/repository
+          key: jpm-linux-x64-${{ hashFiles('project.lock') }}
+          restore-keys: jpm-linux-x64-
       # jpm installs the JDKs itself (foojay, checksums verified), as users get them.
       - name: Install the JDKs
         run: |
@@ -505,9 +523,10 @@ jobs:
     if: needs.version.outputs.code == 'true'
     runs-on: ubuntu-latest
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
       - uses: graalvm/setup-graalvm@v1
         with:
@@ -518,7 +537,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: Bootstrap

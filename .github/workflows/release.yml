@@ -22,9 +22,10 @@ jobs:
     # the same cache of jpm downloads as CI (ci.yml): a fresh home would fetch every dependency from Maven Central,
     # and a single 429 from it fails the job
     env:
-      JPM_HOME: ${{ github.workspace }}/../jpm-home
       JPM_NO_UPDATE_CHECK: "1"
     steps:
+      # not in the job's env, which cannot use runner.temp; and actions/cache saves nothing from a path with ".."
+      - run: echo "JPM_HOME=$RUNNER_TEMP/jpm-home" >> "$GITHUB_ENV"
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
@@ -40,7 +41,7 @@ jobs:
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
-          path: ${{ github.workspace }}/../jpm-home/repository
+          path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
           restore-keys: jpm-linux-x64-
       - name: jpm from source
