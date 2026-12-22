@@ -34,7 +34,8 @@ and their own packages, never its dependencies, and `jpm update --check` (with `
 reports: each global extension with the newer release `jpm update -g` would install, and a newer one outside its
 range, which `jpm update -g --latest <name>` moves to. A global and a project extension with the same id are one
 extension, never a clash: inside the project, the project's version wins (its commands, aliases, `after` runs and
-checks, each once), and the global one is used everywhere else.
+checks, each once), and the global one is used everywhere else. The same goes for its language server in `jpm lsp`,
+which does not start the global version in place of a project version that is not installed yet.
 
 ## The manifest
 

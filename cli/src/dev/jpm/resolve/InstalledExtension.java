@@ -301,6 +301,7 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
      */
     public List<Path> classpath() {
         MavenRepo repo = new MavenRepo(project.repositories());
+        Install.addRepositories(graph, repo);
         Builder b = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
         return b.classpath(project.modules.getFirst(), Builder.Cp.RUNTIME);
     }

@@ -252,16 +252,23 @@ public final class Install {
     }
 
     /**
-     * Downloads Maven jars in parallel, recording or verifying their checksums.
+     * Adds the repositories that the Git packages of a graph declare: their own dependencies may only be there.
      */
-    public static void fetch(Graph graph, MavenRepo repo) {
-        List<Graph.Pkg> todo = new ArrayList<>();
+    static void addRepositories(Graph graph, MavenRepo repo) {
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
             GitModule mod = GitModule.locate(dev.jpm.DepKey.parse(p.id), p.commit);
             repo.addRepositories(mod.root().repositories);
             repo.addRepositories(mod.manifest().repositories);
         }
+    }
+
+    /**
+     * Downloads Maven jars in parallel, recording or verifying their checksums.
+     */
+    public static void fetch(Graph graph, MavenRepo repo) {
+        List<Graph.Pkg> todo = new ArrayList<>();
+        addRepositories(graph, repo);
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind == Graph.Kind.MAVEN && p.hasJar) todo.add(p);
             if (p.kind == Graph.Kind.GRADLE) {
