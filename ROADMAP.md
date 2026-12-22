@@ -23,7 +23,15 @@ their own (*Other projects*).
 
 - [ ] `jpm update --latest` keeps the syntax a version is written in: `~0.35.0` becomes `~0.36.0`, not `0.36.0`. Today
       Maven dependencies and extensions get the bare version, and Git dependencies always get `^`. An exact version stays
-      exact, and `"jpm"` follows the same rule once it takes ranges.
+      exact, and `"jpm"` follows the same rule once it takes ranges. It holds for every syntax in
+      [dependencies.md](docs/dependencies.md), Maven's and Gradle's included, with the brackets, the bounds' kind and
+      the number of parts as written. With 2.3.1 as the newest version:
+      - Gradle prefixes and wildcards: `1.+` becomes `2.+`, `1.2.+` becomes `2.3.+`, `1.x` becomes `2.x`
+      - ranges with two ends move as a whole: `[1.0,2.0)` becomes `[2.3,3.0)`, `[1.0,2.0[` becomes `[2.3,3.0[`,
+        and `>=1.0 <2.0` becomes `>=2.3 <3.0`
+      - an upper end that is included becomes the newest version: `(,1.0]` becomes `(,2.3.1]`, `[1.0]` becomes `[2.3.1]`
+      - strict versions keep `!!`: `1.2.3!!` becomes `2.3.1!!`
+      - a range that already reaches the newest version, such as `[1.5,)` or `+`, stays as it is
 
 ## Build
 
