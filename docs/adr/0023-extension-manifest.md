@@ -1,6 +1,6 @@
 # 0023. Extensions declare what they run
 
-Status: accepted
+Status: accepted; what it says about global extensions beside a project's is replaced by [0030](0030-jpm-x.md)
 
 ## Context
 

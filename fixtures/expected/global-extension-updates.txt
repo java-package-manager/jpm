@@ -4,7 +4,7 @@ $ jpm add -g github:me/jpm-hello@^1.0.0
   + github:me/jpm-hello 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/jpm-hello 1.0.0 (<commit>)
-   Installed me/hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm hello`
+   Installed me/hello (github:me/jpm-hello 1.0.0 (<commit>)); run it with `jpm x hello`
 
 $ jpm update -g --check
     Fetching <tmp>/git/me/jpm-hello
@@ -16,7 +16,7 @@ $ jpm update -g --check
   newer outside ^1.0.0: 2.0.0. Run `jpm update -g --latest me/hello` to move to it.
 Run `jpm update -g` to install the update.
 
-$ jpm hello
+$ jpm x hello
 hello 1.0.0
 
 $ jpm update -g --check --latest

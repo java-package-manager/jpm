@@ -1,0 +1,1 @@
+{ "name": "lint", "version": "1.0.0", "extension": { "id": "me/lint", "scope": "machine", "commands": { "lint": { "run": ["java:me.Lint"] } } } }

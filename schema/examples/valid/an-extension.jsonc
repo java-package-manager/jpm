@@ -5,6 +5,7 @@
     "id": "example/lint",
     "description": "Lints the sources",
     "native": true,
+    "scope": "project",
     "commands": {
       "lint": {
         "description": "Lint every module",

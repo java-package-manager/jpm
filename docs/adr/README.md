@@ -35,5 +35,6 @@ API types.
 | [0027](0027-jdk-debug-symbols.md) | JDK debug symbols on request, beside the JDK |
 | [0028](0028-extension-binaries-from-releases.md) | Native binaries of extensions from their GitHub releases |
 | [0029](0029-dev-versions-per-module.md) | Versions of dev dependencies per workspace module |
+| [0030](0030-jpm-x.md) | `jpm x` runs extensions a project does not declare |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

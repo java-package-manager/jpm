@@ -23,21 +23,19 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
-import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
-import java.util.Set;
 import java.util.function.Function;
 import java.util.function.Supplier;
 
 /**
- * An installed extension: declared in a project's {@code "extensions"} or installed for every project with
- * {@code jpm add -g}, with the manifest it describes itself in (ADR 0023).
+ * An installed extension: declared in a project's {@code "extensions"}, or installed with {@code jpm add -g} for
+ * {@code jpm x} (ADR 0030), with the manifest it describes itself in (ADR 0023).
  *
  * @param descriptor the {@code "extension"} block of its manifest
- * @param source     {@code project} or {@code global}
+ * @param source     {@code project}, {@code global}, or {@code not installed} for one {@code jpm x} runs once
  * @param key        its dependency key
  * @param spec       the version it was declared or installed with
  * @param pkg        its locked package
@@ -82,6 +80,10 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
                 throw new JpmException(Manifest.LOCK + " has no section for the extension " + d.key()).withHint("run `jpm install`");
             }
             InstalledExtension e = load(Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0);
+            if (e.descriptor.scope() == Manifest.ExtensionScope.GLOBAL) {
+                throw JpmException.at(p.root.file, d.line(), e.id() + " is a global extension (its scope is \"global\"), so a project cannot declare it")
+                        .withHint("install it with `jpm add -g " + d.key() + "` and run it with `jpm x`");
+            }
             for (InstalledExtension o : out) {
                 if (o.id().equals(e.id()))
                     throw JpmException.at(p.root.file, d.line(), o.key() + " and " + d.key() + " are both the extension " + e.id());
@@ -358,16 +360,30 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
         buildNative(natives, this::classpath, this::release);
     }
 
+    /**
+     * Downloads the native binaries the extension's release publishes, as {@link #buildNative(NativeExtensions)} does,
+     * but builds none: a class without one runs on the JVM. For an extension that runs once, where a build of minutes
+     * costs more than it saves.
+     */
+    public void downloadNative(NativeExtensions natives) {
+        downloadNative(natives, this::release);
+    }
+
+    private List<String> downloadNative(NativeExtensions natives, Function<String, NativeExtensions.Release> releases) {
+        if (!descriptor.nativeImage() || !natives.enabled()) return List.of();
+        List<String> missing = new ArrayList<>();
+        for (String main : descriptor.javaMains()) {
+            if (natives.download(id(), nativeVersion(), main, releases.apply(main)).isEmpty()) missing.add(main);
+        }
+        return missing;
+    }
+
     void buildNative(NativeExtensions natives, Supplier<List<Path>> classpath) {
         buildNative(natives, classpath, this::release);
     }
 
     void buildNative(NativeExtensions natives, Supplier<List<Path>> classpath, Function<String, NativeExtensions.Release> releases) {
-        if (!descriptor.nativeImage() || !natives.enabled()) return;
-        List<String> mains = new ArrayList<>();
-        for (String main : descriptor.javaMains()) {
-            if (natives.download(id(), nativeVersion(), main, releases.apply(main)).isEmpty()) mains.add(main);
-        }
+        List<String> mains = downloadNative(natives, releases);
         if (mains.isEmpty()) return;
         List<Path> cp;
         try {
@@ -419,27 +435,5 @@ public record InstalledExtension(Manifest.ExtensionDescriptor descriptor, String
     public static String arch() {
         String a = System.getProperty("os.arch", "").toLowerCase(Locale.ROOT);
         return a.equals("aarch64") || a.equals("arm64") ? "arm64" : "x64";
-    }
-
-    /**
-     * Every installed extension for a call in {@code p} (null outside a project): the project's, in the order of its
-     * {@code "extensions"}, then the global ones in the order they were added, without those the project also
-     * declares (by id; the project's wins).
-     */
-    public static List<InstalledExtension> all(Project p, Graph g, boolean install) {
-        return merge(p != null && g != null ? ofProject(p, g) : List.of(), global(install));
-    }
-
-    /**
-     * The extensions that apply in a project: {@code project}, then those of {@code global} whose id is not among
-     * them, each id once. A global and a project extension with the same id are one extension, and inside the project
-     * the project's version wins: its commands, aliases, {@code after} and checks.
-     */
-    public static List<InstalledExtension> merge(List<InstalledExtension> project, List<InstalledExtension> global) {
-        List<InstalledExtension> out = new ArrayList<>();
-        Set<String> ids = new LinkedHashSet<>();
-        for (InstalledExtension e : project) if (ids.add(e.id())) out.add(e);
-        for (InstalledExtension e : global) if (ids.add(e.id())) out.add(e);
-        return out;
     }
 }

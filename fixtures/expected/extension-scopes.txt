@@ -4,7 +4,7 @@ $ jpm add -g github:me/twice@1.0.0
   + github:me/twice 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/twice 1.0.0 (<commit>)
-   Installed me/twice (github:me/twice 1.0.0 (<commit>)); run it with `jpm twice`, `jpm publish`
+   Installed me/twice (github:me/twice 1.0.0 (<commit>)); run it with `jpm x twice`, `jpm x publish`
 
 $ jpm add github:me/twice@1.1.0
     Fetching <tmp>/git/me/twice
@@ -21,7 +21,7 @@ $ jpm add -g github:me/other
   + github:me/other 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/other 1.0.0 (<commit>)
-   Installed me/other (github:me/other 1.0.0 (<commit>)); run it with `jpm other`, `jpm publish`
+   Installed me/other (github:me/other 1.0.0 (<commit>)); run it with `jpm x other`, `jpm x publish`
 
 $ jpm update -g other
     Fetching <tmp>/git/me/other
@@ -35,24 +35,30 @@ $ jpm twice here
     Building github:me/twice 1.1.0 (<commit>)
 twice 1.1.0 got [here]
 
-$ (cd ..) jpm twice outside
+$ jpm x twice here
+twice 1.0.0 got [here]
+
+$ (cd ..) jpm x twice outside
 twice 1.0.0 got [outside]
+
+$ jpm other
+error: Unknown command "other": only a global extension adds it (me/other)
+  hint: run the global one with `jpm x other`, or add it to a project with `jpm add github:me/other`
+[exit 127]
 
 $ jpm publish --help
 Usage: jpm publish [options]
 
-Runs, in this order: `jpm twice` (me/twice), `jpm other` (me/other).
+Runs, in this order: `jpm twice` (me/twice).
 
 Options:
-  --dry-run                   (me/twice, me/other)
+  --dry-run                   (me/twice)
   --fail-fast                 Stop at the first action that fails
   --parallel                  Run the actions at the same time, each one's output printed as a block
 
 $ jpm publish --dry-run
      Running jpm twice (me/twice)
 twice 1.1.0 got [--dry-run]
-     Running jpm other (me/other)
-other got [--dry-run]
 
 $ jpm build
     Compiled app 1.0.0 (<jdk>, release 21)
@@ -60,6 +66,41 @@ $ jpm build
        After build -> me/twice
 twice 1.1.0 after the build
 
+$ jpm x publish --help
+Usage: jpm x publish [options]
+
+Runs, in this order: `jpm x twice` (me/twice), `jpm x other` (me/other).
+
+Options:
+  --dry-run                   (me/twice, me/other)
+  --fail-fast                 Stop at the first action that fails
+  --parallel                  Run the actions at the same time, each one's output printed as a block
+
+$ jpm x publish --dry-run
+     Running jpm x twice (me/twice)
+twice 1.0.0 got [--dry-run]
+     Running jpm x other (me/other)
+other got [--dry-run]
+
+$ jpm x twice --help
+Usage: jpm x twice [options] [<words>...]
+
+From me/twice (global); also runs as `jpm x publish`.
+
+Arguments:
+  <words>
+
+Options:
+  --dry-run
+
 $ jpm __complete jpm 0 tw
 twice
+
+$ jpm __complete jpm 0 oth
+
+$ jpm __complete jpm 1 x oth
+other
+
+$ jpm __complete jpmx 1 other --
+--dry-run
 

@@ -163,7 +163,7 @@ class LspTest {
     }
 
     @Test
-    void theProjectsVersionOfAnExtensionWins(@TempDir Path tmp) throws Exception {
+    void onlyTheProjectsExtensionsRun(@TempDir Path tmp) throws Exception {
         Session s = new Session(tmp);
         extension(tmp, "words", "TODO", "1.0.0", "");
         extension(tmp, "words", "FIXME", "2.0.0", "");
@@ -185,10 +185,8 @@ class LspTest {
         Session.stop(process);
 
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"java\": \"21\"\n}\n");
-        LspClient global = start(s);
-        global.initialize(s.project.toUri().toString());
-        global.open(notes, "plaintext", "TODO FIXME\n");
-        assertEquals(1, global.diagnostics(notes, "TODO found").size());
+        LspClient none = start(s);
+        assertFalse(none.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"), "a global extension is for jpm x");
     }
 
     @Test

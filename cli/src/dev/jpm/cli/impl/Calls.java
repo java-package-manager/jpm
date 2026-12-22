@@ -75,8 +75,8 @@ final class Calls {
         return new Parsed(options, positional, passthrough, normalized);
     }
 
-    static List<String> validate(Manifest.ExtensionCommand c, List<String> args) {
-        String what = "jpm " + c.name();
+    static List<String> validate(String program, Manifest.ExtensionCommand c, List<String> args) {
+        String what = program + c.name();
         Parsed p = parse(what, lookup(c.options()), args);
         List<Manifest.ExtensionArgument> params = c.arguments();
         boolean repeats = !params.isEmpty() && params.getLast().repeatable();
@@ -94,13 +94,13 @@ final class Calls {
         return p.normalized();
     }
 
-    static Map<ExtensionSet.Action, List<String>> validateAlias(ExtensionSet.Alias alias, List<String> args) {
-        String what = "jpm " + alias.name();
+    static Map<ExtensionSet.Action, List<String>> validateAlias(String program, ExtensionSet.Alias alias, List<String> args) {
+        String what = program + alias.name();
         Parsed p = parse(what, lookup(union(alias).values()), args);
         if (!p.positional().isEmpty()) {
             throw new JpmException(what + " runs several extensions, so it takes options only, not \"" + p.positional().getFirst() + "\"", 2)
                     .withHint("give arguments to one of its commands: " + String.join(", ", alias.actions().stream()
-                            .map(a -> "`jpm " + a.command().name() + "`").toList()));
+                            .map(a -> "`" + program + a.command().name() + "`").toList()));
         }
         if (!p.passthrough().isEmpty()) throw new JpmException(what + " takes options only, not --", 2);
         Map<ExtensionSet.Action, List<String>> out = new LinkedHashMap<>();

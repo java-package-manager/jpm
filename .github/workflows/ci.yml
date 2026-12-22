@@ -281,7 +281,7 @@ jobs:
             for f in "$home/.bashrc" "$home/.zshrc"; do
               [ -f "$f" ] && grep -v 'otherjdk' "$f" > "$f.tmp" && mv "$f.tmp" "$f"
             done
-            env -u JPM_HOME HOME="$home" bash -ic 'command -v jpm && jvm list && jpm --version'
+            env -u JPM_HOME HOME="$home" bash -ic 'command -v jpm && jvm list && jpmx --help && jpm --version'
             # the java shim: inside a project its "java", elsewhere `jvm use`, otherwise the java already on PATH
             test -L "$home/.jpm/bin/java"
             mkdir -p "$home/proj" && printf '{ "name": "p", "version": "1.0.0", "java": "17" }\n' > "$home/proj/project.jsonc"
@@ -308,6 +308,8 @@ jobs:
           $env:JPM_INSTALL_BASE = ([Uri](Join-Path $env:RUNNER_TEMP 'release')).AbsoluteUri
           & "$env:GITHUB_WORKSPACE\install.ps1"
           & (Join-Path $env:JPM_HOME 'bin\jvm.exe') list
+          if ($LASTEXITCODE -ne 0) { exit 1 }
+          & (Join-Path $env:JPM_HOME 'bin\jpmx.exe') --help
           if ($LASTEXITCODE -ne 0) { exit 1 }
           $userPath = [Environment]::GetEnvironmentVariable('PATH', 'User')
           if (-not (($userPath -split ';') -contains (Join-Path $env:JPM_HOME 'bin'))) { throw "install.ps1 did not add jpm to the user PATH" }

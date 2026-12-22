@@ -337,7 +337,7 @@ Makes this project a jpm extension and describes what it runs (ADR 0023): `jpm a
 
 Type: an object.
 
-- `id` (a string): Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in "breaks"; ext:<name>/... dependencies and check ids use its last part. A global and a project extension with the same id are one extension: the project's wins.
+- `id` (a string): Unique id, <owner>/<name>, such as java-package-manager/maven-publish. jpm names the extension by it in messages and in "breaks"; ext:<name>/... dependencies and check ids use its last part. `jpm add -g` installs one extension per id.
 - `description` (a string): What the extension does.
 - `commands` (an object): Its commands, by what follows `jpm` ("maven-publish", or "format check" for a subcommand). A command's name is unique among every installed extension and is never a built-in command or an alias.
   - each entry is an object; an object has:
@@ -356,6 +356,7 @@ Type: an object.
     - `description` (a string): What the check checks, shown in `jpm check`'s output.
     - `run` (a list of strings): What `jpm check` runs, in the form of a command's "run" (default: the first command's run followed by check <id>). A non-zero exit fails the check; problems the extension writes to the file in JPM_CHECK_PROBLEMS (a JSON array of {severity, message, file?, line?, hint?}) are reported with their locations.
 - `native` (`true` or `false`): Run its java:<class> runs as native binaries, so its commands start without a JVM: the binaries its GitHub release publishes for the platform (<name>-<os>-<arch>, checked against the release's SHA256SUMS; ADR 0028), else ones built with native-image when it is installed or updated (ADR 0024). Only its author sets it: the extension must ship native-image's reachability metadata in its jar (META-INF/native-image, which `jpm start --trace` records). A failed build leaves it on the JVM with one warning; JPM_NATIVE_EXTENSIONS=0 turns native binaries off, and JPM_EXTENSION_BINARIES=0 builds them from source instead of downloading them.
+- `scope` (one of `"any"`, `"project"`, `"global"`): Where it can be used (ADR 0030). "project": only in a project that declares it, such as one that publishes the project; `jpm add -g` and `jpm x` refuse it. "global": only with `jpm add -g` and `jpm x`; a project cannot declare it. "any": both, for one that needs no project or works either way.
 - `lsp`: A language server that `jpm lsp`, the one server an editor starts, passes the extension's files on to. jpm starts it in the project's folder when such a file is opened, keeps it running, and starts it again when it ends unexpectedly. It speaks LSP on its stdin and stdout, with positions in UTF-16; jpm sends it each file's whole text on every change.
   - `run` (a list of strings): What starts the language server, in the form of a command's "run".
   - `files` (a list of strings): Globs of the files it is for: of the file's name (*.java), or with a / of its path in the project (config/**.yml).

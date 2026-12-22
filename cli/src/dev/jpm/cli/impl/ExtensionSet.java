@@ -39,18 +39,31 @@ final class ExtensionSet {
         }
     }
 
+    static final String PROJECT = "jpm ";
+    static final String GLOBAL = "jpm x ";
+
     final Path cwd;
     final Project project;
     final List<InstalledExtension> all;
+    final String program;
 
     ExtensionSet(Path cwd, Project project, List<InstalledExtension> all) {
+        this(cwd, project, all, PROJECT);
+    }
+
+    ExtensionSet(Path cwd, Project project, List<InstalledExtension> all, String program) {
         this.cwd = cwd;
         this.project = project;
         this.all = all;
+        this.program = program;
     }
 
     static ExtensionSet load(Path cwd, Project p, Graph g) {
-        return new ExtensionSet(cwd, p, InstalledExtension.all(p, g, true));
+        return new ExtensionSet(cwd, p, p == null || g == null ? List.of() : InstalledExtension.ofProject(p, g));
+    }
+
+    static ExtensionSet global(Path cwd, Project p, boolean install) {
+        return new ExtensionSet(cwd, p, InstalledExtension.global(install), GLOBAL);
     }
 
     static void buildNative(Project p, Graph g, NativeExtensions natives) {
@@ -99,8 +112,7 @@ final class ExtensionSet {
                 if (e != null) own.add(e);
             }
         }
-        List<InstalledExtension> global = Completer.quietly(() -> InstalledExtension.global(false), List.of());
-        return new ExtensionSet(cwd, p, InstalledExtension.merge(own, global));
+        return new ExtensionSet(cwd, p, own);
     }
 
     Action command(String name) {
@@ -119,6 +131,14 @@ final class ExtensionSet {
             }
         }
         return out;
+    }
+
+    boolean adds(String first) {
+        return names().stream().anyMatch(n -> n.equals(first) || n.startsWith(first + " "));
+    }
+
+    List<InstalledExtension> providers(String first) {
+        return all.stream().filter(e -> new ExtensionSet(cwd, project, List.of(e)).adds(first)).toList();
     }
 
     Set<String> names() {
@@ -196,6 +216,7 @@ final class ExtensionSet {
     List<JpmException> problems() {
         List<JpmException> out = new ArrayList<>();
         Set<String> builtIns = builtIns(cwd);
+        String remove = "remove one of them (`" + (program.equals(PROJECT) ? "jpm remove" : "jpm remove -g") + "`)";
         Map<String, InstalledExtension> commands = new LinkedHashMap<>();
         Map<String, InstalledExtension> aliases = new LinkedHashMap<>();
         for (InstalledExtension e : all) {
@@ -215,13 +236,13 @@ final class ExtensionSet {
                 }
                 InstalledExtension other = commands.putIfAbsent(c.name(), e);
                 if (other != null) {
-                    out.add(new JpmException("`jpm " + c.name() + "` is a command of both " + other.id() + " and " + e.id()
-                            + ", so they cannot be installed together").withHint("remove one of them (`jpm remove` or `jpm remove -g`)"));
+                    out.add(new JpmException("`" + program + c.name() + "` is a command of both " + other.id() + " and " + e.id()
+                            + ", so they cannot be installed together").withHint(remove));
                 }
                 InstalledExtension aliased = aliases.get(c.name());
                 if (aliased != null) {
-                    out.add(new JpmException("`jpm " + c.name() + "` is a command of " + e.id() + " and an alias of " + aliased.id()
-                            + ", so they cannot be installed together").withHint("remove one of them (`jpm remove` or `jpm remove -g`)"));
+                    out.add(new JpmException("`" + program + c.name() + "` is a command of " + e.id() + " and an alias of " + aliased.id()
+                            + ", so they cannot be installed together").withHint(remove));
                 }
                 for (String r : c.requires()) {
                     try {

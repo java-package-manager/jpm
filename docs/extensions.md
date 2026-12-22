@@ -29,13 +29,35 @@ dependency, and `jpm update --latest` past them, rewriting `"extensions"`; both 
 and their own packages, never its dependencies, and `jpm update --check` (with `--extensions` too) only reports what
 `jpm update` would do. `jpm remove maven-publish` takes it out again.
 
-`jpm add -g <dep>` installs an extension for every project, in `~/.jpm/global/<id>`; `jpm update -g` and
-`jpm remove -g` manage those, by id, by the last part of the id or by dependency key. `jpm update -g --check` only
-reports: each global extension with the newer release `jpm update -g` would install, and a newer one outside its
-range, which `jpm update -g --latest <name>` moves to. A global and a project extension with the same id are one
-extension, never a clash: inside the project, the project's version wins (its commands, aliases, `after` runs and
-checks, each once), and the global one is used everywhere else. The same goes for its language server in `jpm lsp`,
-which does not start the global version in place of a project version that is not installed yet.
+`jpm` runs only the extensions the project declares, so a project behaves the same on every machine.
+
+## Running without a project
+
+`jpm x` runs extensions that the project does not declare, in a project or anywhere else
+([ADR 0030](adr/0030-jpm-x.md)). `jpmx` is the same command under a shorter name.
+
+```sh
+jpm add -g format                     # installs jpm-format for `jpm x`
+jpm x format check                    # runs the installed one
+jpm x format@0.20.0 check             # runs that version once
+jpm x github:owner/repo --help        # runs any extension once
+```
+
+- **Global extensions**: `jpm add -g <dep>` installs one in `~/.jpm/global/<id>`; `jpm update -g` and `jpm remove -g`
+  manage those, by id, by the last part of the id or by dependency key. `jpm update -g --check` only reports: each
+  global extension with the newer release `jpm update -g` would install, and a newer one outside its range, which
+  `jpm update -g --latest <name>` moves to. `jpm x <command>` runs their commands and aliases, and nothing else uses
+  them: plain `jpm` does not run their commands, `after` runs, checks or language servers. The one exception is
+  [dependencies from extensions](dependencies.md#dependencies-from-extensions), which still come from global ones.
+- **Once**: `jpm x <extension>[@version]` runs an extension that is not installed. Without a version it is the newest
+  release. The words after it are one of the extension's commands, or else the arguments of its main command: the one
+  named like the extension (`lint` for `me/lint` or `me/jpm-lint`), or its only one. A [known
+  extension](#known-extensions) that is not installed also runs by its name alone (`jpm x format`). What it downloads
+  is a cache (`jpm cache clean x`), and a `"native"` extension is not built natively for it: it runs the binary of its
+  release, or the JVM.
+- In a project, `jpm format` runs the version the project declares and `jpm x format` the global one, or the newest.
+- An extension says where it can be used with `"scope"` ([below](#the-manifest)): `jpm add -g` and `jpm x` refuse one for
+  projects only, such as one that publishes the project, and say to add it to the project.
 
 ## The manifest
 
@@ -62,6 +84,7 @@ which does not start the global version in place of a project version that is no
   "resolve": ["java:dev.example.Resolve"],              // makes its ext: dependencies
   "checks": { "config": { "description": "maven-publish.jsonc and the POMs are valid", "run": ["java:dev.jpm.mavenpublish.Main", "--check-config"] } },
   "native": false,                                      // build its java: runs natively on install (below)
+  "scope": "project",                                   // where it can be used: "project", "global" or "any" (below)
   "settings": { "file": "maven-publish.jsonc", "schema": "maven-publish.schema.json" }  // its settings file (below)
 }
 ```
@@ -72,7 +95,7 @@ which does not start the global version in place of a project version that is no
   is added on Windows when the file without it does not exist), or else a program on `PATH`. The rest is passed as
   it is, then the call's own arguments and options. A binary needs no knowledge of jpm: `run` maps the jpm command
   onto its own command line.
-- **Commands** are unique among every installed extension, global or project, and are never a built-in command or
+- **Commands** are unique among a project's extensions, and among the global ones, and are never a built-in command or
   anyone's alias: two extensions that want `jpm lint` cannot be installed together, and `jpm add`, `jpm install` and
   `jpm add -g` say so with both ids. Names are lowercase letters, digits and `-`; a word after a command that names
   one of its subcommands is the subcommand, never an argument (`jpm format test` runs `format test`, `jpm format
@@ -95,6 +118,10 @@ which does not start the global version in place of a project version that is no
   the command, as a hook's does.
 - **`resolve`**: see [Dependencies from extensions](dependencies.md#dependencies-from-extensions).
 - **`native`**: see [Native extensions](#native-extensions) and [Binaries from releases](#binaries-from-releases).
+- **`scope`** ([ADR 0030](adr/0030-jpm-x.md)): where the extension can be used. `"project"`: only in a project that
+  declares it, as one that publishes the project from its own settings file; `jpm add -g` and `jpm x` refuse it.
+  `"global"`: only with `jpm add -g` and `jpm x`; a project cannot declare it. `"any"`, the default: both, for one that
+  needs no project or works either way.
 - **`settings`** ([ADR 0026](adr/0026-extension-settings.md)): the settings file the extension reads and the file's
   JSON Schema, so editors that ask jpm give the file its schema without a `"$schema"` line. `file` is a file name, not
   a path: the extension reads it in the project's root or a module's folder. `schema` is a path in the extension,
@@ -118,8 +145,8 @@ Several extensions may take one alias: `jpm publish` runs maven-publish and mc-p
 only, since arguments without a flag cannot be split between extensions. A call is checked against the options of
 every action on it, and each action gets only the options it declared.
 
-The actions run one after another, the project's in the order of `"extensions"`, then the global ones in the order
-they were added. All of them run, and the call exits 1 when any failed. `--fail-fast` stops at the first failure;
+The actions run one after another in the order of `"extensions"` (with `jpm x`, in the order the global ones were
+added). All of them run, and the call exits 1 when any failed. `--fail-fast` stops at the first failure;
 `--parallel` runs them at the same time when every action declares `"parallel": true`, and prints each one's output
 as a block. jpm prints `Running jpm <command> (<id>)` before an action's first line of output. An action that has
 nothing to do for the call exits 0 without output. When no action did anything, jpm says so and exits 3.
@@ -234,7 +261,7 @@ the same arguments, environment and folder as a binary jpm builds.
 
 These extensions can be added by their name: `jpm add maven-publish` declares
 `github:java-package-manager/maven-publish` (`jpm add maven-publish@^0.7` with a version range, `jpm add -g format`
-for every project). Running one that is not installed, such as `jpm format`, says how to add it, and an empty alias
+for `jpm x`). Running one that is not installed, such as `jpm format`, says how to add it, and an empty alias
 such as `jpm publish` names the known extensions on it. Any other extension is added by its dependency.
 
 <!-- known: generated from KnownExtensions, `JPM_UPDATE_EXPECTED=1 bin/jpm test dev.jpm.DocsTest` rewrites it -->

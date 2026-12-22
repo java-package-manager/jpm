@@ -401,6 +401,7 @@ public final class JavaCommand extends Command {
             Log.step("Removed", removed.isEmpty() ? "no shims" : String.join(", ", removed) + " from " + Shims.bin());
             return 0;
         }
+        Shims.linkPrograms();
         boolean noShims = args.remove("--no-shims");
         if (!noShims) {
             List<String> done = Shims.install();

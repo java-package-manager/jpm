@@ -12,25 +12,9 @@ $ jpm add github:me/beta github:me/alpha
   + github:me/beta 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
 
-$ jpm add -g github:me/gamma
+$ jpm add github:me/gamma
      Cloning <tmp>/git/me/gamma
-   Resolving dependencies
-  + github:me/gamma 1.0.0
-      Locked 1 package (1 added, 0 changed, 0 removed)
-    Building github:me/gamma 1.0.0 (<commit>)
-   Installed me/gamma (github:me/gamma 1.0.0 (<commit>)); run it with `jpm gamma`, `jpm publish`
-
-$ jpm add -g github:me/delta
-     Cloning <tmp>/git/me/delta
-   Resolving dependencies
-  + github:me/delta 1.0.0
-      Locked 1 package (1 added, 0 changed, 0 removed)
-    Building github:me/delta 1.0.0 (<commit>)
-   Installed me/delta (github:me/delta 1.0.0 (<commit>)); run it with `jpm delta`, `jpm publish`
-
-$ jpm add github:me/copy
-     Cloning <tmp>/git/me/copy
-      Adding extension you/alpha (github:me/copy ^1.0.0) (run it with `jpm alpha`)
+      Adding extension me/gamma (github:me/gamma ^1.0.0) (run it with `jpm gamma`, `jpm publish`)
    Resolving dependencies
     Fetching <tmp>/git/me/beta
     Fetching <tmp>/git/me/alpha
@@ -39,12 +23,51 @@ $ jpm add github:me/copy
       Locked 1 package
   extension beta:
       Locked 1 package
+  extension gamma:
+  + github:me/gamma 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm add github:me/delta
+     Cloning <tmp>/git/me/delta
+      Adding extension me/delta (github:me/delta ^1.0.0) (run it with `jpm delta`, `jpm publish`)
+   Resolving dependencies
+    Fetching <tmp>/git/me/beta
+    Fetching <tmp>/git/me/alpha
+    Fetching <tmp>/git/me/gamma
+      Locked 0 packages
+  extension alpha:
+      Locked 1 package
+  extension beta:
+      Locked 1 package
+  extension delta:
+  + github:me/delta 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  extension gamma:
+      Locked 1 package
+
+$ jpm add github:me/copy
+     Cloning <tmp>/git/me/copy
+      Adding extension you/alpha (github:me/copy ^1.0.0) (run it with `jpm alpha`)
+   Resolving dependencies
+    Fetching <tmp>/git/me/beta
+    Fetching <tmp>/git/me/alpha
+    Fetching <tmp>/git/me/gamma
+    Fetching <tmp>/git/me/delta
+      Locked 0 packages
+  extension alpha:
+      Locked 1 package
+  extension beta:
+      Locked 1 package
   extension copy:
   + github:me/copy 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
+  extension delta:
+      Locked 1 package
+  extension gamma:
+      Locked 1 package
 error: `jpm alpha` is a command of both me/alpha and you/alpha, so they cannot be installed together
 project.jsonc was left unchanged.
-  hint: remove one of them (`jpm remove` or `jpm remove -g`)
+  hint: remove one of them (`jpm remove`)
 [exit 1]
 
 $ jpm publish --help
@@ -167,32 +190,34 @@ error: jpm alpha takes at most 1 argument, but got "two"
 [exit 2]
 
 $ jpm gamma --dry-run full
+    Building github:me/gamma 1.0.0 (<commit>)
 gamma got [--dry-run full]
 
 $ jpm gamma --help
 Usage: jpm gamma [options]
 
-From me/gamma (global); also runs as `jpm publish`.
+From me/gamma (project); also runs as `jpm publish`.
 
 Options:
   --dry-run <level>
 
 $ jpm delta -n
+    Building github:me/delta 1.0.0 (<commit>)
 delta got [--draft]
 
 $ jpm nothing
 error: Unknown command "nothing"
-  hint: run `jpm help`, or add an extension that provides it with `jpm add <dependency>` (for this project) or `jpm add -g <dependency>` (for every project)
+  hint: run `jpm help`, or add an extension that provides it to the project with `jpm add <dependency>`
 [exit 127]
 
 $ jpm nothing --help
 error: Unknown command "nothing"
-  hint: run `jpm help`, or add an extension that provides it with `jpm add <dependency>` (for this project) or `jpm add -g <dependency>` (for every project)
+  hint: run `jpm help`, or add an extension that provides it to the project with `jpm add <dependency>`
 [exit 127]
 
 $ jpm mc-publish
 error: Unknown command "mc-publish": it is the extension github:java-package-manager/mc-publish, which is not installed
-  hint: add it with `jpm add mc-publish` (for this project) or `jpm add -g mc-publish` (for every project)
+  hint: add it to the project with `jpm add mc-publish`
 [exit 127]
 
 $ jpm __complete jpm 0 al

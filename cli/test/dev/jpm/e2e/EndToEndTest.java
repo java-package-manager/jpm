@@ -939,7 +939,7 @@ class EndToEndTest {
             }
         }
         s.jpm("update", "-g", "--check");
-        s.jpm("hello");
+        s.jpm("x", "hello");
         s.jpm("update", "-g", "--check", "--latest");
         s.jpm("update", "--check");
         s.jpm("update", "-g");
@@ -968,13 +968,16 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
         s.jpm("maven-publish");
+        s.jpmIn("..", "maven-publish");
         s.jpm("install");
         s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
         s.jpm("hello", "world");
+        s.jpm("x", "hello", "world");
         s.jpm("add", "github:me/jpm-hello");
         s.show("project.jsonc");
         s.jpm("hello", "world");
         s.jpmIn("..", "hello", "outside");
+        s.jpmIn("..", "x", "hello", "outside");
         Fs.deleteTree(s.project.resolve(".cache"));
         s.jpm("install", "--frozen");
         s.jpm("hello", "again");
@@ -987,9 +990,9 @@ class EndToEndTest {
     }
 
     /**
-     * One extension installed globally and declared by the project too: inside the project it is one extension and the
-     * project's version wins, for its command, its alias, its after-run and completion, while the global one runs
-     * outside; adding or updating another global extension in the project does not take the two for a clash.
+     * One extension installed globally and declared by the project too (ADR 0030): `jpm` runs the project's version,
+     * for its command, its alias, its after-run and completion, and knows nothing of the global ones, which
+     * `jpm x` runs, in the project and outside it.
      */
     @Test
     void anExtensionInBothScopes(@TempDir Path tmp) {
@@ -1020,12 +1023,72 @@ class EndToEndTest {
         s.jpm("update", "-g", "other");
         s.jpm("install");
         s.jpm("twice", "here");
-        s.jpmIn("..", "twice", "outside");
+        s.jpm("x", "twice", "here");
+        s.jpmIn("..", "x", "twice", "outside");
+        s.jpm("other");
         s.jpm("publish", "--help");
         s.jpm("publish", "--dry-run");
         s.jpm("build");
+        s.jpm("x", "publish", "--help");
+        s.jpm("x", "publish", "--dry-run");
+        s.jpm("x", "twice", "--help");
         s.jpm("__complete", "jpm", "0", "tw");
+        s.jpm("__complete", "jpm", "0", "oth");
+        s.jpm("__complete", "jpm", "1", "x", "oth");
+        s.jpm("__complete", "jpmx", "1", "other", "--");
         s.verify("extension-scopes");
+    }
+
+    /**
+     * `jpm x` with extensions that are not installed (ADR 0030): by dependency, with and without a version, the
+     * command named or left out, in a project and outside one, leaving the project and the global extensions alone;
+     * and "scope": `jpm add -g` and `jpm x` refuse "project", a project refuses "global".
+     */
+    @Test
+    void runsAnExtensionOnce(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        extension(tmp, "hello", """
+                { "id": "me/jpm-hello", "commands": {
+                  "hello": { "description": "Say hello", "run": ["java:hello.Main"], "arguments": [{ "name": "words", "repeatable": true }], "options": { "--loud": {} } },
+                  "hello twice": { "run": ["java:hello.Main", "twice"] },
+                  "bye": { "run": ["java:hello.Main", "bye"] } } }""");
+        extension(tmp, "pair", """
+                { "id": "me/pair", "commands": { "left": { "run": ["java:pair.Main"] }, "right": { "run": ["java:pair.Main"] } } }""");
+        extension(tmp, "shop", """
+                { "id": "me/shop", "scope": "project", "commands": { "shop": { "run": ["java:shop.Main"], "requires": ["build"] } } }""");
+        extension(tmp, "machine", """
+                { "id": "me/machine", "scope": "global", "commands": { "machine": { "run": ["java:machine.Main"] } } }""");
+        extension(tmp, "silent", """
+                { "id": "me/silent", "after": { "build": ["java:silent.After"] } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        String manifest = "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n";
+        Fs.write(s.project.resolve("project.jsonc"), manifest);
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
+        s.jpm("x", "github:me/hello", "big", "world", "--loud");
+        s.jpm("x", "github:me/hello@1.0.0", "twice");
+        s.jpmIn("..", "x", "github:me/hello", "bye");
+        s.jpm("--offline", "x", "github:me/hello", "again");
+        s.jpm("x", "github:me/hello", "--help");
+        s.jpm("x", "github:me/hello", "--nope");
+        s.jpm("x", "github:me/pair");
+        s.jpm("x", "github:me/pair", "right");
+        s.jpm("x", "github:me/silent");
+        s.jpm("x", "github:me/shop");
+        s.jpm("add", "-g", "github:me/shop");
+        s.jpm("add", "github:me/shop");
+        s.jpm("shop");
+        s.jpm("x", "github:me/machine");
+        s.jpm("add", "github:me/machine");
+        s.show("project.jsonc");
+        s.jpm("x", "hello");
+        s.jpm("x", "nothing@1.0.0");
+        s.jpm("x", "org.example:lib");
+        s.jpm("x");
+        s.jpm("x", "--nope", "hello");
+        s.jpm("x", "--help");
+        assertTrue(java.nio.file.Files.notExists(s.home.resolve("global/me")), "nothing was installed globally");
+        assertTrue(Fs.read(s.project.resolve("project.jsonc")).contains("github:me/shop"));
+        s.verify("extension-once");
     }
 
     /**
@@ -1048,10 +1111,9 @@ class EndToEndTest {
     }
 
     /**
-     * Two project extensions and a global one on the alias publish (ADR 0023): each gets only the options it declares,
-     * the requires run once before them, the global one that declares --dry-run with a value is left out with one
-     * warning, failures and --fail-fast, calls checked before anything runs, after-runs, and unknown commands. Short
-     * forms (ADR 0025) reach each extension as their long forms, and the global one whose -n means another option is
+     * Four extensions on the alias publish (ADR 0023): each gets only the options it declares, the requires run once
+     * before them, the one that declares --dry-run with a value is left out with one warning, failures and --fail-fast, calls checked before anything runs, after-runs, and unknown commands. Short
+     * forms (ADR 0025) reach each extension as their long forms, and the one whose -n means another option is
      * left out too.
      */
     @Test
@@ -1079,8 +1141,8 @@ class EndToEndTest {
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
         Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
         s.jpm("add", "github:me/beta", "github:me/alpha");
-        s.jpm("add", "-g", "github:me/gamma");
-        s.jpm("add", "-g", "github:me/delta");
+        s.jpm("add", "github:me/gamma");
+        s.jpm("add", "github:me/delta");
         s.jpm("add", "github:me/copy");
         s.jpm("publish", "--help");
         s.jpm("publish", "--dry-run", "--module", "app", "--target", "central");
@@ -1145,6 +1207,7 @@ class EndToEndTest {
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }");
         s.jpm("install");
         s.jpm("hello", "world");
+        s.jpm("x", "github:me/jpm-hello@1.0.0", "once");
         s.env("JPM_EXTENSION_BINARIES", "0");
         s.jpm("hello", "world");
         s.env("JPM_EXTENSION_BINARIES", null);
@@ -1153,6 +1216,7 @@ class EndToEndTest {
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.2.0\" } }");
         s.jpmUnrecorded("install");
         s.jpm("hello", "world");
+        s.jpm("x", "github:me/jpm-hello@1.2.0", "never built natively");
         s.verify("native-extension-release");
     }
 
@@ -1261,7 +1325,7 @@ class EndToEndTest {
         git(ext, "tag", "1.0.0");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         s.jpm("add", "-g", "github:me/fakeserver");
-        String out = s.jpm("fake-tool", "--x");
+        String out = s.jpm("x", "fake-tool", "--x");
         assertTrue(out.contains("tool on " + os + " got --first --x"), out);
         Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"plugin\", \"version\": \"1.0.0\", \"java\": \"21\","
                 + " \"dev\": { \"ext:fakeserver/server\": \"latest\" } }");
@@ -1482,7 +1546,7 @@ class EndToEndTest {
         org.junit.jupiter.api.Assertions.assertTrue(size.matches("(?s).*\\d+(\\.\\d)? (B|KB|MB)  repository +Maven packages\n.*total.*"), size);
         String clean = s.jpmUnrecorded("cache", "clean", "repository");
         org.junit.jupiter.api.Assertions.assertTrue(clean.contains("Cleaned repository: "), clean);
-        org.junit.jupiter.api.Assertions.assertFalse(java.nio.file.Files.exists(s.home.resolve("repository")));
+        org.junit.jupiter.api.Assertions.assertTrue(java.nio.file.Files.notExists(s.home.resolve("repository")));
         s.jpm("cache", "clean", "nothing");
         s.jpm("cache", "frobnicate");
         s.jpm("install", "--frozen");

@@ -145,7 +145,7 @@ abstract class Command {
     static void recommendCleaning(Project p, Graph g) {
         Set<String> settings = new LinkedHashSet<>();
         try {
-            for (InstalledExtension e : InstalledExtension.all(p, g, false)) {
+            for (InstalledExtension e : InstalledExtension.ofProject(p, g)) {
                 Manifest.ExtensionSettings s = e.descriptor().settings();
                 if (s != null && s.affectsBuild()) settings.add(s.file());
             }

@@ -90,6 +90,9 @@ public final class Completer {
         if (program.equals("jvm")) {
             cmd = new JavaCommand(cwd);
             rest = before;
+        } else if (program.equals("jpmx")) {
+            cmd = new XCommand(cwd);
+            rest = before;
         } else {
             if (before.isEmpty()) {
                 if (current.startsWith("-")) return Values.words(GLOBAL);
@@ -100,26 +103,33 @@ public final class Completer {
                     for (String a : c.aliases()) out.add(new Candidate(a, summary));
                 }
                 ExtensionSet set = ExtensionSet.locked(cwd);
-                for (InstalledExtension e : set.all) {
-                    for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
-                        if (!c.name().contains(" ")) out.add(new Candidate(c.name(), c.description()));
-                        for (String a : c.aliases()) out.add(new Candidate(a, "runs every extension on it"));
-                    }
-                }
+                out.addAll(commands(set));
                 return Values.of(out);
             }
             int i = 0;
             while (i < before.size() && before.get(i).startsWith("-")) i++;
             if (i == before.size()) return complete(cwd, program, List.of(), current);
             cmd = Commands.find(cwd, before.get(i));
-            if (cmd instanceof ExtensionCommand) return extension(cwd, before.subList(i, before.size()), current);
+            if (cmd instanceof ExtensionCommand)
+                return extension(ExtensionSet.locked(cwd), before.subList(i, before.size()), current);
             rest = before.subList(i + 1, before.size());
         }
         return cmd.complete(rest, current);
     }
 
-    static Values extension(Path cwd, List<String> words, String current) {
-        ExtensionSet set = ExtensionSet.locked(cwd);
+    static List<Candidate> commands(ExtensionSet set) {
+        List<Candidate> out = new ArrayList<>();
+        for (InstalledExtension e : set.all) {
+            for (Manifest.ExtensionCommand c : e.descriptor().commands()) {
+                if (!c.name().contains(" ")) out.add(new Candidate(c.name(), c.description()));
+                for (String a : c.aliases()) out.add(new Candidate(a, "runs every extension on it"));
+            }
+        }
+        return out;
+    }
+
+    static Values extension(ExtensionSet set, List<String> words, String current) {
+        Path cwd = set.cwd;
         java.util.Set<String> names = set.names();
         List<String> rest = new ArrayList<>(words.subList(1, words.size()));
         String name = ExtensionCommand.longest(names, words.getFirst(), rest);

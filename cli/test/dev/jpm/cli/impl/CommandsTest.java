@@ -58,7 +58,7 @@ class CommandsTest {
         for (String shell : Completions.SHELLS) {
             String script = Completions.script(shell);
             assertTrue(script.contains("__complete"), shell);
-            assertTrue(script.contains("jvm"), shell + " completes jvm too");
+            assertTrue(script.contains("jvm") && script.contains("jpmx"), shell + " completes jvm and jpmx too");
         }
     }
 }

@@ -198,10 +198,10 @@ public final class JpmClient implements AutoCloseable {
     }
 
     /**
-     * {@code extensions/list}: the global extensions and, with a {@code dir}, the ones that project declares, which
-     * take the place of global ones of the same name. jpm reads their manifests; it runs none of them.
+     * {@code extensions/list}: the extensions the project in {@code dir} declares, or the global ones, which only
+     * {@code jpm x} runs. jpm reads their manifests; it runs none of them.
      *
-     * @param dir the project's folder, or null for the global extensions only
+     * @param dir the project's folder, or null for the global extensions
      * @return the extensions, the project's first
      * @throws JpmError when jpm cannot load the project
      */

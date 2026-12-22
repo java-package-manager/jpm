@@ -18,7 +18,7 @@ public final class Commands {
                 new InitCommand(cwd), new AddCommand(cwd), new RemoveCommand(cwd), new InstallCommand(cwd), new UpdateCommand(cwd),
                 new AuditCommand(cwd), new SbomCommand(cwd), new WhyCommand(cwd), new InfoCommand(cwd), new ImportCommand(cwd), new LicenseCommand(cwd),
                 new BuildCommand(cwd), new StartCommand(cwd, false), new StartCommand(cwd, true), new TestCommand(cwd), new CheckCommand(cwd),
-                new RunCommand(cwd), new CleanCommand(cwd), new PatchCommand(cwd), new JavaCommand(cwd),
+                new RunCommand(cwd), new XCommand(cwd), new CleanCommand(cwd), new PatchCommand(cwd), new JavaCommand(cwd),
                 new CacheCommand(cwd), new DoctorCommand(cwd), new UpgradeCommand(cwd), new VersionCommand(cwd), new HelpCommand(cwd),
                 new CompletionsCommand(cwd), new ApiCommand(cwd), new LspCommand(cwd));
     }
@@ -47,7 +47,7 @@ public final class Commands {
                 }
             }
         }
-        out.append("\nAny other command runs an installed extension's command or alias (`jpm format`, `jpm publish`).\n");
+        out.append("\nAny other command runs a command or alias of the project's extensions (`jpm format`, `jpm publish`).\n");
         out.append("Global options: -v/--verbose (-vv for more), -q/--quiet, --color=auto|always|never, --offline\n");
         return out.toString();
     }
@@ -89,7 +89,7 @@ public final class Commands {
                 }
             }
             if (g == Command.Group.MAINTENANCE) {
-                rows.add("| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `\"extensions\"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |");
+                rows.add("| `jpm <anything else>` | Runs a command or alias that one of the project's `\"extensions\"` declares in its manifest (`jpm x` runs those of global ones); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |");
             }
             rows.add("");
         }

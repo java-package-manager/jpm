@@ -41,11 +41,11 @@ final class Completions {
                 if [ "$files" = 1 ]; then COMPREPLY+=($(compgen -f -- "$cur")); fi
                 if declare -F __ltrim_colon_completions >/dev/null 2>&1; then __ltrim_colon_completions "$cur"; fi
             }
-            complete -o default -F _jpm jpm jvm
+            complete -o default -F _jpm jpm jvm jpmx
             """;
 
     private static final String ZSH = """
-            #compdef jpm jvm
+            #compdef jpm jvm jpmx
             # jpm completions for zsh: `source <(jpm completions zsh)`, or save as _jpm in your $fpath
             # Each Tab asks `jpm __complete <program> <count> <words...> <current>`, which answers one candidate a line,
             # a tab before its description, and `:files` when file names fit too.
@@ -68,13 +68,13 @@ final class Completions {
             if [ "$funcstack[1]" = _jpm ]; then
                 _jpm "$@"
             else
-                compdef _jpm jpm jvm
+                compdef _jpm jpm jvm jpmx
             fi
             """;
 
     private static final String FISH = """
-            # jpm completions for fish: `jpm completions fish | tee ~/.config/fish/completions/{jpm,jvm}.fish >/dev/null`
-            # (fish loads a command's completions from the file of its name, so jvm needs a copy of its own)
+            # jpm completions for fish: `jpm completions fish | tee ~/.config/fish/completions/{jpm,jvm,jpmx}.fish >/dev/null`
+            # (fish loads a command's completions from the file of its name, so jvm and jpmx need copies of their own)
             # Each Tab asks `jpm __complete <program> <count> <words...> <current>`, which answers one candidate a line,
             # a tab before its description, and `:files` when file names fit too.
             function __jpm_complete
@@ -91,15 +91,17 @@ final class Completions {
             end
             complete -c jpm -e
             complete -c jvm -e
+            complete -c jpmx -e
             complete -c jpm -f -a '(__jpm_complete)'
             complete -c jvm -f -a '(__jpm_complete)'
+            complete -c jpmx -f -a '(__jpm_complete)'
             """;
 
     private static final String POWERSHELL = """
             # jpm completions for PowerShell: `jpm completions powershell | Out-String | Invoke-Expression`
             # Each Tab asks `jpm __complete <program> <count> <words...> <current>`, which answers one candidate a line,
             # a tab before its description, and `:files` when file names fit too.
-            Register-ArgumentCompleter -Native -CommandName jpm, jvm -ScriptBlock {
+            Register-ArgumentCompleter -Native -CommandName jpm, jvm, jpmx -ScriptBlock {
                 param($wordToComplete, $commandAst, $cursorPosition)
                 $words = @($commandAst.CommandElements | Where-Object { $_.Extent.EndOffset -lt $cursorPosition } | ForEach-Object { $_.ToString() })
                 $exe = $words[0]

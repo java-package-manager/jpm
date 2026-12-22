@@ -117,6 +117,18 @@ class ProjectExtensionsTest {
         assertThrows(JpmException.class, () -> Manifest.load(dir.resolve("f")));
     }
 
+    @Test
+    void theScopeOfAnExtension(@TempDir Path dir) {
+        for (Manifest.ExtensionScope scope : Manifest.ExtensionScope.values()) {
+            Fs.write(dir.resolve("s/project.jsonc"), "{ \"name\": \"x\", \"extension\": { \"id\": \"me/x\", \"scope\": \"" + scope.name().toLowerCase(java.util.Locale.ROOT) + "\" } }");
+            assertEquals(scope, Manifest.load(dir.resolve("s")).extension.scope());
+        }
+        Fs.write(dir.resolve("s/project.jsonc"), "{ \"name\": \"x\", \"extension\": { \"id\": \"me/x\" } }");
+        assertEquals(Manifest.ExtensionScope.ANY, Manifest.load(dir.resolve("s")).extension.scope());
+        String wrong = error(dir, "{ \"id\": \"me/x\", \"scope\": \"PROJECT\" }");
+        assertTrue(wrong.contains("extension.scope must be \"project\"") && wrong.contains("not \"PROJECT\""), wrong);
+    }
+
     private static JpmException descriptorError(Path dir, String descriptor) {
         Fs.write(dir.resolve("d/project.jsonc"), "{ \"name\": \"lint\", \"version\": \"1.0.0\",\n\"extension\": " + descriptor + " }");
         return assertThrows(JpmException.class, () -> Manifest.load(dir.resolve("d")));

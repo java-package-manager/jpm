@@ -54,42 +54,47 @@ final class ExtensionCommand extends Command {
                     + Manifest.versionedSchemaUrl(Main.VERSION) + " (or ask jpm over its protocol, schema/manifest)");
         }
         if (!cmd.matches("[a-z0-9][a-z0-9-]*")) throw unknown(cmd);
+        ExtensionSet set = ExtensionSet.forCall(cwd, project(cwd));
+        if (!set.adds(cmd)) throw unknown(cmd);
+        return call(set, cmd, args);
+    }
+
+    static int call(ExtensionSet set, String cmd, List<String> args) {
+        Path cwd = set.cwd;
+        Project project = set.project;
         boolean help = helpAsked(args);
-        Project project = project(cwd);
-        ExtensionSet set = ExtensionSet.forCall(cwd, project);
         List<String> rest = new ArrayList<>(args);
         String name = longest(set.names(), cmd, rest);
         if (name == null) {
             List<String> subs = set.names().stream().filter(n -> n.startsWith(cmd + " ")).toList();
-            if (subs.isEmpty()) throw unknown(cmd);
-            String list = String.join(", ", subs.stream().map(s -> "`jpm " + s + "`").toList());
+            String list = String.join(", ", subs.stream().map(s -> "`" + set.program + s + "`").toList());
             if (help) {
-                Log.out("jpm " + cmd + " has the subcommands " + list);
+                Log.out(set.program + cmd + " has the subcommands " + list);
                 return 0;
             }
-            throw new JpmException("jpm " + cmd + " needs a subcommand: " + list, 2);
+            throw new JpmException(set.program + cmd + " needs a subcommand: " + list, 2);
         }
         set.check();
         ExtensionSet.Action action = set.command(name);
         if (action != null) {
             if (help) {
-                Log.print(help(action));
+                Log.print(help(set.program, action));
                 return 0;
             }
-            List<String> passed = Calls.validate(action.command(), rest);
+            List<String> passed = Calls.validate(set.program, action.command(), rest);
             TargetSupport.requirePublishable(project, List.of(action), passed);
-            int code = requires(set.combine(List.of(action)));
+            int code = requires(cwd, set.combine(List.of(action)));
             if (code != 0) return code;
             InstalledExtension.Launch launch = action.extension().launch(action.command().run(), passed);
             return Exec.inherit(cwd, launch.command(), with(env(cwd, project), launch));
         }
         ExtensionSet.Alias alias = set.alias(name);
-        AliasMemory.warn(cwd, project, alias);
+        AliasMemory.warn(cwd, project, set.program, alias);
         if (help) {
-            Log.print(help(alias));
+            Log.print(help(set.program, alias));
             return 0;
         }
-        return runAlias(set, project, alias, rest);
+        return runAlias(set, alias, rest);
     }
 
     private static boolean helpAsked(List<String> args) {
@@ -127,11 +132,19 @@ final class ExtensionCommand extends Command {
         return name;
     }
 
-    private static JpmException unknown(String cmd) {
+    private JpmException unknown(String cmd) {
         KnownExtensions.Known known = KnownExtensions.named(cmd).orElse(null);
+        List<InstalledExtension> global = ExtensionSet.global(cwd, null, false).providers(cmd);
+        if (!global.isEmpty()) {
+            String add = String.join(" ", global.stream().map(e -> known != null ? cmd : e.key().toString()).toList());
+            return new JpmException("Unknown command \"" + cmd + "\": only a global extension adds it ("
+                    + String.join(", ", global.stream().map(InstalledExtension::id).toList()) + ")", UNKNOWN)
+                    .withHint("run the global one with `jpm x " + cmd + "`, or add it to a project with `jpm add " + add + "`");
+        }
         if (known != null) {
             return new JpmException("Unknown command \"" + cmd + "\": it is the extension " + known.dependency() + ", which is not installed", UNKNOWN)
-                    .withHint("add it with `jpm add " + cmd + "` (for this project) or `jpm add -g " + cmd + "` (for every project)");
+                    .withHint(project(cwd) != null ? "add it to the project with `jpm add " + cmd + "`"
+                            : "there is no project here to add it to; `jpm x " + cmd + "` runs it without one");
         }
         List<KnownExtensions.Known> on = KnownExtensions.onAlias(cmd);
         if (!on.isEmpty()) {
@@ -139,19 +152,25 @@ final class ExtensionCommand extends Command {
                     .withHint("extensions that are: " + String.join(", ", on.stream().map(k -> k.name() + " (`jpm add " + k.name() + "`)").toList()));
         }
         return new JpmException("Unknown command \"" + cmd + "\"", UNKNOWN).withHint("run `jpm help`, or add an extension that provides it"
-                + " with `jpm add <dependency>` (for this project) or `jpm add -g <dependency>` (for every project)");
+                + " to the project with `jpm add <dependency>`");
     }
 
-    private int requires(List<ExtensionSet.Required> required) {
+    private static int requires(Path cwd, List<ExtensionSet.Required> required) {
         for (ExtensionSet.Required r : required) {
             Log.debug("required: jpm " + r.line());
-            int code = Commands.find(cwd, r.command()).run(new ArrayList<>(r.args()));
+            List<String> line = new ArrayList<>(List.of(r.command()));
+            line.addAll(r.args());
+            Integer pinned = PinnedJpm.delegate(cwd, r.command(), r.args(), line);
+            int code = pinned != null ? pinned : Commands.find(cwd, r.command()).run(new ArrayList<>(r.args()));
             if (code != 0) return code;
         }
         return 0;
     }
 
-    private int runAlias(ExtensionSet set, Project project, ExtensionSet.Alias alias, List<String> args) {
+    private static int runAlias(ExtensionSet set, ExtensionSet.Alias alias, List<String> args) {
+        Path cwd = set.cwd;
+        Project project = set.project;
+        String called = set.program + alias.name();
         boolean failFast = false, parallel = false, passthrough = false;
         List<String> rest = new ArrayList<>();
         for (String a : args) {
@@ -163,16 +182,16 @@ final class ExtensionCommand extends Command {
             }
         }
         List<ExtensionSet.Action> actions = alias.actions();
-        Map<ExtensionSet.Action, List<String>> passed = Calls.validateAlias(alias, rest);
+        Map<ExtensionSet.Action, List<String>> passed = Calls.validateAlias(set.program, alias, rest);
         if (parallel) {
             List<String> serial = actions.stream().filter(a -> !a.command().parallel()).map(ExtensionSet.Action::id).toList();
             if (!serial.isEmpty()) {
-                throw new JpmException("--parallel needs every action on `jpm " + alias.name() + "` to declare \"parallel\": true, and "
+                throw new JpmException("--parallel needs every action on `" + called + "` to declare \"parallel\": true, and "
                         + String.join(", ", serial) + (serial.size() == 1 ? " does" : " do") + " not", 2);
             }
         }
         TargetSupport.requirePublishable(project, actions, rest);
-        int code = requires(set.combine(actions));
+        int code = requires(cwd, set.combine(actions));
         if (code != 0) return code;
         Map<String, String> env = env(cwd, project);
         List<String> failed = new ArrayList<>();
@@ -187,7 +206,7 @@ final class ExtensionCommand extends Command {
                 }
                 for (int i = 0; i < actions.size(); i++) {
                     Output o = futures.get(i).get();
-                    any |= o.print(header(actions.get(i)));
+                    any |= o.print(header(set.program, actions.get(i)));
                     if (o.exit != 0) failed.add(actions.get(i).id() + " (exit " + o.exit + ")");
                 }
             } catch (InterruptedException e) {
@@ -202,7 +221,7 @@ final class ExtensionCommand extends Command {
             for (int i = 0; i < actions.size(); i++) {
                 ExtensionSet.Action a = actions.get(i);
                 InstalledExtension.Launch launch = a.extension().launch(a.command().run(), passed.get(a));
-                Output o = Output.of(cwd, launch.command(), with(env, launch), header(a));
+                Output o = Output.of(cwd, launch.command(), with(env, launch), header(set.program, a));
                 any |= o.printed;
                 if (o.exit == 0) continue;
                 failed.add(a.id() + " (exit " + o.exit + ")");
@@ -214,20 +233,20 @@ final class ExtensionCommand extends Command {
             }
         }
         if (!failed.isEmpty()) {
-            Log.error("jpm " + alias.name() + ": " + String.join(", ", failed) + " failed");
+            Log.error(called + ": " + String.join(", ", failed) + " failed");
             return 1;
         }
         if (!any) {
-            Log.info(actions.isEmpty() ? "Nothing ran: no installed extension is on `jpm " + alias.name() + "`"
-                    : "Nothing to do: no extension on `jpm " + alias.name() + "` had anything to do for this call ("
+            Log.info(actions.isEmpty() ? "Nothing ran: no installed extension is on `" + called + "`"
+                    : "Nothing to do: no extension on `" + called + "` had anything to do for this call ("
                     + String.join(", ", actions.stream().map(ExtensionSet.Action::id).toList()) + ")");
             return NOTHING_TO_DO;
         }
         return 0;
     }
 
-    private static String header(ExtensionSet.Action a) {
-        return "jpm " + a.command().name() + Log.dim(" (" + a.id() + ")");
+    private static String header(String program, ExtensionSet.Action a) {
+        return program + a.command().name() + Log.dim(" (" + a.id() + ")");
     }
 
     static final class Output {
@@ -295,9 +314,9 @@ final class ExtensionCommand extends Command {
         }
     }
 
-    static String help(ExtensionSet.Action a) {
+    static String help(String program, ExtensionSet.Action a) {
         Manifest.ExtensionCommand c = a.command();
-        StringBuilder out = new StringBuilder("Usage: jpm ").append(c.name());
+        StringBuilder out = new StringBuilder("Usage: ").append(program).append(c.name());
         if (!c.options().isEmpty()) out.append(" [options]");
         for (Manifest.ExtensionArgument arg : c.arguments()) {
             String n = "<" + arg.name() + ">" + (arg.repeatable() ? "..." : "");
@@ -307,7 +326,7 @@ final class ExtensionCommand extends Command {
         if (c.description() != null) out.append(c.description()).append("\n\n");
         out.append("From ").append(a.id()).append(" (").append(a.extension().source()).append(")");
         if (!c.aliases().isEmpty())
-            out.append("; also runs as ").append(String.join(", ", c.aliases().stream().map(x -> "`jpm " + x + "`").toList()));
+            out.append("; also runs as ").append(String.join(", ", c.aliases().stream().map(x -> "`" + program + x + "`").toList()));
         out.append(".\n");
         if (!c.requires().isEmpty())
             out.append("Runs first: ").append(String.join(", ", c.requires().stream().map(x -> "`jpm " + x + "`").toList())).append(".\n");
@@ -325,11 +344,11 @@ final class ExtensionCommand extends Command {
         return out.toString();
     }
 
-    static String help(ExtensionSet.Alias alias) {
-        StringBuilder out = new StringBuilder("Usage: jpm ").append(alias.name()).append(" [options]\n\n");
+    static String help(String program, ExtensionSet.Alias alias) {
+        StringBuilder out = new StringBuilder("Usage: ").append(program).append(alias.name()).append(" [options]\n\n");
         if (alias.actions().isEmpty()) out.append("No installed extension runs on it");
         else out.append("Runs, in this order: ").append(String.join(", ", alias.actions().stream()
-                .map(a -> "`jpm " + a.command().name() + "` (" + a.id() + ")").toList()));
+                .map(a -> "`" + program + a.command().name() + "` (" + a.id() + ")").toList()));
         out.append(".\n");
         for (ExtensionSet.Excluded x : alias.excluded())
             out.append("Leaves out ").append(x.action().id()).append(": ").append(x.reason()).append(".\n");

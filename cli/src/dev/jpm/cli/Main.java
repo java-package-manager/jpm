@@ -7,12 +7,14 @@ import dev.jpm.cli.impl.PinnedJpm;
 import dev.jpm.cli.impl.Shims;
 import dev.jpm.cli.impl.Upgrade;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Self;
 
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.Locale;
 
 /**
  * {@code jpm} — the Java package manager and build tool.
@@ -76,17 +78,13 @@ public final class Main {
     private static final String ISSUES = "https://github.com/java-package-manager/jpm/issues";
 
     /**
-     * True when started as {@code jvm}: a link or copy of the binary.
+     * The command a link or copy of the binary runs by its name: {@code jvm} is {@code jpm jvm} and {@code jpmx} is
+     * {@code jpm x}; null for every other name.
      */
-    static boolean invokedAsJvm() {
-        return isJvmName(invokedName());
-    }
-
-    static boolean isJvmName(String path) {
-        if (path == null || path.isEmpty()) return false;
-        String name = path.replace('\\', '/');
-        name = name.substring(name.lastIndexOf('/') + 1).toLowerCase();
-        return name.equals("jvm") || name.equals("jvm.exe");
+    static String commandOf(String path) {
+        if (path == null) return null;
+        String name = path.substring(Math.max(path.lastIndexOf('/'), path.lastIndexOf('\\')) + 1).toLowerCase(Locale.ROOT);
+        return Self.PROGRAMS.get(name.endsWith(".exe") ? name.substring(0, name.length() - 4) : name);
     }
 
     /**
@@ -161,9 +159,10 @@ public final class Main {
         if (!args.isEmpty() && args.getFirst().equals(Completer.COMMAND)) {
             return Completer.run(Path.of("").toAbsolutePath(), new ArrayList<>(args.subList(1, args.size())));
         }
-        if (invokedAsJvm()) {
+        String named = commandOf(invoked);
+        if (named != null) {
             logOptions(args, false);
-            return Commands.run(Path.of("").toAbsolutePath(), "jvm", args);
+            return Commands.run(Path.of("").toAbsolutePath(), named, args);
         }
         while (!args.isEmpty() && args.getFirst().startsWith("-")) {
             String a = args.getFirst();

@@ -10,7 +10,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | Command | |
 |---|---|
 | `jpm init [name]` | Create a project in a new folder `<name>` (a path like `apps/hello` creates the folders, and the project is named after the last), or without a name in the current folder, named after it; `--license <SPDX id>` sets its license and writes `LICENSE` (as `jpm license` does) |
-| `jpm add <dep>[@version]` | Add dependencies (`--dev`, `--test`, `-r <url>` to add a Maven repository). An extension (a Git project with `"extension"` in its manifest) is declared in the root's `"extensions"` instead; `-g` installs one globally. A known extension can be added by its name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git) |
+| `jpm add <dep>[@version]` | Add dependencies (`--dev`, `--test`, `-r <url>` to add a Maven repository). An extension (a Git project with `"extension"` in its manifest) is declared in the root's `"extensions"` instead; `-g` installs one globally, for `jpm x`. A known extension can be added by its name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git) |
 | `jpm remove <dep>` | Remove dependencies, or a declared extension by name or key (`-g` removes a global extension) |
 | `jpm install` | Resolve dependencies and declared extensions and write `project.lock`; `--frozen` fails if the lock is stale (CI) |
 | `jpm update [dep...]` | Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A dependency is named by its key, an extension also by its name (`jpm update publish`). `--check` only reports: each dependency and extension with a newer version within its range, and a newer one outside it with the `--latest` command that moves to it. `--extensions` limits it, `--latest` and `--check` to the project's extensions, and updates their own packages too. `update -g [name…]` updates global extensions, `update -g --check` only reports what it would update |
@@ -30,6 +30,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm test [filter...]` | Run tests on the JUnit Platform: a class, `Class#method` or a pattern selects tests, `--tag` and `--exclude-tag` select by JUnit tag; `--reports <dir>` writes JUnit XML reports for CI (one folder per module in a workspace); in a workspace, `--filter <pattern>` (repeatable) picks workspace modules: a name or glob (`app`, `lib-*`), a folder (`./libs/*`), `<pattern>...` with what it depends on, `...<pattern>` with what depends on it, `!<pattern>` leaves modules out |
 | `jpm run <script> [args]` | Run a script from `scripts` (no shorthand); `<module>:<script>` runs a workspace module's script from anywhere in the workspace |
 | `jpm run -r <script> [args]` | Run a script in every workspace module that has it, in build order, stopping at the first that fails; `--filter <pattern>` (repeatable) picks workspace modules: a name or glob (`app`, `lib-*`), a folder (`./libs/*`), `<pattern>...` with what it depends on, `...<pattern>` with what depends on it, `!<pattern>` leaves modules out (and implies `-r`) |
+| `jpm x <command>` | Run a command of an extension installed with `jpm add -g`, in a project or anywhere else; `jpm x format@0.20.0` and `jpm x github:owner/repo` run an extension once, without installing it or adding it to the project. `jpmx` is the same (see [Extensions](extensions.md#running-without-a-project)) |
 | `jpm clean` | Delete build output |
 
 ## Dependencies
@@ -67,8 +68,8 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm help` | Show this list of commands (also -h, --help) |
 | `jpm completions <shell>` | Print shell completions. `jvm setup` (run by the installer and `jpm upgrade`) sets them up for bash, zsh and fish; elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile |
 | `jpm api` | Serve the jpm protocol (JSON-RPC on stdin and stdout, see [protocol.md](protocol.md)) for IDEs, extensions and tools; the client `dev.jpm:jpm-api` starts it |
-| `jpm lsp` | Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`, and what the installed extensions that declare `"lsp"` add for their files, such as formatting and lint |
-| `jpm <anything else>` | Runs a command or alias that an installed extension declares in its manifest: the project's `"extensions"` or a global one (`jpm add -g`); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |
+| `jpm lsp` | Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`, and what the project's extensions that declare `"lsp"` add for their files, such as formatting and lint |
+| `jpm <anything else>` | Runs a command or alias that one of the project's `"extensions"` declares in its manifest (`jpm x` runs those of global ones); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |
 
 <!-- /commands -->
 
