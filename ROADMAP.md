@@ -11,11 +11,13 @@ their own (*Other projects*).
 - [ ] `"jpm"` takes the same version syntax as a dependency: `latest`, `>=0.35.0`, `~0.20.0`, and so on, not only an
       exact version. [ADR 0020](docs/adr/0020-pinned-jpm-version.md) rules ranges out so that everyone builds with the
       same jpm, so `project.lock` has to pin the version a range resolves to, and the ADR changes with it.
-- [ ] `jpm version` says which jpm is installed, as `jpm --version` does. In a project with a `"jpm"` pin it runs the
-      pinned jpm, so it shows that version and suggests `jpm upgrade`, which changes nothing: the installed jpm is the
-      newest already. It could name both, such as `jpm 0.36.0 (this project uses 0.34.0)`.
-- [ ] Decide which command moves the pin: `jpm update`, as for dependencies, or `jpm upgrade`, which would then upgrade
-      the installed jpm and the project's.
+- [ ] `jpm update` moves the pin, as it moves dependencies: within a range, and with `--latest` past it or from an exact
+      version (`jpm update --latest jpm`). `jpm upgrade` still changes only the installed jpm, never the project's
+      files; when the project pins an older version it says so and names that command.
+- [ ] `jpm version` names the installed jpm and the project's, such as `jpm 0.36.0 (this project uses 0.34.0)`. In a
+      project with a pin it runs the pinned jpm today, so it shows only that version and suggests `jpm upgrade`, which
+      changes nothing when the installed jpm is the newest. When only the project is behind, it suggests
+      `jpm update --latest jpm` instead.
 
 ## Build
 
