@@ -38,8 +38,8 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}

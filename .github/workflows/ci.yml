@@ -96,6 +96,7 @@ jobs:
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
 
+      # only these jobs save: a saved cache is never overwritten, and the jobs that restore it download less than all
       - name: Cache jpm downloads
         uses: actions/cache@v6
         with:
@@ -368,8 +369,8 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
@@ -405,8 +406,8 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
@@ -437,8 +438,8 @@ jobs:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
@@ -466,8 +467,8 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
@@ -492,8 +493,8 @@ jobs:
           name: jpm-linux-x64
           path: .cache/native
       - run: chmod +x .cache/native/jpm
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
@@ -534,8 +535,8 @@ jobs:
           distribution: graalvm-community
           github-token: ${{ secrets.GITHUB_TOKEN }}
           cache: ""
-      - name: Cache jpm downloads
-        uses: actions/cache@v6
+      - name: Restore jpm downloads
+        uses: actions/cache/restore@v6
         with:
           path: ${{ env.JPM_HOME }}/repository
           key: jpm-linux-x64-${{ hashFiles('project.lock') }}
