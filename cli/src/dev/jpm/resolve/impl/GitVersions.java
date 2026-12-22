@@ -47,6 +47,10 @@ public final class GitVersions {
     }
 
     public Selected choose(String id, List<Request> reqs) {
+        if (locked.test(id) && accepted(previous.get(id), reqs)) {
+            Graph.Pkg p = previous.get(id);
+            return new Selected(p.version, p.commit, p.tag);
+        }
         DepKey key = DepKey.parse(id);
         GitRepo git = GitRepo.of(key);
         List<Selected> pins = new ArrayList<>();
@@ -121,15 +125,6 @@ public final class GitVersions {
             String v = Tags.version(key.module(), tag, tags.keySet());
             if (v != null) byVersion.putIfAbsent(Version.of(v), tag);
         }
-        if (locked.test(id)) {
-            Graph.Pkg p = previous.get(id);
-            if (p.tag != null && tags.containsKey(p.tag) && tags.get(p.tag).equals(p.commit)) {
-                Version v = Version.of(p.version);
-                boolean ok = true;
-                for (VersionSpec r : ranges) ok &= r.matches(v);
-                if (ok) return new Selected(p.version, p.commit, p.tag);
-            }
-        }
         Version best = null, oldEnough = null;
         for (Version v : byVersion.keySet()) {
             boolean ok = true;
@@ -167,6 +162,30 @@ public final class GitVersions {
         }
         String tag = byVersion.get(best);
         return tagSelection(key, tag, tags.get(tag));
+    }
+
+    private static boolean accepted(Graph.Pkg p, List<Request> reqs) {
+        if (p.commit == null) return false;
+        boolean onlySiblingPins = reqs.stream().allMatch(r -> r.spec().trim().startsWith("@"));
+        for (Request r : reqs) {
+            String s = r.spec().trim();
+            boolean ok;
+            if (s.startsWith("@")) ok = !onlySiblingPins || s.substring(1).equals(p.commit);
+            else if (s.startsWith("#")) ok = p.tag == null && r.direct();
+            else if (HEX.matcher(s).matches() && !VersionSpecs.looksLikeSpec(s)) ok = p.commit.startsWith(s);
+            else if (VersionSpecs.looksLikeSpec(s)) ok = p.tag != null && matches(s, p.version);
+            else ok = s.equals(p.tag);
+            if (!ok) return false;
+        }
+        return true;
+    }
+
+    private static boolean matches(String spec, String version) {
+        try {
+            return VersionSpecs.parse(spec, true).matches(Version.of(version));
+        } catch (IllegalArgumentException e) {
+            return false;
+        }
     }
 
     static String stripBuild(String v) {

@@ -207,7 +207,7 @@ $ jpm sbom
 
 $ jpm add --dev org.example:markers@1.0.0
       Adding org.example:markers 1.0.0 (dev)
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:markers 1.0.0
       Locked 2 packages (1 added, 0 changed, 0 removed)
   target js:
@@ -248,7 +248,7 @@ $ jpm update --latest
 
 $ jpm remove org.example:client
     Removing org.example:client
-   Resolving dependencies
+   Resolving changed dependencies
       Locked 2 packages
   target js:
   - org.example:client 1.1.0
@@ -259,14 +259,14 @@ $ jpm remove org.example:client
 
 $ jpm add org.example:jvm-only@1.0.0
       Adding org.example:jvm-only 1.0.0
-   Resolving dependencies
+   Resolving changed dependencies
 error: org.example:jvm-only 1.0.0 is not published for the Kotlin target js
 project.jsonc was left unchanged.
   hint: a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library brings along can be left out with "exclude"
 [exit 1]
 
 $ jpm test
-   Resolving dependencies
+   Resolving changed dependencies
   + org.apiguardian:apiguardian-api <test-framework>
   + org.jspecify:jspecify <test-framework>
   + org.junit.jupiter:junit-jupiter <test-framework>

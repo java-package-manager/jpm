@@ -1,0 +1,40 @@
+$ jpm install
+   Resolving dependencies
+     Cloning <tmp>/git/me/tagged
+     Cloning <tmp>/git/me/branch
+     Cloning <tmp>/git/me/moving
+  + github:me/branch 1.0.0+<commit>
+  + github:me/moving 1.0.0
+  + github:me/tagged 1.0.0
+      Locked 3 packages (3 added, 0 changed, 0 removed)
+
+$ jpm add org.example:money@1.2.0
+      Adding org.example:money 1.2.0
+   Resolving changed dependencies
+  + org.example:money 1.2.0
+      Locked 4 packages (1 added, 0 changed, 0 removed)
+
+$ jpm update org.example:money
+    Updating org.example:money
+Nothing changed: every package is already the newest its range allows.
+
+$ jpm remove org.example:money
+    Removing org.example:money
+   Resolving changed dependencies
+  - org.example:money 1.2.0
+      Locked 3 packages (0 added, 0 changed, 1 removed)
+
+$ jpm update github:me/moving
+    Updating github:me/moving
+    Fetching <tmp>/git/me/moving
+     Updated github:me/moving 1.0.0 -> 1.1.0
+      Locked project.lock: 1 updated
+
+$ jpm update
+   Resolving dependencies
+    Fetching <tmp>/git/me/tagged
+    Fetching <tmp>/git/me/branch
+    Fetching <tmp>/git/me/moving
+     Updated github:me/tagged 1.0.0 -> 1.1.0
+      Locked project.lock: 1 updated
+

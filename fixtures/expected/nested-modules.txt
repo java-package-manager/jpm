@@ -16,7 +16,7 @@ EUR 5.00
 
 $ (cd core/gifts) jpm add org.example:money@1.0.0
       Adding org.example:money 1.0.0
-   Resolving dependencies
+   Resolving changed dependencies
   ~ org.example:money 1.2.0 -> 1.0.0
       Locked 10 packages (0 added, 1 changed, 0 removed)
 

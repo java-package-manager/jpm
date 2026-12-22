@@ -6,7 +6,7 @@ $ jpm install
       Locked 3 packages (3 added, 0 changed, 0 removed)
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:compat 1.0.0
   - org.example:modern 1.0.0
   - org.example:money 1.2.0

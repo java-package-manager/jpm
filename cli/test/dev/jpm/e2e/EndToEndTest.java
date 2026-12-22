@@ -2612,6 +2612,39 @@ class EndToEndTest {
     }
 
     @Test
+    void lockedGitDependenciesAreNotFetched(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        for (String name : List.of("tagged", "branch", "moving")) {
+            Path lib = tmp.resolve("git/me/" + name);
+            Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\" }");
+            git(lib, "init", "-q", "-b", "main");
+            git(lib, "add", "-A");
+            git(lib, "commit", "-qm", "1.0.0");
+            if (!name.equals("branch")) git(lib, "tag", "1.0.0");
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\", \"runtime\": {"
+                        + " \"github:me/tagged\": \"^1.0.0\", \"github:me/branch\": \"#main\","
+                        + " \"github:me/moving\": \"^1.0.0\" } }");
+        s.jpm("install");
+        for (String name : List.of("tagged", "moving")) {
+            Path lib = tmp.resolve("git/me/" + name);
+            Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"" + name + "\", \"version\": \"1.1.0\" }");
+            git(lib, "commit", "-qam", "1.1.0");
+            git(lib, "tag", "1.1.0");
+        }
+        money(s.repo);
+        s.jpm("add", "org.example:money@1.2.0");
+        s.jpm("update", "org.example:money");
+        s.jpm("remove", "org.example:money");
+        s.jpm("update", "github:me/moving");
+        s.jpm("update");
+        s.verify("git-locked-not-fetched");
+    }
+
+    @Test
     void gitDependencyWithItsOwnRepository(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path other = tmp.resolve("other-repo");

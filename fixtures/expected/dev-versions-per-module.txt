@@ -64,7 +64,7 @@ $ jpm install --frozen
   Up to date 1 package in project.lock
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
 error: No version of com.acme:holo satisfies every requirement:
   1.0.0  required by workspace:holo-one
   2.0.0  required by workspace:holo-two
@@ -73,7 +73,7 @@ error: No version of com.acme:holo satisfies every requirement:
 [exit 1]
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
 error: No version of com.acme:holo satisfies every requirement:
   1.0.0  required by workspace:holo-one
   2.0.0  required by workspace:holo-two

@@ -163,6 +163,10 @@ or commit (`Updated`), came in (`Added`) or went (`Removed`), transitive ones in
 extension, an isolated module or a module's own dev versions (see [Workspaces](workspaces.md)) says which. When
 nothing moved, it says so.
 
+`jpm update <dep>`, `jpm add` and `jpm remove` ask the network only about what they change. Every other package keeps
+its locked version as long as that fits, and a locked Git dependency is not fetched, so a tag that was moved or
+deleted is noticed by `jpm update`, or by updating that dependency by name.
+
 `--latest` changes only the version: options such as `"exclude"` stay. A range that already resolves to the newest
 version stays as written, so `^3.2.7` is kept when 3.2.7 is the newest.
 

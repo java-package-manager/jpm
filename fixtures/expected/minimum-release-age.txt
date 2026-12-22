@@ -19,7 +19,7 @@ $ jpm check release-age
      Checked 1 check: 0 errors, 0 warnings
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
   ~ org.example:money 1.2.0 -> 2.0.0
       Locked 1 package (0 added, 1 changed, 0 removed)
 

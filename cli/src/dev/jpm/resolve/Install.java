@@ -125,7 +125,7 @@ public final class Install {
             }
             if (lock != null && lock.conflicted)
                 Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
-            else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) Log.step("Resolving", "dependencies");
+            else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) announce(lock, o);
             if (o.updateAll()) repo.setRefreshMetadata(true);
             Graph prev = lock == null ? null : lock.graph;
             graph = resolveShared(project, repo, prev, o);
@@ -173,6 +173,12 @@ public final class Install {
             }
         }
         return graph;
+    }
+
+    private static void announce(Lockfile lock, Options o) {
+        if (o.updateExtensions()) Log.step("Updating", "extensions");
+        else if (!o.update().isEmpty()) Log.step("Updating", String.join(", ", o.update()));
+        else Log.step("Resolving", lock == null || o.updateAll() ? "dependencies" : "changed dependencies");
     }
 
     /**

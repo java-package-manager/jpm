@@ -11,7 +11,7 @@ warning: org.example:money 1.2.0 is compiled for Java 11, but app targets Java 8
    Unchanged dist/app-1.0.0.jar
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:lib 1.0.0
       Locked 2 packages (1 added, 0 changed, 0 removed)
 warning: org.example:money 1.2.0 is compiled for Java 11, but app targets Java 8, so it fails to load on Java 8 to 10; it comes in through app (runtime) > org.example:lib > org.example:money (set "target" to 11 or newer, or use a version of org.example:lib that needs no newer Java than 8)
@@ -25,7 +25,7 @@ $ jpm build
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
   - org.example:lib 1.0.0
       Locked 1 package (0 added, 0 changed, 1 removed)
 warning: org.example:money 1.2.0 is compiled for Java 11, but app targets Java 8, so it fails to load on Java 8 to 10 (set "target" to 11 or newer, or use a version of org.example:money that runs on Java 8)
@@ -34,14 +34,14 @@ warning: org.example:money 1.2.0 is compiled for Java 11, but app targets Java 8
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
       Locked 1 package
     Compiled app 1.0.0 (<jdk>, release 8)
     Packaged dist/app-1.0.0.jar
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:future-lib 1.0.0
   - org.example:money 1.2.0
       Locked 1 package (1 added, 0 changed, 1 removed)
@@ -51,7 +51,7 @@ error: org.example:future-lib 1.0.0 is compiled for Java 99, but app compiles wi
 [exit 1]
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:proc 1.0.0
   - org.example:future-lib 1.0.0
       Locked 1 package (1 added, 0 changed, 1 removed)
@@ -60,7 +60,7 @@ $ jpm build
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm build
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:future-proc 1.0.0
   - org.example:proc 1.0.0
       Locked 1 package (1 added, 0 changed, 1 removed)

@@ -45,19 +45,19 @@ error: no entry point named "server"
 [exit 1]
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
 error: org.example:money: "1.0[" is not a version
   --> <project>/project.jsonc:6
 [exit 1]
 
 $ jpm --offline install
-   Resolving dependencies
+   Resolving changed dependencies
 error: Could not find org.example:money in <repo>/ (offline)
   hint: run it once without --offline
 [exit 1]
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:money 1.2.0
       Locked 1 package (1 added, 0 changed, 0 removed)
 
@@ -94,7 +94,7 @@ error: the workspace modules depend on each other in a circle: a -> b -> a
 [exit 1]
 
 $ jpm test --module c
-   Resolving dependencies
+   Resolving changed dependencies
       Locked 0 packages
 error: No module named "c"
   hint: the modules are a, b
