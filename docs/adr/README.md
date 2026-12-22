@@ -36,5 +36,6 @@ API types.
 | [0028](0028-extension-binaries-from-releases.md) | Native binaries of extensions from their GitHub releases |
 | [0029](0029-dev-versions-per-module.md) | Versions of dev dependencies per workspace module |
 | [0030](0030-jpm-x.md) | `jpm x` runs extensions a project does not declare |
+| [0031](0031-build-locks.md) | One jpm at a time writes a build folder |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

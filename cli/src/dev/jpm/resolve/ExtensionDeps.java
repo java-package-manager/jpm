@@ -3,6 +3,7 @@ package dev.jpm.resolve;
 import dev.jpm.DepKey;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
+import dev.jpm.util.BuildLock;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
@@ -91,6 +92,7 @@ public final class ExtensionDeps {
         pb.environment().put("JPM_EXE", dev.jpm.util.Self.exe());
         pb.environment().put("JPM_VERSION_OF_JPM", dev.jpm.BuildConfig.VERSION);
         pb.environment().putAll(Log.childEnv());
+        pb.environment().putAll(BuildLock.childEnv());
         pb.environment().put("JPM_HOME", Fs.home().toString());
         if (Fs.offline()) pb.environment().put("JPM_OFFLINE", "1");
         String out;

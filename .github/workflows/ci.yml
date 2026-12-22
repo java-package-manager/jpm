@@ -137,7 +137,7 @@ jobs:
       # On Windows too: transcripts are normalized to / and no .exe; the few tests that need sh or file:// Git
       # bases say so with @DisabledOnOs
       - name: End-to-end tests on the native binary
-        run: JPM_E2E_BINARY="$PWD/cli/dist/jpm${{ matrix.exe }}" bin/jpm test --frozen dev.jpm.e2e.EndToEndTest dev.jpm.e2e.ApiTest dev.jpm.e2e.ClientTest
+        run: JPM_E2E_BINARY="$PWD/cli/dist/jpm${{ matrix.exe }}" bin/jpm test --frozen dev.jpm.e2e.EndToEndTest dev.jpm.e2e.ApiTest dev.jpm.e2e.ClientTest dev.jpm.e2e.BuildLockTest
 
       - name: Smoke test the native binary
         run: |

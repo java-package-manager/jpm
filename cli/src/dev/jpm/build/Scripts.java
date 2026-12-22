@@ -7,6 +7,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.Resolver;
 import dev.jpm.toolchain.Jdk;
+import dev.jpm.util.BuildLock;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
@@ -245,6 +246,7 @@ public final class Scripts {
         env.put("JPM_EXE", dev.jpm.util.Self.exe());
         env.put("JPM_VERSION_OF_JPM", dev.jpm.BuildConfig.VERSION);
         env.putAll(Log.childEnv());
+        env.putAll(BuildLock.childEnv());
         env.put("JPM_PROJECT_DIR", b.project.dir.toString());
         env.put("JPM_MODULE_DIR", m.dir.toString());
         env.put("JPM_NAME", m.name());

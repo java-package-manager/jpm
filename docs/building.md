@@ -26,6 +26,11 @@ at run time (such as a server API), and test dependencies are not reported. The 
 files of each jar (not `META-INF/versions/` or `module-info.class`), and runs again only when a jar, the
 target or the JDK changes.
 
+Several jpm processes can work in one project at the same time, such as `jpm test` in one terminal and `jpm check` in
+another: one builds, and the others print `Waiting for another jpm` until it is done, then use what it built. Only
+building waits. Tests, `jpm start` and `jpm dev` hold nobody up while they run
+([ADR 0031](adr/0031-build-locks.md)).
+
 **Defines** generate `BuildConfig` (in the main class's package, or `defineClass`) with `NAME`,
 `VERSION` and one typed constant per define. Values come from the consumer (for libraries), the env
 variable, the literal value, then the default. Libraries may declare defines without a value; a missing
