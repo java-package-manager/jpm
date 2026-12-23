@@ -245,6 +245,7 @@ public final class Lockfile {
                 p.version = (String) entry.get("version");
                 p.commit = (String) entry.get("commit");
                 p.tag = (String) entry.get("tag");
+                p.ref = (String) entry.get("ref");
                 p.sha256 = (String) entry.get("sha256");
                 p.pomSha256 = (String) entry.get("pom");
                 if (Boolean.FALSE.equals(entry.get("jar"))) p.hasJar = false;
@@ -306,6 +307,7 @@ public final class Lockfile {
             entry.put("version", p.version);
             if (p.tag != null) entry.put("tag", p.tag);
             if (p.commit != null) entry.put("commit", p.commit);
+            if (p.ref != null) entry.put("ref", p.ref);
             if (p.sha256 != null) entry.put("sha256", p.sha256);
             if (p.pomSha256 != null) entry.put("pom", p.pomSha256);
             if (!p.hasJar) entry.put("jar", Boolean.FALSE);

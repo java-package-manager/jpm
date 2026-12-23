@@ -74,6 +74,11 @@ public final class Graph {
 
         public String tag;
         /**
+         * Git only: the branch or commit the project asks for; null for a version, a tag and what only other packages
+         * ask for.
+         */
+        public String ref;
+        /**
          * Maven only: checksum of the jar. Null for POM-only packages.
          */
         public String sha256;

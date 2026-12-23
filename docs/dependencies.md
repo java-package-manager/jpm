@@ -153,7 +153,7 @@ from the folder of their `-SNAPSHOT` version.
 ## The lockfile
 
 `project.lock` is sorted JSONC with one line per package: exact version, tag and commit
-for Git, a SHA-256 for Maven jars (verified on every install) and for their POMs (`"pom"`, verified when
+for Git (and `"ref"`, the branch or commit it was asked for by, so asking for another one is noticed), a SHA-256 for Maven jars (verified on every install) and for their POMs (`"pom"`, verified when
 resolving), the repository a Maven package came from when it is not Maven Central (`"repository"`), and its
 edges. It is reused as long as the declared dependencies are unchanged.
 
