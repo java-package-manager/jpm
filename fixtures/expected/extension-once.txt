@@ -94,8 +94,7 @@ machine got []
 $ jpm add github:me/machine
     Fetching <tmp>/git/me/machine
       Adding extension me/machine (github:me/machine ^1.0.0) (run it with `jpm machine`)
-   Resolving dependencies
-    Fetching <tmp>/git/me/shop
+   Resolving changed dependencies
       Locked 0 packages
   extension machine:
   + github:me/machine 1.0.0

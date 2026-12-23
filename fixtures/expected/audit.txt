@@ -35,7 +35,7 @@ $ jpm audit --json --ignore GHSA-3333-4444-5555
 [exit 1]
 
 $ jpm audit --ignore GHSA-3333-4444-5555
-   Resolving dependencies
+   Resolving changed dependencies
   - org.example:shop 1.0.0
       Locked 1 package (0 added, 0 changed, 1 removed)
 org.example:money 1.0.0  1 vulnerability
@@ -49,7 +49,7 @@ error: 1 vulnerability in 1 package: 1 high; it has a fix
 [exit 1]
 
 $ jpm audit
-   Resolving dependencies
+   Resolving changed dependencies
   ~ org.example:money 1.0.0 -> 2.0.0
       Locked 1 package (0 added, 1 changed, 0 removed)
      Audited 1 package: no known vulnerabilities

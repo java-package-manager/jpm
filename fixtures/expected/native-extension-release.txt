@@ -24,7 +24,7 @@ $ jpm hello world
 hello from the JVM: world
 
 $ jpm install
-   Resolving dependencies
+   Resolving changed dependencies
     Fetching <tmp>/git/me/jpm-hello
       Locked 0 packages
   extension hello:

@@ -96,7 +96,7 @@ app 1.0.0  <project>/app
   runtime  workspace:core *
 
 $ jpm update --latest org.example:money
-   Resolving dependencies
+    Updating org.example:money
      Changed org.example:money ^1.0.0 -> 2.0.0 (core/project.jsonc)
      Updated org.example:money 1.2.0 -> 2.0.0
       Locked project.lock: 1 updated
@@ -114,13 +114,13 @@ $ jpm update --latest org.example:money
 
 $ (cd core) jpm remove org.example:money
     Removing org.example:money
-   Resolving dependencies
+   Resolving changed dependencies
   - org.example:money 2.0.0
       Locked 9 packages (0 added, 0 changed, 1 removed)
 
 $ (cd core) jpm add org.example:money@1.0.0
       Adding org.example:money 1.0.0
-   Resolving dependencies
+   Resolving changed dependencies
   + org.example:money 1.0.0
       Locked 10 packages (1 added, 0 changed, 0 removed)
 
