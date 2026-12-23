@@ -1,5 +1,11 @@
 # jpm
 
+## 0.36.1
+
+### Patch Changes
+
+- `jpm update <dep>`, `jpm add` and `jpm remove` no longer fetch the Git dependencies they do not change, and say what they update instead of `Resolving dependencies`
+
 ## 0.36.0
 
 ### Minor Changes
