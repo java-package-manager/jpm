@@ -41,7 +41,7 @@ public final class GitVersions {
 
     String branchCommit(String id, GitRepo git, String branch, Request r) {
         Graph.Pkg prev = previous == null ? null : previous.get(id);
-        return locked.test(id) && prev.tag == null && prev.commit != null && r.direct()
+        return locked.test(id) && prev.commit != null && r.direct() && from(prev, branch)
                 ? prev.commit
                 : git.branchHead(branch);
     }
@@ -49,7 +49,8 @@ public final class GitVersions {
     public Selected choose(String id, List<Request> reqs) {
         if (locked.test(id) && accepted(previous.get(id), reqs)) {
             Graph.Pkg p = previous.get(id);
-            return new Selected(p.version, p.commit, p.tag);
+            boolean asked = reqs.stream().anyMatch(r -> r.direct() && ref(r.spec()) != null);
+            return new Selected(p.version, p.commit, p.tag, asked ? p.ref : null);
         }
         DepKey key = DepKey.parse(id);
         GitRepo git = GitRepo.of(key);
@@ -96,6 +97,8 @@ public final class GitVersions {
             for (int i = 0; i < pins.size(); i++) {
                 if (pinReqs.get(i).direct()) {
                     chosen = pins.get(i);
+                    if (!pinReqs.get(i).spec().trim().equals(chosen.tag()))
+                        chosen = chosen.withRef(ref(pinReqs.get(i).spec()));
                     break;
                 }
             }
@@ -171,13 +174,23 @@ public final class GitVersions {
             String s = r.spec().trim();
             boolean ok;
             if (s.startsWith("@")) ok = !onlySiblingPins || s.substring(1).equals(p.commit);
-            else if (s.startsWith("#")) ok = p.tag == null && r.direct();
+            else if (s.startsWith("#")) ok = r.direct() && from(p, s.substring(1));
             else if (HEX.matcher(s).matches() && !VersionSpecs.looksLikeSpec(s)) ok = p.commit.startsWith(s);
             else if (VersionSpecs.looksLikeSpec(s)) ok = p.tag != null && matches(s, p.version);
-            else ok = s.equals(p.tag);
+            else ok = s.equals(p.tag) || r.direct() && s.equals(p.ref);
             if (!ok) return false;
         }
         return true;
+    }
+
+    private static boolean from(Graph.Pkg p, String branch) {
+        return p.ref == null ? p.tag == null : p.ref.equals(branch);
+    }
+
+    private static String ref(String spec) {
+        String s = spec.trim();
+        if (s.startsWith("#")) return s.substring(1);
+        return s.startsWith("@") || VersionSpecs.looksLikeSpec(s) ? null : s;
     }
 
     private static boolean matches(String spec, String version) {

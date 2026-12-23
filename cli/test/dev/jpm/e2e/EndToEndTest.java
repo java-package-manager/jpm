@@ -2645,6 +2645,34 @@ class EndToEndTest {
     }
 
     @Test
+    void anotherBranchOfALockedGitDependencyIsFollowed(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path lib = tmp.resolve("git/me/lib");
+        Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"1.0.0\" }");
+        git(lib, "init", "-q", "-b", "main");
+        git(lib, "add", "-A");
+        git(lib, "commit", "-qm", "1.0.0");
+        String first = Exec.capture(lib, List.of("git", "rev-parse", "HEAD")).out().strip();
+        git(lib, "switch", "-q", "-c", "dev");
+        Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"2.0.0\" }");
+        git(lib, "commit", "-qam", "2.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        for (String spec : List.of("#main", "#dev", "main", first, "#dev")) {
+            Fs.write(
+                    s.project.resolve("project.jsonc"),
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                            + " \"runtime\": { \"github:me/lib\": \"" + spec + "\" } }");
+            s.jpm("install");
+        }
+        Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"2.1.0\" }");
+        git(lib, "commit", "-qam", "2.1.0");
+        money(s.repo);
+        s.jpm("add", "org.example:money@1.2.0");
+        s.jpm("update");
+        s.verify("git-another-branch");
+    }
+
+    @Test
     void gitDependencyWithItsOwnRepository(@TempDir Path tmp) {
         Session s = new Session(tmp);
         Path other = tmp.resolve("other-repo");

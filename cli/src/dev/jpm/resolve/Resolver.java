@@ -52,7 +52,21 @@ public final class Resolver {
     /**
      * The version chosen for a package, with its commit and tag for Git packages.
      */
-    public record Selected(String version, String commit, String tag) {}
+    public record Selected(String version, String commit, String tag, String ref) {
+        /**
+         * A choice that no branch or commit of the project asked for.
+         */
+        public Selected(String version, String commit, String tag) {
+            this(version, commit, tag, null);
+        }
+
+        /**
+         * This choice, made for the branch or commit {@code ref}.
+         */
+        public Selected withRef(String ref) {
+            return new Selected(version, commit, tag, ref);
+        }
+    }
 
     private record EdgeReq(
             String target,
@@ -338,6 +352,7 @@ public final class Resolver {
             Graph.Pkg p = new Graph.Pkg(id, kinds.get(id));
             p.version = s.version;
             p.commit = s.commit;
+            p.ref = s.ref;
             p.tag = s.tag;
             Expanded exp = expand(id, s);
             p.hasJar = exp.hasJar;
