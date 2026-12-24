@@ -6,11 +6,8 @@ their own (*Other projects*).
 
 ## Build
 
-- [ ] **Reproducible builds:** CI builds twice and compares jars, bundles and published artifacts, also
-      across Linux and macOS. Still to come: the contents of javadoc jars compared across platforms, not only
-      between two builds (their bytes depend on each JDK's zlib); Windows, whose checkout converts line
-      endings; and jars that do not depend on which build of a Java version compresses them (JDKs of the same
-      version come with different zlibs).
+- [ ] **Reproducible builds:** jpm-publish writes sources and javadoc jars with the JDK's zlib; it can use
+      `dev.jpm.api.archive.JarWriter` once a jpm-api with it is released, so those do not depend on the JDK either.
 
 ## Kotlin Multiplatform
 

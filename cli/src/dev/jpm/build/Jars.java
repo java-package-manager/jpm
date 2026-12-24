@@ -1,34 +1,30 @@
 package dev.jpm.build;
 
+import dev.jpm.api.archive.JarWriter;
 import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
-import java.time.LocalDateTime;
 import java.util.Enumeration;
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
-import java.util.Set;
 import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
-import java.util.jar.JarEntry;
 import java.util.jar.JarFile;
-import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -40,22 +36,19 @@ public final class Jars {
     private Jars() {}
 
     /**
-     * 1980-02-01 00:00, the conventional reproducible-build timestamp. It is set as a local date and time,
-     * which zip stores as it is: a time in milliseconds would be converted with the machine's time zone, so
-     * the same build would give other bytes in another time zone.
-     */
-    private static final LocalDateTime TIME = LocalDateTime.of(1980, 2, 1, 0, 0);
-
-    /**
      * Changes when the bytes jpm writes for the same entries change, so that jars jpm keeps between builds
      * (a module's jar, a Git dependency's) are written again.
      */
-    public static final String FORMAT = "2";
+    public static final String FORMAT = "3";
 
-    private static JarEntry entry(String name) {
-        JarEntry e = new JarEntry(name);
-        e.setTimeLocal(TIME);
-        return e;
+    private static byte[] manifest(Map<String, String> attrs) throws IOException {
+        Manifest mf = new Manifest();
+        mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
+        mf.getMainAttributes().putValue("Created-By", "jpm");
+        for (Map.Entry<String, String> e : attrs.entrySet()) mf.getMainAttributes().putValue(e.getKey(), e.getValue());
+        ByteArrayOutputStream out = new ByteArrayOutputStream();
+        mf.write(out);
+        return out.toByteArray();
     }
 
     /**
@@ -74,33 +67,9 @@ public final class Jars {
         }
         Fs.mkdirs(jar.getParent());
         Path tmp = jar.resolveSibling(jar.getFileName() + ".tmp");
-        try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream out = new JarOutputStream(os)) {
-            Manifest mf = new Manifest();
-            mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-            mf.getMainAttributes().putValue("Created-By", "jpm");
-            for (Map.Entry<String, String> e : attrs.entrySet())
-                mf.getMainAttributes().putValue(e.getKey(), e.getValue());
-            JarEntry me = entry("META-INF/MANIFEST.MF");
-            out.putNextEntry(me);
-            mf.write(out);
-            out.closeEntry();
-            Set<String> dirsWritten = new HashSet<>();
-            dirsWritten.add("META-INF/");
-            for (Map.Entry<String, Path> e : entries.entrySet()) {
-                String name = e.getKey();
-                for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) {
-                    String dir = name.substring(0, i + 1);
-                    if (dirsWritten.add(dir)) {
-                        JarEntry de = entry(dir);
-                        out.putNextEntry(de);
-                        out.closeEntry();
-                    }
-                }
-                JarEntry je = entry(name);
-                out.putNextEntry(je);
-                Files.copy(e.getValue(), out);
-                out.closeEntry();
-            }
+        try (JarWriter out = new JarWriter(Files.newOutputStream(tmp))) {
+            out.file("META-INF/MANIFEST.MF", manifest(attrs));
+            for (Map.Entry<String, Path> e : entries.entrySet()) out.file(e.getKey(), Files.readAllBytes(e.getValue()));
         } catch (IOException e) {
             throw JpmException.io("Could not write " + jar, e);
         }
@@ -180,33 +149,9 @@ public final class Jars {
         if (minifier != null) minifier.apply(entries, origins, originals);
         Fs.mkdirs(jar.getParent());
         Path tmp = jar.resolveSibling(jar.getFileName() + ".tmp");
-        try (OutputStream os = Files.newOutputStream(tmp); JarOutputStream out = new JarOutputStream(os)) {
-            Manifest mf = new Manifest();
-            mf.getMainAttributes().put(Attributes.Name.MANIFEST_VERSION, "1.0");
-            mf.getMainAttributes().putValue("Created-By", "jpm");
-            for (Map.Entry<String, String> e : attrs.entrySet())
-                mf.getMainAttributes().putValue(e.getKey(), e.getValue());
-            JarEntry me = entry("META-INF/MANIFEST.MF");
-            out.putNextEntry(me);
-            mf.write(out);
-            out.closeEntry();
-            Set<String> dirsWritten = new HashSet<>();
-            dirsWritten.add("META-INF/");
-            for (Map.Entry<String, byte[]> e : entries.entrySet()) {
-                String name = e.getKey();
-                for (int i = name.indexOf('/'); i >= 0; i = name.indexOf('/', i + 1)) {
-                    String dir = name.substring(0, i + 1);
-                    if (dirsWritten.add(dir)) {
-                        JarEntry de = entry(dir);
-                        out.putNextEntry(de);
-                        out.closeEntry();
-                    }
-                }
-                JarEntry je = entry(name);
-                out.putNextEntry(je);
-                out.write(e.getValue());
-                out.closeEntry();
-            }
+        try (JarWriter out = new JarWriter(Files.newOutputStream(tmp))) {
+            out.file("META-INF/MANIFEST.MF", manifest(attrs));
+            for (Map.Entry<String, byte[]> e : entries.entrySet()) out.file(e.getKey(), e.getValue());
         } catch (IOException e) {
             throw JpmException.io("Could not write " + jar, e);
         }
@@ -247,9 +192,7 @@ public final class Jars {
         Map<String, Path> add = new LinkedHashMap<>();
         for (Path f : Fs.files(overlay, null)) add.put(Fs.slash(overlay.relativize(f)), f);
         Path tmp = outJar.resolveSibling(outJar.getFileName() + ".tmp");
-        try (ZipFile zf = new ZipFile(in.toFile());
-                OutputStream os = Files.newOutputStream(tmp);
-                JarOutputStream out = new JarOutputStream(os)) {
+        try (ZipFile zf = new ZipFile(in.toFile()); JarWriter out = new JarWriter(Files.newOutputStream(tmp))) {
             Enumeration<? extends ZipEntry> en = zf.entries();
             while (en.hasMoreElements()) {
                 ZipEntry e = en.nextElement();
@@ -258,20 +201,15 @@ public final class Jars {
                 if (n.startsWith("META-INF/")
                         && (n.endsWith(".SF") || n.endsWith(".RSA") || n.endsWith(".DSA") || n.endsWith(".EC")))
                     continue;
-                ZipEntry ne = entry(n);
-                out.putNextEntry(ne);
-                if (!e.isDirectory())
-                    try (InputStream is = zf.getInputStream(e)) {
-                        is.transferTo(out);
-                    }
-                out.closeEntry();
+                if (e.isDirectory()) {
+                    out.directory(n);
+                    continue;
+                }
+                try (InputStream is = zf.getInputStream(e)) {
+                    out.file(n, is.readAllBytes());
+                }
             }
-            for (Map.Entry<String, Path> e : add.entrySet()) {
-                ZipEntry ne = entry(e.getKey());
-                out.putNextEntry(ne);
-                Files.copy(e.getValue(), out);
-                out.closeEntry();
-            }
+            for (Map.Entry<String, Path> e : add.entrySet()) out.file(e.getKey(), Files.readAllBytes(e.getValue()));
         } catch (IOException e) {
             throw JpmException.archive("Could not rewrite", in, e);
         }

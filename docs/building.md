@@ -212,7 +212,9 @@ The same sources and `project.lock` give byte-identical jars and bundles (flat a
 folder, time zone, language or operating system they are built on. Entries are written in name order, each
 with the time 1980-02-01 00:00, stored as it is rather than converted with the machine's time zone. The
 manifest holds only what `project.jsonc` and `project.lock` say (`Main-Class`, the name and the version, and a
-Git dependency's commit): no build time, user or JDK. `sha256sum dist/*.jar` after two builds gives the same lines.
+Git dependency's commit): no build time, user or JDK. jpm compresses the entries itself, since the JDKs of
+different vendors come with different zlibs, which write other bytes. `sha256sum dist/*.jar` after two builds gives the
+same lines.
 
 The bytes also depend on the tools that make them, so a build that has to match one made elsewhere uses
 the same ones:
