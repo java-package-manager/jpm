@@ -355,7 +355,10 @@ final class Session {
         s = s.replaceAll("http://127\\.0\\.0\\.1:\\d+", "http://<server>");
         s = s.replace("jpm " + Manifest.FIRST_PINNABLE + " and later", "jpm <first-pinnable> and later")
                 .replace("pin " + Manifest.FIRST_PINNABLE + " or later", "pin <first-pinnable> or later")
-                .replace("such as \"" + Manifest.FIRST_PINNABLE + "\"", "such as \"<first-pinnable>\"");
+                .replace("such as \"" + Manifest.FIRST_PINNABLE + "\"", "such as \"<first-pinnable>\"")
+                .replace("such as \"" + Manifest.FIRST_WITH_RANGES + "\"", "such as \"<first-with-ranges>\"")
+                .replace("such as \"~" + Manifest.FIRST_WITH_RANGES + "\"", "such as \"~<first-with-ranges>\"")
+                .replace("takes jpm " + Manifest.FIRST_WITH_RANGES, "takes jpm <first-with-ranges>");
         s = s.replace(BuildConfig.VERSION, "<jpm-version>");
         s = COMMIT.matcher(s).replaceAll("<commit>");
         s = MILLIS.matcher(s).replaceAll("after <n> ms");

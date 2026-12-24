@@ -6,15 +6,18 @@ import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
+import dev.jpm.cli.Main;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
+import dev.jpm.resolve.JpmVersion;
 import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.version.Version;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -41,8 +44,11 @@ final class UpdateCommand extends Command {
                 "update [dep...]",
                 "Re-resolve within ranges (--latest goes past them; --check only reports; --extensions only the "
                         + "project's extensions; -g the global ones)",
-                "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions included. A "
-                        + "dependency is named by its key, an extension also by its name (`jpm update publish`). "
+                "Re-resolve within ranges; `--latest` rewrites the manifest past them, extensions and the project's "
+                        + "jpm "
+                        + "included, and keeps the syntax each version is written in. A "
+                        + "dependency is named by its key, an extension also by its name (`jpm update publish`), the "
+                        + "project's jpm as `jpm`. "
                         + "`--check` only reports: each dependency and extension with a newer version within its "
                         + "range, and a newer one outside it with the `--latest` command that moves to it. "
                         + "`--extensions` limits it, `--latest` and `--check` to the project's extensions, and updates "
@@ -83,6 +89,11 @@ final class UpdateCommand extends Command {
         Project p = Project.find(cwd);
         Set<String> only = new LinkedHashSet<>();
         for (String a : args) only.add(keyOf(p, a));
+        if (only.contains(JpmVersion.ID) && p.root.jpmVersion == null)
+            throw new JpmException("This project names no jpm version to update")
+                    .withHint("add \"jpm\": \"" + Main.VERSION + "\" to " + Manifest.FILE + " to run it with that one");
+        boolean onlyJpm = only.equals(Set.of(JpmVersion.ID));
+        boolean jpm = p.root.jpmVersion != null && !extensionsOnly && (only.isEmpty() || only.contains(JpmVersion.ID));
         if (extensionsOnly) {
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) only.add(d.key().toString());
             if (only.isEmpty()) {
@@ -92,8 +103,10 @@ final class UpdateCommand extends Command {
         }
         if (check)
             return check(
+                    p,
                     only,
                     extensionsOnly,
+                    jpm,
                     "jpm update" + (extensionsOnly ? " --extensions" : "")
                             + (args.isEmpty() ? "" : " " + String.join(" ", args)));
         MavenRepo repo = new MavenRepo(p.repositories());
@@ -115,6 +128,14 @@ final class UpdateCommand extends Command {
                 Fs.write(m.manifest.file, src);
             }
             String rootSrc = Fs.read(p.root.file);
+            if (jpm) {
+                String spec = JpmVersion.moved(p.root.jpmVersion, ReleaseAge.of(p.root, repo));
+                if (!spec.equals(p.root.jpmVersion)) {
+                    ranges.add("jpm " + p.root.jpmVersion + " -> " + spec
+                            + Log.dim(" (" + p.dir.relativize(p.root.file) + ")"));
+                    rootSrc = JsoncEdit.set(rootSrc, List.of(), "jpm", Jsonc.quote(spec));
+                }
+            }
             for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
                 if (!only.isEmpty() && !only.contains(d.key().toString())) continue;
                 if (pinned(d.key(), d.spec())) continue;
@@ -127,6 +148,16 @@ final class UpdateCommand extends Command {
             }
             Fs.write(p.root.file, rootSrc);
             p = Project.find(cwd);
+        }
+        if (onlyJpm && JpmVersion.exact(p.root.jpmVersion) != null) {
+            if (ranges.isEmpty())
+                Log.info(
+                        latest
+                                ? "Nothing changed: the project uses the newest jpm."
+                                : "Nothing changed: the project names jpm " + p.root.jpmVersion
+                                        + " exactly. `jpm update --latest jpm` moves it.");
+            else summarize(ranges, List.of());
+            return 0;
         }
         List<Install.Change> changes =
                 Install.update(p, repo, new Install.Options(false, only.isEmpty(), only, false, extensionsOnly));
@@ -164,7 +195,32 @@ final class UpdateCommand extends Command {
         return String.join(", ", parts);
     }
 
-    private int check(Set<String> only, boolean extensionsOnly, String apply) {
+    private int check(Project p, Set<String> only, boolean extensionsOnly, boolean jpm, String apply) {
+        int outdated = 0, newer = 0;
+        if (jpm) {
+            String spec = p.root.jpmVersion;
+            ReleaseAge age = ReleaseAge.of(p.root, new MavenRepo(List.of()));
+            String exact = JpmVersion.exact(spec);
+            String have = JpmVersion.known(spec, JpmVersion.locked(p.lockFile()));
+            String within = exact != null ? exact : JpmVersion.newest(spec, age);
+            Version reach = Version.of(within);
+            Version newest = JpmVersion.latest(JpmVersion.released(exact != null), age);
+            boolean behind = !within.equals(have);
+            boolean outside = newest != null && newest.compareTo(reach) > 0;
+            if (behind || outside) {
+                newer++;
+                if (behind) outdated++;
+                String current = have == null ? "?" : have;
+                Log.step(
+                        behind ? "Outdated" : "Up to date",
+                        "jpm " + current + (behind ? " -> " + within : "") + Log.dim(" (this project's jpm)"));
+                if (outside)
+                    Log.info("  newer outside " + spec + ": " + newest
+                            + ". Run `jpm update --latest jpm` to move to it.");
+            }
+            if (only.equals(Set.of(JpmVersion.ID)))
+                return checked(outdated, newer, "This project's jpm is up to date.", apply);
+        }
         Ctx c = open(false);
         c.repo().setRefreshMetadata(true);
         Map<String, Checked> found = new LinkedHashMap<>();
@@ -191,7 +247,6 @@ final class UpdateCommand extends Command {
                     "extension " + key,
                     new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
         }
-        int outdated = 0, newer = 0;
         Map<Checked, GlobalExtensions.Available> newest = new LinkedHashMap<>();
         try (Log.Progress progress = Log.progress("Checking", "dependencies", found.size())) {
             for (Checked k : found.values()) {
@@ -219,11 +274,15 @@ final class UpdateCommand extends Command {
                         + "` to move to it.");
             }
         }
-        if (newer == 0)
-            Log.info(
-                    extensionsOnly
-                            ? "All extensions are up to date."
-                            : "All dependencies and extensions are up to date.");
+        return checked(
+                outdated,
+                newer,
+                extensionsOnly ? "All extensions are up to date." : "All dependencies and extensions are up to date.",
+                apply);
+    }
+
+    private static int checked(int outdated, int newer, String upToDate, String apply) {
+        if (newer == 0) Log.info(upToDate);
         if (outdated > 0)
             Log.info("Run `" + apply + "` to install " + (outdated == 1 ? "the update." : "the updates."));
         return 0;
@@ -236,6 +295,7 @@ final class UpdateCommand extends Command {
     }
 
     static String keyOf(Project p, String arg) {
+        if (arg.equals(JpmVersion.ID)) return arg;
         for (Manifest.ExtensionDecl d : p.root.declaredExtensions) {
             if (d.name().equals(arg) || ("jpm-" + d.name()).equals(arg) || d.key().toString().equals(arg))
                 return d.key().toString();

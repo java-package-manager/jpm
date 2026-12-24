@@ -87,7 +87,7 @@ Workspace modules inherit it from the root.
 
 ### `jpm`
 
-The jpm version this project runs with: one released version, never a range. Any jpm installs that release into ~/.jpm/versions/<version> once and runs it for the project's commands; `jpm upgrade`, `jpm jvm`, -g commands and JPM_NO_PIN=1 use the installed jpm. setup-jpm installs it in CI. Only in the workspace root.
+The jpm version this project runs with: a released version (0.20.0 or later), or a range in any syntax a dependency takes, such as "~0.37.0", ">=0.37.0" or "latest". A range takes jpm 0.37.0 or later, and project.lock pins the version it stands for, so everyone runs the same one; `jpm update` moves it. Any jpm installs that release into ~/.jpm/versions/<version> once and runs it for the project's commands; `jpm upgrade`, `jpm version`, `jpm jvm`, -g commands and JPM_NO_PIN=1 use the installed jpm. setup-jpm installs it in CI. Only in the workspace root.
 
 Type: a string.
 

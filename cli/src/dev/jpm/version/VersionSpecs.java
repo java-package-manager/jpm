@@ -1,6 +1,7 @@
 package dev.jpm.version;
 
 import dev.jpm.version.impl.MavenRange;
+import dev.jpm.version.impl.MovedSpec;
 import dev.jpm.version.impl.NpmRange;
 
 import java.util.Collection;
@@ -77,6 +78,17 @@ public final class VersionSpecs {
         if (Any.named(s, s) != null || MavenRange.isRange(s) || s.contains("!!")) return true;
         if (s.matches("(\\d+\\.)*\\+")) return true;
         return NpmRange.looksLikeRange(s);
+    }
+
+    /**
+     * The requirement {@code text} moved to {@code newest}, in the syntax it is written in (ADR 0006): {@code ~1.0}
+     * becomes {@code ~2.3}, {@code [1.0,2.0)} becomes {@code [2.3,3.0)} and an exact version stays exact.
+     *
+     * @param all every version there is, from which a bound that excludes itself is taken
+     * @return the requirement, which matches {@code newest}, or null when that syntax cannot say it
+     */
+    public static String move(String text, Version newest, Collection<Version> all, boolean bareIsRange) {
+        return MovedSpec.move(text, newest, all, bareIsRange);
     }
 
     /**

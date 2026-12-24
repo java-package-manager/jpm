@@ -25,7 +25,7 @@ error: This project pins jpm 0.18.0 ("jpm" in project.jsonc), but only jpm <firs
 [exit 1]
 
 $ jpm install
-error: jpm must be one released version, such as "<first-pinnable>": a range would let two machines run different jpm versions
+error: jpm must be a released version, such as "<first-with-ranges>", or a range, such as "~<first-with-ranges>" or "latest"
   --> <project>/project.jsonc:1
 [exit 1]
 

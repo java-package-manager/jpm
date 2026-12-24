@@ -1073,7 +1073,7 @@ class EndToEndTest {
         s.env("JPM_NO_PIN", "1");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"^0.20\" }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.20\" }\n");
         s.jpm("install");
         Fs.write(s.project.resolve("core/project.jsonc"), "{ \"name\": \"core\", \"jpm\": \"9.9.9\" }\n");
         Fs.write(
@@ -1081,6 +1081,61 @@ class EndToEndTest {
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }\n");
         s.jpm("install");
         s.verify("pinned-jpm");
+    }
+
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the pinned jpm of this test is a shell script")
+    void runsTheJpmARangeIsLockedTo(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path jpm = tmp.resolve("git/java-package-manager/jpm");
+        Fs.write(jpm.resolve("README.md"), "jpm\n");
+        git(jpm, "init", "-q", "-b", "main");
+        git(jpm, "add", "-A");
+        git(jpm, "commit", "-qm", "jpm");
+        for (String v : List.of("0.20.0", "0.36.0", "97.0.0", "97.0.1", "98.1.0", "99.0.0-beta.0", "canary"))
+            git(jpm, "tag", v);
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        for (String v : List.of("0.36.0", "97.0.0", "97.0.1", "98.1.0"))
+            executable(s.home.resolve("versions/" + v + "/jpm"), "#!/bin/sh\necho \"jpm " + v + " runs: $*\"\n");
+        String manifest = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"%s\" }\n";
+        Path file = s.project.resolve("project.jsonc");
+
+        Fs.write(file, manifest.formatted("~97.0.0"));
+        s.jpm("build");
+        s.jpm("version");
+        s.env("JPM_NO_PIN", "1");
+        s.jpm("install", "--frozen");
+        s.jpm("install");
+        s.show("project.lock");
+        git(jpm, "tag", "97.0.2");
+        s.jpm("install", "--frozen");
+        s.jpm("update", "--check");
+        s.jpm("update", "jpm");
+        s.jpm("update", "--latest");
+        s.show("project.jsonc");
+        s.jpm("update", "--check", "jpm");
+        s.env("JPM_NO_PIN", "");
+        s.jpm("build");
+        s.jpm("version");
+
+        Fs.write(file, manifest.formatted("0.36.0"));
+        s.jpm("version");
+        s.jpm("update", "--check", "jpm");
+        s.jpm("update", "jpm");
+        s.jpm("update", "--latest", "jpm");
+        s.show("project.jsonc");
+        s.jpm("--offline", "build");
+
+        Fs.write(file, manifest.formatted("~0.36.0"));
+        s.jpm("build");
+        Fs.write(file, manifest.formatted("^90"));
+        s.jpm("--offline", "build");
+        s.verify("jpm-version-range");
+    }
+
+    private static void executable(Path file, String script) {
+        Fs.write(file, script);
+        assertTrue(file.toFile().setExecutable(true));
     }
 
     @Test

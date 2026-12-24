@@ -15,15 +15,17 @@ class PinnedVersionTest {
     private static final Path FILE = Path.of("project.jsonc");
 
     @Test
-    void theRootPinsOneReleasedVersion() {
+    void theRootNamesAVersionOrARange() {
         assertEquals("0.20.0", Manifest.parse(FILE, "{ \"name\": \"app\", \"jpm\": \"0.20.0\" }").jpmVersion);
         assertEquals(
                 "1.0.0-beta.2", Manifest.parse(FILE, "{ \"name\": \"app\", \"jpm\": \"1.0.0-beta.2\" }").jpmVersion);
         assertNull(Manifest.parse(FILE, "{ \"name\": \"app\" }").jpmVersion);
-        for (String bad : new String[] {"\"^0.20\"", "\"0.20\"", "\"latest\"", "20"}) {
+        for (String range : new String[] {"~0.37.0", ">=0.37.0", "[0.37,0.38)", "latest", "=0.37.0"})
+            assertEquals(range, Manifest.parse(FILE, "{ \"name\": \"app\", \"jpm\": \"" + range + "\" }").jpmVersion);
+        for (String bad : new String[] {"\"0.20\"", "\"main\"", "20"}) {
             JpmException e = assertThrows(
                     JpmException.class, () -> Manifest.parse(FILE, "{ \"name\": \"app\", \"jpm\": " + bad + " }"));
-            assertTrue(e.getMessage().contains("one released version"), e.getMessage());
+            assertTrue(e.getMessage().contains("a released version"), e.getMessage());
         }
     }
 

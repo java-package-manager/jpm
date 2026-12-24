@@ -19,6 +19,12 @@ Ranges are written in Maven, Gradle or npm syntax (`VersionSpecs`, `NpmRange`):
   pre-release of the same version.
 - Gradle: `1.2!!` is exactly 1.2, `[1.0,2.0)!!1.5` is the range preferring 1.5, and `+` is the newest
   version of any kind, like `latest.integration`.
+- `jpm update --latest` keeps the syntax a version is written in (`MovedSpec`; the table is in
+  [dependencies.md](../dependencies.md)). A bound is the newest version cut to as many parts as were written;
+  an excluded upper end stays as far above the lower one, in the first part where they differ, as it was; of
+  alternatives the last one moves. The result is parsed again and must take the newest version: where a cut
+  lower end excludes it (`(2.3.1,`, or npm's `>2.3`, which is `>=2.4`), the next older release is tried, and
+  when nothing fits, the exact version is written.
 - With a single requirement, that requirement chooses by its own rules (`latest.integration` takes
   snapshots, `!!` its preferred version); several requirements choose the newest version all accept
   (`Resolver`).

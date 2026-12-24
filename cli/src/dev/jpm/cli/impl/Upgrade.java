@@ -7,6 +7,7 @@ import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.JpmReleases;
 import dev.jpm.util.Releases;
 import dev.jpm.version.Version;
 
@@ -34,22 +35,8 @@ public final class Upgrade {
     }
 
     static String canaryBase() {
-        String b = System.getenv("JPM_INSTALL_BASE");
-        if (b != null && !b.isBlank()) return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
-        return "https://github.com/" + repo() + "/releases/download/canary";
-    }
-
-    static String repo() {
-        String r = System.getenv("JPM_REPO");
-        return r == null || r.isBlank() ? "java-package-manager/jpm" : r;
-    }
-
-    static String base(String version) {
-        String b = System.getenv("JPM_INSTALL_BASE");
-        if (b != null && !b.isBlank()) return b.endsWith("/") ? b.substring(0, b.length() - 1) : b;
-        return version == null
-                ? "https://github.com/" + repo() + "/releases/latest/download"
-                : "https://github.com/" + repo() + "/releases/download/" + version;
+        String mirror = JpmReleases.mirror();
+        return mirror != null ? mirror : JpmReleases.base("canary");
     }
 
     static String asset() {
@@ -66,9 +53,19 @@ public final class Upgrade {
         return 0;
     }
 
+    static int version(Path cwd) {
+        String used = PinnedJpm.inUse(cwd);
+        Log.out("jpm " + Main.VERSION
+                + (used == null || used.equals(Main.VERSION) ? "" : " (this project uses " + used + ")"));
+        String notice = updateNotice(Main.VERSION);
+        if (notice == null) notice = PinnedJpm.behind(cwd, Main.VERSION);
+        if (notice != null) Log.info(notice);
+        return 0;
+    }
+
     static String updateNotice(String current) {
         if (Fs.offline() || System.getenv("JPM_NO_UPDATE_CHECK") != null) return null;
-        return updateNotice(current, base(null) + "/VERSION", canaryBase() + "/VERSION");
+        return updateNotice(current, JpmReleases.base(null) + "/VERSION", canaryBase() + "/VERSION");
     }
 
     static String updateNotice(String current, String latestUrl, String canaryUrl) {
@@ -110,7 +107,13 @@ public final class Upgrade {
         }
     }
 
-    static int run(List<String> args) {
+    static int run(Path cwd, List<String> args) {
+        String behind = PinnedJpm.behind(cwd, upgrade(args));
+        if (behind != null) Log.info(behind);
+        return 0;
+    }
+
+    private static String upgrade(List<String> args) {
         boolean check = args.remove("--check");
         boolean force = args.remove("--force");
         boolean canary = args.remove("--canary");
@@ -128,21 +131,21 @@ public final class Upgrade {
             } catch (JpmException e) {
                 throw e.withMessage("Could not find the newest jpm prerelease (" + e.getMessage() + ")");
             }
-            base = base(latest);
+            base = JpmReleases.base(latest);
             if (check) {
                 Log.info(
                         latest.equals(current)
                                 ? "jpm " + current + " is the newest prerelease or release."
                                 : "jpm " + latest + " is the newest prerelease or release (you have " + current
                                         + "). Run `jpm upgrade --canary`.");
-                return 0;
+                return current;
             }
             if (latest.equals(current) && !force) {
                 Log.info("jpm " + current + " is already the newest prerelease or release.");
-                return 0;
+                return current;
             }
         } else {
-            base = base(wanted);
+            base = JpmReleases.base(wanted);
             if (wanted != null) {
                 latest = wanted;
             } else {
@@ -155,7 +158,7 @@ public final class Upgrade {
             if (latest.equals(current) && !force) {
                 Log.info("jpm " + current
                         + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
-                return 0;
+                return current;
             }
             boolean onCanary = isCanary(current) && wanted == null;
             int cmp = compare(latest, current);
@@ -163,7 +166,7 @@ public final class Upgrade {
                 Log.info("jpm " + current + " is a prerelease after the latest release (" + latest
                         + "). Run `jpm upgrade --canary`"
                         + " for newer prereleases, or `jpm upgrade " + latest + "` to go back to the release.");
-                return 0;
+                return current;
             }
             if (check) {
                 if (cmp > 0) Log.info("jpm " + latest + " is available (you have " + current + "). Run `jpm upgrade`.");
@@ -171,16 +174,16 @@ public final class Upgrade {
                     Log.info("jpm " + current
                             + " is up to date" + (cmp < 0 ? " (newer than the latest release, " + latest + ")" : "")
                             + ".");
-                return 0;
+                return current;
             }
             if (cmp == 0 && !force && !(wanted != null && !wanted.equals(current))) {
                 Log.info("jpm " + current
                         + " is already the " + (wanted == null ? "latest version" : "installed version") + ".");
-                return 0;
+                return current;
             }
             if (cmp < 0 && wanted == null && !force) {
                 Log.info("jpm " + current + " is newer than the latest release (" + latest + "); nothing to do.");
-                return 0;
+                return current;
             }
         }
 
@@ -213,7 +216,7 @@ public final class Upgrade {
         if (!r.ok()) Log.warn("could not refresh the java shims: " + (r.err() + r.out()).strip());
         Exec.Result v = Exec.capture(null, List.of(self.toString(), "--version"));
         Log.step("Upgraded", (v.ok() ? v.out().strip() : "jpm " + latest) + Log.dim(" (" + self + ")"));
-        return 0;
+        return latest;
     }
 
     private static void replace(Path self, Path fresh) {

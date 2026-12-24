@@ -97,7 +97,7 @@ app 1.0.0  <project>/app
 
 $ jpm update --latest org.example:money
     Updating org.example:money
-     Changed org.example:money ^1.0.0 -> 2.0.0 (core/project.jsonc)
+     Changed org.example:money ^1.0.0 -> ^2.0.0 (core/project.jsonc)
      Updated org.example:money 1.2.0 -> 2.0.0
       Locked project.lock: 1 updated
 
@@ -105,7 +105,7 @@ $ jpm update --latest org.example:money
 {
   "name": "core",
   "runtime": {
-    "org.example:money": "2.0.0"
+    "org.example:money": "^2.0.0"
   },
   "test": {
     "org.junit.jupiter:junit-jupiter": "*"

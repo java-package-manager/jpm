@@ -9,6 +9,8 @@ import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.util.Strings;
 import dev.jpm.version.Version;
+import dev.jpm.version.VersionSpec;
+import dev.jpm.version.VersionSpecs;
 
 import java.math.BigDecimal;
 import java.net.URI;
@@ -340,7 +342,8 @@ public final class Manifest {
 
     public final List<String> repositories;
     /**
-     * The jpm version the project runs with ({@code "jpm"}, only in the workspace root), or null when it pins none.
+     * The jpm the project runs with ({@code "jpm"}, only in the workspace root): a version, or a range that
+     * {@code project.lock} pins (ADR 0020). Null when it names none.
      */
     public final String jpmVersion;
     /**
@@ -1600,6 +1603,11 @@ public final class Manifest {
     public static final String FIRST_PINNABLE = "0.20.0";
 
     /**
+     * The first jpm version that reads a range in {@code "jpm"}: a range never takes an earlier one.
+     */
+    public static final String FIRST_WITH_RANGES = "0.37.0";
+
+    /**
      * Whether {@code version} is a jpm version a project can pin ({@link #FIRST_PINNABLE} or later).
      */
     public static boolean pinnable(String version) {
@@ -1614,18 +1622,27 @@ public final class Manifest {
         Jsonc.Node n = root.get("jpm");
         if (n == null) return null;
         if (parent != null) throw err(n, "pin jpm's version in the workspace root's " + FILE + ", not in a module's");
-        if (!(n.value instanceof String v) || !v.matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.]+)?")) {
+        VersionSpec spec = null;
+        if (n.value instanceof String v) {
+            try {
+                spec = VersionSpecs.parse(v);
+            } catch (IllegalArgumentException e) {
+                throw err(n, "jpm: " + e.getMessage());
+            }
+        }
+        if (spec == null
+                || spec.isExact() && !spec.exactVersion().toString().matches("\\d+\\.\\d+\\.\\d+(-[0-9A-Za-z.-]+)?"))
             throw err(
                     n,
-                    "jpm must be one released version, such as \"" + FIRST_PINNABLE
-                            + "\": a range would let two machines run different jpm versions");
-        }
-        if (!pinnable(v)) {
+                    "jpm must be a released version, such as \"" + FIRST_WITH_RANGES
+                            + "\", or a range, such as \"~" + FIRST_WITH_RANGES + "\" or \"latest\"");
+        if (spec.isExact() && !pinnable(spec.exactVersion().toString())) {
             throw err(
                     n,
-                    "jpm " + v + " cannot be pinned: only jpm " + FIRST_PINNABLE + " and later know the \"jpm\" field");
+                    "jpm " + spec.exactVersion() + " cannot be pinned: only jpm " + FIRST_PINNABLE
+                            + " and later know the \"jpm\" field");
         }
-        return v;
+        return (String) n.value;
     }
 
     private Duration releaseAge(Manifest parent) {

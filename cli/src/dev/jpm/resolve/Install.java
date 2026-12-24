@@ -75,10 +75,14 @@ public final class Install {
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
         String inputs = ResolveInputs.inputs(project);
+        Set<String> update = new TreeSet<>(o.update());
+        boolean updateJpm = update.remove(JpmVersion.ID);
+        String jpmBefore = lock == null ? null : lock.jpm;
+        String jpm = jpm(project, repo, jpmBefore, o, updateJpm || o.updateAll());
         boolean fresh = lock != null
                 && inputs.equals(lock.inputs)
                 && !o.updateAll()
-                && o.update().isEmpty()
+                && update.isEmpty()
                 && !o.updateExtensions();
         if (lock != null) useLock(lock.graph, repo);
         Graph graph;
@@ -158,9 +162,13 @@ public final class Install {
         origins(graph, lock == null ? null : lock.graph, repo);
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
         for (Graph g : graph.withSections()) Signatures.check(project.root.trustedKeys, g, repo);
-        Lockfile out = new Lockfile(inputs, graph);
+        Lockfile out = new Lockfile(inputs, graph, jpm);
         if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
             out.write(lockPath);
+            if (jpm != null && !jpm.equals(jpmBefore)) {
+                if (changes != null) changes.add(new Change(JpmVersion.ID, jpmBefore, jpm, null));
+                else Log.step("Locked", "jpm " + jpm + Log.dim(" (\"jpm\": \"" + project.root.jpmVersion + "\")"));
+            }
             if (!fresh && changes != null) {
                 changes.addAll(diff(lock == null ? null : lock.graph, graph, null));
                 sections.forEach((name, g) -> changes.addAll(diff(locked.get(name), g, name)));
@@ -173,6 +181,18 @@ public final class Install {
             }
         }
         return graph;
+    }
+
+    private static String jpm(Project project, MavenRepo repo, String locked, Options o, boolean update) {
+        String spec = project.root.jpmVersion;
+        if (spec == null || JpmVersion.exact(spec) != null) return null;
+        if (!update && JpmVersion.allows(spec, locked)) return locked;
+        if (o.frozen()) {
+            throw new JpmException(Manifest.LOCK + " pins no version for \"jpm\": \"" + spec + "\" in " + Manifest.FILE
+                    + " and --frozen was given")
+                    .withHint("run `jpm install` and commit " + Manifest.LOCK);
+        }
+        return JpmVersion.newest(spec, ReleaseAge.of(project.root, repo));
     }
 
     private static void announce(Lockfile lock, Options o) {
