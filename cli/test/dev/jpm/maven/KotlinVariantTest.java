@@ -64,7 +64,7 @@ class KotlinVariantTest {
                         "kotlin-runtime",
                         "",
                         ", \"available-at\": { \"group\": \"g\", \"module\": \"a-js\", \"version\": \"1\" }"));
-        assertEquals(new KotlinVariant(false, List.of(new KotlinVariant.Dep("g:a-js", "1", Set.of()))), v);
+        assertEquals(new KotlinVariant(false, List.of(), List.of(new KotlinVariant.Dep("g:a-js", "1", Set.of()))), v);
     }
 
     @Test
@@ -73,7 +73,7 @@ class KotlinVariantTest {
                 "{ \"attributes\": { \"org.gradle.category\": \"library\" }, \"dependencies\": [{ \"group\": \"g\","
                         + " \"module\": \"std\", \"version\": { \"requires\": \"1\" } }]";
         assertEquals(
-                new KotlinVariant(false, List.of(new KotlinVariant.Dep("g:std", "1", Set.of()))),
+                new KotlinVariant(false, List.of(), List.of(new KotlinVariant.Dep("g:std", "1", Set.of()))),
                 read(dir, common + " }"));
         assertNull(
                 read(dir, common + KLIB.replace("klib", "jar") + " }"),
@@ -98,5 +98,35 @@ class KotlinVariantTest {
         assertTrue(read(dir, feature.replace("a-extra", "a")).klib());
         Fs.write(dir.resolve("a.module"), "not json");
         assertNull(KotlinVariant.read(dir.resolve("a.module"), "g:a", "js"));
+    }
+
+    private static KotlinVariant read(Path dir, String target, String platform, String attributes, String files) {
+        Path file = dir.resolve("a.module");
+        Fs.write(
+                file,
+                "{ \"variants\": [" + variant("kotlin-api", attributes, files).replace("\"js\"", platform) + "] }");
+        return KotlinVariant.read(file, "g:a", target);
+    }
+
+    @Test
+    void webAssemblyLibrariesAreForOneHost(@TempDir Path dir) {
+        String host = ", \"org.jetbrains.kotlin.wasm.target\": \"wasi\"";
+        assertTrue(read(dir, "wasmWasi", "\"wasm\"", host, KLIB).klib());
+        assertNull(read(dir, "wasmJs", "\"wasm\"", host, KLIB));
+        assertNull(read(dir, "js", "\"wasm\"", host, KLIB));
+    }
+
+    @Test
+    void nativeLibrariesHaveBindingsBesideThem(@TempDir Path dir) {
+        String target = ", \"org.jetbrains.kotlin.native.target\": \"linux_x64\"";
+        String files = ", \"files\": [{ \"url\": \"a-1.klib\" }, { \"url\": \"a-1-cinterop-net.klib\" }]";
+        KotlinVariant v = read(dir, "linuxX64", "\"native\"", target, files);
+        assertEquals(new KotlinVariant(true, List.of("cinterop-net"), List.of()), v);
+        assertNull(read(dir, "linuxArm64", "\"native\"", target, files));
+        v = read(dir, "linuxArm64", "\"native\"", "", "");
+        assertEquals(
+                new KotlinVariant(false, List.of(), List.of()),
+                v,
+                "the standard library: every native target has it in the compiler");
     }
 }

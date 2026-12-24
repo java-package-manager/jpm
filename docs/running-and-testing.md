@@ -17,6 +17,19 @@ tests, for example a coverage agent (`-javaagent:jacocoagent.jar=destfile=jacoco
 workspace. `jpm test --watch` runs the tests again whenever a source, test, resource or manifest
 changes, until Ctrl+C.
 
+### Kotlin Multiplatform
+
+`jpm test` runs the Kotlin tests of a module (see [Building](building.md#kotlin-multiplatform)) on every target that
+this machine can run: those in `test/` on all of them, those in `test-<target>`, `test-native` and `test-wasm` on
+theirs. They use `kotlin.test`, which jpm adds when the target's `"test"` does not name it; for the JVM, a test
+framework is chosen as above, so `"test"` names `org.jetbrains.kotlin:kotlin-test-junit5`. Tests that only the JVM can compile belong
+in `test-jvm`.
+
+Tests for `js`, `wasmJs` and `wasmWasi` run on the Node.js on `PATH` (22 or later for WebAssembly), native ones when
+the target is the machine's own. jpm warns about the targets whose tests it could not run, and fails when that is all of them. Class names,
+`Class#method`, patterns and `--reports` work on all of them; tags are JUnit's, so with `--tag` only the JVM's tests
+run.
+
 ## Hot reload
 
 `jpm dev` runs the app with a small agent of jpm's. When only the module's code changes, jpm

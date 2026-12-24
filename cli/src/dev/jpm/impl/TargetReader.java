@@ -12,13 +12,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
 public final class TargetReader {
     private static final Set<String> JVM_FIELDS = Set.of("runtime", "dev", "test", "args");
-    private static final Set<String> OTHER_FIELDS = Set.of("runtime", "args");
+    private static final Set<String> OTHER_FIELDS = Set.of("runtime", "test", "args");
+    private static final Set<String> NATIVE_FIELDS = Set.of("runtime", "test", "args", "main");
     private static final List<String> ONLY_FOR_THE_JVM = List.of(
             "main",
             "package",
@@ -32,7 +32,6 @@ public final class TargetReader {
             "minify",
             "patches",
             "extension");
-    private static final String LATER = "wasm(Js|Wasi)|(android|ios|linux|macos|mingw|tvos|watchos)[A-Z][A-Za-z0-9]*";
     private static final Version FIRST_KOTLIN = Version.of("2.0.0");
 
     private TargetReader() {}
@@ -59,30 +58,29 @@ public final class TargetReader {
         int line = reader.line(t.keyStart);
         String where = "kotlin.targets." + t.key;
         if (!KotlinTarget.KNOWN.contains(t.key)) {
-            String known = String.join(" and ", KotlinTarget.KNOWN);
-            if (t.key.matches(LATER))
-                throw JpmException.at(
-                        reader.file(),
-                        line,
-                        "jpm cannot build for the Kotlin target " + t.key + " yet, only for " + known);
-            String near = Strings.closest(t.key.toLowerCase(Locale.ROOT), KotlinTarget.KNOWN);
+            String near = KotlinTarget.KNOWN.stream()
+                    .filter(k -> k.equalsIgnoreCase(t.key))
+                    .findFirst()
+                    .orElseGet(() -> Strings.closest(t.key, KotlinTarget.KNOWN));
             throw JpmException.at(
-                    reader.file(), line, "unknown Kotlin target \"" + t.key + "\"; jpm builds for " + known)
+                    reader.file(),
+                    line,
+                    "unknown Kotlin target \"" + t.key
+                            + "\"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as linuxX64")
                     .withHint(near == null ? null : "did you mean \"" + near + "\"?");
         }
-        boolean jvm = t.key.equals(KotlinTarget.JVM);
+        boolean jvm = t.key.equals(KotlinTarget.JVM), nativeCode = KotlinTarget.isNative(t.key);
         if (!t.value.isObject())
             throw reader.err(t.value, where + " must be an object, such as {} or {\"runtime\": {...}}");
         for (Jsonc.Member f : t.value.members.values()) {
-            if ((jvm ? JVM_FIELDS : OTHER_FIELDS).contains(f.key)) continue;
+            if ((jvm ? JVM_FIELDS : nativeCode ? NATIVE_FIELDS : OTHER_FIELDS).contains(f.key)) continue;
             JpmException e = JpmException.at(
                     reader.file(), reader.line(f.keyStart), "unknown field \"" + f.key + "\" in " + where);
-            if (f.key.equals("test")) throw e.withHint("jpm cannot run tests on " + t.key + " yet");
             if (f.key.equals("dev"))
                 throw e.withHint("only the JVM has compile-only dependencies; everything a " + t.key
                         + " program uses is in \"runtime\"");
-            throw e.withHint(
-                    "it has " + (jvm ? "\"runtime\", \"dev\", \"test\" and \"args\"" : "\"runtime\" and \"args\""));
+            throw e.withHint("it has \"runtime\", " + (jvm ? "\"dev\", " : "")
+                    + (nativeCode ? "\"test\", \"args\" and \"main\"" : "\"test\" and \"args\""));
         }
         List<Manifest.Dependency> deps = new ArrayList<>();
         for (Manifest.Scope s : Manifest.Scope.values()) {
@@ -100,7 +98,18 @@ public final class TargetReader {
                 deps.add(reader.dependency(key, d, s, exclude).forTarget(t.key));
             }
         }
-        return new KotlinTarget(t.key, reader.strings(t.value.get("args"), where + ".args"), deps, line);
+        return new KotlinTarget(
+                t.key, reader.strings(t.value.get("args"), where + ".args"), deps, main(reader, t), line);
+    }
+
+    private static String main(ManifestReader reader, Jsonc.Member t) {
+        Jsonc.Node main = t.value.get("main");
+        if (main == null || !KotlinTarget.isNative(t.key)) return null;
+        if (!(main.value instanceof String s) || !s.matches("[\\w$]+(\\.[\\w$]+)*"))
+            throw reader.err(
+                    main,
+                    "kotlin.targets." + t.key + ".main must be the name of a function, such as \"com.example.main\"");
+        return s;
     }
 
     public static void check(ManifestReader reader, Manifest m) {
@@ -155,7 +164,7 @@ public final class TargetReader {
                     throw twice(m, d);
             }
             for (Manifest.Dependency d : m.dependencies(t.name())) {
-                if (d.scope() != Manifest.Scope.RUNTIME || d.key().isWorkspace()) continue;
+                if (d.scope() != Manifest.Scope.RUNTIME && d.target() == null || d.key().isWorkspace()) continue;
                 if (d.key().isMaven() && d.key().classifier() == null) continue;
                 String what = d.key().isGit()
                         ? "a Git dependency"

@@ -643,6 +643,9 @@ public final class ProjectChecks {
         if (!Files.isDirectory(reports)) return out;
         try (var files = Files.list(reports)) {
             for (Path f : (Iterable<Path>) files.filter(x -> x.getFileName().toString().endsWith(".xml"))::iterator) {
+                String report = f.getFileName().toString(),
+                        target = report.substring(0, report.length() - 4).replaceFirst("^TEST-", "");
+                String on = Manifest.KotlinTarget.KNOWN.contains(target) ? " (" + target + ")" : "";
                 Matcher tc = TESTCASE.matcher(Fs.read(f));
                 while (tc.find()) {
                     if (tc.group(3) == null) continue;
@@ -667,7 +670,7 @@ public final class ProjectChecks {
                             break;
                         }
                     }
-                    out.add(Problem.error("tests", cls + " > " + test + ": " + msg, file, line));
+                    out.add(Problem.error("tests", cls + " > " + test + on + ": " + msg, file, line));
                 }
             }
         } catch (IOException e) {

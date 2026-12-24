@@ -110,18 +110,20 @@ final class TestCommand extends Command {
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
             for (Project.Module m : mods) {
                 progress.item(m.name());
-                if (TargetSupport.untestable(m, mods.size() == 1)) {
-                    matched |= args.isEmpty();
-                    progress.advance();
-                    continue;
-                }
                 Builder mb = b.forModule(m);
                 Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
                 Path dir = reports == null
                         ? null
                         : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
-                int code = TestRunner.run(mb, m, selection, dir);
+                List<String> notRun = new ArrayList<>();
+                int code = m.manifest.jvm() ? TestRunner.run(mb, m, selection, dir) : TestRunner.NO_MATCH;
+                code = TargetSupport.combine(code, TargetSupport.test(mb, m, selection, dir, notRun));
+                if (mods.size() == 1 && code == TestRunner.NO_MATCH && !notRun.isEmpty())
+                    throw new JpmException(String.join("\n", notRun));
+                notRun.forEach(Log::warn);
                 if (code == TestRunner.NO_MATCH) {
+                    if (args.isEmpty() && notRun.isEmpty() && selection.tags().isEmpty())
+                        Log.info(m.name() + ": no tests");
                     progress.advance();
                     continue;
                 }
@@ -133,7 +135,6 @@ final class TestCommand extends Command {
                                     + "; `jpm build --native` uses it");
                 }
                 matched = true;
-                TargetSupport.warnAboutTests(m);
                 if (code != 0) {
                     worst = code;
                     failed.add(m.name());

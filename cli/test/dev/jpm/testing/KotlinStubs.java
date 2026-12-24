@@ -24,11 +24,13 @@ public final class KotlinStubs {
                 .javaClass("org.jetbrains.kotlin.cli.jvm.K2JVMCompiler", JVM)
                 .publish();
         library(repo, "org.jetbrains.kotlin:kotlin-stdlib:" + VERSION).publish();
+        library(repo, "org.jetbrains.kotlin:kotlin-test:" + VERSION).publish();
     }
 
     /**
-     * Publishes a library for the JVM and JavaScript: {@code <artifact>}, with the JVM's classes, whose metadata says that
-     * the JavaScript variant is {@code <artifact>-js}, a klib that depends on {@code jsDependencies}.
+     * Publishes a library for the JVM, JavaScript and WebAssembly: {@code <artifact>}, with the JVM's classes, whose
+     * metadata says that the variant for JavaScript is {@code <artifact>-js}, a klib that depends on
+     * {@code jsDependencies}, and the one for {@code wasmJs} {@code <artifact>-wasm-js}.
      *
      * @return the artifact of the klib, to add files to and publish again
      */
@@ -41,6 +43,12 @@ public final class KotlinStubs {
             deps.add("{\"group\": \"" + p[0] + "\", \"module\": \"" + p[1] + "\", \"version\": {\"requires\": \"" + p[2]
                     + "\"}}");
         }
+        String wasm = c[1] + "-wasm-js-" + c[2] + ".klib";
+        repo.artifact(c[0] + ":" + c[1] + "-wasm-js:" + c[2])
+                .klib()
+                .module("{\"variants\": [{\"name\": \"wasmJsApiElements\", \"attributes\": " + WASM_JS
+                        + ", \"files\": [{\"name\": \"" + wasm + "\", \"url\": \"" + wasm + "\"}]}]}")
+                .publish();
         String klib = c[1] + "-js-" + c[2] + ".klib";
         return repo.artifact(c[0] + ":" + c[1] + "-js:" + c[2])
                 .klib()
@@ -56,8 +64,15 @@ public final class KotlinStubs {
                 + ", \"files\": [{\"name\": \"a.jar\", \"url\": \"a.jar\"}]}, {\"name\": \"jsRuntimeElements\", "
                 + "\"attributes\": " + attributes("js", "kotlin-runtime")
                 + ", \"available-at\": {\"url\": \"x\", \"group\": \"" + group + "\", \"module\": \"" + js
-                + "\", \"version\": \"" + version + "\"}}]}";
+                + "\", \"version\": \"" + version
+                + "\"}}, {\"name\": \"wasmJsRuntimeElements\", \"attributes\": " + WASM_JS
+                + ", \"available-at\": {\"url\": \"x\", \"group\": \"" + group
+                + "\", \"module\": \"" + js.replaceFirst("-js$", "-wasm-js") + "\", \"version\": \"" + version
+                + "\"}}]}";
     }
+
+    private static final String WASM_JS =
+            attributes("wasm", "kotlin-api").replace("}", ", \"org.jetbrains.kotlin.wasm.target\": \"js\"}");
 
     private static String attributes(String platform, String usage) {
         return "{\"org.gradle.category\": \"library\", \"org.gradle.usage\": \"" + usage
@@ -111,6 +126,7 @@ public final class KotlinStubs {
             + READ + """
                         public static void main(String[] a) throws Exception {
                             List<String> args = arguments(a[a.length - 1]);
+                            args.addAll(Arrays.asList(a).subList(0, a.length - 1));
                             Path dir = Paths.get(after(args, "-ir-output-dir"));
                             String name = after(args, "-ir-output-name");
                             System.out.println("info: stub");
@@ -122,7 +138,9 @@ public final class KotlinStubs {
                                     ZipEntry code = zip.getEntry("code");
                                     out.append(new String(zip.getInputStream(code).readAllBytes(), "UTF-8"));
                                 }
-                                String ext = after(args, "-module-kind").equals("es") ? ".mjs" : ".js";
+                                boolean wasm = args.contains("-Xwasm-target=wasm-js") || args.contains("-Xwasm-target=wasm-wasi");
+                                String ext = wasm || after(args, "-module-kind").equals("es") ? ".mjs" : ".js";
+                                if (wasm) Files.write(dir.resolve(name + ".wasm"), new byte[] {0, 'a', 's', 'm'});
                                 Files.write(dir.resolve(name + ext), out.toString().getBytes("UTF-8"));
                                 Files.write(dir.resolve(name + ext + ".map"), "{}\\n".getBytes("UTF-8"));
                                 return;
@@ -130,7 +148,8 @@ public final class KotlinStubs {
                             StringBuilder code = new StringBuilder("// module " + value(args, "-Xir-module-name") + "\\n");
                             String fragments = value(args, "-Xfragment-sources");
                             for (Path p : sources(args)) {
-                                code.append("// " + (fragments.contains("common:" + p) ? "common" : "js") + " " + p.getFileName() + "\\n");
+                                String fragment = fragments.substring(0, fragments.indexOf(":" + p));
+                                code.append("// " + fragment.substring(fragment.lastIndexOf(',') + 1) + " " + p.getFileName() + "\\n");
                                 code.append(new String(Files.readAllBytes(p), "UTF-8").replace("\\r\\n", "\\n"));
                             }
                             try (ZipOutputStream zip = new ZipOutputStream(Files.newOutputStream(dir.resolve(name + ".klib")))) {

@@ -164,7 +164,11 @@ public final class Audit {
             for (Manifest.Scope s : Manifest.Scope.values()) {
                 List<Graph.Edge> edges = target == null
                         ? ResolveInputs.rootEdges(m, s)
-                        : s == Manifest.Scope.RUNTIME ? ResolveInputs.targetEdges(m, target) : List.of();
+                        : switch (s) {
+                            case RUNTIME -> ResolveInputs.targetEdges(m, target);
+                            case TEST -> ResolveInputs.targetTestEdges(m, target);
+                            default -> List.of();
+                        };
                 for (Graph.Edge e : edges) queue.add(new Route(List.of(m.name(), e.target()), s));
             }
             while (!queue.isEmpty()) {

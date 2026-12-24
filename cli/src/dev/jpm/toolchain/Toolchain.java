@@ -157,7 +157,10 @@ public final class Toolchain {
         return null;
     }
 
-    static void extract(Path archive, Path dir) {
+    /**
+     * Unpacks a {@code .zip} or, with the system's {@code tar}, a {@code .tar.gz} into a folder that exists.
+     */
+    public static void extract(Path archive, Path dir) {
         String name = archive.getFileName().toString();
         if (name.endsWith(".zip")) {
             Jars.extract(archive, dir);
@@ -175,8 +178,7 @@ public final class Toolchain {
             return;
         }
         if (Exec.which("tar") == null)
-            throw new JpmException(
-                    "Installing a JDK from " + name + " needs the `tar` command, which was not found on PATH");
+            throw new JpmException("Unpacking " + name + " needs the `tar` command, which was not found on PATH");
         Exec.Result r = Exec.capture(dir, List.of("tar", "-xzf", archive.toString()));
         if (!r.ok())
             throw new JpmException("Could not extract " + name + ":\n" + r.err().strip())

@@ -23,6 +23,8 @@
     // the manifest schema is served from the binary (schema/manifest in `jpm api`)
     "-H:IncludeResources=dev/jpm/project\\.schema\\.json",
     // the SPDX license list (dev.jpm.license.Licenses)
-    "-H:IncludeResources=dev/jpm/spdx-licenses\\.json"
+    "-H:IncludeResources=dev/jpm/spdx-licenses\\.json",
+    // runs the tests of Kotlin modules on Node.js (dev.jpm.build.impl.KotlinTests)
+    "-H:IncludeResources=dev/jpm/kotlin-tests\\.mjs"
   ]
 }

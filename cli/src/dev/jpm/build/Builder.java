@@ -8,7 +8,7 @@ import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.Fragments;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
-import dev.jpm.build.impl.KotlinJs;
+import dev.jpm.build.impl.KotlinTargets;
 import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
@@ -75,7 +75,7 @@ public final class Builder {
     private final Env.Mode mode;
     private final Map<String, Builder> isolatedBuilders = new HashMap<>();
     private final Builder parent;
-    private KotlinJs kotlinJs;
+    private KotlinTargets kotlinTargets;
 
     /**
      * A builder for a resolved project, with the environment of {@code mode} for defines and hooks.
@@ -369,13 +369,15 @@ public final class Builder {
     }
 
     /**
-     * Builds what a module is besides its JVM classes: for the target {@code js}, a program in
-     * {@code dist/<artifactName>-js/}, compiled again only when something changed.
+     * Builds what a module is besides its JVM classes, for each other target of {@code "kotlin"}: a program or a
+     * library in {@code dist/<artifactName>-<target>/}, compiled again only when something changed.
+     *
+     * @param frozen fail instead of changing which npm packages are locked
      */
-    public void buildTargets(Project.Module m) {
-        if (m.manifest.builds(Manifest.KotlinTarget.JS))
+    public void buildTargets(Project.Module m, boolean frozen) {
+        for (Manifest.KotlinTarget t : m.manifest.otherTargets())
             locked(() -> {
-                kotlinJs().link(m, filterValues(m));
+                kotlinTargets().link(m, t.name(), filterValues(m), frozen);
                 return null;
             });
     }
@@ -384,17 +386,26 @@ public final class Builder {
      * Compiles a module's sources for its targets other than the JVM, without building the programs.
      */
     public void compileTargets(Project.Module m) {
-        if (m.manifest.builds(Manifest.KotlinTarget.JS))
+        for (Manifest.KotlinTarget t : m.manifest.otherTargets())
             locked(() -> {
-                kotlinJs().compile(m);
+                kotlinTargets().compile(m, t.name());
                 return null;
             });
     }
 
-    private KotlinJs kotlinJs() {
-        if (parent != null) return parent.kotlinJs();
-        if (kotlinJs == null) kotlinJs = new KotlinJs(this);
-        return kotlinJs;
+    /**
+     * Builds the tests of a module for a target other than the JVM.
+     *
+     * @return the program that runs them, or null when it has none
+     */
+    public Path targetTests(Project.Module m, String target) {
+        return locked(() -> kotlinTargets().tests(m, target));
+    }
+
+    private KotlinTargets kotlinTargets() {
+        if (parent != null) return parent.kotlinTargets();
+        if (kotlinTargets == null) kotlinTargets = new KotlinTargets(this);
+        return kotlinTargets;
     }
 
     private static void requireJvm(Project.Module m) {

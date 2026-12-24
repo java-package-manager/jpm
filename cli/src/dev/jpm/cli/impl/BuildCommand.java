@@ -94,7 +94,7 @@ final class BuildCommand extends Command {
                     if (!m.manifest.mains.isEmpty()) mb.nativeImage(m, null);
                     else if (mods.size() == 1) throw m.manifest.noMain("so there is nothing to build natively");
                 }
-                mb.buildTargets(m);
+                mb.buildTargets(m, frozen);
                 Scripts.hooks(mb, m, m.manifest, "post", "build", profile, Env.Mode.PRODUCTION);
                 progress.advance();
             }

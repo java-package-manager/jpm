@@ -11,8 +11,9 @@ their own (*Other projects*).
 
 ## Kotlin Multiplatform
 
-- [ ] Kotlin Multiplatform for WebAssembly and native targets, as further `kotlin.targets`.
-- [ ] Kotlin/JS: running tests, installing the npm packages of klibs, and publishing multiplatform libraries.
+- [ ] Publishing multiplatform libraries: a publication for each target, the metadata of the shared code, and the
+      `.module` file that names them. It needs jpm-publish to take more than a module's jar.
+- [ ] Bindings to C libraries (cinterop) from `.def` files, for the native targets.
 
 ## Documentation
 

@@ -56,11 +56,14 @@ final class WhyCommand extends Command {
             }
             trees.add(new Tree(c.graph().forModule(m.name()), jvm));
             for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
-                trees.add(new Tree(
-                        c.graph().targets.get(t.name()),
-                        Map.of(
-                                m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
-                                ResolveInputs.targetEdges(m, t.name()))));
+                Map<String, Collection<Graph.Edge>> own = new LinkedHashMap<>();
+                own.put(
+                        m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
+                        ResolveInputs.targetEdges(m, t.name()));
+                own.put(
+                        m.name() + " (" + t.name() + " " + Manifest.Scope.TEST.key + ")",
+                        ResolveInputs.targetTestEdges(m, t.name()));
+                trees.add(new Tree(c.graph().targets.get(t.name()), own));
             }
         }
         for (Tree tree : trees) {

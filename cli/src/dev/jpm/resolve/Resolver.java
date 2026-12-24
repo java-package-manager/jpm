@@ -217,7 +217,9 @@ public final class Resolver {
             Project project, String target, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll) {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, true, target);
         for (Project.Module m : project.sharedModules()) {
-            for (Manifest.Dependency d : ResolveInputs.targetDeps(m, target)) {
+            List<Manifest.Dependency> deps = new ArrayList<>(ResolveInputs.targetDeps(m, target));
+            deps.addAll(ResolveInputs.targetTestDeps(m, target));
+            for (Manifest.Dependency d : deps) {
                 if (d.key().isWorkspace()) continue;
                 ResolveInputs.validateSpec(m.manifest, d);
                 r.roots.add(new Root(m.id(), d.key(), d.spec(), d.exclusions()));
@@ -636,6 +638,7 @@ public final class Resolver {
 
     private Expanded expandTarget(String id, String version, Pom pom) {
         String[] ga = id.split(":");
+        if (ga.length == 3) return new Expanded(List.of(), true, null, "klib");
         Path module = pom.gradleMetadata ? repo.fetch(ga[0], ga[1], version, null, "module") : null;
         KotlinVariant variant = module == null ? null : KotlinVariant.read(module, id, target);
         if (variant == null && KotlinVariant.onlyShared(id)) return new Expanded(List.of(), false, null, "klib");
@@ -655,6 +658,8 @@ public final class Resolver {
             }
             edges.add(new EdgeReq(d.key(), Graph.Kind.MAVEN, v, false, d.exclusions()));
         }
+        for (String classifier : variant.classifiers())
+            edges.add(new EdgeReq(id + ":" + classifier, Graph.Kind.MAVEN, version, false, Set.of()));
         return new Expanded(edges, variant.klib(), null, "klib");
     }
 

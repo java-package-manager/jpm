@@ -147,6 +147,16 @@ final class AddCommand extends Command {
                         src = JsoncEdit.remove(src, List.of(s.key), d.key().toString());
                     }
                 }
+                if (scope == Manifest.Scope.TEST && !m.manifest.jvm()) {
+                    for (Manifest.KotlinTarget t : m.manifest.otherTargets())
+                        src = JsoncEdit.set(
+                                src,
+                                List.of("kotlin", "targets", t.name(), scope.key),
+                                d.key().toString(),
+                                Jsonc.quote(spec));
+                    Log.step("Adding", d.key() + " " + spec + " (" + scope.key + ")");
+                    continue;
+                }
                 List<String> section = scope == Manifest.Scope.DEV
                         && m.manifest.jvm()
                         && !m.manifest.otherTargets().isEmpty()

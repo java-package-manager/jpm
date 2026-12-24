@@ -131,7 +131,9 @@ The resolver is jpm's own rather than an embedded Maven Resolver or Coursier, so
 dependencies and builds as a native image.
 
 For libraries published with Gradle Module Metadata, the metadata also says where a Kotlin Multiplatform
-library's JVM classes are: `io.mockk:mockk` resolves to `io.mockk:mockk-jvm`, as in Gradle.
+library's JVM classes are: `io.mockk:mockk` resolves to `io.mockk:mockk-jvm`, as in Gradle. For a module with other
+[Kotlin targets](building.md#kotlin-multiplatform), each target is resolved on its own, with every library in its
+variant for it, and has its own section in `project.lock`.
 
 ## Git dependencies
 
