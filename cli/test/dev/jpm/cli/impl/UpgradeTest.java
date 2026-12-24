@@ -1,6 +1,7 @@
 package dev.jpm.cli.impl;
 
 import dev.jpm.util.Fs;
+import dev.jpm.util.JpmReleases;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -50,7 +51,7 @@ class UpgradeTest {
 
     @Test
     void releaseUrlsUsePlainVersionTags() {
-        assertEquals("https://github.com/java-package-manager/jpm/releases/download/0.3.0", Upgrade.base("0.3.0"));
-        assertEquals("https://github.com/java-package-manager/jpm/releases/latest/download", Upgrade.base(null));
+        assertEquals("https://github.com/java-package-manager/jpm/releases/download/0.3.0", JpmReleases.base("0.3.0"));
+        assertEquals("https://github.com/java-package-manager/jpm/releases/latest/download", JpmReleases.base(null));
     }
 }

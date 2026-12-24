@@ -168,7 +168,21 @@ its locked version as long as that fits, and a locked Git dependency is not fetc
 deleted is noticed by `jpm update`, or by updating that dependency by name.
 
 `--latest` changes only the version: options such as `"exclude"` stay. A range that already resolves to the newest
-version stays as written, so `^3.2.7` is kept when 3.2.7 is the newest.
+version stays as written, so `^3.2.7` is kept when 3.2.7 is the newest. Every other one keeps the syntax it is
+written in, with its brackets, operators and number of parts. With 2.3.1 as the newest version:
+
+| Written | Becomes | |
+|---|---|---|
+| `1.2.3`, `=1.2.3`, `1.2.3!!`, `[1.2.3]` | `2.3.1`, `=2.3.1`, `2.3.1!!`, `[2.3.1]` | an exact version stays exact |
+| `~1.2.3`, `^1.2`, `~1` | `~2.3.1`, `^2.3`, `~2` | |
+| `1.+`, `1.2.+`, `1.x`, `1.2.*` | `2.+`, `2.3.+`, `2.x`, `2.3.*` | |
+| `[1.0,2.0)`, `[1.0,2.0[`, `>=1.0 <2.0` | `[2.3,3.0)`, `[2.3,3.0[`, `>=2.3 <3.0` | both ends move, as far apart as they were |
+| `(,1.0]`, `[1.0,2.0]`, `>=1.0 <=2.0` | `(,2.3.1]`, `[2.3,2.3.1]`, `>=2.3 <=2.3.1` | an upper end that is included becomes the newest version |
+| `[1.0,2.0)!!1.5` | `[2.3,3.0)!!2.3.1` | |
+| `^0.1 \|\| ^1.2`, `(,1.0],[1.2,2.0)` | `^0.1 \|\| ^2.3`, `(,1.0],[2.3,3.0)` | the last alternative moves |
+
+A lower end that is left out, as in `(1.0.0,2.0.0)`, becomes the newest version below 2.3.1. In the rare case that a syntax
+cannot name the newest version (`1.2.+` when that is `3`), it becomes that version, or `^3` for a Git dependency.
 
 **Merge conflicts in `project.lock`.** Do not resolve them by hand: `jpm install` reads both sides of every
 conflict, starts from the higher version of each package, resolves again and writes a clean lockfile.

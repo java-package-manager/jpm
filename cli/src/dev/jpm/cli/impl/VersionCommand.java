@@ -19,12 +19,13 @@ final class VersionCommand extends Command {
                 Group.MAINTENANCE,
                 "version",
                 "Show jpm's version (also --version)",
-                "Show jpm's version (also `--version`), and whether a newer one is out"));
+                "Show jpm's version (also `--version`, which prints only that), the version the project uses when it "
+                        + "is another, and whether a newer one is out"));
     }
 
     @Override
     int run(List<String> args) {
         noMoreFlags(args);
-        return Upgrade.version();
+        return Upgrade.version(cwd);
     }
 }

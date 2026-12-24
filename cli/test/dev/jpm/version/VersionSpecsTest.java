@@ -6,6 +6,7 @@ import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -134,6 +135,77 @@ class VersionSpecsTest {
         assertFalse(VersionSpecs.looksLikeSpec("main"));
         assertFalse(VersionSpecs.looksLikeSpec("a1b2c3d"), "a commit");
         assertTrue(VersionSpecs.looksLikeSpec("1.2.3") && VersionSpecs.looksLikeSpec("*"));
+    }
+
+    private static String moved(String spec) {
+        return moved(spec, "2.3.1", false);
+    }
+
+    private static String moved(String spec, String newest, boolean git) {
+        List<Version> all = List.of("1.0", "1.9.3", "2.0.0", "2.2.5", newest)
+                .stream()
+                .map(Version::of)
+                .toList();
+        String to = VersionSpecs.move(spec, Version.of(newest), all, git);
+        if (to != null) assertTrue(VersionSpecs.parse(to, git).matches(Version.of(newest)), spec + " -> " + to);
+        return to;
+    }
+
+    @Test
+    void movesNpmRanges() {
+        assertEquals("^2.3", moved("^1.2"));
+        assertEquals("^2.3.1", moved("^1.2.3"));
+        assertEquals("~2", moved("~1"));
+        assertEquals("~2.3.1", moved("~1.2.3"));
+        assertEquals("~0.36.0", moved("~0.35.0", "0.36.0", false));
+        assertEquals("2.x", moved("1.x"));
+        assertEquals("2.3.*", moved("1.2.*"));
+        assertEquals("=2.3.1", moved("=1.2.3"));
+        assertEquals(">=2.3 <3.0", moved(">=1.0 <2.0"));
+        assertEquals(">= 2.3 < 3.0", moved(">= 1.0 < 2.0"));
+        assertEquals(">2.2 <=2.3.1", moved(">1.0 <=2.0"), "npm's >2.3 would leave out every 2.3");
+        assertEquals("<3.0", moved("<2.0"));
+        assertEquals("<2.4", moved("<1.5"));
+        assertEquals("2.3 - 2.3.1", moved("1.0 - 2.0"));
+        assertEquals("^0.1 || ^2.3", moved("^0.1 || ^1.2"), "the last alternative moves, the others stay");
+        assertEquals("^33.4.8-jre", moved("^32.1.3-jre", "33.4.8-jre", false));
+        assertEquals("^33.4", moved("^32.1", "33.4.8-jre", false));
+        assertEquals("^2.3.1", moved("^1.3.0-beta"));
+    }
+
+    @Test
+    void movesMavenRanges() {
+        assertEquals("2.3.1", moved("1.0"), "an exact version stays exact");
+        assertEquals("[2.3,3.0)", moved("[1.0,2.0)"));
+        assertEquals("[2.3, 3.0)", moved("[1.0, 2.0)"));
+        assertEquals("[2.3,3.0[", moved("[1.0,2.0["));
+        assertEquals("]2.3,3.0[", moved("]1.0,2.0["));
+        assertEquals("(2.2.5,3.0.0)", moved("(1.0.0,2.0.0)"), "a bound that is left out is below the newest");
+        assertEquals("[2.3,2.4)", moved("[1.2,1.3)"));
+        assertEquals("[2.3.1,2.5)", moved("[1.2.3,1.4)"));
+        assertEquals("[2.3,4.0)", moved("[1.0,3.0)"));
+        assertEquals("(,2.3.1]", moved("(,1.0]"));
+        assertEquals("(,3.0)", moved("(,2.0)"));
+        assertEquals("[2.3.1]", moved("[1.0]"));
+        assertEquals("(,1.0],[2.3,3.0)", moved("(,1.0],[1.2,2.0)"));
+    }
+
+    @Test
+    void movesGradleVersions() {
+        assertEquals("2.+", moved("1.+"));
+        assertEquals("2.3.+", moved("1.2.+"));
+        assertEquals("26.4.build.+", moved("26.3.build.+", "26.4.build.12", false));
+        assertEquals("2.3.1!!", moved("1.2.3!!"));
+        assertEquals("[2.3,3.0)!!2.3.1", moved("[1.0,2.0)!!1.5"));
+        assertNull(moved("1.2.+", "3", false), "3 has no minor version to follow");
+    }
+
+    @Test
+    void movesGitVersions() {
+        assertEquals("2.3", moved("1.2", "2.3.1", true), "npm's 1.2.x");
+        assertEquals("2.3.1", moved("1.2.3", "2.3.1", true));
+        assertEquals("v2.3.1", moved("v1.2.3", "2.3.1", true));
+        assertEquals("~2.3", moved("~1.2", "2.3.1", true));
     }
 
     @Test

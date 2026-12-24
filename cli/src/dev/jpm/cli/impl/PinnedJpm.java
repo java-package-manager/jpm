@@ -4,9 +4,15 @@ import dev.jpm.Manifest;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.cli.Main;
+import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.JpmVersion;
+import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.JpmReleases;
 import dev.jpm.util.Releases;
+import dev.jpm.version.Version;
+import dev.jpm.version.VersionSpecs;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -20,15 +26,16 @@ import java.util.Set;
 public final class PinnedJpm {
     static final String ENV = "JPM_PINNED";
     static final String OFF = "JPM_NO_PIN";
-    private static final Set<String> OWN = Set.of("upgrade", "jvm", "java", "x");
+    private static final Set<String> OWN = Set.of("upgrade", "jvm", "java", "x", "version");
 
     private PinnedJpm() {}
 
     public static Integer delegate(Path cwd, String command, List<String> args, List<String> argv) {
         if (OWN.contains(command) || args.contains("-g") || args.contains("--global")) return null;
         if (System.getenv(ENV) != null || set(System.getenv(OFF))) return null;
-        String version = pinned(cwd);
+        String version = wanted(cwd);
         if (version == null || version.equals(Main.VERSION)) return null;
+        if (command.equals("update") && args.contains(JpmVersion.ID) && !readsRanges(version)) return null;
         if (!Manifest.pinnable(version)) {
             throw new JpmException("This project pins jpm " + version + " (\"jpm\" in " + Manifest.FILE
                     + "), but only jpm " + Manifest.FIRST_PINNABLE
@@ -41,6 +48,66 @@ public final class PinnedJpm {
         cmd.add(binary.toString());
         cmd.addAll(argv);
         return Shims.execTransparently(cmd, Map.of(ENV, version));
+    }
+
+    private static boolean readsRanges(String version) {
+        return Version.of(version).compareTo(Version.of(Manifest.FIRST_WITH_RANGES)) >= 0;
+    }
+
+    private static String wanted(Path cwd) {
+        String spec = pinned(cwd);
+        if (spec == null) return null;
+        Path root = root(cwd);
+        try {
+            String known = JpmVersion.known(spec, JpmVersion.locked(root.resolve(Manifest.LOCK)));
+            if (known != null) return known;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+        return Fs.offline() ? installed(spec) : JpmVersion.newest(spec, age(root));
+    }
+
+    private static String installed(String spec) {
+        List<Version> have = new ArrayList<>(List.of(Version.of(Main.VERSION)));
+        String[] names = Fs.home().resolve("versions").toFile().list();
+        if (names != null)
+            for (String n : names) have.add(Version.of(n));
+        return VersionSpecs.parse(spec)
+                .best(have)
+                .map(Version::toString)
+                .orElseThrow(
+                        () ->
+                                new JpmException("This project uses jpm " + spec + " (\"jpm\" in " + Manifest.FILE
+                                        + "), of which none is installed, and --offline was given")
+                                        .withHint(
+                                                "run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION));
+    }
+
+    private static ReleaseAge age(Path root) {
+        try {
+            return ReleaseAge.of(Manifest.load(root), new MavenRepo(List.of()));
+        } catch (JpmException e) {
+            return ReleaseAge.none();
+        }
+    }
+
+    static String inUse(Path cwd) {
+        if (set(System.getenv(OFF))) return null;
+        String spec = pinned(cwd);
+        if (spec == null) return null;
+        try {
+            String known = JpmVersion.known(spec, JpmVersion.locked(root(cwd).resolve(Manifest.LOCK)));
+            return known != null ? known : spec;
+        } catch (IllegalArgumentException e) {
+            return null;
+        }
+    }
+
+    static String behind(Path cwd, String newer) {
+        String used = inUse(cwd);
+        if (used == null || !VersionSpecs.isBareVersion(used) || Version.of(used).compareTo(Version.of(newer)) >= 0)
+            return null;
+        return "This project uses jpm " + used + ". Run `jpm update --latest jpm` to move it to a newer one.";
     }
 
     static String pinned(Path cwd) {
@@ -90,7 +157,7 @@ public final class PinnedJpm {
                     + " was given")
                     .withHint("run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION);
         }
-        String base = Upgrade.base(version);
+        String base = JpmReleases.base(version);
         Log.step("Installing", "jpm " + version + " for this project" + Log.dim(" (\"jpm\" in " + Manifest.FILE + ")"));
         String sums;
         try {

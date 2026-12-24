@@ -54,6 +54,22 @@ class LockfileTest {
     }
 
     @Test
+    void theHigherJpmOfBothSidesWins(@TempDir Path tmp) {
+        Path file = tmp.resolve("project.lock");
+        Fs.write(file, """
+                { "lockfileVersion": 1, "inputs": "x",
+                <<<<<<< HEAD
+                  "jpm": "0.38.0",
+                =======
+                  "jpm": "0.37.2",
+                >>>>>>> feature
+                  "packages": {} }
+                """);
+        assertEquals("0.38.0", Lockfile.read(file).jpm);
+        assertEquals("0.38.0", JpmVersion.locked(file), "a lockfile with conflicts still names the jpm to run");
+    }
+
+    @Test
     void theTargetsSectionIsMergedToo(@TempDir Path tmp) {
         Path file = tmp.resolve("project.lock");
         Fs.write(file, """

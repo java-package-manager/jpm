@@ -26,6 +26,10 @@ public final class Lockfile {
     public final String inputs;
     public final Graph graph;
     /**
+     * The jpm version pinned for a range in {@code "jpm"} (ADR 0020), or null.
+     */
+    public final String jpm;
+    /**
      * Whether the file had merge conflict markers. Its graph then merges both sides, the higher version of each
      * package winning, and its inputs are null, so it is always resolved again.
      */
@@ -35,10 +39,18 @@ public final class Lockfile {
      * A lockfile for a graph resolved from these inputs.
      */
     public Lockfile(String inputs, Graph graph) {
-        this(inputs, graph, false);
+        this(inputs, graph, null);
     }
 
-    private Lockfile(String inputs, Graph graph, boolean conflicted) {
+    /**
+     * A lockfile that also pins the project's jpm; {@code jpm} is null when it pins none.
+     */
+    public Lockfile(String inputs, Graph graph, String jpm) {
+        this(inputs, graph, jpm, false);
+    }
+
+    private Lockfile(String inputs, Graph graph, String jpm, boolean conflicted) {
+        this.jpm = jpm;
         this.inputs = inputs;
         this.graph = graph;
         this.conflicted = conflicted;
@@ -110,7 +122,7 @@ public final class Lockfile {
                 g.extensions.put((String) e.getKey(), readPackages(pk));
             }
         }
-        return new Lockfile((String) root.get("inputs"), g);
+        return new Lockfile((String) root.get("inputs"), g, (String) root.get("jpm"));
     }
 
     /**
@@ -135,7 +147,10 @@ public final class Lockfile {
             throw new JpmException(file + " has merge conflicts that jpm cannot read").withHint(
                     "take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`");
         }
-        if (ours == null || theirs == null) return new Lockfile(null, (ours != null ? ours : theirs).graph, true);
+        if (ours == null || theirs == null) {
+            Lockfile one = ours != null ? ours : theirs;
+            return new Lockfile(null, one.graph, one.jpm, true);
+        }
         Graph g = merge(ours.graph, theirs.graph);
         for (String name : union(ours.graph.isolated.keySet(), theirs.graph.isolated.keySet())) {
             g.isolated.put(
@@ -165,7 +180,11 @@ public final class Lockfile {
                             ours.graph.extensions.getOrDefault(name, new Graph()),
                             theirs.graph.extensions.getOrDefault(name, new Graph())));
         }
-        return new Lockfile(null, g, true);
+        String jpm = ours.jpm == null
+                || theirs.jpm != null && Version.of(theirs.jpm).compareTo(Version.of(ours.jpm)) > 0
+                ? theirs.jpm
+                : ours.jpm;
+        return new Lockfile(null, g, jpm, true);
     }
 
     private static Set<String> union(Set<String> a, Set<String> b) {
@@ -272,6 +291,7 @@ public final class Lockfile {
         sb.append("{\n");
         sb.append("  \"lockfileVersion\": ").append(VERSION).append(",\n");
         sb.append("  \"inputs\": ").append(Jsonc.quote(inputs)).append(",\n");
+        if (jpm != null) sb.append("  \"jpm\": ").append(Jsonc.quote(jpm)).append(",\n");
         sb.append("  \"packages\": ");
         packages(sb, graph, "  ");
         section(sb, "isolated", graph.isolated);

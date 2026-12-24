@@ -42,16 +42,31 @@ stderr, after the version, so scripts reading the version are unaffected).
 
 ## One jpm version per project
 
-`"jpm": "0.20.0"` in the workspace root's `project.jsonc` makes everyone run the project with that jpm, as
+`"jpm": "0.37.0"` in the workspace root's `project.jsonc` makes everyone run the project with that jpm, as
 `project.lock` makes everyone build with the same dependencies. Whichever jpm you run installs that release
-once into `~/.jpm/versions/0.20.0/` (from the same place as `jpm upgrade`, checksum-verified) and runs the
-command with it, in any folder of the workspace. It is one released version, never a range, and 0.20.0 or
-later: earlier versions do not know the field. Moving the project to another jpm is an edit of that line.
+once into `~/.jpm/versions/0.37.0/` (from the same place as `jpm upgrade`, checksum-verified) and runs the
+command with it, in any folder of the workspace.
+
+It can also be a range, in [any syntax a dependency takes](dependencies.md#versions): `~0.37.0`, `>=0.37.0`,
+`latest`. `jpm install` then pins the version it stands for in `project.lock` (`"jpm"`), so everyone still runs
+the same one until someone updates it. Ranges take jpm 0.37.0 or later, the first that reads them; an exact
+version can be 0.20.0 or later. The versions are the tags of jpm's repository, read with `git`; with
+`JPM_INSTALL_BASE` it is the one release that mirror names in its `VERSION` file.
+
+`jpm update` moves it like a dependency:
+
+- `jpm update` takes the newest version in the range, `jpm update jpm` only that and nothing else.
+- `jpm update --latest` goes past the range, or from an exact version to the newest; `jpm update --latest jpm`
+  only for jpm. This one also works when the project's jpm is older than 0.37.0.
+- `jpm update --check` reports a newer jpm next to the newer dependencies and extensions.
+
+`jpm version` names the jpm you installed and, when it is another, the project's: `jpm 0.38.0 (this project uses
+0.37.0)`. `jpm upgrade` changes only the installed one; when the project uses an older one it says how to move it.
 
 Some commands stay with the jpm you installed, because they are about it and not about the project:
-`jpm upgrade`, `jpm jvm`, `jpm --version` and every command with `-g`. `JPM_NO_PIN=1` runs any command
-with the installed jpm instead. In GitHub Actions,
-[setup-jpm](https://github.com/java-package-manager/setup-jpm) installs the pinned version when it is given
+`jpm upgrade`, `jpm version`, `jpm jvm`, `jpm --version` (which prints only the installed version) and every
+command with `-g`. `JPM_NO_PIN=1` runs any command with the installed jpm instead. In GitHub Actions,
+[setup-jpm](https://github.com/java-package-manager/setup-jpm) installs the project's version when it is given
 no `version`.
 
 ## From source

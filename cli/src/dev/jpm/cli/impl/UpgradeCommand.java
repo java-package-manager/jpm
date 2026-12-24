@@ -41,6 +41,6 @@ final class UpgradeCommand extends Command {
 
     @Override
     int run(List<String> args) {
-        return Upgrade.run(args);
+        return Upgrade.run(cwd, args);
     }
 }

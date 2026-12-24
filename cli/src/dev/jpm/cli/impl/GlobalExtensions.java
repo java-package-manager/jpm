@@ -14,6 +14,7 @@ import dev.jpm.resolve.Install;
 import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.resolve.KnownExtensions;
 import dev.jpm.resolve.Lockfile;
+import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
@@ -196,7 +197,7 @@ final class GlobalExtensions {
             Graph.Pkg before = lock == null ? null : lock.graph.get(d.key().toString());
             String spec = d.spec();
             boolean pinned = d.key().isGit() && spec.matches("[0-9a-f]{7,40}");
-            String newest = pinned ? spec : DepArgs.latestSpec(repo, d.key());
+            String newest = pinned ? spec : DepArgs.latestSpec(repo, d.key(), ReleaseAge.none(), spec);
             if (latest && !pinned) spec = newest;
             Graph.Pkg after = install(cwd, d.key(), spec).pkg();
             boolean changed = before == null

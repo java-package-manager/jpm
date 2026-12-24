@@ -2,6 +2,7 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.DepKey;
 import dev.jpm.api.json.Jsonc;
+import dev.jpm.api.log.Log;
 import dev.jpm.git.GitRepo;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
@@ -86,38 +87,43 @@ final class DepArgs {
 
     static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age, String current) {
         String latest = latestSpec(repo, key, age);
-        return latest.equals(current) || reaches(repo, key, current, latest) ? current : latest;
-    }
-
-    private static boolean reaches(MavenRepo repo, DepKey key, String current, String latest) {
+        if (latest.equals(current) || latest.startsWith("#") || latest.equals("*")) return latest;
         if (key.isExtension()) {
             try {
-                return ExtensionDeps.resolve(key, current).version().equals(latest);
+                if (ExtensionDeps.resolve(key, current).version().equals(latest)) return current;
             } catch (JpmException e) {
-                return false;
+                Log.debug(e.getMessage());
             }
         }
+        if (!VersionSpecs.looksLikeSpec(current) && (key.isGit() || !VersionSpecs.isBareVersion(current)))
+            return latest;
+        return moved(versions(repo, key), key, current, latest);
+    }
+
+    private static List<Version> versions(MavenRepo repo, DepKey key) {
         List<Version> all = new ArrayList<>();
         if (key.isMaven()) {
             all.addAll(repo.versions(key.group(), key.artifact()));
-        } else if (key.isGit() && latest.startsWith("^") && VersionSpecs.looksLikeSpec(current)) {
+        } else if (key.isGit()) {
             Set<String> tags = GitRepo.of(key).tags().keySet();
             for (String t : tags) {
                 String v = Tags.version(key.module(), t, tags);
                 if (v != null) all.add(Version.of(v));
             }
-        } else {
-            return false;
         }
+        return all;
+    }
+
+    private static String moved(List<Version> all, DepKey key, String current, String latest) {
         Version newest = Version.of(key.isGit() ? latest.substring(1) : latest);
         all.removeIf(v -> v.compareTo(newest) > 0);
+        if (all.isEmpty()) all.add(newest);
         try {
-            return VersionSpecs.parse(current, key.isGit())
-                    .best(all)
-                    .filter(newest::equals)
-                    .isPresent();
+            if (VersionSpecs.parse(current, key.isGit()).best(all).filter(newest::equals).isPresent()) return current;
+            String moved = VersionSpecs.move(current, newest, all, key.isGit());
+            return moved == null ? latest : moved;
         } catch (IllegalArgumentException e) {
-            return false;
+            return latest;
         }
     }
 
