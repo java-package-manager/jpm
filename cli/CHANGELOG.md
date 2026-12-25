@@ -1,5 +1,11 @@
 # jpm
 
+## 0.38.0
+
+### Minor Changes
+
+- `jpm lsp` tells Eclipse's Java language server, which Zed, Neovim and Helix use, about the project: with `"eclipseFiles": true` in the editor's `initializationOptions`, it keeps `.project` and `.classpath` up to date
+
 ## 0.37.1
 
 ### Patch Changes
