@@ -19,18 +19,21 @@ import dev.jpm.util.JpmException;
 import dev.jpm.util.Reasons;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
@@ -92,16 +95,14 @@ public final class ProjectChecks {
         for (Project.Module m : p.modules) {
             Manifest mf = m.manifest;
             for (String s : mf.sources) {
-                if (!Files.isDirectory(m.dir.resolve(s)))
-                    out.add(missing("paths", mf, "source folder " + s, "sources"));
+                if (!Files.isDirectory(m.dir.resolve(s))) out.add(missing(mf, "source folder " + s, "sources"));
             }
             for (String s : mf.resources) {
-                if (!Files.isDirectory(m.dir.resolve(s)))
-                    out.add(missing("paths", mf, "resource folder " + s, "resources"));
+                if (!Files.isDirectory(m.dir.resolve(s))) out.add(missing(mf, "resource folder " + s, "resources"));
             }
             for (Map.Entry<String, String> e : mf.patches.entrySet()) {
                 if (!Files.isRegularFile(mf.dir().resolve(e.getValue()))) {
-                    out.add(missing("paths", mf, "patch " + e.getValue() + " of " + e.getKey(), "patches", e.getKey()));
+                    out.add(missing(mf, "patch " + e.getValue() + " of " + e.getKey(), "patches", e.getKey()));
                 }
             }
             filters(out, m);
@@ -166,12 +167,12 @@ public final class ProjectChecks {
             String v = e.getValue().strip();
             boolean file = !v.contains(" ") && (v.endsWith(".java") || v.endsWith(".sh"));
             if (file && !Files.isRegularFile(m.dir.resolve(v)))
-                out.add(missing("paths", m.manifest, what + " file " + v + " (" + e.getKey() + ")", field, e.getKey()));
+                out.add(missing(m.manifest, what + " file " + v + " (" + e.getKey() + ")", field, e.getKey()));
         }
     }
 
-    private static Problem missing(String check, Manifest mf, String what, String... keys) {
-        return Problem.error(check, "the " + what + " does not exist", mf.file, line(mf, keys));
+    private static Problem missing(Manifest mf, String what, String... keys) {
+        return Problem.error("paths", "the " + what + " does not exist", mf.file, line(mf, keys));
     }
 
     /**
@@ -405,6 +406,7 @@ public final class ProjectChecks {
      */
     public static List<Problem> unusedDependencies(Builder b, Project.Module m) {
         List<Problem> out = new ArrayList<>();
+        Map<String, Set<String>> references = new HashMap<>();
         try {
             Set<String> main = ClassFiles.referencedClasses(Builder.classesDir(m));
             Set<String> all = new HashSet<>(main);
@@ -423,7 +425,7 @@ public final class ProjectChecks {
                 if (provided.isEmpty() || processor) continue;
                 Set<String> refs = d.scope() == Manifest.Scope.TEST ? all : main;
                 if (provided.stream().noneMatch(refs::contains)) {
-                    Optional<Problem> through = onlyThrough(b, m, d, refs);
+                    Optional<Problem> through = onlyThrough(b, m, d, refs, references);
                     if (through != null && through.isEmpty()) continue;
                     Problem p = through == null ? null : through.get();
                     String hint = removal(m, d, "remove it with ")
@@ -456,9 +458,10 @@ public final class ProjectChecks {
      * For a dependency whose own classes the module does not use: empty when another dependency refers to its classes
      * and nothing else brings it in (it fills in what that one leaves out, so compiling needs it); a warning naming the
      * packages only it brings in that the module or another dependency refers to, as what to depend on instead; null
-     * when neither applies.
+     * when neither applies. {@code references} keeps what the classes of each package refer to, for the next dependency.
      */
-    private static Optional<Problem> onlyThrough(Builder b, Project.Module m, Manifest.Dependency d, Set<String> refs)
+    private static Optional<Problem> onlyThrough(
+            Builder b, Project.Module m, Manifest.Dependency d, Set<String> refs, Map<String, Set<String>> references)
             throws IOException {
         Graph graph = b.graph;
         String id = ResolveInputs.idOf(d.key());
@@ -478,7 +481,6 @@ public final class ProjectChecks {
         List<String> lost = new ArrayList<>(graph.closure(List.of(own), Graph.Walk.ALL));
         lost.removeAll(kept);
         if (lost.isEmpty()) return null;
-        Map<String, Set<String>> keptRefs = new LinkedHashMap<>();
         List<String> needed = new ArrayList<>();
         String neededBy = null;
         for (String l : lost) {
@@ -490,15 +492,10 @@ public final class ProjectChecks {
                 needed.add(l);
                 continue;
             }
+            readReferences(b, m, kept, references);
             for (String k : kept) {
-                Graph.Pkg kp = graph.get(k);
-                if (kp == null || kp.kind == Graph.Kind.LOCAL) continue;
-                Set<String> r = keptRefs.get(k);
-                if (r == null) {
-                    r = new HashSet<>();
-                    for (Path jar : b.paths(k, m)) r.addAll(ClassFiles.referencedClassesIn(jar));
-                    keptRefs.put(k, r);
-                }
+                Set<String> r = references.get(k);
+                if (r == null) continue;
                 if (classes.stream().anyMatch(r::contains)) {
                     needed.add(l);
                     if (neededBy == null) neededBy = k;
@@ -523,6 +520,33 @@ public final class ProjectChecks {
                         d.line())
                         .withHint("depend on " + (needed.size() == 1 ? "it" : "them") + " directly: `jpm add" + flag
                                 + " " + String.join(" ", needed) + "`, then " + removal(m, d, "")));
+    }
+
+    /**
+     * Puts what the classes of each of {@code ids} refer to into {@code references}, reading several jars at once.
+     */
+    private static void readReferences(
+            Builder b, Project.Module m, List<String> ids, Map<String, Set<String>> references) throws IOException {
+        Map<String, List<Path>> todo = new LinkedHashMap<>();
+        for (String id : ids) {
+            Graph.Pkg p = b.graph.get(id);
+            if (p != null && p.kind != Graph.Kind.LOCAL && !references.containsKey(id)) todo.put(id, b.paths(id, m));
+        }
+        Map<String, Set<String>> read = new ConcurrentHashMap<>();
+        try {
+            todo.entrySet().parallelStream().forEach(e -> {
+                Set<String> r = new HashSet<>();
+                try {
+                    for (Path jar : e.getValue()) r.addAll(ClassFiles.referencedClassesIn(jar));
+                } catch (IOException x) {
+                    throw new UncheckedIOException(x);
+                }
+                read.put(e.getKey(), r);
+            });
+        } catch (UncheckedIOException e) {
+            throw e.getCause();
+        }
+        references.putAll(read);
     }
 
     private static String removal(Project.Module m, Manifest.Dependency d, String command) {

@@ -8,7 +8,13 @@ Status: accepted
   the strongest checksum the repository publishes next to it: `.sha512`, then `.sha256`, then `.sha1`
   (`MavenRepo.verified`). A file that does not match is deleted and the install fails; a repository that
   publishes none is trusted. Asking for the stronger ones first costs up to two extra requests per file,
-  only when it is not cached yet.
+  only when it is not cached yet, so what a repository published last is asked for first from then on.
+- A checksum that the repository sends in the headers of the file's own response is used instead, and costs no request:
+  `X-Checksum-SHA1` and the like from Maven Central and Artifactory, `x-goog-meta-checksum-sha1` from Google's mirror of
+  Maven Central. Maven and Gradle do the same. It may be weaker than one published next to the file, which costs
+  nothing: both come from the same server over the same connection, so either finds a broken download and neither
+  finds a repository that lies. The lockfile's SHA-256 is what protects a project from a file that changes. Resolving
+  122 packages for the first time took 1,312 requests before, and 379 with this.
 - A download whose SHA-256 is the one `project.lock` pins needs no published checksum, so none is asked for: that was
   almost half of the requests of a build with a lockfile, and Maven Central limits requests per address. One that does
   not match is checked against the published checksum first, to tell a broken download from a file that changed.

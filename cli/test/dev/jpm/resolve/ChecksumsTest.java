@@ -1,5 +1,6 @@
 package dev.jpm.resolve;
 
+import com.sun.net.httpserver.Headers;
 import com.sun.net.httpserver.HttpServer;
 import dev.jpm.Project;
 import dev.jpm.maven.MavenRepo;
@@ -10,6 +11,7 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -20,6 +22,8 @@ import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.BiConsumer;
 import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -161,6 +165,109 @@ class ChecksumsTest {
         } finally {
             server.stop(0);
         }
+    }
+
+    @Test
+    void aChecksumSentWithTheFileNeedsNoRequestOfItsOwn(@TempDir Path dir) throws Exception {
+        Path files = dir.resolve("repo");
+        TestRepo r = new TestRepo(files);
+        r.artifact("g:lib:1.0").publish();
+        r.artifact("g:other:1.0").publish();
+        AtomicReference<String> wrong = new AtomicReference<>();
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer server = serve(files, asked, (file, headers) -> {
+            headers.set("X-Checksum-MD5", "0".repeat(32));
+            headers.set("X-Checksum-SHA1", wrong.get() != null ? wrong.get() : Hash.of("sha1", file));
+        });
+        try {
+            Path p = projectOn(dir, files, server, "\"g:lib\": \"1.0\", \"g:other\": \"1.0\"");
+            install(p);
+            assertEquals(
+                    List.of("lib-1.0.jar", "lib-1.0.pom", "other-1.0.jar", "other-1.0.pom"),
+                    asked.stream().sorted().toList());
+
+            Fs.deleteTree(dir.resolve("home/repository"));
+            Files.delete(p.resolve("project.lock"));
+            wrong.set("0".repeat(40));
+            JpmException e = assertThrows(JpmException.class, () -> install(p));
+            assertTrue(e.getMessage().contains("sha1 published: 0000"), e.getMessage());
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void theKindOfChecksumARepositoryPublishesIsAskedForFirst(@TempDir Path dir) throws Exception {
+        Path files = dir.resolve("repo");
+        new TestRepo(files).artifact("g:lib:1.0").publish();
+        for (String name : List.of("lib-1.0.jar", "lib-1.0.pom")) {
+            Path file = jar(files).resolveSibling(name);
+            Fs.write(file.resolveSibling(name + ".sha1"), Hash.of("sha1", file) + "\n");
+        }
+        List<String> asked = new CopyOnWriteArrayList<>();
+        HttpServer server = serve(files, asked, (file, headers) -> {});
+        try {
+            install(projectOn(dir, files, server, "\"g:lib\": \"1.0\""));
+            assertEquals(
+                    List.of(
+                            "lib-1.0.pom",
+                            "lib-1.0.pom.sha512",
+                            "lib-1.0.pom.sha256",
+                            "lib-1.0.pom.sha1",
+                            "lib-1.0.jar",
+                            "lib-1.0.jar.sha1"),
+                    asked);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aRepositoryWithoutAVersionsPomIsNotAskedForItsJar(@TempDir Path dir) throws Exception {
+        Path files = dir.resolve("repo"), empty = dir.resolve("empty");
+        new TestRepo(files).artifact("g:lib:1.0").publish();
+        List<String> asked = new CopyOnWriteArrayList<>(), first = new CopyOnWriteArrayList<>();
+        HttpServer server = serve(files, asked, (file, headers) -> {}), other = serve(empty, first, (f, h) -> {});
+        try {
+            Path p = projectOn(dir, files, server, "\"g:lib\": \"1.0\"");
+            Path manifest = p.resolve("project.jsonc");
+            Fs.write(
+                    manifest,
+                    Fs.read(manifest).replace("\"" + url(server), "\"" + url(other) + "\", \"" + url(server)));
+            install(p);
+            assertEquals(List.of("lib-1.0.pom"), first);
+            assertTrue(asked.contains("lib-1.0.jar"), asked.toString());
+            assertTrue(Fs.read(p.resolve("project.lock")).contains(url(server)), "the lock names who serves it");
+        } finally {
+            server.stop(0);
+            other.stop(0);
+        }
+    }
+
+    private static String url(HttpServer server) {
+        return "http://127.0.0.1:" + server.getAddress().getPort() + "/";
+    }
+
+    private static Path projectOn(Path dir, Path files, HttpServer server, String deps) {
+        Path p = project(dir, files, deps), manifest = p.resolve("project.jsonc");
+        Fs.write(manifest, Fs.read(manifest).replace(files.toUri().toString(), url(server)));
+        return p;
+    }
+
+    private static HttpServer serve(Path files, List<String> asked, BiConsumer<Path, Headers> headers)
+            throws IOException {
+        HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", x -> {
+            Path file = files.resolve(x.getRequestURI().getPath().substring(1));
+            asked.add(file.getFileName().toString());
+            byte[] body = Files.isRegularFile(file) ? Files.readAllBytes(file) : null;
+            if (body != null) headers.accept(file, x.getResponseHeaders());
+            x.sendResponseHeaders(body == null ? 404 : 200, body == null || body.length == 0 ? -1 : body.length);
+            if (body != null && body.length > 0) x.getResponseBody().write(body);
+            x.close();
+        });
+        server.start();
+        return server;
     }
 
     private static void install(Path dir) {

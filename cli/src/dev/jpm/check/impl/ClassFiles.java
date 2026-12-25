@@ -1,6 +1,6 @@
 package dev.jpm.check.impl;
 
-import java.io.BufferedInputStream;
+import java.io.ByteArrayInputStream;
 import java.io.DataInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -12,16 +12,12 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
-import java.util.regex.Matcher;
-import java.util.regex.Pattern;
 import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class ClassFiles {
     private ClassFiles() {}
-
-    private static final Pattern DESCRIPTOR_TYPE = Pattern.compile("L([A-Za-z_$][\\w$]*(?:/[A-Za-z_$][\\w$]*)+)[;<]");
 
     public static Set<String> referencedClasses(Path classesDir) throws IOException {
         return referencedClasses(classesDir, true);
@@ -101,7 +97,7 @@ public final class ClassFiles {
     }
 
     private static void references(InputStream raw, Set<String> out, boolean calledSignatures) throws IOException {
-        DataInputStream in = new DataInputStream(new BufferedInputStream(raw));
+        DataInputStream in = new DataInputStream(new ByteArrayInputStream(raw.readAllBytes()));
         if (in.readInt() != 0xCAFEBABE) return;
         in.readUnsignedShort();
         in.readUnsignedShort();
@@ -162,7 +158,20 @@ public final class ClassFiles {
     }
 
     private static void descriptorTypes(String s, Set<String> out) {
-        Matcher m = DESCRIPTOR_TYPE.matcher(s);
-        while (m.find()) out.add(m.group(1));
+        for (int at = s.indexOf('L'); at >= 0; at = s.indexOf('L', at)) {
+            int i = at + 1, segment = i, segments = 0;
+            for (; i < s.length(); i++) {
+                char c = s.charAt(i);
+                if (c == '/' && i > segment) {
+                    segments++;
+                    segment = i + 1;
+                } else if (i == segment ? !Character.isJavaIdentifierStart(c) : !Character.isJavaIdentifierPart(c)) {
+                    break;
+                }
+            }
+            if (segments > 0 && i > segment && i < s.length() && (s.charAt(i) == ';' || s.charAt(i) == '<'))
+                out.add(s.substring(at + 1, i));
+            at = i;
+        }
     }
 }

@@ -24,6 +24,11 @@ Status: accepted
   process (one command resolves the project and each extension apart): a repository behind a proxy that times
   out after 20 seconds would otherwise cost 20 seconds for every file. Long-running commands (`jpm api`,
   `jpm dev`) ask it again once the time is up.
+- A repository that answered that it does not have a version's POM is asked last for the version's other files.
+- The resolver goes through the graph one level at a time, and loads the POMs of a level in up to 16 threads before
+  it looks at them, in the versions it would choose with what it knows by then (`Resolver.loadAhead`). That only
+  fills caches: the result is the same as when one is loaded after the other, and versions it does not need are hardly
+  ever asked for, which they would be if each POM's dependencies were loaded as soon as it is read.
 - Snapshot repositories publish timestamped files (`lib-1.0-20250101.120000-3.jar`), named in that
   version's `maven-metadata.xml`: Maven 3 metadata lists one `<snapshotVersion>` per file, Maven 2 one
   timestamp and build number for all of them. `~/.m2` keeps the plain `-SNAPSHOT` name. A timestamped
