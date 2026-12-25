@@ -48,7 +48,7 @@ public final class Upgrade {
 
     public static int version() {
         Log.out("jpm " + Main.VERSION);
-        String notice = updateNotice(Main.VERSION);
+        String notice = updateNotice();
         if (notice != null) Log.info(notice);
         return 0;
     }
@@ -57,15 +57,15 @@ public final class Upgrade {
         String used = PinnedJpm.inUse(cwd);
         Log.out("jpm " + Main.VERSION
                 + (used == null || used.equals(Main.VERSION) ? "" : " (this project uses " + used + ")"));
-        String notice = updateNotice(Main.VERSION);
+        String notice = updateNotice();
         if (notice == null) notice = PinnedJpm.behind(cwd, Main.VERSION);
         if (notice != null) Log.info(notice);
         return 0;
     }
 
-    static String updateNotice(String current) {
+    static String updateNotice() {
         if (Fs.offline() || System.getenv("JPM_NO_UPDATE_CHECK") != null) return null;
-        return updateNotice(current, JpmReleases.base(null) + "/VERSION", canaryBase() + "/VERSION");
+        return updateNotice(Main.VERSION, JpmReleases.base(null) + "/VERSION", canaryBase() + "/VERSION");
     }
 
     static String updateNotice(String current, String latestUrl, String canaryUrl) {

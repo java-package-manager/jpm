@@ -62,15 +62,15 @@ public final class GitVersions {
             String s = r.spec().trim();
             if (s.startsWith("@") && !onlySiblingPins) continue;
             if (s.startsWith("@")) {
-                pins.add(commitSelection(key, s.substring(1), null));
+                pins.add(commitSelection(key, s.substring(1)));
                 pinReqs.add(r);
             } else if (s.startsWith("#")) {
-                pins.add(commitSelection(key, branchCommit(id, git, s.substring(1), r), null));
+                pins.add(commitSelection(key, branchCommit(id, git, s.substring(1), r)));
                 pinReqs.add(r);
             } else if (HEX.matcher(s).matches() && !VersionSpecs.looksLikeSpec(s)) {
                 String full = git.resolveCommit(s);
                 if (full == null) throw new JpmException(id + ": commit " + s + " not found");
-                pins.add(commitSelection(key, full, null));
+                pins.add(commitSelection(key, full));
                 pinReqs.add(r);
             } else if (VersionSpecs.looksLikeSpec(s)) {
                 try {
@@ -84,7 +84,7 @@ public final class GitVersions {
                 if (commit != null) {
                     pins.add(tagSelection(key, s, commit));
                 } else if (git.hasBranch(s)) {
-                    pins.add(commitSelection(key, branchCommit(id, git, s, r), null));
+                    pins.add(commitSelection(key, branchCommit(id, git, s, r)));
                 } else {
                     throw new JpmException(id + ": no tag or branch \"" + s + "\" in " + key.repoKey()
                             + " (a version range, tag, branch or commit; #name is always a branch)");
@@ -223,7 +223,7 @@ public final class GitVersions {
         return new Selected(fromTag != null ? fromTag : declared, commit, tag);
     }
 
-    Selected commitSelection(DepKey key, String commit, String tag) {
+    Selected commitSelection(DepKey key, String commit) {
         Map<String, String> tags = tags(key);
         GitModule mod = GitModule.locate(key, commit);
         for (Map.Entry<String, String> t : tags.entrySet()) {
@@ -231,6 +231,6 @@ public final class GitVersions {
             if (fromTag != null && Version.of(fromTag).equals(Version.of(mod.version())))
                 return new Selected(fromTag, commit, t.getKey());
         }
-        return new Selected(mod.version() + "+" + commit.substring(0, 7), commit, tag);
+        return new Selected(mod.version() + "+" + commit.substring(0, 7), commit, null);
     }
 }

@@ -150,7 +150,7 @@ public final class OpenPgp {
                 primary = key(p.body);
             } else if (p.tag == 14 && primary != null) {
                 pending = key(p.body);
-            } else if (p.tag == 2 && pending != null && primary != null) {
+            } else if (p.tag == 2 && pending != null) {
                 Sig s = signature(p.body);
                 if (s != null && s.type == 0x18 && s.issuedBy(primary) && verifyBinding(s, primary, pending)) {
                     subkeys.add(pending);

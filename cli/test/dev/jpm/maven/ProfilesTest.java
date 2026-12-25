@@ -25,8 +25,8 @@ class ProfilesTest {
                 .getDocumentElement();
     }
 
-    private static List<String> active(String profiles, Profiles.Context ctx) throws Exception {
-        return Profiles.active(project(profiles), null, ctx)
+    private static List<String> active(String profiles) throws Exception {
+        return Profiles.active(project(profiles), null, LINUX_21)
                 .stream()
                 .map(p -> Pom.text(p, "id"))
                 .toList();
@@ -52,7 +52,7 @@ class ProfilesTest {
                 + "<profile><id>not-skip</id><activation><property><name>!skip</name></property></activation></profile>"
                 + "<profile><id>both</id><activation><jdk>[17,)</jdk><os><arch>!aarch64</arch></os></activation></profile>"
                 + "<profile><id>arm-only</id><activation><jdk>21</jdk><os><arch>aarch64</arch></os></activation></profile>";
-        assertEquals(List.of("unix", "ci", "not-skip", "both"), active(profiles, LINUX_21));
+        assertEquals(List.of("unix", "ci", "not-skip", "both"), active(profiles));
     }
 
     @Test
@@ -61,19 +61,17 @@ class ProfilesTest {
                 "<profile><id>default</id><activation><activeByDefault>true</activeByDefault></activation></profile>";
         assertEquals(
                 List.of("default"),
-                active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>", LINUX_21));
+                active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>"));
         assertEquals(
                 List.of("new"),
-                active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>", LINUX_21));
+                active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>"));
     }
 
     @Test
     void fileActivationNeedsAPomOnDisk() throws Exception {
         assertEquals(
                 List.of(),
-                active(
-                        "<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>",
-                        LINUX_21));
+                active("<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>"));
     }
 
     @Test

@@ -13,8 +13,8 @@ import java.util.List;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
 class GlobalExtensionsTest {
-    private static Graph.Pkg locked(String key, String version) {
-        Graph.Pkg p = new Graph.Pkg(key, Graph.Kind.MAVEN);
+    private static Graph.Pkg locked(String version) {
+        Graph.Pkg p = new Graph.Pkg("org.example:jpm-lint", Graph.Kind.MAVEN);
         p.version = version;
         return p;
     }
@@ -27,13 +27,13 @@ class GlobalExtensionsTest {
         DepKey key = DepKey.parse("org.example:jpm-lint");
         assertEquals(
                 new GlobalExtensions.Available("1.2.0", "2.0.0"),
-                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("org.example:jpm-lint", "1.0.0")));
+                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.0.0")));
         assertEquals(
                 new GlobalExtensions.Available(null, "2.0.0"),
-                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("org.example:jpm-lint", "1.2.0")));
+                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.2.0")));
         assertEquals(
                 new GlobalExtensions.Available(null, null),
-                GlobalExtensions.available(repo, key, "[1.0,)", locked("org.example:jpm-lint", "2.0.0")));
+                GlobalExtensions.available(repo, key, "[1.0,)", locked("2.0.0")));
         assertEquals(
                 new GlobalExtensions.Available("2.0.0", null), GlobalExtensions.available(repo, key, "[1.0,)", null));
     }

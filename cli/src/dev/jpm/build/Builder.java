@@ -202,7 +202,7 @@ public final class Builder {
     /**
      * Builds a native executable of a module's main into {@code dist/}.
      */
-    public Path nativeImage(Project.Module m, String entry) {
+    public void nativeImage(Project.Module m, String entry) {
         Map<String, String> mains = m.manifest.mains;
         if (mains.isEmpty()) throw m.manifest.noMain("so there is nothing to build natively");
         String main = entry != null
@@ -225,9 +225,7 @@ public final class Builder {
                                     + " limit in \"nativeArgs\", such as \"-J-Xmx6g\""
                             : null);
         }
-        Path built = Jdk.windowsExe(out);
-        Log.step("Built", m.dir.relativize(built).toString());
-        return built;
+        Log.step("Built", m.dir.relativize(Jdk.windowsExe(out)).toString());
     }
 
     /**
@@ -988,10 +986,10 @@ public final class Builder {
      * internal implementation module (and the dependencies only it uses) in its own child-first class loader.
      * No shading; runs with {@code java -jar}.
      */
-    public Path bundle(Project.Module m) {
+    public void bundle(Project.Module m) {
         Map<String, String> mains = m.manifest.mains;
         if (mains.isEmpty()) throw m.manifest.noMain("so it cannot be bundled");
-        return locked(() -> bundleNow(m, mains));
+        locked(() -> bundleNow(m, mains));
     }
 
     private Path bundleNow(Project.Module m, Map<String, String> mains) {

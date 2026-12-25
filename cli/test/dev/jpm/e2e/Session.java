@@ -134,10 +134,10 @@ final class Session {
     }
 
     /**
-     * Runs another program in a folder relative to the project folder, with the same environment as jpm.
+     * Runs another program in the project folder, with the same environment as jpm.
      */
-    String exec(String dir, String... cmd) {
-        return run(dir, String.join(" ", cmd), List.of(cmd));
+    void exec(String... cmd) {
+        run(".", String.join(" ", cmd), List.of(cmd));
     }
 
     private String run(String dir, String shown, List<String> cmd) {
