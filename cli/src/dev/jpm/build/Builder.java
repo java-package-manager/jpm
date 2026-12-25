@@ -34,7 +34,6 @@ import dev.jpm.util.JpmException;
 import java.io.File;
 import java.io.IOException;
 import java.io.InputStream;
-import java.io.StringWriter;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
@@ -52,7 +51,6 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Supplier;
-import java.util.stream.Collectors;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
@@ -827,17 +825,24 @@ public final class Builder {
         List<Path> cp = new ArrayList<>();
         cp.add(classesDir(m));
         cp.addAll(classpath(m, Cp.RUNTIME));
-        Properties props = new Properties();
-        props.setProperty("implementation-classpath", Compiler.join(Compiler.distinct(cp)));
-        StringWriter w = new StringWriter();
-        try {
-            props.store(w, null);
-        } catch (IOException e) {
-            throw JpmException.io("Could not write the plugin's metadata", e);
-        }
-        String text = w.toString().lines().filter(l -> !l.startsWith("#")).collect(Collectors.joining("\n")) + "\n";
-        Fs.writeIfChanged(dir.resolve("plugin-under-test-metadata.properties"), text);
+        Fs.writeIfChanged(
+                dir.resolve("plugin-under-test-metadata.properties"),
+                "implementation-classpath=" + propertyValue(Compiler.join(Compiler.distinct(cp))) + "\n"
+        );
         return dir;
+    }
+
+    /**
+     * {@code value} as {@link Properties#load(InputStream)} reads it back, which decodes Latin-1.
+     */
+    private static String propertyValue(String value) {
+        StringBuilder out = new StringBuilder();
+        for (char c : value.toCharArray()) {
+            if (c == '\\') out.append("\\\\");
+            else if (c < ' ' || c > '~' || c == ' ' && out.isEmpty()) out.append(String.format("\\u%04x", (int) c));
+            else out.append(c);
+        }
+        return out.toString();
     }
 
     /**

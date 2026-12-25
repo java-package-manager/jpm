@@ -18,7 +18,7 @@ Gradle, as text (`jpm import --static`), reading the build files without running
   inside a task's block is the task's), then from `allprojects {}` / `subprojects {}` of the root, then
   `gradle.properties`. What the root sets up for subprojects is not about the root itself. Java settings
   in the root's `subprojects {}` or `allprojects {}` apply to every module.
-- Dependency blocks of `buildscript {}` are for the build itself and are skipped.
+- Dependencies and repositories in `buildscript {}` are for the build itself and are skipped.
 - Groovy calls without parentheses run to the end of the line. A configuration block after a call
   (`implementation(x) { exclude(group = "g", module = "m") }`) gives exclusions, and
   `variantOf(libs.x) { classifier("...") }` a classifier.

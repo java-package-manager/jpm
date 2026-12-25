@@ -14,6 +14,7 @@ import java.util.List;
 import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -292,6 +293,36 @@ class ImportTest {
         assertEquals("17", Imported.jdkFor(8));
         assertEquals(8, Imported.major("1.8"));
         assertEquals(17, Imported.major("VERSION_17"));
+    }
+
+    @Test
+    void leavesOutWhatTheBuildScriptItselfNeeds(@TempDir Path dir) {
+        Fs.write(dir.resolve("settings.gradle"), "rootProject.name = 'demo'\n");
+        Fs.write(
+                dir.resolve("build.gradle"),
+                """
+                        buildscript {
+                            ext { pluginVersion = '1.0'; pattern = '}' }
+                            repositories {
+                                maven { url 'https://plugins.example.org/m2' }
+                                %s
+                            }
+                            dependencies {
+                                implementation 'build.only:first:1.0'
+                            }
+                        }
+                        apply plugin: 'java'
+                        repositories { maven { url 'https://repo.example.org/m2' } }
+                        dependencies { implementation 'com.example:lib:2.0' }
+                        """.formatted(
+                        "mavenCentral()\n".repeat(30)
+                )
+        );
+        String manifest = GradleScripts.runStatic(dir).render("");
+        assertTrue(manifest.contains("com.example:lib"), manifest);
+        assertTrue(manifest.contains("https://repo.example.org/m2"), manifest);
+        assertFalse(manifest.contains("build.only"), manifest);
+        assertFalse(manifest.contains("plugins.example.org"), manifest);
     }
 
     @Test
