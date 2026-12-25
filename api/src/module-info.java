@@ -2,6 +2,7 @@
  * The public API of jpm: what extensions, IDEs and other tools use to work with jpm projects.
  */
 module dev.jpm.api {
+    exports dev.jpm.api.archive;
     exports dev.jpm.api.json;
     exports dev.jpm.api.protocol;
     exports dev.jpm.api.model;

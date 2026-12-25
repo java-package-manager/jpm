@@ -116,14 +116,11 @@ jobs:
           bin/jpm test --frozen --exclude-tag live --exclude-tag e2e
 
       # The reproducible job compares these with the other platforms': jpm's jars, and the bundles and published
-      # files of fixtures/reproducible-demo. Not on Windows: its checkout turns line endings into CRLF, so its
-      # sources are not the same bytes.
+      # files of fixtures/reproducible-demo.
       - name: Checksums of the outputs
-        if: runner.os != 'Windows'
         run: checks/reproducible.sh --sums > "$RUNNER_TEMP/jars-${{ matrix.name }}.sha256"
 
       - uses: actions/upload-artifact@v7
-        if: runner.os != 'Windows'
         with:
           name: jars-${{ matrix.name }}
           path: ${{ runner.temp }}/jars-${{ matrix.name }}.sha256
