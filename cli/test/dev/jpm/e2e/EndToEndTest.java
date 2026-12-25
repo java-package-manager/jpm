@@ -1394,6 +1394,10 @@ class EndToEndTest {
      * (and fails when it got --fail), a class {@code <name>.After}, and {@code extension} as its manifest.
      */
     static void extension(Path tmp, String name, String extension) {
+        extension(tmp, name, "1.0.0", extension);
+    }
+
+    static void extension(Path tmp, String name, String version, String extension) {
         Path dir = tmp.resolve("git/me/" + name);
         Fs.write(
                 dir.resolve("src/" + name + "/Main.java"),
@@ -1407,11 +1411,11 @@ class EndToEndTest {
                         + " System.out.println(\"" + name + " after the build\"); } }");
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\", \"extension\": " + extension + " }");
+                "{ \"name\": \"" + name + "\", \"version\": \"" + version + "\", \"extension\": " + extension + " }");
         git(dir, "init", "-q", "-b", "main");
         git(dir, "add", "-A");
-        git(dir, "commit", "-qm", "1.0.0");
-        git(dir, "tag", "1.0.0");
+        git(dir, "commit", "-qm", version);
+        git(dir, "tag", version);
     }
 
     /**

@@ -7,6 +7,7 @@ import dev.jpm.build.TestRunner;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.version.Version;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -14,6 +15,7 @@ import java.util.List;
 
 final class TargetSupport {
     private static final String MAVEN_PUBLISH = "java-package-manager/maven-publish";
+    private static final Version PUBLISHES_TARGETS = Version.of("0.10.0");
 
     private TargetSupport() {}
 
@@ -68,7 +70,13 @@ final class TargetSupport {
     }
 
     static void requirePublishable(Project project, List<ExtensionSet.Action> actions, List<String> args) {
-        if (project == null || actions.stream().noneMatch(a -> a.extension().id().equals(MAVEN_PUBLISH))) return;
+        String old = actions.stream()
+                .filter(a -> a.extension().id().equals(MAVEN_PUBLISH))
+                .map(a -> a.extension().pkg().version)
+                .filter(v -> Version.of(v).compareTo(PUBLISHES_TARGETS) < 0)
+                .findFirst()
+                .orElse(null);
+        if (project == null || old == null) return;
         List<String> named = new ArrayList<>();
         for (int i = 0; i < args.size(); i++) {
             String a = args.get(i);
@@ -84,13 +92,11 @@ final class TargetSupport {
             throw JpmException.at(
                     m.manifest.file,
                     m.manifest.otherTargets().getFirst().line(),
-                    "jpm cannot publish " + m.name()
-                            + " to a Maven repository yet: only a module's JVM jar can be published, and it is built "
-                            + "for " + others(m) + (m.manifest.jvm() ? " too" : ""))
-                    .withHint(
-                            project.modules.size() == 1
-                                    ? "a library for more than one target needs a publication for each of them"
-                                    : "publish the other modules by name, with --module <name>");
+                    "maven-publish " + old + " cannot publish " + m.name()
+                            + ": it publishes only a module's JVM jar, and this one is built for " + others(m)
+                            + (m.manifest.jvm() ? " too" : ""))
+                    .withHint("maven-publish 0.10 publishes every target: `jpm update --latest github:" + MAVEN_PUBLISH
+                            + "`");
         }
     }
 }
