@@ -1,5 +1,21 @@
 # jpm
 
+## 0.37.0
+
+### Minor Changes
+
+- `jpm audit` and `jpm sbom` include the npm packages that Kotlin targets lock
+- `project/kotlin` in the protocol builds what a Kotlin Multiplatform library is published as: the klib of every target, and the compiled declarations of the code that targets share. maven-publish 0.10 publishes such libraries with it
+- Jars and bundles no longer depend on which vendor's JDK builds them: jpm compresses them itself, instead of with the zlib of the JDK
+- The project's jpm: `"jpm"` in `project.jsonc` takes a range such as `~0.37.0` or `latest`, pinned in `project.lock`; `jpm update` moves it (`--latest` past the range or from an exact version, `--check` reports a newer one), and `jpm version` and `jpm upgrade` say when a project uses an older one than the installed jpm.
+- `jpm update --latest` keeps the syntax a version is written in: `~1.2` becomes `~2.3`, `[1.0,2.0)` becomes `[2.3,3.0)`, `1.+` becomes `2.+`.
+- Build Kotlin Multiplatform modules for WebAssembly (`wasmJs`, `wasmWasi`) and Kotlin/Native (`linuxX64`, `macosArm64`, `mingwX64`, `iosArm64` and the others) as further `kotlin.targets`, run the tests of a module on every target the machine can run, and install the npm packages that its libraries use. Tests in `test/` now run on every target: those only the JVM can compile belong in `test-jvm`
+
+### Patch Changes
+
+- Commands that download nothing start more than twice as fast, and `jpm check` finds unused dependencies several times faster
+- Resolving for the first time makes less than a third of the requests and is about eight times faster: jpm uses the checksums that Maven Central and other repositories send with a file instead of asking for each, and loads POMs in parallel
+
 ## 0.36.2
 
 ### Patch Changes

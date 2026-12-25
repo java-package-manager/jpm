@@ -1,5 +1,12 @@
 # jpm-api
 
+## 0.37.0
+
+### Minor Changes
+
+- Add `dev.jpm.api.archive.JarWriter`, which writes jars whose bytes depend only on their entries, not on the JDK's zlib
+- `JpmClient.kotlin` returns what a Kotlin Multiplatform library is published as: its targets with their klibs, sources and dependencies, and its shared code (protocol 1.8, `project/kotlin`)
+
 ## 0.36.2
 
 ## 0.36.1
