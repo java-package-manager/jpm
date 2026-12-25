@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.license.Licenses;
 import dev.jpm.maven.Pom;
+import dev.jpm.npm.NpmLock;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import org.w3c.dom.Element;
@@ -25,7 +26,7 @@ import java.util.UUID;
 /**
  * {@code jpm sbom}: a CycloneDX 1.6 software bill of materials for the locked graph. Every package the project's
  * modules depend on is a component with its package URL, its SHA-256 from {@code project.lock}, its license
- * from its POM, and whether it ships at run time; extensions and tools are left out, as {@code jpm audit} leaves
+ * from its POM, and whether it ships at run time, and so are the npm packages of its Kotlin targets; extensions and tools are left out, as {@code jpm audit} leaves
  * them out. The output has no timestamp, and its serial number is derived from its content, so the same lock
  * always gives the same file.
  */
@@ -98,6 +99,7 @@ public final class Sbom {
         Map<String, Set<String>> targetEdges = new LinkedHashMap<>();
         for (Map.Entry<String, Graph> t : graph.targets.entrySet())
             targetComponents(project, t.getValue(), t.getKey(), poms, refs, components, targetEdges);
+        npmComponents(project, refs, components, targetEdges);
         bom.put("components", components);
 
         List<Object> dependencies = new ArrayList<>();
@@ -179,6 +181,45 @@ public final class Sbom {
             for (String d : p.deps.keySet())
                 if (refs.containsKey(d)) on.add(refs.get(d));
         }
+    }
+
+    private static void npmComponents(
+            Project project, Map<String, String> moduleRefs, List<Object> components, Map<String, Set<String>> edges) {
+        Set<String> known = new LinkedHashSet<>();
+        for (NpmLock lock : NpmLock.of(project)) {
+            Map<String, String> refs = new LinkedHashMap<>();
+            for (NpmLock.Pkg p : lock.packages().values()) refs.put(p.id(), npmPurl(p));
+            Set<String> on = edges.computeIfAbsent(moduleRefs.get(lock.module().id()), k -> new LinkedHashSet<>());
+            for (String id : lock.direct()) on.add(refs.get(id));
+            for (NpmLock.Pkg p : lock.packages().values()) {
+                String ref = refs.get(p.id());
+                Set<String> uses = edges.computeIfAbsent(ref, k -> new LinkedHashSet<>());
+                for (String id : p.dependencies()) uses.add(refs.get(id));
+                if (known.add(ref)) components.add(component(p, ref));
+            }
+        }
+    }
+
+    private static Map<String, Object> component(NpmLock.Pkg p, String purl) {
+        int slash = p.name().startsWith("@") ? p.name().indexOf('/') : -1;
+        Map<String, Object> c = new LinkedHashMap<>();
+        c.put("type", "library");
+        c.put("bom-ref", purl);
+        if (slash > 0) c.put("group", p.name().substring(0, slash));
+        c.put("name", p.name().substring(slash + 1));
+        c.put("version", p.version());
+        c.put("purl", purl);
+        if (p.sha512() != null) c.put("hashes", List.of(obj("alg", "SHA-512", "content", p.sha512())));
+        if (p.license() != null) {
+            String id = Licenses.forNameOrUrl(p.license(), null);
+            c.put("licenses", List.of(obj("license", id != null ? obj("id", id) : obj("name", p.license()))));
+        }
+        c.put("scope", "required");
+        return c;
+    }
+
+    private static String npmPurl(NpmLock.Pkg p) {
+        return "pkg:npm/" + enc(p.name()).replace("%2F", "/") + "@" + enc(p.version());
     }
 
     private static Map<String, Object> obj(Object... keysAndValues) {

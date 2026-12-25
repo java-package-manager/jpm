@@ -33,5 +33,5 @@ libraries for JavaScript can need packages from npm.
 
 ## Consequences
 
-`jpm sbom` and `jpm audit` do not know the npm packages. Tests that use JUnit in `test/` of a module with other targets
+`jpm sbom` and `jpm audit` read the npm packages from npm's lockfiles (`NpmLock`). Tests that use JUnit in `test/` of a module with other targets
 have to move to `test-jvm`. A build with a native target downloads more than a gigabyte the first time.

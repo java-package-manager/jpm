@@ -87,7 +87,10 @@ public final class Report {
                 + paint("2", "  " + plural(group.size(), "vulnerability", "vulnerabilities"), color));
         String module = first.path().isEmpty() ? "" : first.path().getFirst();
         List<String> between = first.path().size() > 2 ? first.path().subList(1, first.path().size() - 1) : List.of();
-        String where = between.isEmpty()
+        boolean npm = first.pkg().startsWith(Audit.NPM);
+        String where = between.isEmpty() && npm
+                ? "used by a library of " + module
+                : between.isEmpty()
                 ? "direct " + first.scope() + " dependency of " + module
                 : first.scope() + " dependency of " + module + ", pulled in by " + String.join(" > ", between);
         for (String l : wrap(where, width - INDENT)) out.add(" ".repeat(INDENT) + paint("2", l, color));
@@ -120,6 +123,12 @@ public final class Report {
         }
         if (target == null)
             return "no fixed version is known yet; `jpm audit --ignore <id>` accepts one that does not apply";
+        if (first.pkg().startsWith(Audit.NPM)) {
+            return "update the library that uses it, or delete the project.*.npm-lock.json of "
+                    + first.path().getFirst()
+                    + " that locks it and run `jpm build`, which takes the newest version the library allows (fixed in "
+                    + target + ")";
+        }
         long fixed = group.stream().filter(f -> f.fixed() != null).count();
         String flag = switch (first.scope()) {
             case "dev" -> "--dev ";
