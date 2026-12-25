@@ -108,7 +108,7 @@ class ApiTest {
 
     @Test
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
-        assertEquals("1.7", Protocol.VERSION, "a module's javacArgs came with 1.7");
+        assertEquals("1.8", Protocol.VERSION, "project/kotlin came with 1.8");
         start(workspace(tmp));
         Map<String, Object> ok = result(call(
                 "initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1"))));

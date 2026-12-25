@@ -89,10 +89,9 @@ public final class Jars {
      * a file wins, except service files (META-INF/services/*), whose lines are joined. Their manifests,
      * signatures (which no longer match) and module descriptors (the merged jar is not those modules) are
      * left out. Entries are written in name order with fixed times, so the same inputs give the same jar.
-     * Returns how many entries were written.
      */
-    public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs) {
-        return merge(jar, inputs, attrs, new Relocator(Map.of()));
+    public static void merge(Path jar, List<Path> inputs, Map<String, String> attrs) {
+        merge(jar, inputs, attrs, new Relocator(Map.of()));
     }
 
     /**
@@ -104,7 +103,7 @@ public final class Jars {
 
     /**
      * Like {@link #merge(Path, List, Map, Relocator)}, dropping the classes {@code minifier} finds unused
-     * (when it is not null) before the jar is written.
+     * (when it is not null) before the jar is written. Returns how many entries were written.
      */
     public static int merge(
             Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator, Minifier minifier) {

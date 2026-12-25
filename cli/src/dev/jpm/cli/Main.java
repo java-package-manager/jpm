@@ -114,13 +114,13 @@ public final class Main {
 
     /**
      * Applies the output options anywhere in {@code args} and removes them: {@code -v}/{@code --verbose}
-     * (twice, or {@code -vv}, for trace messages), {@code -q}/{@code --quiet} (only before the command, where
-     * {@code global} is true) and {@code --color=WHEN}.
+     * (twice, or {@code -vv}, for trace messages), {@code -q}/{@code --quiet} and {@code --color=WHEN}. {@code -q} is left:
+     * it means that only before the command.
      */
-    static void logOptions(List<String> args, boolean global) {
+    static void logOptions(List<String> args) {
         for (int i = 0; i < args.size(); ) {
             if (args.get(i).equals("--")) return;
-            if (!logOption(args, i, global)) i++;
+            if (!logOption(args, i, false)) i++;
         }
     }
 
@@ -164,7 +164,7 @@ public final class Main {
         }
         String named = commandOf(invoked);
         if (named != null) {
-            logOptions(args, false);
+            logOptions(args);
             return Commands.run(Path.of("").toAbsolutePath(), named, args);
         }
         while (!args.isEmpty() && args.getFirst().startsWith("-")) {
@@ -178,7 +178,7 @@ public final class Main {
             } else if (a.equals("--version")) return Upgrade.version();
             else if (!logOption(args, 0, true)) break;
         }
-        logOptions(args, false);
+        logOptions(args);
         if (args.isEmpty()) {
             Log.print(Commands.help());
             return 0;

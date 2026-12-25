@@ -7,6 +7,7 @@ import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Defines;
 import dev.jpm.build.Env;
+import dev.jpm.build.KotlinLibrary;
 import dev.jpm.build.Modules;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.ExtensionDeps;
@@ -112,8 +113,12 @@ final class ProjectModel {
     }
 
     private List<Object> dependencies(Graph graph, Project.Module m) {
+        return dependencies(graph, m.manifest.dependencies);
+    }
+
+    private List<Object> dependencies(Graph graph, List<Manifest.Dependency> declared) {
         List<Object> out = new ArrayList<>();
-        for (Manifest.Dependency d : m.manifest.dependencies) {
+        for (Manifest.Dependency d : declared) {
             Map<String, Object> dep = new LinkedHashMap<>();
             DepKey k = d.key();
             dep.put("key", k.toString());
@@ -269,6 +274,46 @@ final class ProjectModel {
         }
         out.put("options", options);
         return out;
+    }
+
+    Map<String, Object> kotlin(List<String> names) {
+        Map<String, Object> out = new LinkedHashMap<>();
+        for (Project.Module m : project.buildOrder()) {
+            if (m.manifest.otherTargets().isEmpty() || !names.isEmpty() && !names.contains(m.name())) continue;
+            KotlinLibrary library = builder.kotlinLibrary(m);
+            List<Object> targets = new ArrayList<>(), fragments = new ArrayList<>();
+            for (KotlinLibrary.Target t : library.targets()) {
+                Map<String, Object> target = new LinkedHashMap<>();
+                target.put("name", t.name());
+                if (Manifest.KotlinTarget.isNative(t.name()))
+                    target.put("konan", Manifest.KotlinTarget.konan(t.name()));
+                if (t.klib() != null) target.put("klib", t.klib().toString());
+                List<Object> sources = new ArrayList<>();
+                for (KotlinLibrary.Sources s : t.sources())
+                    sources.add(Map.of("name", s.name(), "folders", paths(s.folders())));
+                target.put("sources", sources);
+                target.put("dependencies", dependencies(graphOf(m, t.name()), t.dependencies()));
+                targets.add(target);
+            }
+            for (KotlinLibrary.Fragment f : library.fragments()) {
+                Map<String, Object> fragment = new LinkedHashMap<>();
+                fragment.put("name", f.name());
+                fragment.put("refines", f.refines());
+                fragment.put("targets", f.targets());
+                if (f.klib() != null) fragment.put("klib", f.klib().toString());
+                fragment.put("sources", paths(f.sources()));
+                fragment.put("dependencies", dependencies(graphOf(m, f.targets().getFirst()), f.dependencies()));
+                fragments.add(fragment);
+            }
+            out.put(m.name(), Map.of("targets", targets, "fragments", fragments));
+        }
+        for (String n : names)
+            if (project.buildOrder().stream().noneMatch(m -> m.name().equals(n))) throw Command.noModule(project, n);
+        return out;
+    }
+
+    private Graph graphOf(Project.Module m, String target) {
+        return target.equals(Manifest.KotlinTarget.JVM) ? graph.forModule(m.name()) : graph.targets.get(target);
     }
 
     Map<String, Object> classpaths(List<String> names) {

@@ -45,27 +45,27 @@ interface KotlinBackend {
                 Graph.Walk.RUNTIME);
     }
 
+    static boolean has(List<Path> compiler, String main) {
+        for (Path jar : compiler) {
+            if (!jar.getFileName().toString().startsWith("kotlin-compiler-embeddable")) continue;
+            try (ZipFile zip = new ZipFile(jar.toFile())) {
+                return zip.getEntry(main.replace('.', '/') + ".class") != null;
+            } catch (IOException e) {
+                throw JpmException.archive("Could not read", jar, e);
+            }
+        }
+        return false;
+    }
+
     record Web(String target, Function<String, List<Path>> compilers) implements KotlinBackend {
         private boolean wasm() {
             return !target.equals(KotlinTarget.JS);
         }
 
-        private boolean ownCompiler(String version) {
-            for (Path jar : compilers.apply(version)) {
-                if (!jar.getFileName().toString().startsWith("kotlin-compiler-embeddable")) continue;
-                try (ZipFile zip = new ZipFile(jar.toFile())) {
-                    return zip.getEntry(WASM_MAIN.replace('.', '/') + ".class") != null;
-                } catch (IOException e) {
-                    throw JpmException.archive("Could not read", jar, e);
-                }
-            }
-            return false;
-        }
-
         @Override
         public List<String> command(String version) {
             List<String> out = new ArrayList<>(List.of("-cp", Compiler.join(compilers.apply(version))));
-            boolean own = wasm() && ownCompiler(version);
+            boolean own = wasm() && has(compilers.apply(version), WASM_MAIN);
             out.add(own ? WASM_MAIN : JS_MAIN);
             if (wasm() && !own) out.add("-Xwasm");
             if (wasm()) out.add("-Xwasm-target=" + (target.equals(KotlinTarget.WASM_JS) ? "wasm-js" : "wasm-wasi"));

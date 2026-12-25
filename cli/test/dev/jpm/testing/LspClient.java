@@ -209,11 +209,9 @@ public final class LspClient {
     /**
      * Waits for a log message that contains a text.
      */
-    public String log(String part) {
-        Map<String, Object> m = await("log message with \"" + part + "\"", x -> "window/logMessage"
-                .equals(x.get("method"))
+    public void log(String part) {
+        await("log message with \"" + part + "\"", x -> "window/logMessage".equals(x.get("method"))
                 && String.valueOf(((Map<String, Object>) x.get("params")).get("message")).contains(part));
-        return (String) ((Map<String, Object>) m.get("params")).get("message");
     }
 
     public static Map<String, Object> range(int line, int start, int end) {

@@ -8,7 +8,7 @@ import java.util.Arrays;
  */
 final class Deflate {
     private static final int WINDOW = 1 << 15, MIN_MATCH = 3, MAX_MATCH = 258;
-    private static final int HASH_BITS = 15, MAX_CHAIN = 128, GOOD_MATCH = 32, LAZY_MATCH = 32;
+    private static final int HASH_BITS = 15, MAX_CHAIN = 128, LAZY_MATCH = 32;
     private static final int BLOCK_SYMBOLS = 1 << 15, END = 256;
     private static final int[] LENGTH_BASE = {
         3, 4, 5, 6, 7, 8, 9, 10, 11, 13, 15, 17, 19, 23, 27, 31, 35, 43, 51, 59, 67, 83, 99, 115, 131, 163, 195, 227, 258
@@ -59,7 +59,7 @@ final class Deflate {
                 int hash = hash(at), candidate = head[hash];
                 if (pendingLength < LAZY_MATCH) {
                     int most = Math.min(MAX_MATCH, in.length - at), least = Math.max(MIN_MATCH - 1, pendingLength);
-                    int chain = pendingLength >= GOOD_MATCH ? MAX_CHAIN / 4 : MAX_CHAIN;
+                    int chain = MAX_CHAIN;
                     while (candidate >= 0 && at - candidate <= WINDOW && chain-- > 0 && least < most) {
                         if (in[candidate + least] == in[at + least]) {
                             int same = Arrays.mismatch(in, candidate, candidate + most, in, at, at + most);

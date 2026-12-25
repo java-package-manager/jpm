@@ -4,6 +4,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.model.CheckReport;
 import dev.jpm.api.model.Classpaths;
 import dev.jpm.api.model.Extension;
+import dev.jpm.api.model.KotlinLibrary;
 import dev.jpm.api.model.Problem;
 import dev.jpm.api.model.Project;
 import dev.jpm.api.protocol.Frames;
@@ -201,6 +202,26 @@ public final class JpmClient implements AutoCloseable {
         Map<String, Classpaths> out = new LinkedHashMap<>();
         if (r.get("modules") instanceof Map<?, ?> m)
             m.forEach((k, v) -> out.put(k.toString(), Results.classpaths((Map<String, Object>) v)));
+        return out;
+    }
+
+    /**
+     * {@code project/kotlin} (protocol 1.8): what the Kotlin Multiplatform modules of a project are published as. jpm
+     * compiles what is not up to date. Check {@link #supports(String)} first: a jpm with protocol 1.7 or older does not
+     * have it.
+     *
+     * @param dir the project's folder
+     * @param modules module names; empty for all
+     * @return the libraries by module name, without the modules that are built for the JVM alone
+     * @throws JpmError when jpm cannot compile a module, or this machine cannot build one of its targets
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, KotlinLibrary> kotlin(Path dir, List<String> modules) {
+        Map<String, Object> r =
+                call("project/kotlin", Map.of("dir", dir.toAbsolutePath().toString(), "modules", modules));
+        Map<String, KotlinLibrary> out = new LinkedHashMap<>();
+        if (r.get("modules") instanceof Map<?, ?> m)
+            m.forEach((k, v) -> out.put(k.toString(), Results.kotlin((Map<String, Object>) v)));
         return out;
     }
 

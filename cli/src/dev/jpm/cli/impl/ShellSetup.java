@@ -265,14 +265,12 @@ final class ShellSetup {
         return true;
     }
 
-    static void ensure(boolean quiet) {
+    static void ensure() {
         if (System.getenv("JPM_NO_MODIFY_PATH") != null) return;
         List<Path> changed = setup();
-        if (!quiet) {
-            for (Path f : changed) {
-                if (f.equals(completionsDir())) Log.step("Completions", "for bash, zsh and fish" + Log.dim(" in " + f));
-                else Log.step("Shell", "keeps " + shownBin() + " first on PATH, via " + f);
-            }
+        for (Path f : changed) {
+            if (f.equals(completionsDir())) Log.step("Completions", "for bash, zsh and fish" + Log.dim(" in " + f));
+            else Log.step("Shell", "keeps " + shownBin() + " first on PATH, via " + f);
         }
     }
 }

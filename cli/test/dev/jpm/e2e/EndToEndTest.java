@@ -309,19 +309,19 @@ class EndToEndTest {
                 """);
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         s.jpm("build");
-        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        s.exec(java, "-jar", "dist/app-1.0.0.jar");
         Fs.write(
                 s.project.resolve("src/app/Limits.java"), "package app;\nclass Limits { static final int MAX = 2; }\n");
         Fs.write(
                 s.project.resolve("src/app/User.java"),
                 "package app;\n@Deprecated class User { int name; int age; }\n");
         s.jpm("build");
-        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        s.exec(java, "-jar", "dist/app-1.0.0.jar");
         Fs.write(s.project.resolve("src/app/User.java"), "package app;\nclass User { int name; int age; }\n");
         s.jpm("build");
         Fs.write(s.project.resolve("src/app/User.java"), "package app;\n@Deprecated class User { int age; }\n");
         s.jpm("build");
-        s.exec(".", java, "-jar", "dist/app-1.0.0.jar");
+        s.exec(java, "-jar", "dist/app-1.0.0.jar");
         s.jpm("build");
         s.verify("incremental-build");
     }
@@ -379,7 +379,7 @@ class EndToEndTest {
                 }
                 """);
         s.jpm("build");
-        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.0.0.jar");
+        s.exec(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.0.0.jar");
         s.verify("annotation-processor-resource");
     }
 
@@ -436,10 +436,10 @@ class EndToEndTest {
                 """;
         Fs.write(s.project.resolve("project.jsonc"), manifest.replace("VERSION", "1.0.0"));
         s.jpm("build");
-        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.0.0.jar");
+        s.exec(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.0.0.jar");
         Fs.write(s.project.resolve("project.jsonc"), manifest.replace("VERSION", "1.1.0"));
         s.jpm("build");
-        s.exec(".", Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.1.0.jar");
+        s.exec(Path.of(System.getProperty("java.home"), "bin", "java").toString(), "-jar", "dist/app-1.1.0.jar");
         s.verify("annotation-processor-filter");
     }
 
@@ -516,7 +516,6 @@ class EndToEndTest {
         s.jpm("build");
         s.tree("app/dist");
         s.exec(
-                ".",
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
                 "app/dist/app-1.0.0-bundle.jar");
@@ -551,7 +550,6 @@ class EndToEndTest {
         s.jpm("build", "--bundle");
         s.tree("core/dist").tree("app/dist");
         s.exec(
-                ".",
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
                 "app/dist/Shop-1.0.0-bundle.jar");
@@ -642,16 +640,16 @@ class EndToEndTest {
         String java = Path.of(System.getProperty("java.home"), "bin", "java").toString();
         Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("true"));
         s.jpm("build", "--flat");
-        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
-        s.exec(".", java, "-jar", "dist/app-1.0.0-bundle.jar");
+        s.exec(jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.exec(java, "-jar", "dist/app-1.0.0-bundle.jar");
         Fs.write(s.project.resolve("project.jsonc"), manifest.formatted("{ \"include\": [\"org.example:other\"] }"));
         s.jpm("build", "--flat");
-        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.exec(jar, "tf", "dist/app-1.0.0-bundle.jar");
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 manifest.formatted("{ \"include\": [\"org.example.lib\"], \"exclude\": [\"org.example.lib\"] }"));
         s.jpm("build", "--flat");
-        s.exec(".", jar, "tf", "dist/app-1.0.0-bundle.jar");
+        s.exec(jar, "tf", "dist/app-1.0.0-bundle.jar");
         s.jpm("check");
         s.verify("minify");
     }
@@ -2123,11 +2121,11 @@ class EndToEndTest {
                 """);
         String bash = ". \"$JPM_HOME/completions/jpm.bash\"; COMP_WORDS=(%s); COMP_CWORD=%d; _jpm; printf '%%s\\n' "
                 + "\"${COMPREPLY[@]}\"";
-        s.exec(".", "bash", "-c", bash.formatted("jpm bu", 1));
-        s.exec(".", "bash", "-c", bash.formatted("jpm add --d", 2));
-        s.exec(".", "bash", "-c", bash.formatted("jpm run ''", 2));
-        s.exec(".", "bash", "-c", bash.formatted("jpm remove org", 2));
-        s.exec(".", "bash", "-c", bash.formatted("jvm ins", 1));
+        s.exec("bash", "-c", bash.formatted("jpm bu", 1));
+        s.exec("bash", "-c", bash.formatted("jpm add --d", 2));
+        s.exec("bash", "-c", bash.formatted("jpm run ''", 2));
+        s.exec("bash", "-c", bash.formatted("jpm remove org", 2));
+        s.exec("bash", "-c", bash.formatted("jvm ins", 1));
         s.jpm("jvm", "setup", "--no-shims");
         s.env("JPM_NO_COMPLETIONS", "1").jpm("jvm", "setup", "--no-shims");
         s.tree("../home/completions");

@@ -24,9 +24,11 @@ import java.time.format.DateTimeFormatter;
 import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
@@ -46,7 +48,6 @@ public final class MavenRepo {
     private final Path cache;
     private final boolean offline;
     private boolean refreshMetadata;
-    private final HttpClient http;
     private final ConcurrentHashMap<String, List<Version>> versionsMemo = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> preferred = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Path, String> pinned = new ConcurrentHashMap<>();
@@ -67,7 +68,6 @@ public final class MavenRepo {
         this.repos = new CopyOnWriteArrayList<>(r);
         this.cache = Fs.home().resolve("repository");
         this.offline = Fs.offline();
-        this.http = Http.client();
     }
 
     /**
@@ -126,6 +126,23 @@ public final class MavenRepo {
             if (!r.equals(first) && origin(r).equals(origin)) out.add(r);
         for (String r : repos)
             if (!out.contains(r)) out.add(r);
+        return out;
+    }
+
+    /**
+     * {@link #order(String, String)}, with the repositories known not to have the version's POM last: they do not have
+     * its other files either, so asking them first would be a request for nothing.
+     */
+    private List<String> order(String group, String artifact, String version) {
+        List<String> all = order(group, artifact);
+        if (all.size() == 1) return all;
+        Set<String> absent = Origins.read(local(group, artifact, version, null, "pom")).absent();
+        if (absent.isEmpty()) return all;
+        List<String> out = new ArrayList<>();
+        for (String r : all)
+            if (!absent.contains(r)) out.add(r);
+        for (String r : all)
+            if (absent.contains(r)) out.add(r);
         return out;
     }
 
@@ -304,7 +321,7 @@ public final class MavenRepo {
         if (Files.exists(missing) && !refreshMetadata && Fs.read(missing).equals(searched)) return null;
         List<String> problems = new ArrayList<>();
         List<String> absent = new ArrayList<>();
-        for (String repo : order(group, artifact)) {
+        for (String repo : order(group, artifact, version)) {
             int before = problems.size();
             if (locate(repo, local, group, artifact, version, classifier, ext, true, problems)) {
                 Origins o = Origins.read(local);
@@ -336,7 +353,7 @@ public final class MavenRepo {
         List<String> problems = new ArrayList<>();
         boolean changed = false;
         Path found = null;
-        for (String repo : order(group, artifact)) {
+        for (String repo : order(group, artifact, version)) {
             if (o.served().contains(repo)) {
                 found = local;
                 break;
@@ -413,7 +430,7 @@ public final class MavenRepo {
             r = new Result(h.found(), h.problem());
         }
         if (r.problem() != null) problems.add(r.problem());
-        if (r.found() && download) verified(url, local);
+        if (r.found() && download) verified(url, local, r.checksums());
         return r.found();
     }
 
@@ -421,6 +438,42 @@ public final class MavenRepo {
      * The checksums a repository may publish next to a file, strongest first (ADR 0017).
      */
     private static final List<String> CHECKSUMS = List.of("sha512", "sha256", "sha1");
+
+    /**
+     * The headers in which repositories send a file's checksum with the file, before the name of the algorithm: Maven
+     * Central and Artifactory, and Google's mirror of Maven Central.
+     */
+    private static final List<String> CHECKSUM_HEADERS = List.of("x-checksum-", "x-goog-meta-checksum-");
+
+    /**
+     * The checksum each repository last published for a file: asked for first, since most publish the same for all.
+     */
+    private final ConcurrentHashMap<String, String> published = new ConcurrentHashMap<>();
+
+    private List<String> checksumsOf(String url) {
+        String last = url.startsWith("file:") ? null : published.get(String.valueOf(repoOf(url)));
+        if (last == null) return CHECKSUMS;
+        List<String> out = new ArrayList<>(List.of(last));
+        for (String c : CHECKSUMS)
+            if (!c.equals(last)) out.add(c);
+        return out;
+    }
+
+    private static Map<String, String> checksums(HttpResponse<?> response) {
+        Map<String, String> out = new HashMap<>();
+        for (String algorithm : CHECKSUMS) {
+            for (String header : CHECKSUM_HEADERS) {
+                response.headers()
+                        .firstValue(header + algorithm)
+                        .map(v -> v.strip().toLowerCase(Locale.ROOT))
+                        .filter(v -> v.matches(CHECKSUM))
+                        .ifPresent(v -> out.putIfAbsent(algorithm, v));
+            }
+        }
+        return out;
+    }
+
+    private static final String CHECKSUM = "[0-9a-f]{40,128}";
 
     /**
      * Says which SHA-256 a file has, from {@code project.lock}: a download that matches it needs no checksum from the
@@ -431,48 +484,59 @@ public final class MavenRepo {
     }
 
     /**
-     * {@code local}, just downloaded from {@code url}, checked against the strongest checksum the repository publishes
-     * next to it; a file that does not match is deleted and fails. A repository that publishes none is trusted, and
-     * the lockfile then pins what was downloaded.
+     * {@code local}, just downloaded from {@code url}, checked against the strongest checksum the repository sent with
+     * it, else against one it publishes next to it; a file that does not match is deleted and fails. A repository that
+     * publishes none is trusted, and the lockfile then pins what was downloaded.
      */
-    private Path verified(String url, Path local) {
+    private void verified(String url, Path local, Map<String, String> sent) {
         String locked = pinned.get(local);
         if (locked != null && locked.equals(Hash.sha256(local))) {
             Log.debug("verified " + url + " (project.lock)");
-            return local;
+            return;
         }
         for (String algorithm : CHECKSUMS) {
+            String checksum = sent.get(algorithm);
+            if (checksum == null) continue;
+            matches(url, local, algorithm, checksum);
+            return;
+        }
+        for (String algorithm : checksumsOf(url)) {
             Path sum =
                     local.resolveSibling(local.getFileName() + "." + algorithm + "." + UUID.randomUUID() + ".download");
             Result r = download(url + "." + algorithm, sum);
             if (!r.found()) continue;
-            String published;
+            String checksum;
             try {
-                published = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
+                checksum = Fs.read(sum).strip().split("\\s+")[0].toLowerCase(Locale.ROOT);
             } finally {
                 try {
                     Files.deleteIfExists(sum);
                 } catch (IOException ignored) {}
             }
-            if (!published.matches("[0-9a-f]{40,128}")) {
+            if (!checksum.matches(CHECKSUM)) {
                 Log.debug(url + "." + algorithm + " is not a checksum; ignoring it");
                 continue;
             }
-            String actual = Hash.of(algorithm, local);
-            if (!actual.equals(published)) {
-                try {
-                    Files.deleteIfExists(local);
-                } catch (IOException ignored) {}
-                throw new JpmException("Checksum mismatch for " + url + ":\n  " + algorithm + " published: " + published
-                        + "\n  downloaded:       " + actual)
-                        .withHint("the download or the repository is corrupt or was tampered with;"
-                                + " nothing was kept. Try again, and report it to the repository if it stays");
-            }
-            Log.debug("verified " + url + " (" + algorithm + ")");
-            return local;
+            String repo = repoOf(url);
+            if (repo != null) published.put(repo, algorithm);
+            matches(url, local, algorithm, checksum);
+            return;
         }
         Log.debug(url + " has no published checksum");
-        return local;
+    }
+
+    private static void matches(String url, Path local, String algorithm, String published) {
+        String actual = Hash.of(algorithm, local);
+        if (!actual.equals(published)) {
+            try {
+                Files.deleteIfExists(local);
+            } catch (IOException ignored) {}
+            throw new JpmException("Checksum mismatch for " + url + ":\n  " + algorithm + " published: " + published
+                    + "\n  downloaded:       " + actual)
+                    .withHint("the download or the repository is corrupt or was tampered with;"
+                            + " nothing was kept. Try again, and report it to the repository if it stays");
+        }
+        Log.debug("verified " + url + " (" + algorithm + ")");
     }
 
     /**
@@ -608,7 +672,7 @@ public final class MavenRepo {
                     .method("HEAD", HttpRequest.BodyPublishers.noBody());
             String auth = Credentials.authorization(url);
             if (auth != null) b.header("Authorization", auth);
-            HttpResponse<Void> resp = http.send(b.build(), HttpResponse.BodyHandlers.discarding());
+            HttpResponse<Void> resp = Http.client().send(b.build(), HttpResponse.BodyHandlers.discarding());
             int status = resp.statusCode();
             if (status == 404 || status == 410) return new Released(false, null, null);
             if (repositoryDown(status)) failed(url, "HTTP " + status);
@@ -702,15 +766,20 @@ public final class MavenRepo {
     /**
      * The outcome of asking one repository for one file: {@code found}, or not found with {@code problem}
      * null when the repository said so (404 or 410), or not found with a problem when it could not tell
-     * (refused, rate limited, failing, unreachable).
+     * (refused, rate limited, failing, unreachable). {@code checksums} are those the repository sent with the file, by
+     * algorithm.
      */
-    record Result(boolean found, String problem) {
+    record Result(boolean found, String problem, Map<String, String> checksums) {
+        Result(boolean found, String problem) {
+            this(found, problem, Map.of());
+        }
+
         static final Result FOUND = new Result(true, null);
         static final Result ABSENT = new Result(false, null);
     }
 
     private HttpResponse<InputStream> send(String url, String auth) throws IOException, InterruptedException {
-        if (auth == null) return http.send(request(url, null), HttpResponse.BodyHandlers.ofInputStream());
+        if (auth == null) return Http.client().send(request(url, null), HttpResponse.BodyHandlers.ofInputStream());
         HttpClient manual = Http.clientWithoutRedirects();
         String at = url;
         for (int hops = 0; ; hops++) {
@@ -723,7 +792,7 @@ public final class MavenRepo {
             String next = URI.create(at).resolve(location).toString();
             if (!Credentials.sameOrigin(url, next)) auth = null;
             Log.debug("redirected to " + next + (auth == null ? " (without credentials)" : ""));
-            if (auth == null) return http.send(request(next, null), HttpResponse.BodyHandlers.ofInputStream());
+            if (auth == null) return Http.client().send(request(next, null), HttpResponse.BodyHandlers.ofInputStream());
             at = next;
         }
     }
@@ -784,7 +853,7 @@ public final class MavenRepo {
                             false, url + " answered with a web page, perhaps a login page, instead of the jar");
                 }
                 Fs.replace(tmp, target);
-                return Result.FOUND;
+                return new Result(true, null, checksums(resp));
             }
             resp.body().close();
             if (status == 404 || status == 410) return Result.ABSENT;

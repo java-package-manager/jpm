@@ -546,7 +546,7 @@ class IncrementalTest {
     }
 
     private static String bytes(Path classFile) throws IOException {
-        return new String(Files.readAllBytes(classFile), StandardCharsets.ISO_8859_1);
+        return Files.readString(classFile, StandardCharsets.ISO_8859_1);
     }
 
     private static boolean compileB(Project p, Graph g) {

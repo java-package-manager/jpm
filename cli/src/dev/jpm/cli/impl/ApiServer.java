@@ -47,6 +47,7 @@ final class ApiServer {
             "exit",
             "project/load",
             "project/classpaths",
+            "project/kotlin",
             "schema/manifest",
             "extensions/list",
             "check/run",
@@ -159,7 +160,8 @@ final class ApiServer {
                 yield null;
             }
             case "project/load" -> load(params);
-            case "project/classpaths" -> classpaths(params);
+            case "project/classpaths" -> Map.of("modules", model(params).classpaths(modules(params)));
+            case "project/kotlin" -> Map.of("modules", model(params).kotlin(modules(params)));
             case "schema/manifest" -> Map.of("schema", Jsonc.parse(ManifestSchema.text()), "version", Main.VERSION);
             case "check/run" -> check(params);
             case "dependencies/versions" -> versions(params);
@@ -344,14 +346,17 @@ final class ApiServer {
         return new ProjectModel(p, repo, g).project(Boolean.TRUE.equals(params.get("sources")), changed);
     }
 
-    private Object classpaths(Map<?, ?> params) {
+    private ProjectModel model(Map<?, ?> params) {
         Project p = Project.find(dir(params));
         MavenRepo repo = new MavenRepo(p.repositories());
-        Graph g = Install.run(p, repo, new Install.Options(false, false, Set.of(), true));
+        return new ProjectModel(p, repo, Install.run(p, repo, new Install.Options(false, false, Set.of(), true)));
+    }
+
+    private static List<String> modules(Map<?, ?> params) {
         List<String> names = new ArrayList<>();
         if (params.get("modules") instanceof List<?> l)
             for (Object o : l) names.add(String.valueOf(o));
-        return Map.of("modules", new ProjectModel(p, repo, g).classpaths(names));
+        return names;
     }
 
     private Object check(Map<?, ?> params) {

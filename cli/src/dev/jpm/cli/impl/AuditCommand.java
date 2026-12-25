@@ -85,7 +85,7 @@ final class AuditCommand extends Command {
             }
             Log.out(Jsonc.write(out));
         } else if (findings.isEmpty()) {
-            long n = g.packages().size();
+            int n = Audit.size(c.project(), g);
             Log.step(
                     "Audited",
                     n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"

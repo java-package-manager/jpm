@@ -12,12 +12,12 @@ import javax.xml.parsers.DocumentBuilderFactory;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -72,12 +72,12 @@ public final class Pom {
     public final Map<String, String> declaredProperties = new LinkedHashMap<>();
 
     /**
-     * Loads POMs and builds effective models, memoized.
+     * Loads POMs and builds effective models, memoized. Several threads can use one loader.
      */
     public static final class Loader {
         private final MavenRepo repo;
         private final Profiles.Context profiles;
-        private final Map<String, Pom> memo = new HashMap<>();
+        private final Map<String, Pom> memo = new ConcurrentHashMap<>();
 
         /**
          * A loader that reads POMs from these repositories, activating profiles for this machine.

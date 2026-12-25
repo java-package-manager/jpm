@@ -33,6 +33,10 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 /**
  * Resolves the dependencies of a project into a {@link Graph}.
@@ -142,6 +146,8 @@ public final class Resolver {
     private final boolean unlockAll;
     private final Map<String, Graph.Kind> kinds = new HashMap<>();
     private final Map<String, Expanded> expandMemo = new HashMap<>();
+    private final Map<String, Future<?>> ahead = new HashMap<>();
+    private ExecutorService pool;
     private final GitVersions gitVersions;
     private final ReleaseAge age;
     private final String target;
@@ -278,6 +284,17 @@ public final class Resolver {
      * Resolves the whole graph.
      */
     public Graph resolve() {
+        try {
+            return graph();
+        } finally {
+            for (Future<?> f : ahead.values()) f.cancel(false);
+            ahead.clear();
+            if (pool != null) pool.close();
+            pool = null;
+        }
+    }
+
+    private Graph graph() {
         Map<String, Selected> selected = new HashMap<>();
         Map<String, List<Request>> requests = null;
         Map<String, Set<String>> visitedFrom = null;
@@ -297,7 +314,12 @@ public final class Resolver {
                                 .add(new Request(r.spec(), true, true, r.from()));
                         queue.add(new Object[] {id, new LinkedHashSet<>(r.exclusions())});
                     }
+                    int level = 0;
                     while (!queue.isEmpty()) {
+                        if (level-- == 0) {
+                            level = queue.size() - 1;
+                            loadAhead(queue, provisional, requests);
+                        }
                         Object[] item = queue.poll();
                         String id = (String) item[0];
                         @SuppressWarnings("unchecked") Set<String> ex = (Set<String>) item[1];
@@ -313,6 +335,7 @@ public final class Resolver {
                         visitedFrom.computeIfAbsent(id, k -> new LinkedHashSet<>());
                         progress.update(visitedFrom.size(), 0);
                         progress.item(id);
+                        await(id);
                         Selected sel = provisional.get(id);
                         if (sel == null) {
                             sel = choose(id, requests.get(id));
@@ -563,8 +586,66 @@ public final class Resolver {
         }
     }
 
+    /**
+     * Loads the POMs of the packages the resolver looks at next in several threads, in the versions it would choose with
+     * the requests known so far. It only fills caches: what fails here fails again, and is reported, when the resolver
+     * gets to the package.
+     */
+    private void loadAhead(
+            Collection<Object[]> queue, Map<String, Selected> provisional, Map<String, List<Request>> requests) {
+        Set<String> ids = new LinkedHashSet<>();
+        for (Object[] item : queue) {
+            String id = (String) item[0];
+            if (kinds.get(id) == Graph.Kind.MAVEN) ids.add(id);
+        }
+        if (ids.size() < 2) return;
+        for (String id : ids) {
+            Selected sel = provisional.get(id);
+            List<Request> reqs = List.copyOf(requests.get(id));
+            if (sel == null && age.active() && reqs.stream().anyMatch(r -> !VersionSpecs.isBareVersion(r.spec)))
+                continue;
+            if (sel != null && expandMemo.containsKey(memoKey(id, sel)) || ahead.containsKey(id)) continue;
+            if (pool == null) pool = Executors.newFixedThreadPool(LOADERS, Resolver::daemon);
+            ahead.put(id, pool.submit(() -> {
+                String version = sel == null ? chooseMaven(id, reqs).version : sel.version;
+                String[] ga = id.split(":");
+                Pom pom = poms.load(ga[0], ga[1], version);
+                if (pom.gradleMetadata && pom.relocation == null) repo.fetch(ga[0], ga[1], version, null, "module");
+                return null;
+            }));
+        }
+    }
+
+    /**
+     * Waits for what {@link #loadAhead} started for a package, so that it is not loaded twice.
+     */
+    private void await(String id) {
+        Future<?> loading = ahead.remove(id);
+        if (loading == null) return;
+        try {
+            loading.get();
+        } catch (ExecutionException e) {
+            Log.debug("loading " + id + " ahead failed: " + e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        }
+    }
+
+    private static final int LOADERS = 16;
+
+    private static Thread daemon(Runnable r) {
+        Thread t = new Thread(r, "jpm-poms");
+        t.setDaemon(true);
+        return t;
+    }
+
+    private static String memoKey(String id, Selected sel) {
+        return id + "@" + sel.version + "@" + sel.commit;
+    }
+
     private Expanded expand(String id, Selected sel) {
-        String memoKey = id + "@" + sel.version + "@" + sel.commit;
+        String memoKey = memoKey(id, sel);
         Expanded e = expandMemo.get(memoKey);
         if (e != null) return e;
         e = switch (kinds.get(id)) {

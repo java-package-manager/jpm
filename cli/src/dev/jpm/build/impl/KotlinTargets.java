@@ -5,6 +5,7 @@ import dev.jpm.Manifest.KotlinTarget;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
+import dev.jpm.build.KotlinLibrary;
 import dev.jpm.build.Scripts;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
@@ -28,11 +29,13 @@ public final class KotlinTargets {
     private final Builder b;
     private final Map<String, Library> libraries = new HashMap<>();
     private final Map<String, List<Path>> compilers = new HashMap<>();
+    private final KotlinMetadata metadata;
 
     record Library(Path klib, Collection<Path> dependencies) {}
 
     public KotlinTargets(Builder b) {
         this.b = b;
+        this.metadata = new KotlinMetadata(b, this);
     }
 
     public static Path output(Project.Module m, String target) {
@@ -48,8 +51,30 @@ public final class KotlinTargets {
     }
 
     private KotlinBackend backend(String target) {
-        return KotlinBackend.of(
-                b, target, version -> compilers.computeIfAbsent(version, v -> KotlinBackend.compiler(b, v)));
+        return KotlinBackend.of(b, target, this::compiler);
+    }
+
+    List<Path> compiler(String version) {
+        return compilers.computeIfAbsent(version, v -> KotlinBackend.compiler(b, v));
+    }
+
+    static List<Manifest.Dependency> consumed(Project.Module m, String target) {
+        return m.manifest.dependencies(target)
+                .stream()
+                .filter(d -> d.scope() == Manifest.Scope.RUNTIME)
+                .toList();
+    }
+
+    public KotlinLibrary publishable(Project.Module m) {
+        List<KotlinLibrary.Target> out = new ArrayList<>();
+        for (String target : m.manifest.targets.keySet()) {
+            boolean jvm = target.equals(KotlinTarget.JVM);
+            if (!jvm && unbuildable(target))
+                throw new JpmException(m.name() + " cannot be published from here: only macOS builds it for " + target);
+            Path klib = jvm ? null : library(m, target).klib();
+            out.add(new KotlinLibrary.Target(target, klib, KotlinMetadata.sources(m, target), consumed(m, target)));
+        }
+        return new KotlinLibrary(out, metadata.fragments(m));
     }
 
     private static boolean skipped(Project.Module m, String target) {
@@ -319,6 +344,20 @@ public final class KotlinTargets {
             List<String> args,
             List<Path> sources) {
         KotlinBackend backend = backend(target);
+        run(m, target, step, kotlin, jdk, backend.command(kotlin.version()), backend.environment(), out, args, sources);
+    }
+
+    void run(
+            Project.Module m,
+            String what,
+            String step,
+            Manifest.Kotlin kotlin,
+            Jdk jdk,
+            List<String> compiler,
+            Map<String, String> environment,
+            Path out,
+            List<String> args,
+            List<Path> sources) {
         List<String> command = new ArrayList<>(List.of(jdk.java())), lines = new ArrayList<>();
         for (String a : kotlin.args()) {
             if (a.startsWith("-J")) command.add(a.substring(2));
@@ -331,12 +370,12 @@ public final class KotlinTargets {
         Path argFile = out.resolveSibling(out.getFileName() + ".args");
         Fs.write(argFile, String.join("\n", lines.stream().map(KotlinCompiler::quote).toList()) + "\n");
         command.add("-Djava.awt.headless=true");
-        command.addAll(backend.command(kotlin.version()));
+        command.addAll(compiler);
         command.add("@" + argFile);
-        Log.debug(m.name() + ": " + target + " " + step + " with kotlinc " + kotlin.version());
+        Log.debug(m.name() + ": " + what + " " + step + " with kotlinc " + kotlin.version());
         Exec.Result res;
-        try (Log.Progress ignored = Log.working("Compiling", m.name() + " for " + target)) {
-            res = Exec.capture(null, command, backend.environment());
+        try (Log.Progress ignored = Log.working("Compiling", m.name() + " for " + what)) {
+            res = Exec.capture(null, command, environment);
         }
         Log.tool(
                 String.join(
@@ -351,6 +390,6 @@ public final class KotlinTargets {
                         .strip());
         if (res.ok()) return;
         Fs.deleteTree(out);
-        throw new JpmException(m.name() + ": Kotlin " + step + " for " + target + " failed");
+        throw new JpmException(m.name() + ": Kotlin " + step + " for " + what + " failed");
     }
 }

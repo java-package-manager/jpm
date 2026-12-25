@@ -163,7 +163,7 @@ public final class Install {
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
         for (Graph g : graph.withSections()) Signatures.check(project.root.trustedKeys, g, repo);
         Lockfile out = new Lockfile(inputs, graph, jpm);
-        if (!fresh || !out.render().equals(lock == null ? null : lock.render())) {
+        if (!fresh || !out.render().equals(lock.render())) {
             out.write(lockPath);
             if (jpm != null && !jpm.equals(jpmBefore)) {
                 if (changes != null) changes.add(new Change(JpmVersion.ID, jpmBefore, jpm, null));

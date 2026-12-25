@@ -65,6 +65,17 @@ public record KotlinVariant(boolean klib, List<String> classifiers, List<Dep> de
     }
 
     /**
+     * The name of the variant that a library has for a target; null when it has none.
+     */
+    static String name(Map<?, ?> root, String id, String target) {
+        List<String> usages = target.equals(KotlinTarget.JVM) ? List.of("java-runtime", "java-api") : USAGES;
+        for (String usage : usages)
+            for (Map<?, ?> variant : maps(root.get("variants")))
+                if (fits(variant, id, target, usage)) return text(variant.get("name"));
+        return null;
+    }
+
+    /**
      * Whether a library holds only declarations for shared sources, which the target's own library repeats: it has nothing
      * to compile or link with. Kotlin published such libraries, without metadata, before 1.9.20; old libraries still name them.
      */

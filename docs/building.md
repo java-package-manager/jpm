@@ -148,8 +148,10 @@ are in the same folders of `test`; see [Running and testing](running-and-testing
   scripts, into `node_modules` next to the program. Only those the linked program imports are. Their versions are
   locked in `project.<target>.npm-lock.json`, which belongs in version control; `jpm build --frozen` installs exactly
   that. Without npm on `PATH`, jpm says what to install.
-- `jpm start`, `jpm dev`, bundles and publishing are for the JVM; a module with other targets cannot be published to a
-  Maven repository yet.
+- **Publishing:** maven-publish 0.10 and newer publishes a module for all of its targets, as Gradle does, so projects built
+  with either can use it for theirs: `<name>` with the declarations of the shared code, and `<name>-jvm`, `<name>-js`,
+  `<name>-linuxx64` and so on with the code. A module with a target for Apple's systems is published from macOS.
+- `jpm start`, `jpm dev` and bundles are for the JVM.
 
 ## Groovy and Scala
 

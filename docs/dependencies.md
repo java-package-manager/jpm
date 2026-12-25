@@ -193,8 +193,8 @@ conflict, starts from the higher version of each package, resolves again and wri
 ## Supply chain
 
 **Checksums.** Every file downloaded from a Maven repository is checked against the strongest checksum the
-repository publishes next to it (`.sha512`, `.sha256` or `.sha1`); one that does not match is deleted and
-the install fails. A file that matches its checksum in `project.lock` needs no other. See [ADR 0017](adr/0017-checksums.md).
+repository sends with it or, when it sends none, publishes next to it (`.sha512`, `.sha256` or `.sha1`); one that
+does not match is deleted and the install fails. A file that matches its checksum in `project.lock` needs no other. See [ADR 0017](adr/0017-checksums.md).
 
 **Signatures.** With `"trustedKeys"` in the workspace root, jpm checks the OpenPGP signature (`.asc`) that a
 Maven repository publishes next to each jar. Each key is named by its full fingerprint, with the packages it
@@ -232,7 +232,8 @@ time its repository sends for the POM, a Git tag's from its date. Snapshots and 
 not checked. See [ADR 0018](adr/0018-minimum-release-age.md).
 
 **Vulnerabilities.** `jpm audit` asks the [OSV](https://osv.dev) database about every locked package (Maven
-packages by name and version, Git packages by commit) and prints the vulnerable ones, the most severe first.
+packages by name and version, Git packages by commit, and the npm packages of
+[Kotlin targets](building.md#kotlin-multiplatform), as `npm:<name>`) and prints the vulnerable ones, the most severe first.
 Each package comes with how the project gets it (a direct dependency of a module, or which dependency pulls
 it in), its vulnerabilities from the most severe down (severity, OSV id and CVE, the version that fixes it,
 the summary), and what to run: `jpm add` with the version that fixes all of them, or, for a package that
@@ -260,7 +261,8 @@ prints them as JSON. `JPM_OSV_URL` points it at another OSV server.
 **SBOM.** `jpm sbom` writes a [CycloneDX](https://cyclonedx.org) 1.6 software bill of materials (JSON) for
 the locked dependencies of every module: each package with its package URL, the SHA-256 from `project.lock`,
 its license from its POM, and `"scope": "required"` when it ships at run time (`"excluded"` for dev and test
-dependencies), and the dependency graph. Extensions are left out. It has no timestamp and its serial number
+dependencies), and the dependency graph. The npm packages that Kotlin targets lock are components too, with the
+SHA-512 and the license that npm recorded. Extensions are left out. It has no timestamp and its serial number
 comes from its content, so the same lock gives the same file. `-o <file>` writes it to a file.
 
 ## Dependencies from extensions

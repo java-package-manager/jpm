@@ -453,7 +453,7 @@ public final class JavaCommand extends Command {
             List<String> done = Shims.install();
             Log.step("Shims", String.join(", ", done) + Log.dim(" in " + Shims.bin()));
         }
-        ShellSetup.ensure(false);
+        ShellSetup.ensure();
         checkPathOrder();
         return 0;
     }
@@ -544,7 +544,7 @@ public final class JavaCommand extends Command {
                 Log.warn(e.summary());
             }
         }
-        ShellSetup.ensure(false);
+        ShellSetup.ensure();
         checkPathOrder();
         return 0;
     }

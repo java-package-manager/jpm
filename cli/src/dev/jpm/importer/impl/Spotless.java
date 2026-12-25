@@ -21,8 +21,8 @@ final class Spotless {
     private Spotless() {}
 
     record Step(String name, List<String> args, Map<String, String> options) {
-        String arg(int i) {
-            return i < args.size() ? args.get(i) : null;
+        String arg() {
+            return args.isEmpty() ? null : args.getFirst();
         }
 
         String option(String... names) {
@@ -186,7 +186,7 @@ final class Spotless {
             switch (st.name) {
                 case "palantirJavaFormat" -> {
                     styled = true;
-                    formatter.put("style", versioned("palantir", st.arg(0)));
+                    formatter.put("style", versioned("palantir", st.arg()));
                     String style = st.option("style");
                     if (style != null && !style.equalsIgnoreCase("PALANTIR")) {
                         imp.warn(where, "Spotless's palantirJavaFormat style " + style + " is not carried over");
@@ -194,7 +194,7 @@ final class Spotless {
                 }
                 case "googleJavaFormat" -> {
                     styled = true;
-                    formatter.put("style", versioned("google-java-format", st.arg(0)));
+                    formatter.put("style", versioned("google-java-format", st.arg()));
                     String style = st.option("style");
                     if (st.options.containsKey("aosp") || (style != null && style.equalsIgnoreCase("AOSP"))) {
                         imp.warn(
@@ -205,7 +205,7 @@ final class Spotless {
                 }
                 case "eclipse" -> {
                     styled = true;
-                    formatter.put("style", versioned("eclipse", st.arg(0)));
+                    formatter.put("style", versioned("eclipse", st.arg()));
                     String file = st.option("configFile", "file");
                     if (file != null) formatter.put("eclipseConfig", file);
                 }
@@ -227,18 +227,18 @@ final class Spotless {
                     sorted = true;
                     imp.warn(
                             where,
-                            "Spotless's import order file " + st.arg(0)
+                            "Spotless's import order file " + st.arg()
                                     + " is not carried over; imports are sorted in jpm-format's groups");
                 }
                 case "licenseHeader" -> {
                     String content = st.option("content");
                     String file = st.option("file");
-                    if (content == null && file == null) content = st.arg(0);
+                    if (content == null && file == null) content = st.arg();
                     if (content != null) formatter.put("licenseHeader", content);
                     else formatter.put("licenseHeader", Map.of("file", file));
                 }
                 case "licenseHeaderFile" -> {
-                    String file = st.arg(0);
+                    String file = st.arg();
                     if (file != null) formatter.put("licenseHeader", Map.of("file", file));
                 }
                 default -> {
@@ -284,13 +284,13 @@ final class Spotless {
     private static Object fileStep(String language, Step st) {
         return switch (st.name) {
             case "trimTrailingWhitespace", "endWithNewline" -> st.name;
-            case "ktfmt", "ktlint" -> versioned(st.name, st.arg(0));
+            case "ktfmt", "ktlint" -> versioned(st.name, st.arg());
             case "scalafmt" -> {
                 String config = st.option("configFile", "file");
-                if (config == null) yield versioned("scalafmt", st.arg(0));
+                if (config == null) yield versioned("scalafmt", st.arg());
                 Map<String, Object> m = new LinkedHashMap<>();
                 m.put("step", "scalafmt");
-                if (st.arg(0) != null) m.put("version", st.arg(0));
+                if (st.arg() != null) m.put("version", st.arg());
                 m.put("config", config);
                 yield m;
             }
@@ -304,8 +304,8 @@ final class Spotless {
                 yield config == null ? "dbeaverSql" : Map.of("step", "dbeaverSql", "config", config);
             }
             case "removeSemicolons" -> "removeSemicolons";
-            case "indentWithSpaces", "leadingTabsToSpaces" -> indent("space", st.arg(0));
-            case "indentWithTabs", "leadingSpacesToTabs" -> indent("tab", st.arg(0));
+            case "indentWithSpaces", "leadingTabsToSpaces" -> indent("space", st.arg());
+            case "indentWithTabs", "leadingSpacesToTabs" -> indent("tab", st.arg());
             case "indent" -> indent(
                     "true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
             default -> null;

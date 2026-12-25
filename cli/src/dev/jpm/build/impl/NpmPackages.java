@@ -3,6 +3,7 @@ package dev.jpm.build.impl;
 import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
+import dev.jpm.npm.NpmLock;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
@@ -23,10 +24,6 @@ import java.util.zip.ZipFile;
 
 final class NpmPackages {
     private NpmPackages() {}
-
-    static String lock(String target) {
-        return "project." + target + ".npm-lock.json";
-    }
 
     static Map<String, String> needed(Collection<Path> klibs, List<Path> programs) {
         StringBuilder text = null;
@@ -60,7 +57,7 @@ final class NpmPackages {
             return null;
         }
         Path modules = dir.resolve("node_modules"),
-                lock = m.dir.resolve(lock(target)),
+                lock = m.dir.resolve(NpmLock.file(target)),
                 own = dir.resolve("package-lock.json");
         Map<String, Object> root = new LinkedHashMap<>();
         root.put("name", m.manifest.artifactName);
@@ -73,7 +70,7 @@ final class NpmPackages {
         String key = new Hash().add(text).add(String.valueOf(locked)).hex();
         if (Files.isDirectory(modules) && Files.isRegularFile(stamp) && Fs.read(stamp).equals(key)) return modules;
         if (frozen && !tests && locked == null)
-            throw new JpmException(m.name() + ": " + lock(target) + " is missing and --frozen was given")
+            throw new JpmException(m.name() + ": " + NpmLock.file(target) + " is missing and --frozen was given")
                     .withHint("run `jpm build` and commit it");
 
         Fs.deleteTree(dir);
@@ -90,7 +87,10 @@ final class NpmPackages {
         if (!r.ok())
             throw new JpmException(m.name() + ": npm could not install the packages for " + target
                     + ":\n" + (r.out() + r.err()).strip())
-                    .withHint(exact ? "if " + lock(target) + " is out of date, run `jpm build` and commit it" : null);
+                    .withHint(
+                            exact
+                                    ? "if " + NpmLock.file(target) + " is out of date, run `jpm build` and commit it"
+                                    : null);
         Fs.mkdirs(modules);
         if (!tests && !exact) {
             String now = Fs.read(own);
