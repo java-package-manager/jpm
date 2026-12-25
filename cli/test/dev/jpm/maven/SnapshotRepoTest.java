@@ -40,12 +40,16 @@ class SnapshotRepoTest {
         MavenRepo r = new MavenRepo(List.of(repo.toUri().toString()));
         assertEquals(
                 "<project>new</project>",
-                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "pom")));
+                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "pom"))
+        );
         assertEquals(
-                "jar", Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "jar")));
+                "jar",
+                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", null, "jar"))
+        );
         assertEquals(
                 "sources",
-                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", "sources", "jar")));
+                Fs.read(r.require("net.kyori", "adventure-text-logger-slf4j", "4.26.0-SNAPSHOT", "sources", "jar"))
+        );
     }
 
     @Test

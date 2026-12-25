@@ -30,7 +30,8 @@ class AuditTargetsTest {
                 dir.resolve("p/project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.uri() + "\"],"
                         + " \"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"js\": {} } }, \"runtime\": { "
-                        + "\"g:lib\": \"1.0\" } }");
+                        + "\"g:lib\": \"1.0\" } }"
+        );
         Project p = Project.load(dir.resolve("p"));
         HttpServer osv = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         osv.createContext("/", ex -> {
@@ -52,7 +53,8 @@ class AuditTargetsTest {
                     p,
                     Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()),
                     "http://127.0.0.1:" + osv.getAddress().getPort(),
-                    Set.of());
+                    Set.of()
+            );
             assertEquals(List.of("g:lib-js"), found.stream().map(Audit.Finding::pkg).toList());
             assertEquals(List.of("app", "g:lib", "g:lib-js"), found.getFirst().path());
         } finally {

@@ -35,10 +35,13 @@ class ExtensionDepsTest {
     void missingExtensionsSayHowToInstallThem(@TempDir Path tmp) {
         System.setProperty("jpm.home", tmp.resolve("home").toString());
         JpmException e = assertThrows(
-                JpmException.class, () -> ExtensionDeps.resolve(DepKey.parse("ext:nosuchextension/x"), "1.0"));
+                JpmException.class,
+                () -> ExtensionDeps.resolve(DepKey.parse("ext:nosuchextension/x"), "1.0")
+        );
         assertTrue(
                 e.getMessage().contains("provided by the extension nosuchextension, which is not installed"),
-                e.getMessage());
+                e.getMessage()
+        );
         assertTrue(e.hint().contains("jpm add -g"), e.hint());
     }
 
@@ -48,11 +51,13 @@ class ExtensionDepsTest {
         assertThrows(JpmException.class, () -> ExtensionDeps.parse(key, "not json"));
         assertThrows(
                 JpmException.class,
-                () -> ExtensionDeps.parse(key, "{\"version\": \"1\", \"jars\": [" + q(tmp.resolve("nope.jar")) + "]}"));
+                () -> ExtensionDeps.parse(key, "{\"version\": \"1\", \"jars\": [" + q(tmp.resolve("nope.jar")) + "]}")
+        );
         Path jar = Files.writeString(tmp.resolve("a.jar"), "x");
         assertThrows(JpmException.class, () -> ExtensionDeps.parse(
                 key,
-                "{\"version\": \"1\", \"jars\": [" + q(jar) + "]," + " \"dependencies\": { \"github:a/b\": \"1\" }}"));
+                "{\"version\": \"1\", \"jars\": [" + q(jar) + "]," + " \"dependencies\": { \"github:a/b\": \"1\" }}"
+        ));
         assertEquals(List.of(jar), ExtensionDeps.parse(key, "{\"version\": \"1\", \"jars\": [" + q(jar) + "]}").jars());
     }
 

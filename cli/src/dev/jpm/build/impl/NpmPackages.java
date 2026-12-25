@@ -23,7 +23,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 final class NpmPackages {
-    private NpmPackages() {}
+    private NpmPackages() {
+    }
 
     static Map<String, String> needed(Collection<Path> klibs, List<Path> programs) {
         StringBuilder text = null;
@@ -42,7 +43,13 @@ final class NpmPackages {
     }
 
     static Path install(
-            Project.Module m, String target, Map<String, String> needed, Path dir, boolean tests, boolean frozen) {
+            Project.Module m,
+            String target,
+            Map<String, String> needed,
+            Path dir,
+            boolean tests,
+            boolean frozen
+    ) {
         if (needed.isEmpty()) {
             Fs.deleteTree(dir);
             return null;
@@ -90,7 +97,8 @@ final class NpmPackages {
                     .withHint(
                             exact
                                     ? "if " + NpmLock.file(target) + " is out of date, run `jpm build` and commit it"
-                                    : null);
+                                    : null
+                    );
         Fs.mkdirs(modules);
         if (!tests && !exact) {
             String now = Fs.read(own);

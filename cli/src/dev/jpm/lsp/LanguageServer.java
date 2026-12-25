@@ -17,34 +17,41 @@ import java.util.function.Supplier;
  * language servers of the installed extensions, each a process of its own that speaks LSP too.
  */
 public final class LanguageServer {
-    private LanguageServer() {}
+    private LanguageServer() {
+    }
 
     /**
      * What the server needs of the jpm it runs in.
      *
-     * @param version jpm's version
-     * @param schema gives the JSON Schema of {@code project.jsonc}
+     * @param version   jpm's version
+     * @param schema    gives the JSON Schema of {@code project.jsonc}
      * @param providers gives the extensions' language servers for a folder, the project's extensions first
      */
-    public record Host(String version, Supplier<String> schema, Function<Path, List<Provider>> providers) {}
+    public record Host(String version, Supplier<String> schema, Function<Path, List<Provider>> providers) {
+    }
 
     /**
      * An extension's language server.
      *
-     * @param id the extension's id
-     * @param root the folder it runs in; it gets the files below it
-     * @param lsp what it declares
+     * @param id     the extension's id
+     * @param root   the folder it runs in; it gets the files below it
+     * @param lsp    what it declares
      * @param launch how to start it; called each time it is started, on a thread that may wait
      */
     public record Provider(
-            String id, Path root, Manifest.ExtensionLsp lsp, Supplier<InstalledExtension.Launch> launch) {}
+            String id,
+            Path root,
+            Manifest.ExtensionLsp lsp,
+            Supplier<InstalledExtension.Launch> launch
+    ) {
+    }
 
     /**
      * How long the server waits for others.
      *
-     * @param load for the extensions' manifests, when the editor connects
-     * @param start for an extension to answer {@code initialize}, once its process runs
-     * @param request for an extension to answer any other request
+     * @param load     for the extensions' manifests, when the editor connects
+     * @param start    for an extension to answer {@code initialize}, once its process runs
+     * @param request  for an extension to answer any other request
      * @param restarts how often an extension that ends unexpectedly is started again
      */
     public record Limits(Duration load, Duration start, Duration request, int restarts) {

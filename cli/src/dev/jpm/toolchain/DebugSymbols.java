@@ -26,7 +26,8 @@ import java.util.stream.Stream;
  * their address follows from the JDK's.
  */
 public final class DebugSymbols {
-    private DebugSymbols() {}
+    private DebugSymbols() {
+    }
 
     /**
      * The line in a JDK's {@link Jdk#METADATA} file that records its debug symbols.
@@ -37,9 +38,10 @@ public final class DebugSymbols {
      * Where a vendor publishes the debug symbols of one JDK download.
      *
      * @param checksumUrl a file whose first word is the archive's checksum, or null when the vendor publishes none
-     * @param algorithm the checksum's {@link MessageDigest} algorithm
+     * @param algorithm   the checksum's {@link MessageDigest} algorithm
      */
-    record Source(String url, String checksumUrl, String algorithm) {}
+    record Source(String url, String checksumUrl, String algorithm) {
+    }
 
     /**
      * The debug symbols beside a JDK download, or null when the vendor does not publish them.
@@ -68,7 +70,8 @@ public final class DebugSymbols {
                     ? new Source(
                             dir + "amazon-corretto-debugsymbols-" + file.substring("amazon-corretto-".length()),
                             null,
-                            null)
+                            null
+                    )
                     : null;
             case "jetbrains" -> {
                 if (!file.matches(".*\\.(tar\\.gz|zip)")) yield null;
@@ -140,7 +143,8 @@ public final class DebugSymbols {
         } finally {
             try {
                 Files.deleteIfExists(archive);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         Jdk.reset();
     }

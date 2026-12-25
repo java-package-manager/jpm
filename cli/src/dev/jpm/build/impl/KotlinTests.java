@@ -29,14 +29,16 @@ public final class KotlinTests {
     private static final Pattern MESSAGE = Pattern.compile("##teamcity\\[(\\w+)((?:\\|.|[^|\\]])*+)]");
     private static final Pattern FIELD = Pattern.compile("(\\w+)='((?:\\|.|[^|'])*+)'");
 
-    record Case(String suite, String name, String failure, String details, boolean ignored, long millis) {}
+    record Case(String suite, String name, String failure, String details, boolean ignored, long millis) {
+    }
 
     private final List<Case> cases = new ArrayList<>();
     private final Deque<String> suites = new ArrayDeque<>();
     private String shown;
     private String failure, details;
 
-    KotlinTests() {}
+    KotlinTests() {
+    }
 
     List<Case> cases() {
         return cases;
@@ -63,7 +65,8 @@ public final class KotlinTests {
                     "--no-warnings",
                     runner(m, target).toString(),
                     target,
-                    code.toString()));
+                    code.toString()
+            ));
             command.addAll(selection.filters());
         }
         Log.step("Testing", m.name() + " for " + target);
@@ -168,7 +171,8 @@ public final class KotlinTests {
                         failure,
                         details,
                         false,
-                        duration.matches("\\d{1,15}") ? Long.parseLong(duration) : 0));
+                        duration.matches("\\d{1,15}") ? Long.parseLong(duration) : 0
+                ));
                 failure = details = null;
             }
             default -> Log.trace("test runner: " + kind);

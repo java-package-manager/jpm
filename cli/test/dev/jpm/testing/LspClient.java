@@ -87,7 +87,8 @@ public final class LspClient {
                 long left = deadline - System.currentTimeMillis();
                 if (ended || left <= 0)
                     throw new AssertionError(
-                            "no " + what + (broken == null ? "" : " (" + broken + ")") + " in " + received);
+                            "no " + what + (broken == null ? "" : " (" + broken + ")") + " in " + received
+                    );
                 try {
                     received.wait(left);
                 } catch (InterruptedException e) {
@@ -127,7 +128,8 @@ public final class LspClient {
     public Map<String, Object> response(int id) {
         return await(
                 "response " + id,
-                m -> !m.containsKey("method") && m.get("id") instanceof Number n && n.intValue() == id);
+                m -> !m.containsKey("method") && m.get("id") instanceof Number n && n.intValue() == id
+        );
     }
 
     /**
@@ -168,7 +170,11 @@ public final class LspClient {
                                         "codeActionLiteralSupport",
                                         Map.of("codeActionKind", Map.of("valueSet", List.of("quickfix"))),
                                         "resolveSupport",
-                                        Map.of("properties", List.of("edit"))))));
+                                        Map.of("properties", List.of("edit"))
+                                )
+                        )
+                )
+        );
         Map<String, Object> result = (Map<String, Object>) call("initialize", params);
         notify("initialized", Map.of());
         return (Map<String, Object>) result.get("capabilities");
@@ -177,7 +183,8 @@ public final class LspClient {
     public void open(String uri, String language, String text) {
         notify(
                 "textDocument/didOpen",
-                Map.of("textDocument", Map.of("uri", uri, "languageId", language, "version", 1, "text", text)));
+                Map.of("textDocument", Map.of("uri", uri, "languageId", language, "version", 1, "text", text))
+        );
     }
 
     public void change(String uri, int version, String text) {
@@ -187,7 +194,9 @@ public final class LspClient {
                         "textDocument",
                         Map.of("uri", uri, "version", version),
                         "contentChanges",
-                        List.of(Map.of("text", text))));
+                        List.of(Map.of("text", text))
+                )
+        );
     }
 
     /**

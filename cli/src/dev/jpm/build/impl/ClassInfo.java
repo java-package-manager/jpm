@@ -76,11 +76,11 @@ public record ClassInfo(String name, Set<String> refs, Set<String> abiRefs, Stri
                         pool[i] = in.readDouble();
                         i++;
                     }
-                    case 7, 8, 16, 19, 20 -> index[i] = new int[] {in.readUnsignedShort()};
-                    case 9, 10, 11, 12, 17, 18 -> index[i] = new int[] {in.readUnsignedShort(), in.readUnsignedShort()};
+                    case 7, 8, 16, 19, 20 -> index[i] = new int[]{in.readUnsignedShort()};
+                    case 9, 10, 11, 12, 17, 18 -> index[i] = new int[]{in.readUnsignedShort(), in.readUnsignedShort()};
                     case 15 -> {
                         in.readUnsignedByte();
-                        index[i] = new int[] {in.readUnsignedShort()};
+                        index[i] = new int[]{in.readUnsignedShort()};
                     }
                     default -> throw new IOException("bad constant pool tag " + tag);
                 }

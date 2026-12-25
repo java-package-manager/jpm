@@ -41,8 +41,10 @@ class JavaCommandTest {
                         "├── * openjdk-11.0.33                 java-11-openjdk",
                         "└──   openjdk-25.0.5    (default)     java-25-openjdk",
                         "~" + File.separator + ".jdks (IntelliJ)",
-                        "└──   microsoft-25.0.3                ms-25.0.3"),
-                rows);
+                        "└──   microsoft-25.0.3                ms-25.0.3"
+                ),
+                rows
+        );
     }
 
     @Test
@@ -55,16 +57,17 @@ class JavaCommandTest {
         Jdk plain = Jdk.probe(home);
         assertEquals(
                 "└──   temurin-21.0.5  temurin-21.0.5",
-                JavaCommand.listRows(List.of(plain), null, null).get(1).replaceAll("\u001b\\[[0-9;]*m", ""));
+                JavaCommand.listRows(List.of(plain), null, null).get(1).replaceAll("\u001b\\[[0-9;]*m", "")
+        );
         Fs.write(
                 home.resolve(Jdk.METADATA),
-                "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n");
+                "temurin\n21.0.5\nhttps://x/jdk.tar.gz\ndebug-symbols https://x/debugimage.tar.gz\n"
+        );
         Jdk withSymbols = Jdk.probe(home);
         assertEquals(
                 "└──   temurin-21.0.5  debug-symbols (default)  temurin-21.0.5",
-                JavaCommand.listRows(List.of(withSymbols), null, withSymbols)
-                        .get(1)
-                        .replaceAll("\u001b\\[[0-9;]*m", ""));
+                JavaCommand.listRows(List.of(withSymbols), null, withSymbols).get(1).replaceAll("\u001b\\[[0-9;]*m", "")
+        );
     }
 
     @Test
@@ -76,7 +79,8 @@ class JavaCommandTest {
         assertTrue(
                 e.getMessage().startsWith("ms-25.0.3 (microsoft-25.0.3) in " + ms.home()
                         + " was not installed by jpm (IntelliJ downloaded it)"),
-                e.getMessage());
+                e.getMessage()
+        );
         assertTrue(e.hint().contains("delete " + ms.home() + " yourself"), e.hint());
         e = JavaCommand.notRemovable("11", List.of(sys), all);
         assertTrue(e.hint().contains("package manager"), e.hint());

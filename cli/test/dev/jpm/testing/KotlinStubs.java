@@ -13,7 +13,8 @@ import java.util.List;
 public final class KotlinStubs {
     public static final String VERSION = "2.5.0";
 
-    private KotlinStubs() {}
+    private KotlinStubs() {
+    }
 
     /**
      * Publishes the compiler and the standard library.

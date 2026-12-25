@@ -34,7 +34,8 @@ public final class Pom {
             boolean optional,
             String type,
             String classifier,
-            Set<String> exclusions) {
+            Set<String> exclusions
+    ) {
         /**
          * {@code group:artifact}.
          */
@@ -160,7 +161,13 @@ public final class Pom {
         }
 
         private Pom buildFrom(
-                Element project, Path localFile, String group, String artifact, String version, Set<String> stack) {
+                Element project,
+                Path localFile,
+                String group,
+                String artifact,
+                String version,
+                Set<String> stack
+        ) {
             String key = localFile != null ? "file:" + localFile : group + ":" + artifact + ":" + version;
             if (!stack.add(key)) throw new JpmException("Cycle in POM parents: " + stack);
             Pom pom = new Pom();
@@ -288,7 +295,8 @@ public final class Pom {
                 "true".equals(interp(text(d, "optional"), props)),
                 type,
                 interp(text(d, "classifier"), props),
-                excl);
+                excl
+        );
     }
 
     private static final Pattern PROP = Pattern.compile("\\$\\{([^}]+)}");

@@ -183,13 +183,15 @@ public final class Project {
                                     Files.isDirectory(md)
                                             ? "add one to " + rel + "/, or take " + rel + " out of \"workspace\""
                                             : "the folder does not exist: correct the path, or take it out of "
-                                                    + "\"workspace\"");
+                                                    + "\"workspace\""
+                            );
                 }
                 Manifest m = Manifest.load(md, root, unsaved);
                 if (m.isWorkspaceRoot()) {
                     throw m.error("workspace", null, "nested workspaces are not supported").withHint(
                             "list its modules in the \"workspace\" of " + root.file + ", such as \"" + rel
-                                    + "/" + m.workspace.getFirst() + "\"");
+                                    + "/" + m.workspace.getFirst() + "\""
+                    );
                 }
                 modules.add(new Module(p, md, m));
             }
@@ -197,7 +199,8 @@ public final class Project {
                 throw JpmException.at(
                         root.file,
                         root.dependencies.isEmpty() ? root.lineOf("main", null) : root.dependencies.getFirst().line(),
-                        "a workspace root lists modules only; move dependencies and main into a module");
+                        "a workspace root lists modules only; move dependencies and main into a module"
+                );
             }
         } else {
             modules.add(new Module(p, dir, root));
@@ -224,9 +227,13 @@ public final class Project {
             Module target = p.module(d.key().artifact());
             if (target == null) {
                 throw JpmException.at(
-                        m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"")
+                        m.manifest.file,
+                        d.line(),
+                        "no workspace module named \"" + d.key().artifact() + "\""
+                )
                         .withHint(
-                                "the modules are " + String.join(", ", p.modules.stream().map(Module::name).toList()));
+                                "the modules are " + String.join(", ", p.modules.stream().map(Module::name).toList())
+                        );
             }
             if (!target.name().equals(d.key().artifact())) {
                 it.set(new Manifest.Dependency(
@@ -238,25 +245,31 @@ public final class Project {
                         d.runtimeOnly(),
                         d.api(),
                         d.tests(),
-                        d.target()));
+                        d.target()
+                ));
             }
             if (m.manifest.isolated) {
                 throw JpmException.at(
                         m.manifest.file,
                         d.line(),
                         "an isolated module cannot depend on workspace modules"
-                                + " (it is resolved in a graph of its own)");
+                                + " (it is resolved in a graph of its own)"
+                );
             }
             if (target.manifest.isolated) {
                 throw JpmException.at(
-                        m.manifest.file, d.line(), target.name() + " is isolated, so no module can depend on it");
+                        m.manifest.file,
+                        d.line(),
+                        target.name() + " is isolated, so no module can depend on it"
+                );
             }
             for (String t : m.manifest.targetsOf(d)) {
                 if (target.manifest.builds(t)) continue;
                 throw JpmException.at(
                         m.manifest.file,
                         d.line(),
-                        target.name() + " is not built for the target " + t + ", which " + m.name() + " needs it for")
+                        target.name() + " is not built for the target " + t + ", which " + m.name() + " needs it for"
+                )
                         .withHint("add \"" + t + "\": {} to the \"targets\" of its \"kotlin\""
                                 + (d.target() == null && m.manifest.targets.size() > 1
                                         ? ", or move the dependency to the targets of " + m.name()
@@ -420,7 +433,8 @@ public final class Project {
                         m.manifest.file,
                         d.line(),
                         "the workspace modules depend on each other in a circle: " + String.join(" -> ", cycle)
-                                + " -> " + target.name())
+                                + " -> " + target.name()
+                )
                         .withHint("move what they share into a module that depends on none of them");
             }
             visit(target, byName, done, stack, out);

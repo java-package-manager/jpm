@@ -14,7 +14,8 @@ import java.util.List;
  * its {@code "extensions"} section.
  */
 public final class Extensions {
-    private Extensions() {}
+    private Extensions() {
+    }
 
     /**
      * The folder of a declared extension's own project, in the project's cache.

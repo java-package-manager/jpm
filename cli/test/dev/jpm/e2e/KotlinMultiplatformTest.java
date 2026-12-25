@@ -60,10 +60,13 @@ class KotlinMultiplatformTest {
         Fs.write(
                 s.project.resolve("src-jvm/Main.kt"),
                 "public class MainKt { public static void main(String[] a) { System.out.println(\"on the JVM\"); } "
-                        + "}\n");
+                        + "}\n"
+        );
         Fs.write(s.project.resolve("src-js/Main.kt"), "import { WebSocket } from 'ws';\n");
         Fs.write(
-                s.project.resolve("src-js/assets/index.html"), "<script type=\"module\" src=\"hello.mjs\"></script>\n");
+                s.project.resolve("src-js/assets/index.html"),
+                "<script type=\"module\" src=\"hello.mjs\"></script>\n"
+        );
         s.jpm("build");
         s.tree("dist").show("dist/hello-js/hello.mjs").show("project.lock");
         s.jpm("start");
@@ -79,7 +82,8 @@ class KotlinMultiplatformTest {
         s.jpm("add", "org.example:jvm-only@1.0.0");
         Fs.write(
                 s.project.resolve("test/TestGreeting.kt"),
-                "public class TestGreetingKt { @org.junit.jupiter.api.Test void greets() { } }\n");
+                "public class TestGreetingKt { @org.junit.jupiter.api.Test void greets() { } }\n"
+        );
         s.jpm("test");
         s.jpm("check", "--no-test");
         Fs.write(s.project.resolve("src-js/Main.kt"), "BROKEN\n");
@@ -121,7 +125,8 @@ class KotlinMultiplatformTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 Fs.read(s.project.resolve("project.jsonc"))
-                        .replace("\"2.5.0\"", "\"2.5.0\", \"extensions\": { \"github:me/store\": \"0.9.2\" }"));
+                        .replace("\"2.5.0\"", "\"2.5.0\", \"extensions\": { \"github:me/store\": \"0.9.2\" }")
+        );
         s.jpm("publish");
         s.jpm("maven-publish", "--module", "web");
         s.jpm("publish", "-m", "tool");

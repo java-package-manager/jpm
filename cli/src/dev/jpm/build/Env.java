@@ -23,7 +23,8 @@ public final class Env {
         }
     }
 
-    private Env() {}
+    private Env() {
+    }
 
     /**
      * Variables from the files only.

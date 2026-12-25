@@ -11,7 +11,8 @@ public final class Fragments {
     static final String MULTIPLATFORM = "-Xmulti-platform";
     private static final String COMMON = "common";
 
-    private Fragments() {}
+    private Fragments() {
+    }
 
     public static Manifest.Kotlin ofMain(Manifest m, Path dir, String target, List<Path> roots) {
         return of(m, target, roots, dir, "Main", m.resourceDirs(dir, target));
@@ -22,7 +23,13 @@ public final class Fragments {
     }
 
     private static Manifest.Kotlin of(
-            Manifest m, String target, List<Path> roots, Path dir, String kind, List<Path> excludes) {
+            Manifest m,
+            String target,
+            List<Path> roots,
+            Path dir,
+            String kind,
+            List<Path> excludes
+    ) {
         Manifest.KotlinTarget t = m.targets.get(target);
         if (t == null) return m.kotlin;
         List<String> args = new ArrayList<>(m.kotlin.args()), fragments = new ArrayList<>();
@@ -32,7 +39,8 @@ public final class Fragments {
         for (Path file : KotlinCompiler.sources(roots, excludes)) {
             if (file.toString().contains(",")) {
                 throw new JpmException(
-                        "Kotlin cannot compile " + file + " for more than one target: it has a comma in its path")
+                        "Kotlin cannot compile " + file + " for more than one target: it has a comma in its path"
+                )
                         .withHint("rename the file or the folder");
             }
             String fragment = COMMON;

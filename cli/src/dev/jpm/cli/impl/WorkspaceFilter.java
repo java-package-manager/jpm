@@ -16,7 +16,8 @@ import java.util.Set;
 import java.util.regex.Pattern;
 
 final class WorkspaceFilter {
-    private WorkspaceFilter() {}
+    private WorkspaceFilter() {
+    }
 
     static final String USAGE =
             "`--filter <pattern>` (repeatable) picks workspace modules: a name or glob (`app`, `lib-*`), a folder"
@@ -47,7 +48,8 @@ final class WorkspaceFilter {
                 throw new JpmException(
                         "--filter " + raw + " matches no workspace module; the modules are "
                                 + String.join(", ", p.modules.stream().map(Project.Module::name).toList()),
-                        2);
+                        2
+                );
             if (deps) hit.addAll(closure(p, hit, true));
             if (dependents) hit.addAll(closure(p, hit, false));
             if (exclude) excluded.addAll(hit);

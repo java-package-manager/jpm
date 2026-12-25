@@ -45,7 +45,8 @@ final class XCommand extends Command {
                         + "format@0.20.0` and"
                         + " `jpm x github:owner/repo` run an extension once, without installing it or adding it to the "
                         + "project."
-                        + " `jpmx` is the same (see [Extensions](extensions.md#running-without-a-project))"));
+                        + " `jpmx` is the same (see [Extensions](extensions.md#running-without-a-project))"
+        ));
     }
 
     @Override
@@ -72,7 +73,8 @@ final class XCommand extends Command {
         if (KnownExtensions.named(what).isPresent()) return once(what, what, args);
         throw new JpmException("No global extension adds \"" + what + "\"", ExtensionCommand.UNKNOWN).withHint(
                 "install one that does with `jpm add -g <dependency>`, or run it once with `jpm x <dependency>`, such "
-                        + "as `jpm x github:owner/repo`");
+                        + "as `jpm x github:owner/repo`"
+        );
     }
 
     private static boolean dependency(String what) {
@@ -93,7 +95,8 @@ final class XCommand extends Command {
                 cwd,
                 ExtensionCommand.project(cwd),
                 List.of(e),
-                ExtensionSet.GLOBAL + (known == null ? what + " " : ""));
+                ExtensionSet.GLOBAL + (known == null ? what + " " : "")
+        );
         if (!args.isEmpty() && set.adds(args.getFirst())) {
             String cmd = args.removeFirst();
             return ExtensionCommand.call(set, cmd, args);
@@ -115,7 +118,8 @@ final class XCommand extends Command {
         throw new JpmException(
                 e.id() + " has several commands: "
                         + String.join(", ", words.stream().map(w -> "`" + set.program + w + "`").toList()),
-                2)
+                2
+        )
                 .withHint("name the one to run");
     }
 
@@ -125,7 +129,8 @@ final class XCommand extends Command {
                 cwd,
                 Completer.project(cwd),
                 Completer.quietly(() -> InstalledExtension.global(false), List.of()),
-                ExtensionSet.GLOBAL);
+                ExtensionSet.GLOBAL
+        );
         if (!rest.isEmpty())
             return dependency(rest.getFirst()) ? Completer.Values.FILES : Completer.extension(global, rest, current);
         if (current.startsWith("-")) return Completer.Values.words(List.of("--help", "--offline"));

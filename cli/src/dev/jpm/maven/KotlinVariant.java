@@ -16,11 +16,11 @@ import java.util.TreeSet;
  * What a Kotlin Multiplatform library is for one target other than the JVM, from its Gradle Module Metadata (the .module
  * file next to its POM), the only place that says so: the POM of such a library describes its JVM variant.
  *
- * @param klib whether the library's own files have a klib for the target; false when another library is the
- *     variant (kotlin-stdlib is kotlin-stdlib-js for JavaScript), which is then the only dependency, and
- *     when a variant without files fits every target (kotlin-stdlib-common)
- * @param classifiers the classifiers of its other {@code .klib} files: the bindings to C libraries that Kotlin/Native code
- *     has, such as {@code cinterop-network}
+ * @param klib         whether the library's own files have a klib for the target; false when another library is the
+ *                     variant (kotlin-stdlib is kotlin-stdlib-js for JavaScript), which is then the only dependency, and
+ *                     when a variant without files fits every target (kotlin-stdlib-common)
+ * @param classifiers  the classifiers of its other {@code .klib} files: the bindings to C libraries that Kotlin/Native code
+ *                     has, such as {@code cinterop-network}
  * @param dependencies what the variant needs
  */
 public record KotlinVariant(boolean klib, List<String> classifiers, List<Dep> dependencies) {
@@ -33,16 +33,17 @@ public record KotlinVariant(boolean klib, List<String> classifiers, List<Dep> de
     /**
      * A dependency of a variant.
      *
-     * @param key {@code group:artifact}
-     * @param version the version or range it asks for, or null when it names none
+     * @param key        {@code group:artifact}
+     * @param version    the version or range it asks for, or null when it names none
      * @param exclusions what it leaves out of the dependency, as {@code group:artifact}
      */
-    public record Dep(String key, String version, Set<String> exclusions) {}
+    public record Dep(String key, String version, Set<String> exclusions) {
+    }
 
     /**
      * Reads a .module file.
      *
-     * @param id the library's {@code group:artifact}
+     * @param id     the library's {@code group:artifact}
      * @param target the Kotlin target, such as {@code js}
      * @return null when the file cannot be read or the library has no variant for the target
      */
@@ -119,7 +120,8 @@ public record KotlinVariant(boolean klib, List<String> classifiers, List<Dep> de
             return new KotlinVariant(
                     false,
                     List.of(),
-                    List.of(new Dep(at.get("group") + ":" + at.get("module"), text(at.get("version")), Set.of())));
+                    List.of(new Dep(at.get("group") + ":" + at.get("module"), text(at.get("version")), Set.of()))
+            );
         }
         Map<String, String> constraints = new HashMap<>();
         for (Map<?, ?> c : maps(variant.get("dependencyConstraints"))) constraints.put(key(c), version(c));

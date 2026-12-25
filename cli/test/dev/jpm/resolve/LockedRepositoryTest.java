@@ -37,7 +37,8 @@ class LockedRepositoryTest {
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [" + Jsonc.quote(unused.uri())
                         + ", " + Jsonc.quote(used.uri()) + "],"
-                        + " \"runtime\": { \"com.example:lib\": \"1.0.0\", \"org.central:lib\": \"1.0.0\" } }");
+                        + " \"runtime\": { \"com.example:lib\": \"1.0.0\", \"org.central:lib\": \"1.0.0\" } }"
+        );
         Project p = Project.find(dir);
         MavenRepo repo = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, repo, Install.Options.normal());

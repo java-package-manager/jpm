@@ -20,7 +20,8 @@ final class VersionCommand extends Command {
                 "version",
                 "Show jpm's version (also --version)",
                 "Show jpm's version (also `--version`, which prints only that), the version the project uses when it "
-                        + "is another, and whether a newer one is out"));
+                        + "is another, and whether a newer one is out"
+        ));
     }
 
     @Override

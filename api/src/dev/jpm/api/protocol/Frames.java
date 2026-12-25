@@ -11,7 +11,8 @@ import java.nio.charset.StandardCharsets;
  * many bytes of UTF-8 JSON.
  */
 public final class Frames {
-    private Frames() {}
+    private Frames() {
+    }
 
     /**
      * Reads one message.
@@ -59,7 +60,7 @@ public final class Frames {
     /**
      * Writes one message and flushes the stream. Threads that write to the same stream take turns.
      *
-     * @param out the stream
+     * @param out  the stream
      * @param json the message's JSON text
      * @throws IOException when writing fails
      */

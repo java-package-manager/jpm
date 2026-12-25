@@ -9,17 +9,19 @@ import java.util.Optional;
  * provides it. docs/extensions.md lists them (generated, see {@code DocsTest}).
  */
 public final class KnownExtensions {
-    private KnownExtensions() {}
+    private KnownExtensions() {
+    }
 
     /**
      * One known extension.
      *
-     * @param name its main command, as in {@code jpm <name>}
-     * @param dependency what {@code jpm add} declares, such as {@code github:java-package-manager/maven-publish}
+     * @param name        its main command, as in {@code jpm <name>}
+     * @param dependency  what {@code jpm add} declares, such as {@code github:java-package-manager/maven-publish}
      * @param description what it does
-     * @param aliases the aliases its main command is on, such as {@code publish}
+     * @param aliases     the aliases its main command is on, such as {@code publish}
      */
-    public record Known(String name, String dependency, String description, List<String> aliases) {}
+    public record Known(String name, String dependency, String description, List<String> aliases) {
+    }
 
     /**
      * Every known extension, by name.
@@ -29,22 +31,27 @@ public final class KnownExtensions {
                     "changeset",
                     "github:java-package-manager/jpm-changeset",
                     "Record changes as changeset files, then bump versions, write changelogs and publish",
-                    List.of()),
+                    List.of()
+            ),
             new Known(
                     "format",
                     "github:java-package-manager/jpm-format",
                     "Format and lint Java code: an IntelliJ-style formatter, IntelliJ's inspections and custom rules",
-                    List.of()),
+                    List.of()
+            ),
             new Known(
                     "maven-publish",
                     "github:java-package-manager/maven-publish",
                     "Publish jpm modules to Maven repositories and Maven Central",
-                    List.of("publish")),
+                    List.of("publish")
+            ),
             new Known(
                     "mc-publish",
                     "github:java-package-manager/mc-publish",
                     "Publish Minecraft plugins and mods to Modrinth, Hangar, CurseForge and GitHub",
-                    List.of("publish")));
+                    List.of("publish")
+            )
+    );
 
     /**
      * The known extension that adds {@code jpm <name>}.

@@ -23,9 +23,9 @@ import java.util.zip.ZipFile;
  * What a Kotlin Multiplatform library has for sources that several targets share: a jar with one folder of declarations
  * for each of its source sets, and which of them each target has.
  *
- * @param jar the library's metadata jar
+ * @param jar        the library's metadata jar
  * @param sourceSets the names of the source sets behind each variant, such as {@code linuxX64ApiElements}
- * @param variants the variant of each Kotlin target the library is for
+ * @param variants   the variant of each Kotlin target the library is for
  */
 public record KotlinShared(Path jar, Map<String, Set<String>> sourceSets, Map<String, String> variants) {
     private static final String STRUCTURE = "META-INF/kotlin-project-structure-metadata.json";
@@ -34,7 +34,7 @@ public record KotlinShared(Path jar, Map<String, Set<String>> sourceSets, Map<St
     /**
      * Reads a library's metadata, downloading its jar when needed.
      *
-     * @param id the library's {@code group:artifact}
+     * @param id      the library's {@code group:artifact}
      * @param targets the Kotlin targets to look up
      * @return null when the library has none: it is not multiplatform, or it is the part of one for a single target
      */

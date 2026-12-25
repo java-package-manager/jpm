@@ -11,11 +11,14 @@ import java.util.Map;
 import java.util.Set;
 
 final class Calls {
-    private Calls() {}
+    private Calls() {
+    }
 
-    record Given(String option, String raw, String rawValue) {}
+    record Given(String option, String raw, String rawValue) {
+    }
 
-    record Parsed(List<Given> options, List<String> positional, List<String> passthrough, List<String> normalized) {}
+    record Parsed(List<Given> options, List<String> positional, List<String> passthrough, List<String> normalized) {
+    }
 
     static Map<String, Manifest.ExtensionOption> lookup(Iterable<Manifest.ExtensionOption> options) {
         Map<String, Manifest.ExtensionOption> out = new LinkedHashMap<>();
@@ -86,7 +89,8 @@ final class Calls {
                                     ? " takes no arguments"
                                     : " takes at most " + params.size() + " argument" + (params.size() == 1 ? "" : "s"))
                             + ", but got \"" + extra + "\"",
-                    2)
+                    2
+            )
                     .withHint("`" + what + " --help` shows how to call it");
         }
         for (int i = p.positional().size(); i < params.size(); i++) {
@@ -99,20 +103,23 @@ final class Calls {
     }
 
     static Map<ExtensionSet.Action, List<String>> validateAlias(
-            String program, ExtensionSet.Alias alias, List<String> args) {
+            String program,
+            ExtensionSet.Alias alias,
+            List<String> args
+    ) {
         String what = program + alias.name();
         Parsed p = parse(what, lookup(union(alias).values()), args);
         if (!p.positional().isEmpty()) {
             throw new JpmException(
                     what + " runs several extensions, so it takes options only, not \"" + p.positional().getFirst()
                             + "\"",
-                    2)
+                    2
+            )
                     .withHint("give arguments to one of its commands: "
                             + String.join(
                                     ", ",
-                                    alias.actions().stream()
-                                            .map(a -> "`" + program + a.command().name() + "`")
-                                            .toList()));
+                                    alias.actions().stream().map(a -> "`" + program + a.command().name() + "`").toList()
+                            ));
         }
         if (!p.passthrough().isEmpty()) throw new JpmException(what + " takes options only, not --", 2);
         Map<ExtensionSet.Action, List<String>> out = new LinkedHashMap<>();
@@ -145,7 +152,9 @@ final class Calls {
                                 base.repeatable(),
                                 base.description(),
                                 base.breaks(),
-                                shortName));
+                                shortName
+                        )
+                );
             }
         }
         return union;

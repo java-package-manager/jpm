@@ -7,7 +7,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Commands {
-    private Commands() {}
+    private Commands() {
+    }
 
     private static final int WIDTH = 108;
     private static final int COLUMN = 30;
@@ -42,7 +43,8 @@ public final class Commands {
                 new HelpCommand(cwd),
                 new CompletionsCommand(cwd),
                 new ApiCommand(cwd),
-                new LspCommand(cwd));
+                new LspCommand(cwd)
+        );
     }
 
     public static Command find(Path cwd, String name) {

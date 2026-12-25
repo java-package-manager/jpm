@@ -22,7 +22,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 public final class GradleImport {
-    private GradleImport() {}
+    private GradleImport() {
+    }
 
     static final class GProject {
         String path = ":";
@@ -49,7 +50,8 @@ public final class GradleImport {
             String category,
             String raw,
             String classifier,
-            List<String> excludes) {
+            List<String> excludes
+    ) {
         GDep(String project, String group, String name, String version, String category, String raw) {
             this(project, group, name, version, category, raw, null, List.of());
         }
@@ -62,7 +64,8 @@ public final class GradleImport {
             imp.warn(
                     null,
                     "Gradle was not found (no gradlew and no gradle on PATH), so the build files were read as text;"
-                            + " check the result");
+                            + " check the result"
+            );
             return imp;
         }
         return runModel(dir, launcher, repo);
@@ -101,10 +104,12 @@ public final class GradleImport {
                     "-Djpm.model.output=" + out,
                     "-Dorg.gradle.configuration-cache=false",
                     "-Dorg.gradle.unsafe.isolated-projects=false",
-                    "jpmModel"));
+                    "jpmModel"
+            ));
             Log.step(
                     "Reading",
-                    "the Gradle build with " + launcher.getFileName() + Log.dim(" (runs the build scripts)"));
+                    "the Gradle build with " + launcher.getFileName() + Log.dim(" (runs the build scripts)")
+            );
             Map<String, String> env = new LinkedHashMap<>();
             env.put("JAVA_HOME", jdk.home().toString());
             Exec.Result r;
@@ -128,7 +133,8 @@ public final class GradleImport {
                     imp.warn(
                             (String) pm.get("dir"),
                             "Gradle could not resolve " + pm.get("resolveError")
-                                    + "; versions it did not resolve are read from the platforms' POMs instead");
+                                    + "; versions it did not resolve are read from the platforms' POMs instead"
+                    );
                 }
             }
             GradleScripts.applyPlatforms(projects, repo, imp);
@@ -175,7 +181,8 @@ public final class GradleImport {
                         (String) d.get("category"),
                         null,
                         (String) d.get("classifier"),
-                        ex));
+                        ex
+                ));
             }
             p.deps.put(e.getKey(), list);
         }

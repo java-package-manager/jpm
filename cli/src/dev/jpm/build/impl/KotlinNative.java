@@ -24,9 +24,11 @@ final class KotlinNative {
             "https.proxyPort",
             "http.nonProxyHosts",
             "javax.net.ssl.trustStore",
-            "javax.net.ssl.trustStoreType");
+            "javax.net.ssl.trustStoreType"
+    );
 
-    private KotlinNative() {}
+    private KotlinNative() {
+    }
 
     private static boolean windows() {
         return System.getProperty("os.name").toLowerCase(Locale.ROOT).contains("win");
@@ -78,7 +80,12 @@ final class KotlinNative {
         String label = "Kotlin/Native " + version;
         Log.step("Downloading", label);
         Path archive = repo.fetch(
-                "org.jetbrains.kotlin", "kotlin-native-prebuilt", version, classifier, windows() ? "zip" : "tar.gz");
+                "org.jetbrains.kotlin",
+                "kotlin-native-prebuilt",
+                version,
+                classifier,
+                windows() ? "zip" : "tar.gz"
+        );
         if (archive == null)
             throw new JpmException("Could not find " + label + " for " + classifier + " in the project's repositories")
                     .withHint("Kotlin publishes it as org.jetbrains.kotlin:kotlin-native-prebuilt");

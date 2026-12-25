@@ -18,14 +18,15 @@ import java.util.Map;
  * Detects the build tool of a directory and imports it.
  */
 public final class Importer {
-    private Importer() {}
+    private Importer() {
+    }
 
     /**
      * "maven", "gradle", or null.
      */
     public static String detect(Path dir) {
         if (Files.isRegularFile(dir.resolve("pom.xml"))) return "maven";
-        for (String f : new String[] {"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"}) {
+        for (String f : new String[]{"settings.gradle", "settings.gradle.kts", "build.gradle", "build.gradle.kts"}) {
             if (Files.isRegularFile(dir.resolve(f))) return "gradle";
         }
         return null;

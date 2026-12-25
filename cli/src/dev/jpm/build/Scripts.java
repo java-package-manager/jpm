@@ -39,7 +39,8 @@ import java.util.Set;
  * platform.
  */
 public final class Scripts {
-    private Scripts() {}
+    private Scripts() {
+    }
 
     /**
      * Runs a script from {@code "scripts"} and returns its exit code.
@@ -48,14 +49,18 @@ public final class Scripts {
         String value = m.manifest.scripts.get(name);
         if (value == null) {
             JpmException e = JpmException.at(
-                    m.manifest.file, m.manifest.lineOf("scripts", null), "no script named \"" + name + "\"");
+                    m.manifest.file,
+                    m.manifest.lineOf("scripts", null),
+                    "no script named \"" + name + "\""
+            );
             String near = Strings.closest(name, m.manifest.scripts.keySet());
             throw m.manifest.scripts.isEmpty()
                     ? e.withHint("add it, such as \"scripts\": {\"" + name + "\": \"echo hello\"}")
                     : e.withHint(
                             near != null
                                     ? "did you mean " + near + "?"
-                                    : "the scripts are " + String.join(", ", m.manifest.scripts.keySet()));
+                                    : "the scripts are " + String.join(", ", m.manifest.scripts.keySet())
+                    );
         }
         return exec(b, m, name, value, args, mode, new LinkedHashSet<>(), Map.of());
     }
@@ -92,7 +97,8 @@ public final class Scripts {
             Fs.mkdirs(dir);
             try {
                 Files.deleteIfExists(stamp);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             int code = exec(
                     b,
                     m,
@@ -101,7 +107,8 @@ public final class Scripts {
                     new ArrayList<>(),
                     Env.Mode.DEVELOPMENT,
                     new LinkedHashSet<>(),
-                    Map.of("JPM_GENERATED", dir.toString()));
+                    Map.of("JPM_GENERATED", dir.toString())
+            );
             if (code != 0)
                 throw new JpmException(m.name() + ": the generator \"" + g.name() + "\" failed (exit " + code + ")");
             Fs.write(stamp, key);
@@ -118,7 +125,8 @@ public final class Scripts {
             List<String> args,
             Env.Mode mode,
             Set<String> stack,
-            Map<String, String> extra) {
+            Map<String, String> extra
+    ) {
         if (!stack.add(name)) throw new JpmException("Script \"" + name + "\" calls itself");
         String alias = m.manifest.scripts.get(value);
         if (alias != null && !value.equals(name)) return exec(b, m, value, alias, args, mode, stack, extra);
@@ -137,7 +145,10 @@ public final class Scripts {
             Jdk jdk = b.jdk(m.manifest);
             if (jdk.major() < 11) {
                 throw m.manifest.error(
-                        "scripts", name, "a Java script needs JDK 11 or newer, but " + jdk.id() + " was selected")
+                        "scripts",
+                        name,
+                        "a Java script needs JDK 11 or newer, but " + jdk.id() + " was selected"
+                )
                         .withHint("set \"java\" to \"11\" or newer; \"target\" can stay lower");
             }
             cmd.add(jdk.java());
@@ -169,7 +180,8 @@ public final class Scripts {
             } finally {
                 try {
                     Files.deleteIfExists(script);
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
         } else {
             cmd.add("sh");
@@ -227,7 +239,8 @@ public final class Scripts {
             Log.debug(
                     windowsSh == null
                             ? "scripts run in cmd: no sh on PATH or next to git"
-                            : "scripts run in " + windowsSh);
+                            : "scripts run in " + windowsSh
+            );
         }
         return windowsSh;
     }
@@ -239,7 +252,8 @@ public final class Scripts {
         if (git == null) return null;
         try {
             git = git.toRealPath();
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
         return shNextToGit(git);
     }
 
@@ -300,7 +314,8 @@ public final class Scripts {
         try {
             Jdk jdk = b.jdk(m.manifest);
             env.put("JPM_JAVA_HOME", jdk.home().toString());
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         return env;
     }
 
@@ -308,7 +323,14 @@ public final class Scripts {
      * Runs the hooks for a step: {@code pre<step>} / {@code post<step>} and their {@code :<profile>} variants.
      */
     public static void hooks(
-            Builder b, Project.Module m, Manifest manifest, String phase, String step, String profile, Env.Mode mode) {
+            Builder b,
+            Project.Module m,
+            Manifest manifest,
+            String phase,
+            String step,
+            String profile,
+            Env.Mode mode
+    ) {
         List<String> names = new ArrayList<>();
         names.add(phase + step);
         if (profile != null) names.add(phase + step + ":" + profile);
@@ -319,7 +341,15 @@ public final class Scripts {
             int code;
             if (manifest.scripts.containsKey(target))
                 code = exec(
-                        b, m, target, manifest.scripts.get(target), List.of(), mode, new LinkedHashSet<>(), Map.of());
+                        b,
+                        m,
+                        target,
+                        manifest.scripts.get(target),
+                        List.of(),
+                        mode,
+                        new LinkedHashSet<>(),
+                        Map.of()
+                );
             else code = exec(b, m, h, target, List.of(), mode, new LinkedHashSet<>(), Map.of());
             if (code != 0) throw new JpmException("Hook " + h + " failed with exit code " + code, code);
         }

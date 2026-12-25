@@ -24,7 +24,8 @@ final class CompletionsCommand extends Command {
                 "Print shell completions for bash, zsh, fish or powershell",
                 "Print shell completions. `jvm setup` (run by the installer and `jpm upgrade`) sets them up for bash, "
                         + "zsh and fish;"
-                        + " elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile"));
+                        + " elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile"
+        ));
     }
 
     @Override

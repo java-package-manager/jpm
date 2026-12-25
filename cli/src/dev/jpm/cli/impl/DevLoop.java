@@ -63,7 +63,8 @@ final class DevLoop {
                     if (rest != null)
                         Log.step(
                                 "Restarting",
-                                restChanged || !reload ? "files changed" : "the change cannot be reloaded");
+                                restChanged || !reload ? "files changed" : "the change cannot be reloaded"
+                        );
                     stop(proc);
                     proc = null;
                     rest = restNow;
@@ -146,7 +147,8 @@ final class DevLoop {
                 Log.step(
                         "Reloaded",
                         changed.size() + (changed.size() == 1 ? " class" : " classes")
-                                + Log.dim(" (" + r.redefined() + " loaded)"));
+                                + Log.dim(" (" + r.redefined() + " loaded)")
+                );
                 return true;
             }
             Log.info(Log.dim("cannot reload: " + r.reason()));

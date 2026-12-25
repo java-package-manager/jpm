@@ -24,12 +24,14 @@ class ChecksTest {
         Fs.write(
                 src.resolve("lib/Marker.java"),
                 "package lib; @java.lang.annotation.Retention(java.lang.annotation.RetentionPolicy.CLASS)"
-                        + " public @interface Marker {}");
+                        + " public @interface Marker {}"
+        );
         Fs.write(src.resolve("lib/Box.java"), "package lib; public class Box<T> {}");
         Fs.write(src.resolve("lib/Item.java"), "package lib; public class Item {}");
         Fs.write(
                 src.resolve("app/App.java"),
-                "package app; @lib.Marker public class App { lib.Box<lib.Item> box; lib.Item[] items; }");
+                "package app; @lib.Marker public class App { lib.Box<lib.Item> box; lib.Item[] items; }"
+        );
         Path out = dir.resolve("classes");
         int code = ToolProvider.getSystemJavaCompiler().run(
                 null,
@@ -40,7 +42,8 @@ class ChecksTest {
                 src.resolve("lib/Marker.java").toString(),
                 src.resolve("lib/Box.java").toString(),
                 src.resolve("lib/Item.java").toString(),
-                src.resolve("app/App.java").toString());
+                src.resolve("app/App.java").toString()
+        );
         assertEquals(0, code);
         Fs.deleteTree(out.resolve("lib"));
         Set<String> refs = ClassFiles.referencedClasses(out);
@@ -54,16 +57,19 @@ class ChecksTest {
         Path p = dir.resolve("p");
         Fs.write(
                 p.resolve("project.jsonc"),
-                "{ \"name\": \"p\",\n  \"filter\": [\"*.properties\", \"*.yml\", \"conf/[a\"] }");
+                "{ \"name\": \"p\",\n  \"filter\": [\"*.properties\", \"*.yml\", \"conf/[a\"] }"
+        );
         Fs.write(p.resolve("src/assets/app.properties"), "v=${VERSION}");
         List<Problem> problems = ProjectChecks.paths(Project.load(p));
         assertEquals(
                 List.of("the filter *.yml matches no resource", "the filter conf/[a is not a glob"),
                 problems.stream().map(x -> x.message().replaceFirst(": .*", "")).toList(),
-                problems.toString());
+                problems.toString()
+        );
         assertEquals(
                 List.of(Problem.Severity.WARNING, Problem.Severity.ERROR),
-                problems.stream().map(Problem::severity).toList());
+                problems.stream().map(Problem::severity).toList()
+        );
         assertEquals(2, problems.getFirst().line());
     }
 
@@ -75,14 +81,21 @@ class ChecksTest {
                         "paths",
                         "files exist",
                         List.of(Problem.error(
-                                "paths", "the <gen> folder does not exist", root.resolve("project.jsonc"), 4)),
-                        null),
+                                "paths",
+                                "the <gen> folder does not exist",
+                                root.resolve("project.jsonc"),
+                                4
+                        )),
+                        null
+                ),
                 new CheckResult(
                         "license",
                         "a license",
                         List.of(Problem.warning("license", "no license", null, null).withHint("add one")),
-                        null),
-                new CheckResult("tests", "tests pass", List.of(), "an earlier check failed"));
+                        null
+                ),
+                new CheckResult("tests", "tests pass", List.of(), "an earlier check failed")
+        );
         @SuppressWarnings("unchecked") Map<String, Object> sarif =
                 (Map<String, Object>) Jsonc.parse(Reports.sarif(results, root, "1.0"));
         assertEquals("2.1.0", sarif.get("version"));
@@ -91,7 +104,8 @@ class ChecksTest {
                 text.contains("\"uri\": \"project.jsonc\"")
                         && text.contains("\"startLine\": 4")
                         && text.contains("\"level\": \"warning\""),
-                text);
+                text
+        );
         assertTrue(text.contains("no license (add one)"), text);
         String junit = Reports.junit(results, root);
         assertTrue(junit.contains("tests=\"3\" failures=\"1\" errors=\"0\" skipped=\"1\""), junit);

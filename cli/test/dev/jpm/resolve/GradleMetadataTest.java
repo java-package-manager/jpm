@@ -33,26 +33,33 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class GradleMetadataTest {
     private static void publish(
-            Path repo, String group, String artifact, String version, String pomDeps, String module, String cls)
-            throws IOException {
+            Path repo,
+            String group,
+            String artifact,
+            String version,
+            String pomDeps,
+            String module,
+            String cls
+    ) throws IOException {
         Path dir = repo.resolve(group.replace('.', '/') + "/" + artifact);
         Fs.write(
                 dir.resolve(version + "/" + artifact + "-" + version + ".pom"),
                 "<project>" + (module != null ? "<!-- do_not_remove: published-with-gradle-metadata -->" : "")
                         + "<modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + artifact
                         + "</artifactId><version>" + version + "</version><dependencies>" + pomDeps
-                        + "</dependencies></project>");
+                        + "</dependencies></project>"
+        );
         if (module != null) Fs.write(dir.resolve(version + "/" + artifact + "-" + version + ".module"), module);
         Path jar = dir.resolve(version + "/" + artifact + "-" + version + ".jar");
         Files.createDirectories(jar.getParent());
         try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream z = new ZipOutputStream(out)) {
             z.putNextEntry(new ZipEntry(cls));
-            z.write(new byte[] {1});
+            z.write(new byte[]{1});
         }
         Fs.write(
                 dir.resolve("maven-metadata.xml"),
-                "<metadata><versioning><versions><version>" + version
-                        + "</version></versions></versioning></metadata>");
+                "<metadata><versioning><versions><version>" + version + "</version></versions></versioning></metadata>"
+        );
     }
 
     private static String dep(String group, String artifact, String version) {
@@ -94,7 +101,8 @@ class GradleMetadataTest {
                 "1.0",
                 dep("test.kmp", "mockk-dsl", "1.0"),
                 kmp,
-                "META-INF/mockk.kotlin_module");
+                "META-INF/mockk.kotlin_module"
+        );
         publish(repo, "test.kmp", "mockk-jvm", "1.0", "", null, "io/mockk/MockK.class");
         String withFeatures = """
                 { "formatVersion": "1.1", "variants": [
@@ -111,7 +119,8 @@ class GradleMetadataTest {
                 project.resolve("project.jsonc"),
                 "{ \"name\": \"p\", \"version\": \"0.1.0\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
-                        + " \"runtime\": { \"test.kmp:mockk\": \"1.0\", \"test.kotlin:kotlin-test\": \"1.0\" } }");
+                        + " \"runtime\": { \"test.kmp:mockk\": \"1.0\", \"test.kotlin:kotlin-test\": \"1.0\" } }"
+        );
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
@@ -143,7 +152,8 @@ class GradleMetadataTest {
                 "5.2.0",
                 dep("org.jetbrains", "annotations", "26.1.0"),
                 adventureModule,
-                "net/kyori/Adventure.class");
+                "net/kyori/Adventure.class"
+        );
         publish(
                 repo,
                 "io.papermc.paper",
@@ -151,14 +161,16 @@ class GradleMetadataTest {
                 "26.3",
                 dep("net.kyori", "adventure-api", "5.2.0"),
                 null,
-                "org/bukkit/Bukkit.class");
+                "org/bukkit/Bukkit.class"
+        );
 
         Path project = tmp.resolve("lobby");
         Fs.write(
                 project.resolve("project.jsonc"),
                 "{ \"name\": \"lobby\", \"version\": \"0.1.0\", \"java\": \"21\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
-                        + " \"dev\": { \"io.papermc.paper:paper-api\": \"26.3\" } }");
+                        + " \"dev\": { \"io.papermc.paper:paper-api\": \"26.3\" } }"
+        );
         Fs.write(project.resolve("src/l/Lobby.java"), "package l; public class Lobby {}");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
@@ -172,7 +184,8 @@ class GradleMetadataTest {
                 .toList();
         assertTrue(
                 compile.contains("annotations-26.1.0.jar"),
-                "a dev dependency's compile-only dependency is on the compile classpath: " + compile);
+                "a dev dependency's compile-only dependency is on the compile classpath: " + compile
+        );
         List<String> processor = b.classpath(p.modules.getFirst(), Builder.Cp.PROCESSOR)
                 .stream()
                 .map(x -> x.getFileName().toString())
@@ -182,9 +195,14 @@ class GradleMetadataTest {
         List<String> tool =
                 b.resolveTool(
                         List.of(new Resolver.Root(
-                                "test", DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
+                                "test",
+                                DepKey.maven("io.papermc.paper", "paper-api"),
+                                "26.3",
+                                Set.of()
+                        )),
                         null,
-                        Graph.Walk.ALL)
+                        Graph.Walk.ALL
+                )
                         .stream()
                         .map(x -> x.getFileName().toString())
                         .toList();
@@ -192,9 +210,14 @@ class GradleMetadataTest {
         List<String> runtimeTool =
                 b.resolveTool(
                         List.of(new Resolver.Root(
-                                "test", DepKey.maven("io.papermc.paper", "paper-api"), "26.3", Set.of())),
+                                "test",
+                                DepKey.maven("io.papermc.paper", "paper-api"),
+                                "26.3",
+                                Set.of()
+                        )),
                         null,
-                        Graph.Walk.RUNTIME)
+                        Graph.Walk.RUNTIME
+                )
                         .stream()
                         .map(x -> x.getFileName().toString())
                         .toList();
@@ -227,14 +250,17 @@ class GradleMetadataTest {
                 project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"0.1.0\", \"java\": \"21\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
-                        + " \"runtime\": { \"com.acme:lib\": \"1.0.0\" } }");
+                        + " \"runtime\": { \"com.acme:lib\": \"1.0.0\" } }"
+        );
         Fs.write(project.resolve("src/a/App.java"), "package a; public class App {}");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);
         Graph g = Install.run(p, mr, new Install.Options(false, true, Set.of(), true));
         assertTrue(g.get("com.acme:lib").deps.get("org.jspecify:jspecify").compileOnly());
         assertFalse(
-                g.get("com.acme:lib").deps.containsKey("org.example:hidden"), "other provided dependencies stay out");
+                g.get("com.acme:lib").deps.containsKey("org.example:hidden"),
+                "other provided dependencies stay out"
+        );
         var roots = ResolveInputs.rootEdges(p.modules.getFirst(), Manifest.Scope.RUNTIME);
         assertTrue(g.closure(roots, Graph.Walk.COMPILE).contains("org.jspecify:jspecify"));
         assertFalse(g.closure(roots, Graph.Walk.RUNTIME).contains("org.jspecify:jspecify"));
@@ -267,14 +293,16 @@ class GradleMetadataTest {
                 "1.2.0",
                 dep("net.kyori", "adventure-api", "4.17.0") + dep("org.example", "util", "1.0"),
                 module,
-                "net/thenextlvl/I18n.class");
+                "net/thenextlvl/I18n.class"
+        );
 
         Path project = tmp.resolve("bedwars");
         Fs.write(
                 project.resolve("project.jsonc"),
                 "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
-                        + " \"runtime\": { \"net.thenextlvl:i18n\": \"1.2.0\" } }");
+                        + " \"runtime\": { \"net.thenextlvl:i18n\": \"1.2.0\" } }"
+        );
         Fs.write(project.resolve("src/bw/BedWars.java"), "package bw; public class BedWars {}");
 
         Project p = Project.load(project);
@@ -286,10 +314,13 @@ class GradleMetadataTest {
 
         var roots = ResolveInputs.rootEdges(p.modules.getFirst(), Manifest.Scope.RUNTIME);
         assertTrue(
-                g.closure(roots, Graph.Walk.COMPILE).contains("net.kyori:adventure-api"), "on the compile classpath");
+                g.closure(roots, Graph.Walk.COMPILE).contains("net.kyori:adventure-api"),
+                "on the compile classpath"
+        );
         assertFalse(
                 g.closure(roots, Graph.Walk.RUNTIME).contains("net.kyori:adventure-api"),
-                "not on the runtime classpath");
+                "not on the runtime classpath"
+        );
         assertTrue(g.closure(roots, Graph.Walk.RUNTIME).contains("org.example:util"));
 
         Graph locked = Lockfile.read(p.lockFile()).graph;
@@ -302,7 +333,8 @@ class GradleMetadataTest {
         }
         assertTrue(
                 names.contains("net/thenextlvl/I18n.class") && names.contains("org/example/Util.class"),
-                names.toString());
+                names.toString()
+        );
         assertFalse(names.contains("net/kyori/Adventure.class"), "the platform provides adventure");
         assertEquals(1, names.stream().filter(n -> n.equals("bw/BedWars.class")).count());
     }

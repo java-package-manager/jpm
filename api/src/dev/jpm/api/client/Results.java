@@ -28,7 +28,8 @@ import java.util.function.Function;
  */
 @SuppressWarnings("unchecked")
 public final class Results {
-    private Results() {}
+    private Results() {
+    }
 
     /**
      * A {@code project/load} result.
@@ -45,7 +46,8 @@ public final class Results {
                 strings(m, "repositories"),
                 list(m, "scripts", Results::script),
                 list(m, "modules", Results::module),
-                bool(m, "lockfileChanged"));
+                bool(m, "lockfileChanged")
+        );
     }
 
     static Module module(Map<String, Object> m) {
@@ -58,7 +60,8 @@ public final class Results {
                 paths(f, "tests"),
                 paths(f, "testResources"),
                 paths(f, "generatedSources"),
-                paths(f, "exclude"));
+                paths(f, "exclude")
+        );
         Jdk jdk = new Jdk(str(j, "spec"), path(j, "home"), integer(j, "release"), str(j, "error"));
         return new Module(
                 str(m, "name"),
@@ -81,7 +84,8 @@ public final class Results {
                 list(m, "defines", Results::define),
                 list(m, "scripts", Results::script),
                 split(m.get("modulePath")),
-                strings(m, "javacArgs"));
+                strings(m, "javacArgs")
+        );
     }
 
     static Dependency dependency(Map<String, Object> m) {
@@ -100,7 +104,8 @@ public final class Results {
                 str(m, "artifact"),
                 str(m, "classifier"),
                 str(m, "module"),
-                str(m, "host"));
+                str(m, "host")
+        );
     }
 
     static Package pkg(Map<String, Object> m) {
@@ -114,7 +119,8 @@ public final class Results {
                 paths(m, "jars"),
                 path(m, "classes"),
                 path(m, "sources"),
-                strings(m, "dependencies"));
+                strings(m, "dependencies")
+        );
     }
 
     static Define define(Map<String, Object> m) {
@@ -139,15 +145,18 @@ public final class Results {
                         str(a, "argument"),
                         str(a, "description"),
                         bool(a, "repeatable"),
-                        bool(a, "required"))),
+                        bool(a, "required")
+                )),
                 list(c, "options", o -> new Extension.Option(
                         str(o, "name"),
                         str(o, "argument"),
                         bool(o, "repeatable"),
                         str(o, "description"),
-                        str(o, "short"))),
+                        str(o, "short")
+                )),
                 strings(c, "requires"),
-                bool(c, "parallel")));
+                bool(c, "parallel")
+        ));
         List<Extension.Check> checks = list(m, "checks", c -> new Extension.Check(str(c, "id"), str(c, "description")));
         Map<String, Object> sm = map(m, "settings");
         Extension.Settings settings = sm.isEmpty() ? null : new Extension.Settings(str(sm, "file"), str(sm, "schema"));
@@ -160,7 +169,8 @@ public final class Results {
                 commands,
                 strings(m, "after"),
                 checks,
-                settings);
+                settings
+        );
     }
 
     static Script script(Map<String, Object> m) {
@@ -182,7 +192,8 @@ public final class Results {
                 list(m, "runtime", Results::pkg),
                 list(m, "testCompile", Results::pkg),
                 list(m, "testRuntime", Results::pkg),
-                split(m.get("modulePath")));
+                split(m.get("modulePath"))
+        );
     }
 
     /**
@@ -198,14 +209,17 @@ public final class Results {
                         str(t, "konan"),
                         path(t, "klib"),
                         list(t, "sources", s -> new KotlinLibrary.Sources(str(s, "name"), paths(s, "folders"))),
-                        list(t, "dependencies", Results::dependency))),
+                        list(t, "dependencies", Results::dependency)
+                )),
                 list(m, "fragments", f -> new KotlinLibrary.Fragment(
                         str(f, "name"),
                         strings(f, "refines"),
                         strings(f, "targets"),
                         path(f, "klib"),
                         paths(f, "sources"),
-                        list(f, "dependencies", Results::dependency))));
+                        list(f, "dependencies", Results::dependency)
+                ))
+        );
     }
 
     static ModuleSplit split(Object o) {
@@ -231,7 +245,8 @@ public final class Results {
                 integer(loc, "line"),
                 integer(loc, "column"),
                 str(m, "hint"),
-                str(m, "check"));
+                str(m, "check")
+        );
     }
 
     private static String str(Map<String, Object> m, String k) {

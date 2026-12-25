@@ -28,16 +28,19 @@ class JvmLanguagesTest {
     void settingsAndMavenLayoutFolders(@TempDir Path dir) {
         Manifest m = Manifest.parse(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"a\", \"layout\": \"maven\", \"groovy\": \"4.99.0-stub\", \"scala\": \"3.99.0-stub\" }");
+                "{ \"name\": \"a\", \"layout\": \"maven\", \"groovy\": \"4.99.0-stub\", \"scala\": \"3.99.0-stub\" }"
+        );
         assertEquals("4.99.0-stub", m.groovy);
         assertEquals("3.99.0-stub", m.scala);
         assertTrue(
-                m.sourceDirs(dir).containsAll(List.of(dir.resolve("src/main/groovy"), dir.resolve("src/main/scala"))));
+                m.sourceDirs(dir).containsAll(List.of(dir.resolve("src/main/groovy"), dir.resolve("src/main/scala")))
+        );
         assertTrue(m.testSourceDirs(dir)
                 .containsAll(List.of(dir.resolve("src/test/groovy"), dir.resolve("src/test/scala"))));
         JpmException e = assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"scala\": \"3\" }"));
+                () -> Manifest.parse(dir.resolve("project.jsonc"), "{ \"name\": \"a\", \"scala\": \"3\" }")
+        );
         assertTrue(e.getMessage().contains("exact Scala version"), e.getMessage());
     }
 
@@ -51,7 +54,8 @@ class JvmLanguagesTest {
         JpmException e = assertThrows(JpmException.class, () -> b.compileMain(project.modules.getFirst()));
         assertTrue(
                 e.getMessage().contains("no \"groovy\" version") && e.getMessage().contains("org.apache.groovy:groovy"),
-                e.getMessage());
+                e.getMessage()
+        );
     }
 
     /**
@@ -115,16 +119,20 @@ class JvmLanguagesTest {
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"g\", \"version\": \"1.0.0\", \"java\": \"21\", \"groovy\": \"4.99.0-stub\", "
                         + "\"repositories\": [\"" + repo
-                        + "\"], \"runtime\": { \"org.apache.groovy:groovy\": \"4.99.0-stub\" } }");
+                        + "\"], \"runtime\": { \"org.apache.groovy:groovy\": \"4.99.0-stub\" } }"
+        );
         Fs.write(
                 p.resolve("src/g/Greeter.groovy"),
-                "package g; public class Greeter { public String greet() { return \"Hi \" + new Twice().of(21); } }");
+                "package g; public class Greeter { public String greet() { return \"Hi \" + new Twice().of(21); } }"
+        );
         Fs.write(
                 p.resolve("src/g/Twice.java"),
-                "package g; public class Twice { public int of(int x) { return 2 * x; } }");
+                "package g; public class Twice { public int of(int x) { return 2 * x; } }"
+        );
         Fs.write(
                 p.resolve("src/g/Run.java"),
-                "package g; public class Run { public static String run() { return new Greeter().greet(); } }");
+                "package g; public class Run { public static String run() { return new Greeter().greet(); } }"
+        );
         assertEquals("Hi 42", run(p, "g.Run"));
         assertTrue(Fs.read(p.resolve(".cache/build/g/groovy-classes.key")).length() > 0);
     }
@@ -135,23 +143,28 @@ class JvmLanguagesTest {
                 dir,
                 "org.scala-lang:scala3-compiler_3:3.99.0-stub",
                 "dotty.tools.dotc.Main",
-                "org.scala-lang:scala3-library_3:3.99.0-stub");
+                "org.scala-lang:scala3-library_3:3.99.0-stub"
+        );
         Path p = dir.resolve("p");
         Fs.write(
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"s\", \"version\": \"1.0.0\", \"java\": \"21\", \"scala\": \"3.99.0-stub\", "
                         + "\"repositories\": [\"" + repo
-                        + "\"], \"runtime\": { \"org.scala-lang:scala3-library_3\": \"3.99.0-stub\" } }");
+                        + "\"], \"runtime\": { \"org.scala-lang:scala3-library_3\": \"3.99.0-stub\" } }"
+        );
         Fs.write(
                 p.resolve("src/s/Square.scala"),
-                "package s; public class Square { public int area(int side) { return side * side * Unit1.one(); } }");
+                "package s; public class Square { public int area(int side) { return side * side * Unit1.one(); } }"
+        );
         Fs.write(
                 p.resolve("src/s/Unit1.java"),
-                "package s; public class Unit1 { public static int one() { return 1; } }");
+                "package s; public class Unit1 { public static int one() { return 1; } }"
+        );
         Fs.write(
                 p.resolve("src/s/Run.java"),
                 "package s; public class Run { public static String run() { return \"area \" + new Square().area(3); } "
-                        + "}");
+                        + "}"
+        );
         assertEquals("area 9", run(p, "s.Run"));
     }
 
@@ -162,7 +175,8 @@ class JvmLanguagesTest {
         Fs.write(
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"s\", \"version\": \"1.0.0\", \"scala\": \"3.99.0-stub\", \"repositories\": [\"" + repo
-                        + "\"] }");
+                        + "\"] }"
+        );
         Fs.write(p.resolve("src/s/A.scala"), "package s; class A {}");
         JpmException e = assertThrows(JpmException.class, () -> run(p, "s.A"));
         assertTrue(e.getMessage().contains("\"org.scala-lang:scala3-library_3\": \"3.99.0-stub\""), e.getMessage());
@@ -175,7 +189,9 @@ class JvmLanguagesTest {
         Project.Module m = project.modules.getFirst();
         b.jar(m);
         try (URLClassLoader cl = new URLClassLoader(
-                b.runtimeClasspath(m).stream().map(JvmLanguagesTest::url).toArray(URL[]::new), null)) {
+                b.runtimeClasspath(m).stream().map(JvmLanguagesTest::url).toArray(URL[]::new),
+                null
+        )) {
             return cl.loadClass(cls).getMethod("run").invoke(null);
         }
     }

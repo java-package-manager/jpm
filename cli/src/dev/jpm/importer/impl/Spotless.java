@@ -18,7 +18,8 @@ import static dev.jpm.importer.impl.MavenImport.elements;
 final class Spotless {
     static final String FILE = "jpm-format.jsonc";
 
-    private Spotless() {}
+    private Spotless() {
+    }
 
     record Step(String name, List<String> args, Map<String, String> options) {
         String arg() {
@@ -32,7 +33,8 @@ final class Spotless {
         }
     }
 
-    record Section(String language, List<String> includes, List<Step> steps) {}
+    record Section(String language, List<String> includes, List<Step> steps) {
+    }
 
     private static final Map<String, List<String>> DEFAULT_INCLUDES = Map.of(
             "kotlin",
@@ -50,7 +52,8 @@ final class Spotless {
             "yaml",
             List.of("**/*.yaml", "**/*.yml"),
             "sql",
-            List.of("**/*.sql"));
+            List.of("**/*.sql")
+    );
 
     private static final List<String> LANGUAGES =
             List.of("java", "kotlin", "kotlinGradle", "scala", "groovy", "groovyGradle", "json", "yaml", "sql");
@@ -73,7 +76,11 @@ final class Spotless {
     }
 
     static Map<String, Object> fromMaven(
-            Element configuration, UnaryOperator<String> interp, Imported imp, String where) {
+            Element configuration,
+            UnaryOperator<String> interp,
+            Imported imp,
+            String where
+    ) {
         List<Section> sections = new ArrayList<>();
         for (String lang : LANGUAGES) {
             Element e = childOf(configuration, lang);
@@ -97,7 +104,8 @@ final class Spotless {
                     imp.warn(
                             e.getKey(),
                             "Spotless's steps for files other than Java are not carried over from a module; jpm-format "
-                                    + "reads \"files\" from the root only");
+                                    + "reads \"files\" from the root only"
+                    );
                 }
                 if (cfg.isEmpty()) continue;
             }
@@ -108,7 +116,8 @@ final class Spotless {
             imp.warn(
                     null,
                     "the Spotless settings are in " + FILE + " for jpm-format; add it with `jpm add format`,"
-                            + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck");
+                            + " then `jpm format` is spotlessApply and `jpm format --check` spotlessCheck"
+            );
         }
     }
 
@@ -200,7 +209,8 @@ final class Spotless {
                         imp.warn(
                                 where,
                                 "Spotless's googleJavaFormat AOSP style is not carried over; jpm-format uses "
-                                        + "google-java-format's default style");
+                                        + "google-java-format's default style"
+                        );
                     }
                 }
                 case "eclipse" -> {
@@ -218,7 +228,8 @@ final class Spotless {
                         imp.warn(
                                 where,
                                 "Spotless's import order file " + st.options.get("file")
-                                        + " is not carried over; imports are sorted in jpm-format's groups");
+                                        + " is not carried over; imports are sorted in jpm-format's groups"
+                        );
                     } else if (!order.isEmpty()) {
                         imports.put("groups", groups(order));
                     }
@@ -228,7 +239,8 @@ final class Spotless {
                     imp.warn(
                             where,
                             "Spotless's import order file " + st.arg()
-                                    + " is not carried over; imports are sorted in jpm-format's groups");
+                                    + " is not carried over; imports are sorted in jpm-format's groups"
+                    );
                 }
                 case "licenseHeader" -> {
                     String content = st.option("content");
@@ -276,7 +288,8 @@ final class Spotless {
                 "include",
                 includes.stream()
                         .map(i -> i.startsWith("**/") || i.startsWith("/") ? i : i.contains("/") ? i : "**/" + i)
-                        .toList());
+                        .toList()
+        );
         entry.put("steps", steps);
         return entry;
     }
@@ -307,7 +320,9 @@ final class Spotless {
             case "indentWithSpaces", "leadingTabsToSpaces" -> indent("space", st.arg());
             case "indentWithTabs", "leadingSpacesToTabs" -> indent("tab", st.arg());
             case "indent" -> indent(
-                    "true".equals(st.option("tabs")) ? "tab" : "space", st.option("spacesPerTab", "spaces"));
+                    "true".equals(st.option("tabs")) ? "tab" : "space",
+                    st.option("spacesPerTab", "spaces")
+            );
             default -> null;
         };
     }

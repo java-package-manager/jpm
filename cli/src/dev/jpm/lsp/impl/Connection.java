@@ -37,7 +37,8 @@ final class Connection {
         void closed(Connection from, String reason);
     }
 
-    record Call(int id, CompletableFuture<Object> result) {}
+    record Call(int id, CompletableFuture<Object> result) {
+    }
 
     private static final class Message {
         final String method;
@@ -58,7 +59,8 @@ final class Connection {
             "textDocument/rangeFormatting",
             "documentRangeFormattingProvider",
             "textDocument/codeAction",
-            "codeActionProvider");
+            "codeActionProvider"
+    );
     private static final int SILENT = 3;
 
     private final LanguageServer.Provider provider;
@@ -78,7 +80,8 @@ final class Connection {
             LanguageServer.Limits limits,
             Object initialize,
             ScheduledExecutorService timers,
-            Listener listener) {
+            Listener listener
+    ) {
         this.provider = provider;
         this.limits = limits;
         this.initialize = initialize;
@@ -101,8 +104,10 @@ final class Connection {
                 "textDocument/didOpen",
                 Map.of(
                         "textDocument",
-                        Map.of("uri", d.uri, "languageId", d.language, "version", d.version, "text", d.text)),
-                d);
+                        Map.of("uri", d.uri, "languageId", d.language, "version", d.version, "text", d.text)
+                ),
+                d
+        );
     }
 
     void change(Document d) {
@@ -115,8 +120,10 @@ final class Connection {
                         "textDocument",
                         Map.of("uri", d.uri, "version", d.version),
                         "contentChanges",
-                        List.of(Map.of("text", d.text))),
-                d);
+                        List.of(Map.of("text", d.text))
+                ),
+                d
+        );
     }
 
     void save(Document d) {
@@ -288,7 +295,9 @@ final class Connection {
     private static Map<String, Object> answer(Object id, String method, Object params) {
         return switch (method) {
             case "workspace/configuration" -> Rpc.result(
-                    id, Collections.nCopies(Rpc.at(params, "items") instanceof List<?> items ? items.size() : 0, null));
+                    id,
+                    Collections.nCopies(Rpc.at(params, "items") instanceof List<?> items ? items.size() : 0, null)
+            );
             case "client/registerCapability", "client/unregisterCapability", "window/workDoneProgress/create" ->
                     Rpc.result(id, null);
             default -> Rpc.error(id, Rpc.METHOD_NOT_FOUND, "jpm lsp does not answer " + method);

@@ -30,7 +30,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 final class Checker {
-    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {}
+    record Options(boolean tests, Set<String> only, List<String> excludedTags, boolean frozen) {
+    }
 
     static final List<String> OWN = List.of(
             "manifest",
@@ -42,7 +43,8 @@ final class Checker {
             "compile",
             "unused-dependencies",
             "module-requires",
-            "duplicate-classes");
+            "duplicate-classes"
+    );
 
     private final Path cwd;
     private final Options o;
@@ -76,19 +78,22 @@ final class Checker {
         Graph g = step(
                 "dependencies",
                 "dependencies resolve",
-                () -> Install.run(p, repo, new Install.Options(o.frozen(), false, Set.of(), true)));
+                () -> Install.run(p, repo, new Install.Options(o.frozen(), false, Set.of(), true))
+        );
         if (p.root.minimumReleaseAge != null || !p.root.releaseAgeExceptions.isEmpty()) {
             list(
                     "release-age",
                     "locked versions are at least the minimum release age old",
-                    g == null ? null : () -> ProjectChecks.releaseAge(p, g, repo));
+                    g == null ? null : () -> ProjectChecks.releaseAge(p, g, repo)
+            );
         } else {
             known.add("release-age");
         }
         list(
                 "repositories",
                 "every listed repository serves a locked package",
-                g == null ? null : () -> ProjectChecks.repositories(p, g, repo));
+                g == null ? null : () -> ProjectChecks.repositories(p, g, repo)
+        );
         list("paths", "files and folders the manifests name exist", () -> ProjectChecks.paths(p));
         list("license", "the license is an SPDX id and agrees with the license file", () -> ProjectChecks.license(p));
         if (g == null) return skipRest("the dependencies do not resolve");
@@ -123,7 +128,8 @@ final class Checker {
                                 out.addAll(ProjectChecks.unusedDependencies(b.forModule(m), m));
                             return out;
                         }
-                        : null);
+                        : null
+        );
         if (p.modules.stream().anyMatch(m -> Modules.moduleInfo(m.srcDirs()) != null)) {
             list(
                     "module-requires",
@@ -135,7 +141,8 @@ final class Checker {
                                     out.addAll(ProjectChecks.moduleRequires(b.forModule(m), m));
                                 return out;
                             }
-                            : null);
+                            : null
+            );
         } else {
             known.add("module-requires");
         }
@@ -149,7 +156,8 @@ final class Checker {
                                 out.addAll(ProjectChecks.duplicateClasses(b.forModule(m), m));
                             return out;
                         }
-                        : null);
+                        : null
+        );
         extensionChecks(p, g);
         listedExtensions = true;
         if (o.tests()) {
@@ -193,8 +201,9 @@ final class Checker {
                 parsed = Jsonc.parse(Fs.read(file));
             } catch (Jsonc.ParseException ex) {
                 parsed = null;
-                out.add(Problem.error(
-                        id, e.id() + " wrote problems that are not JSON: " + ex.getMessage(), file, null));
+                out.add(
+                        Problem.error(id, e.id() + " wrote problems that are not JSON: " + ex.getMessage(), file, null)
+                );
             }
             if (parsed instanceof List<?> list) {
                 for (Object x : list) {
@@ -210,14 +219,19 @@ final class Checker {
                             f,
                             line,
                             pm.get("hint") instanceof String h ? h : null,
-                            id);
+                            id
+                    );
                     out.add(pr);
                 }
             }
         }
         if (exit != 0 && out.stream().noneMatch(x -> x.severity() == Problem.Severity.ERROR)) {
             out.add(Problem.error(
-                    id, e.id() + " " + String.join(" ", c.run()) + " failed (exit " + exit + ")", null, null));
+                    id,
+                    e.id() + " " + String.join(" ", c.run()) + " failed (exit " + exit + ")",
+                    null,
+                    null
+            ));
         }
         return out;
     }
@@ -243,8 +257,13 @@ final class Checker {
             out.addAll(
                     failed.isEmpty()
                             ? List.of(Problem.error(
-                                    "tests", m.name() + ": the tests failed (exit " + code + ")", null, null))
-                            : failed);
+                                    "tests",
+                                    m.name() + ": the tests failed (exit " + code + ")",
+                                    null,
+                                    null
+                            ))
+                            : failed
+            );
         }
         return out;
     }
@@ -316,7 +335,13 @@ final class Checker {
 
     static Problem problem(String check, JpmException e) {
         Problem p = new Problem(
-                Problem.Severity.ERROR, e.getMessage(), e.file(), e.line() > 0 ? e.line() : null, null, check);
+                Problem.Severity.ERROR,
+                e.getMessage(),
+                e.file(),
+                e.line() > 0 ? e.line() : null,
+                null,
+                check
+        );
         return e.hint() == null ? p : p.withHint(e.hint());
     }
 

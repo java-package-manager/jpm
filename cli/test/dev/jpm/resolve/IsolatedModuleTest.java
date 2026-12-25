@@ -45,11 +45,13 @@ class IsolatedModuleTest {
         Fs.write(
                 ws.resolve("project.jsonc"),
                 "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"server\", \"tools\"],"
-                        + " \"repositories\": [\"" + repo.toUri() + "\"] }");
+                        + " \"repositories\": [\"" + repo.toUri() + "\"] }"
+        );
         Fs.write(ws.resolve("server/project.jsonc"), "{ \"name\": \"server\", \"runtime\": { \"g:lib\": \"1.0\" } }");
         Fs.write(
                 ws.resolve("tools/project.jsonc"),
-                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"g:tool\": \"1.0\" } }");
+                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"g:tool\": \"1.0\" } }"
+        );
         return ws;
     }
 
@@ -92,13 +94,15 @@ class IsolatedModuleTest {
         Path ws = workspace(dir);
         Fs.write(
                 ws.resolve("server/project.jsonc"),
-                "{ \"name\": \"server\", \"runtime\": { \"workspace:tools\": \"*\" } }");
+                "{ \"name\": \"server\", \"runtime\": { \"workspace:tools\": \"*\" } }"
+        );
         JpmException e = assertThrows(JpmException.class, () -> Project.load(ws));
         assertTrue(e.getMessage().contains("tools is isolated"), e.getMessage());
         Fs.write(ws.resolve("server/project.jsonc"), "{ \"name\": \"server\" }");
         Fs.write(
                 ws.resolve("tools/project.jsonc"),
-                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"workspace:server\": \"*\" } }");
+                "{ \"name\": \"tools\", \"isolated\": true, \"runtime\": { \"workspace:server\": \"*\" } }"
+        );
         e = assertThrows(JpmException.class, () -> Project.load(ws));
         assertTrue(e.getMessage().contains("cannot depend on workspace modules"), e.getMessage());
     }

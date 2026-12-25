@@ -53,7 +53,8 @@ class ApiDevDependencyTest {
                 .api());
         JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"lib\", \"runtime\": { \"a:b\": { \"version\": \"1\", \"api\": true } } }"));
+                "{ \"name\": \"lib\", \"runtime\": { \"a:b\": { \"version\": \"1\", \"api\": true } } }"
+        ));
         assertTrue(e.getMessage().contains("runtime dependencies are always passed on"), e.getMessage());
     }
 
@@ -67,17 +68,20 @@ class ApiDevDependencyTest {
         String repos = "\"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "]";
         Fs.write(
                 ws.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"version\": \"1.0.0\", " + repos + ", \"workspace\": [\"lib\", \"app\"] }");
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", " + repos + ", \"workspace\": [\"lib\", \"app\"] }"
+        );
         Fs.write(
                 ws.resolve("lib/project.jsonc"),
                 "{ \"name\": \"lib\", \"version\": \"1.0.0\", \"java\": \"21\", " + repos + ","
                         + " \"dev\": { \"io.papermc.paper:paper-api\": { \"version\": \"26.3\", \"api\": true }, "
-                        + "\"org.projectlombok:lombok\": \"1.18.34\" } }");
+                        + "\"org.projectlombok:lombok\": \"1.18.34\" } }"
+        );
         Fs.write(ws.resolve("lib/src/lib/Lib.java"), "package lib; public class Lib {}");
         Fs.write(
                 ws.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\", " + repos + ","
-                        + " \"runtime\": { \"workspace:lib\": \"*\" } }");
+                        + " \"runtime\": { \"workspace:lib\": \"*\" } }"
+        );
         Fs.write(ws.resolve("app/src/app/App.java"), "package app; public class App {}");
 
         Project p = Project.load(ws);

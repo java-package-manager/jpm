@@ -33,7 +33,8 @@ import java.util.Set;
  * </ol>
  */
 public final class Patches {
-    private Patches() {}
+    private Patches() {
+    }
 
     private static final List<String> GIT_ID = List.of(
             "-c",
@@ -43,7 +44,8 @@ public final class Patches {
             "-c",
             "commit.gpgsign=false",
             "-c",
-            "core.autocrlf=false");
+            "core.autocrlf=false"
+    );
 
     /**
      * A package id as a file name.
@@ -132,7 +134,9 @@ public final class Patches {
         }
         git(work, "add", "-A");
         Exec.Result diff = Exec.checked(
-                work, cmd("diff", "--cached", "--no-color", "--no-ext-diff", "--binary", "--full-index", "HEAD"));
+                work,
+                cmd("diff", "--cached", "--no-color", "--no-ext-diff", "--binary", "--full-index", "HEAD")
+        );
         Manifest owner = patchManifest(p, id);
         String rel = "patches/" + safeName(id) + ".patch";
         String src = Fs.read(owner.file);
@@ -141,7 +145,8 @@ public final class Patches {
                 Fs.write(owner.file, JsoncEdit.remove(src, List.of("patches"), id));
                 try {
                     Files.deleteIfExists(owner.dir().resolve(owner.patches.get(id)));
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
                 Log.step("Removed", "patch for " + id + " (no changes left)");
             } else {
                 Log.info("No changes to " + id + "; nothing to save.");
@@ -155,7 +160,8 @@ public final class Patches {
                 owner.file,
                 owner.patchOptions.containsKey(id)
                         ? JsoncEdit.set(src, List.of("patches", id), "file", Jsonc.quote(target))
-                        : JsoncEdit.set(src, List.of("patches"), id, Jsonc.quote(target)));
+                        : JsoncEdit.set(src, List.of("patches"), id, Jsonc.quote(target))
+        );
         Fs.deleteTree(work);
         Log.step("Saved", target + " and recorded it in " + owner.dir().relativize(owner.file));
     }

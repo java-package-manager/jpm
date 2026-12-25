@@ -22,9 +22,11 @@ import java.util.Optional;
 import java.util.Set;
 
 final class DepArgs {
-    private DepArgs() {}
+    private DepArgs() {
+    }
 
-    record DepArg(DepKey key, String spec) {}
+    record DepArg(DepKey key, String spec) {
+    }
 
     static DepArg parse(String s) {
         String keyPart = s, spec = null;
@@ -63,7 +65,8 @@ final class DepArgs {
             Optional<Version> best = age.pick(
                     key.toString(),
                     all,
-                    vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder()));
+                    vs -> vs.stream().filter(v -> !v.isPreRelease() && !v.isSnapshot()).max(Comparator.naturalOrder())
+            );
             return best.orElse(all.getLast()).toString();
         }
         if (key.isGit()) {

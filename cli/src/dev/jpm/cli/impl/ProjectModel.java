@@ -79,7 +79,8 @@ final class ProjectModel {
         try {
             Path gen = b.generateSources(m);
             if (gen != null) generated.add(gen.toString());
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         folders.put("generatedSources", generated);
         folders.put("exclude", List.of(m.dir.resolve(".cache").toString(), m.dir.resolve("dist").toString()));
         out.put("folders", folders);
@@ -152,7 +153,8 @@ final class ProjectModel {
                     if (sib != null && sib.manifest.group != null) dep.put("group", sib.manifest.group);
                     if (sib != null) dep.put("artifact", sib.name());
                 }
-                default -> {}
+                default -> {
+                }
             }
             out.add(dep);
         }
@@ -342,7 +344,8 @@ final class ProjectModel {
                         ? null
                         : moduleSplit(m, b.jdk(m.manifest), b.classpath(m, Builder.Cp.COMPILE));
                 if (split != null) cps.put("modulePath", split);
-            } catch (JpmException ignored) {}
+            } catch (JpmException ignored) {
+            }
             out.put(m.name(), cps);
         }
         for (String n : names) {

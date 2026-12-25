@@ -24,7 +24,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 public final class MavenImport {
-    private MavenImport() {}
+    private MavenImport() {
+    }
 
     private static final Set<String> KNOWN_PLUGINS = Set.of(
             "maven-compiler-plugin",
@@ -70,9 +71,11 @@ public final class MavenImport {
             "build-helper-maven-plugin",
             "git-commit-id-maven-plugin",
             "git-commit-id-plugin",
-            "maven-help-plugin");
+            "maven-help-plugin"
+    );
 
-    private record Module(String dir, Pom pom) {}
+    private record Module(String dir, Pom pom) {
+    }
 
     public static Imported run(Path root, MavenRepo repo) {
         Path rootPom = root.resolve("pom.xml");
@@ -126,7 +129,14 @@ public final class MavenImport {
     }
 
     private static void collect(
-            Path root, Path pomFile, String dir, Pom.Loader loader, List<Module> out, Set<Path> seen, Imported imp) {
+            Path root,
+            Path pomFile,
+            String dir,
+            Pom.Loader loader,
+            List<Module> out,
+            Set<Path> seen,
+            Imported imp
+    ) {
         if (!seen.add(pomFile.toAbsolutePath().normalize())) return;
         Pom pom = loader.loadFile(pomFile);
         List<String> subs = new ArrayList<>();
@@ -163,7 +173,12 @@ public final class MavenImport {
     }
 
     private static Map<String, Object> module(
-            Module m, Pom rootModel, Map<String, String> siblings, boolean workspace, Imported imp) {
+            Module m,
+            Pom rootModel,
+            Map<String, String> siblings,
+            boolean workspace,
+            Imported imp
+    ) {
         Pom pom = m.pom;
         String where = m.dir;
         Map<String, Object> man = new LinkedHashMap<>();
@@ -177,7 +192,8 @@ public final class MavenImport {
             imp.warn(
                     where,
                     "version " + pom.version + " differs from the workspace version " + rootModel.version
-                            + "; jpm versions workspaces in lockstep by default");
+                            + "; jpm versions workspaces in lockstep by default"
+            );
         }
         String license = license(pom, imp, where);
         if (license != null && !(workspace && license.equals(license(rootModel, null, ""))))
@@ -225,7 +241,8 @@ public final class MavenImport {
             }
             target.put(
                     classified ? key + ":" + d.classifier() : key,
-                    depValue(d.version(), d.exclusions(), scope.equals("runtime")));
+                    depValue(d.version(), d.exclusions(), scope.equals("runtime"))
+            );
         }
         for (String[] ap : processorPaths(pom)) {
             if (ap[2] == null) {
@@ -253,8 +270,8 @@ public final class MavenImport {
                 if (v != null && !v.endsWith("src/main/java") && !v.endsWith("src/test/java")) {
                     imp.warn(
                             where,
-                            "custom " + custom + " " + v
-                                    + " is not supported; jpm uses src/main/java and src/test/java");
+                            "custom " + custom + " " + v + " is not supported; jpm uses src/main/java and src/test/java"
+                    );
                 }
             }
         }
@@ -356,7 +373,7 @@ public final class MavenImport {
             for (Element p : elements(paths, "path")) {
                 String g = interp(pom, textOf(p, "groupId")), a = interp(pom, textOf(p, "artifactId"));
                 String v = textOf(p, "version");
-                if (g != null && a != null) out.add(new String[] {g, a, v == null ? null : interp(pom, v)});
+                if (g != null && a != null) out.add(new String[]{g, a, v == null ? null : interp(pom, v)});
             }
             if (!out.isEmpty()) break;
         }
@@ -376,7 +393,8 @@ public final class MavenImport {
                         imp.warn(
                                 where,
                                 "the license \"" + (name != null ? name : url)
-                                        + "\" is not on the SPDX license list; set \"license\" by hand");
+                                        + "\" is not on the SPDX license list; set \"license\" by hand"
+                        );
                     continue;
                 }
                 if (!ids.contains(id)) ids.add(id);

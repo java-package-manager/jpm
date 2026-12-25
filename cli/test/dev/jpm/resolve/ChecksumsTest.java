@@ -42,7 +42,8 @@ class ChecksumsTest {
         Fs.write(
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
-                        + " \"runtime\": { " + runtime + " } }");
+                        + " \"runtime\": { " + runtime + " } }"
+        );
         return p;
     }
 
@@ -56,13 +57,17 @@ class ChecksumsTest {
         new TestRepo(repo).artifact("g:lib:1.0").publish();
         Fs.write(
                 jar(repo).resolveSibling("lib-1.0.jar.sha1"),
-                "0000000000000000000000000000000000000000  lib-1.0.jar\n");
+                "0000000000000000000000000000000000000000  lib-1.0.jar\n"
+        );
         Project p = Project.load(project(dir, repo, "\"g:lib\": \"1.0\""));
         JpmException e = assertThrows(
-                JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
+                JpmException.class,
+                () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal())
+        );
         assertTrue(
                 e.getMessage().contains("Checksum mismatch for") && e.getMessage().contains("sha1 published: 0000"),
-                e.getMessage());
+                e.getMessage()
+        );
         assertFalse(Files.exists(dir.resolve("home/repository/g/lib/1.0/lib-1.0.jar")), "nothing is kept");
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), Hash.of("sha1", jar(repo)) + "\n");
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
@@ -77,7 +82,9 @@ class ChecksumsTest {
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha512"), "ab".repeat(64) + "\n");
         Project p = Project.load(project(dir, repo, "\"g:lib\": \"1.0\""));
         JpmException e = assertThrows(
-                JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal()));
+                JpmException.class,
+                () -> Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal())
+        );
         assertTrue(e.getMessage().contains("sha512 published"), e.getMessage());
     }
 
@@ -99,11 +106,13 @@ class ChecksumsTest {
         Fs.write(
                 p.resolve("project.jsonc"),
                 Fs.read(p.resolve("project.jsonc"))
-                        .replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
+                        .replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\"")
+        );
         Project changed = Project.load(p);
         JpmException e = assertThrows(
                 JpmException.class,
-                () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal()));
+                () -> Install.run(changed, new MavenRepo(changed.root.repositories), Install.Options.normal())
+        );
         assertTrue(e.getMessage().contains("Checksum mismatch for the POM of g:lib 1.0"), e.getMessage());
     }
 
@@ -134,11 +143,15 @@ class ChecksumsTest {
             Fs.write(
                     manifest,
                     Fs.read(manifest).replace(
-                            files.toUri().toString(), "http://127.0.0.1:" + server.getAddress().getPort() + "/"));
+                            files.toUri().toString(),
+                            "http://127.0.0.1:" + server.getAddress().getPort() + "/"
+                    )
+            );
             install(p);
             assertTrue(
                     asked.containsAll(List.of("lib-1.0.jar.sha512", "lib-1.0.pom.sha512")),
-                    "nothing is pinned yet: " + asked);
+                    "nothing is pinned yet: " + asked
+            );
 
             Fs.deleteTree(dir.resolve("home/repository"));
             asked.clear();
@@ -150,13 +163,14 @@ class ChecksumsTest {
             asked.clear();
             Fs.write(
                     manifest,
-                    Fs.read(manifest).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\""));
+                    Fs.read(manifest).replace("\"g:lib\": \"1.0\"", "\"g:lib\": \"1.0\", \"g:other\": \"1.0\"")
+            );
             install(p);
             assertTrue(asked.contains("lib-1.0.pom"), asked.toString());
             assertFalse(asked.contains("lib-1.0.pom.sha512"), asked.toString());
 
             Fs.deleteTree(dir.resolve("home/repository"));
-            Files.write(jar(files), new byte[] {1});
+            Files.write(jar(files), new byte[]{1});
             JpmException broken = assertThrows(JpmException.class, () -> install(p));
             assertTrue(broken.getMessage().contains("sha512 published"), broken.getMessage());
             Fs.write(jar(files).resolveSibling("lib-1.0.jar.sha512"), Hash.of("sha512", jar(files)) + "\n");
@@ -184,7 +198,8 @@ class ChecksumsTest {
             install(p);
             assertEquals(
                     List.of("lib-1.0.jar", "lib-1.0.pom", "other-1.0.jar", "other-1.0.pom"),
-                    asked.stream().sorted().toList());
+                    asked.stream().sorted().toList()
+            );
 
             Fs.deleteTree(dir.resolve("home/repository"));
             Files.delete(p.resolve("project.lock"));
@@ -205,7 +220,8 @@ class ChecksumsTest {
             Fs.write(file.resolveSibling(name + ".sha1"), Hash.of("sha1", file) + "\n");
         }
         List<String> asked = new CopyOnWriteArrayList<>();
-        HttpServer server = serve(files, asked, (file, headers) -> {});
+        HttpServer server = serve(files, asked, (file, headers) -> {
+        });
         try {
             install(projectOn(dir, files, server, "\"g:lib\": \"1.0\""));
             assertEquals(
@@ -215,8 +231,10 @@ class ChecksumsTest {
                             "lib-1.0.pom.sha256",
                             "lib-1.0.pom.sha1",
                             "lib-1.0.jar",
-                            "lib-1.0.jar.sha1"),
-                    asked);
+                            "lib-1.0.jar.sha1"
+                    ),
+                    asked
+            );
         } finally {
             server.stop(0);
         }
@@ -227,13 +245,16 @@ class ChecksumsTest {
         Path files = dir.resolve("repo"), empty = dir.resolve("empty");
         new TestRepo(files).artifact("g:lib:1.0").publish();
         List<String> asked = new CopyOnWriteArrayList<>(), first = new CopyOnWriteArrayList<>();
-        HttpServer server = serve(files, asked, (file, headers) -> {}), other = serve(empty, first, (f, h) -> {});
+        HttpServer server = serve(files, asked, (file, headers) -> {
+        }), other = serve(empty, first, (f, h) -> {
+        });
         try {
             Path p = projectOn(dir, files, server, "\"g:lib\": \"1.0\"");
             Path manifest = p.resolve("project.jsonc");
             Fs.write(
                     manifest,
-                    Fs.read(manifest).replace("\"" + url(server), "\"" + url(other) + "\", \"" + url(server)));
+                    Fs.read(manifest).replace("\"" + url(server), "\"" + url(other) + "\", \"" + url(server))
+            );
             install(p);
             assertEquals(List.of("lib-1.0.pom"), first);
             assertTrue(asked.contains("lib-1.0.jar"), asked.toString());
@@ -300,7 +321,8 @@ class ChecksumsTest {
         try (Stream<Path> files = Files.list(dir.resolve("home/repository/g/lib/1.0"))) {
             assertEquals(
                     List.of("lib-1.0.jar", "lib-1.0.jar.from"),
-                    files.map(f -> f.getFileName().toString()).sorted().toList());
+                    files.map(f -> f.getFileName().toString()).sorted().toList()
+            );
         }
     }
 }

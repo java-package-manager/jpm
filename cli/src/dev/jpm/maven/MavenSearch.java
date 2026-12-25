@@ -22,15 +22,17 @@ import java.util.stream.Stream;
  * cache has, then Maven Central's search service ({@code JPM_MAVEN_SEARCH_URL}, else https://search.maven.org).
  */
 public final class MavenSearch {
-    private MavenSearch() {}
+    private MavenSearch() {
+    }
 
     /**
      * A package that matches: its key and, when the search service says, its newest version.
      *
-     * @param key {@code group:artifact}
+     * @param key    {@code group:artifact}
      * @param latest the newest version, or null
      */
-    public record Hit(String key, String latest) {}
+    public record Hit(String key, String latest) {
+    }
 
     /**
      * Where the search service is.
@@ -89,7 +91,8 @@ public final class MavenSearch {
     private static boolean isArtifact(Path dir) throws IOException {
         try (Stream<Path> s = Files.list(dir)) {
             return s.anyMatch(
-                    p -> p.getFileName().toString().startsWith("maven-metadata") || Files.isDirectory(p) && hasPom(p));
+                    p -> p.getFileName().toString().startsWith("maven-metadata") || Files.isDirectory(p) && hasPom(p)
+            );
         }
     }
 

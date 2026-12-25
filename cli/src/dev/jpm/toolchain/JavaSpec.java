@@ -16,7 +16,7 @@ import java.util.regex.Pattern;
  * {@code graalvm} means GraalVM Community; {@code oracle-graalvm} means Oracle GraalVM.
  *
  * @param distribution Foojay distribution name, or null for any
- * @param version a major version ("21") or an exact one ("21.0.5"), or null for any
+ * @param version      a major version ("21") or an exact one ("21.0.5"), or null for any
  */
 public record JavaSpec(String distribution, String version) {
     public static final String DEFAULT_DISTRIBUTION = "temurin";
@@ -33,7 +33,8 @@ public record JavaSpec(String distribution, String version) {
             Map.entry("sapmachine", "sap_machine"),
             Map.entry("sap-machine", "sap_machine"),
             Map.entry("jbr", "jetbrains"),
-            Map.entry("liberica-nik", "liberica_native"));
+            Map.entry("liberica-nik", "liberica_native")
+    );
 
     /**
      * Distribution names Foojay knows, plus "openjdk" for JDKs from unrecognized vendors.
@@ -64,7 +65,8 @@ public record JavaSpec(String distribution, String version) {
             "temurin",
             "trava",
             "zulu",
-            "openjdk");
+            "openjdk"
+    );
 
     /**
      * Distributions whose JDKs include native-image.
@@ -98,7 +100,8 @@ public record JavaSpec(String distribution, String version) {
         }
         if (version != null && !version.matches("\\d+(\\.\\d+){0,3}([+._-][0-9A-Za-z.+_-]*)?")) {
             throw new JpmException(
-                    "Invalid Java version \"" + s + "\" (expected e.g. 21, 21.0.5, temurin-17 or graalvm-21)");
+                    "Invalid Java version \"" + s + "\" (expected e.g. 21, 21.0.5, temurin-17 or graalvm-21)"
+            );
         }
         if (version != null && version.startsWith("1.8")) version = "8" + version.substring(3);
         if (dist != null) dist = ALIASES.getOrDefault(dist, dist.replace('-', '_'));

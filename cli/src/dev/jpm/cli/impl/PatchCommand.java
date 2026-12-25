@@ -25,7 +25,9 @@ final class PatchCommand extends Command {
                         Group.DEPENDENCIES,
                         "patch --commit <dep>",
                         "Save your edits to patches/ and record them in the manifest",
-                        "Save your edits to `patches/` and record them in the manifest"));
+                        "Save your edits to `patches/` and record them in the manifest"
+                )
+        );
     }
 
     @Override

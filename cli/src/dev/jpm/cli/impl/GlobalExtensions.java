@@ -34,7 +34,8 @@ import java.util.Set;
 final class GlobalExtensions {
     static final String ONCE = "x";
 
-    private GlobalExtensions() {}
+    private GlobalExtensions() {
+    }
 
     static int add(Path cwd, List<String> args) {
         for (String a : args) {
@@ -69,7 +70,8 @@ final class GlobalExtensions {
         Fs.write(
                 dir.resolve(Manifest.FILE),
                 "{\n  \"name\": \"jpm-global-extension\",\n  \"version\": \"0.0.0\",\n"
-                        + "  \"runtime\": { " + Jsonc.quote(key.toString()) + ": " + Jsonc.quote(spec) + " }\n}\n");
+                        + "  \"runtime\": { " + Jsonc.quote(key.toString()) + ": " + Jsonc.quote(spec) + " }\n}\n"
+        );
         return Project.load(dir);
     }
 
@@ -142,7 +144,13 @@ final class GlobalExtensions {
         Project p = Project.load(Extensions.write(dir, key.toString(), spec, List.of()));
         if (!keep) Install.update(p, repo, new Install.Options(false, true, Set.of(), true));
         InstalledExtension e = InstalledExtension.load(
-                p, Install.run(p, repo, Install.Options.normal()), key, spec, "not installed", 0);
+                p,
+                Install.run(p, repo, Install.Options.normal()),
+                key,
+                spec,
+                "not installed",
+                0
+        );
         refuseProjectScope(e);
         Log.debug("running " + e.id() + " " + describe(e.pkg()));
         e.downloadNative(NativeExtensions.standard());
@@ -207,14 +215,16 @@ final class GlobalExtensions {
                 Log.step(
                         "Updated",
                         name + " " + (before == null ? "" : describe(before) + " -> ") + describe(after)
-                                + (spec.equals(d.spec()) ? "" : Log.dim(" (" + d.spec() + " -> " + spec + ")")));
+                                + (spec.equals(d.spec()) ? "" : Log.dim(" (" + d.spec() + " -> " + spec + ")"))
+                );
             } else {
                 Log.step(
                         "Up to date",
                         name + " " + describe(after)
                                 + (spec.equals(d.spec())
                                         ? ""
-                                        : Log.dim(" (now follows " + spec + " instead of " + d.spec() + ")")));
+                                        : Log.dim(" (now follows " + spec + " instead of " + d.spec() + ")"))
+                );
             }
             if (!latest && !pinned && !newest.equals(spec)) {
                 Log.info(
@@ -223,7 +233,8 @@ final class GlobalExtensions {
                                         + "). Run `jpm update -g --latest " + name
                                         + "` to follow them instead of the " + spec.substring(1) + " branch."
                                 : "  newer outside " + spec + ": " + newest + ". Run `jpm update -g --latest " + name
-                                        + "` to move to it.");
+                                        + "` to move to it."
+                );
             }
         }
         return 0;
@@ -263,7 +274,8 @@ final class GlobalExtensions {
         return 0;
     }
 
-    record Available(String update, String outside) {}
+    record Available(String update, String outside) {
+    }
 
     static Available available(MavenRepo repo, DepKey key, String spec, Graph.Pkg before) {
         if (key.isGit() && spec.matches("[0-9a-f]{7,40}")) return new Available(null, null);
@@ -302,7 +314,8 @@ final class GlobalExtensions {
             Path dir = find(dirs, n);
             if (dir == null)
                 throw new JpmException(
-                        "No global extension named " + n + ". Install it with `jpm add -g <dependency>`.");
+                        "No global extension named " + n + ". Install it with `jpm add -g <dependency>`."
+                );
             if (!wanted.contains(dir)) wanted.add(dir);
         }
         if (dirs.isEmpty()) Log.info("No global extensions are installed. Install one with `jpm add -g <dependency>`.");

@@ -292,7 +292,7 @@ public final class Graph {
         Deque<Object[]> queue = new ArrayDeque<>();
         for (Edge e : roots) {
             if (!walk.follows(e)) continue;
-            queue.add(new Object[] {e.target, new LinkedHashSet<>(e.exclusions)});
+            queue.add(new Object[]{e.target, new LinkedHashSet<>(e.exclusions)});
         }
         while (!queue.isEmpty()) {
             Object[] item = queue.poll();
@@ -316,7 +316,7 @@ public final class Graph {
                 if (excluded(e.target, ex)) continue;
                 Set<String> next = new LinkedHashSet<>(ex);
                 next.addAll(e.exclusions);
-                queue.add(new Object[] {e.target, next});
+                queue.add(new Object[]{e.target, next});
             }
         }
         return new ArrayList<>(order);
@@ -338,7 +338,13 @@ public final class Graph {
     }
 
     private void walk(
-            String id, String target, Set<String> ex, List<String> path, Set<String> onPath, List<List<String>> out) {
+            String id,
+            String target,
+            Set<String> ex,
+            List<String> path,
+            Set<String> onPath,
+            List<List<String>> out
+    ) {
         if (out.size() > 50 || !onPath.add(id)) return;
         path.add(id);
         if (id.equals(target)) {

@@ -38,7 +38,8 @@ final class RemoveCommand extends Command {
                 Group.PROJECT,
                 "remove <dep>",
                 "Remove dependencies or extensions (-g removes a global extension)",
-                "Remove dependencies, or a declared extension by name or key (`-g` removes a global extension)"));
+                "Remove dependencies, or a declared extension by name or key (`-g` removes a global extension)"
+        ));
     }
 
     @Override
@@ -100,7 +101,9 @@ final class RemoveCommand extends Command {
             }
             if (!found) {
                 String near = Strings.closest(
-                        key.toString(), m.manifest.dependencies.stream().map(d -> d.key().toString()).toList());
+                        key.toString(),
+                        m.manifest.dependencies.stream().map(d -> d.key().toString()).toList()
+                );
                 throw JpmException.at(m.manifest.file, 0, key + " is not a dependency of " + m.name())
                         .withHint(near == null ? null : "did you mean " + near + "?");
             }

@@ -40,7 +40,10 @@ class VersionSpecsTest {
         assertFalse(m("[33.0,34.0)", "34.0"));
         assertTrue(VersionSpecs.parse("[1.5]").isExact());
         assertThrows(
-                IllegalArgumentException.class, () -> VersionSpecs.parse("1.0,2.0"), "a range without its brackets");
+                IllegalArgumentException.class,
+                () -> VersionSpecs.parse("1.0,2.0"),
+                "a range without its brackets"
+        );
         assertEquals("2.0.0", best("RELEASE"));
         assertEquals("2.2.0-SNAPSHOT", best("LATEST"));
     }
@@ -64,7 +67,8 @@ class VersionSpecsTest {
         assertEquals(
                 "1.10.0",
                 VersionSpecs.parse("[1.0,2.0)!!1.5").best(VERSIONS).map(Version::toString).orElse("none"),
-                "a preferred version that is not published falls back to the range");
+                "a preferred version that is not published falls back to the range"
+        );
         assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("[1.0,2.0)!!3.0"));
         assertThrows(IllegalArgumentException.class, () -> VersionSpecs.parse("!!1.0"));
     }
@@ -127,7 +131,8 @@ class VersionSpecsTest {
                 "1.0 - 2.0",
                 "latest.release",
                 "RELEASE",
-                "1.2!!")) {
+                "1.2!!"
+        )) {
             assertFalse(VersionSpecs.isBareVersion(spec), spec);
             assertTrue(VersionSpecs.looksLikeSpec(spec), spec);
         }

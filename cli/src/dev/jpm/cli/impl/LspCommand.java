@@ -32,7 +32,8 @@ final class LspCommand extends Command {
                 "Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation "
                         + "in `project.jsonc`,"
                         + " and what the project's extensions that declare `\"lsp\"` add for their files, such as "
-                        + "formatting and lint"));
+                        + "formatting and lint"
+        ));
     }
 
     @Override
@@ -46,13 +47,15 @@ final class LspCommand extends Command {
                 Log.claimStdout(),
                 cwd,
                 new LanguageServer.Host(Main.VERSION, ManifestSchema::text, LspCommand::providers),
-                LanguageServer.Limits.standard());
+                LanguageServer.Limits.standard()
+        );
     }
 
     @SuppressWarnings("restriction")
     private static void surviveBrokenPipes() {
         try {
-            Signal.handle(new Signal("PIPE"), signal -> {});
+            Signal.handle(new Signal("PIPE"), signal -> {
+            });
         } catch (IllegalArgumentException e) {
             Log.debug("no SIGPIPE here: " + e.getMessage());
         }
@@ -74,7 +77,11 @@ final class LspCommand extends Command {
             Manifest.ExtensionLsp lsp = e.descriptor().lsp();
             if (lsp != null)
                 out.add(new LanguageServer.Provider(
-                        e.id(), root, lsp, () -> ExtensionCommand.prepared(root, p, e, lsp.run())));
+                        e.id(),
+                        root,
+                        lsp,
+                        () -> ExtensionCommand.prepared(root, p, e, lsp.run())
+                ));
         }
         return out;
     }

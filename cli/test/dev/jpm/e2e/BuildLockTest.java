@@ -44,7 +44,8 @@ class BuildLockTest {
                         s.project.resolve("src/app/C" + i + ".java"),
                         "package app;\n\npublic class C" + i + " {\n    public static int f" + round
                                 + "(int x) {\n        return " + (i == 0 ? "x" : "C" + (i - 1) + ".f" + round + "(x)")
-                                + ";\n    }\n}\n");
+                                + ";\n    }\n}\n"
+                );
             List<Path> outputs = new ArrayList<>();
             List<Process> running = new ArrayList<>();
             for (int i = 0; i < 3; i++) {
@@ -55,7 +56,8 @@ class BuildLockTest {
             for (int i = 0; i < CLASSES; i++)
                 assertTrue(
                         Files.isRegularFile(s.project.resolve(".cache/build/app/classes/app/C" + i + ".class")),
-                        "round " + round + ": C" + i);
+                        "round " + round + ": C" + i
+                );
         }
     }
 
@@ -78,7 +80,8 @@ class BuildLockTest {
             } finally {
                 assertFalse(
                         Files.exists(s.project.resolve(".cache/build/app/classes")),
-                        "nothing is written before the lock is free");
+                        "nothing is written before the lock is free"
+                );
             }
         });
         String message = "Waiting for another jpm that is building app (PID " + ProcessHandle.current().pid() + ")";
@@ -95,19 +98,22 @@ class BuildLockTest {
         Fs.write(
                 jpm,
                 "#!/bin/sh\nexec " + String.join(" ", Session.binary().stream().map(a -> "'" + a + "'").toList())
-                        + " \"$@\"\n");
+                        + " \"$@\"\n"
+        );
         assertTrue(jpm.toFile().setExecutable(true));
         s.env("JPM_EXE", jpm.toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"app\", \"lib\"] }");
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"app\", \"lib\"] }"
+        );
         Fs.write(s.project.resolve("lib/project.jsonc"), "{ \"name\": \"lib\" }");
         Fs.write(s.project.resolve("lib/src/lib/L.java"), "package lib;\n\npublic class L {\n}\n");
         Fs.write(
                 s.project.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"scripts\": { \"gen\": {"
                         + " \"run\": \"\\\"$JPM_EXE\\\" build lib && echo made > $JPM_GENERATED/made.txt\", "
-                        + "\"generates\": \"resources\" } } }");
+                        + "\"generates\": \"resources\" } } }"
+        );
         Fs.write(s.project.resolve("app/src/app/A.java"), "package app;\n\npublic class A {\n}\n");
         finish(start(s, out, "build", "app"), out);
         assertFalse(Fs.read(out).contains("Waiting"), Fs.read(out));

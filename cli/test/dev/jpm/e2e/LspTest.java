@@ -70,7 +70,8 @@ class LspTest {
                                     .replace("TODO", word)
                                     .replace("1.0.0", version)
                                     .replaceFirst("\\{", "{" + fields)
-                            : text);
+                            : text
+            );
         }
         if (first) git(to, "init", "-q", "-b", "main");
         git(to, "add", "-A");
@@ -88,7 +89,8 @@ class LspTest {
                 "-c",
                 "commit.gpgsign=false",
                 "-c",
-                "tag.gpgsign=false"));
+                "tag.gpgsign=false"
+        ));
         cmd.addAll(List.of(args));
         Exec.Result r = Exec.capture(dir, cmd);
         assertEquals(0, r.exit(), r.err());
@@ -125,7 +127,8 @@ class LspTest {
         Fs.write(
                 manifest,
                 "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/todo\": \"1.0.0\", "
-                        + "\"github:me/fixme\": \"1.0.0\" }\n}\n");
+                        + "\"github:me/fixme\": \"1.0.0\" }\n}\n"
+        );
         String installed = s.jpm("install");
         assertFalse(installed.contains("error"), installed);
 
@@ -144,7 +147,8 @@ class LspTest {
         Map<?, ?> offered =
                 editor.call(
                         "textDocument/completion",
-                        at(project, "position", Map.of("line", 2, "character", 5))) instanceof List<?> items
+                        at(project, "position", Map.of("line", 2, "character", 5))
+                ) instanceof List<?> items
                         ? (Map<?, ?>) items.stream()
                                 .filter(i -> "java".equals(((Map<?, ?>) i).get("label")))
                                 .findFirst()
@@ -164,12 +168,15 @@ class LspTest {
                 1,
                 ((List<?>) editor.call(
                         "textDocument/rangeFormatting",
-                        at(notes, "options", options, "range", LspClient.range(1, 0, 3))))
-                        .size());
+                        at(notes, "options", options, "range", LspClient.range(1, 0, 3))
+                ))
+                        .size()
+        );
 
         List<?> actions = (List<?>) editor.call(
                 "textDocument/codeAction",
-                at(notes, "range", LspClient.range(1, 2, 2), "context", Map.of("diagnostics", List.of(found.get(1)))));
+                at(notes, "range", LspClient.range(1, 2, 2), "context", Map.of("diagnostics", List.of(found.get(1))))
+        );
         assertEquals(List.of("Remove every TODO", "Remove FIXME", "Remove every FIXME"), titles(actions));
         Map<?, ?> resolved = (Map<?, ?>) editor.call("codeAction/resolve", actions.getLast());
         Map<?, ?> changes = (Map<?, ?>) ((Map<?, ?>) resolved.get("edit")).get("changes");
@@ -184,7 +191,8 @@ class LspTest {
                             + (process.waitFor(5, TimeUnit.SECONDS)
                                     ? "ended with exit code " + process.exitValue()
                                     : "still runs"),
-                    e);
+                    e
+            );
         }
         editor.change(notes, 3, "TODO again");
         editor.diagnostics(notes, "TODO found");
@@ -204,7 +212,8 @@ class LspTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{\n  \"name\": \"app\",\n  \"java\": \"21\",\n  \"extensions\": { \"github:me/words\": \"" + version
-                        + "\" }\n}\n");
+                        + "\" }\n}\n"
+        );
     }
 
     @Test
@@ -220,9 +229,11 @@ class LspTest {
         LspClient before = start(s);
         assertFalse(
                 before.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"),
-                "the global version does not stand in");
+                "the global version does not stand in"
+        );
         before.log(
-                "the extension github:me/words is not installed: run `jpm install`, then restart the language server");
+                "the extension github:me/words is not installed: run `jpm install`, then restart the language server"
+        );
         Session.stop(process);
 
         s.jpm("install");
@@ -236,7 +247,8 @@ class LspTest {
         LspClient none = start(s);
         assertFalse(
                 none.initialize(s.project.toUri().toString()).containsKey("documentFormattingProvider"),
-                "a global extension is for jpm x");
+                "a global extension is for jpm x"
+        );
     }
 
     @Test
@@ -248,7 +260,8 @@ class LspTest {
                 "words",
                 "TODO",
                 "1.0.0",
-                " \"repositories\": [\"" + repo.uri() + "\"], \"runtime\": { \"g:dep\": \"1.0.0\" },");
+                " \"repositories\": [\"" + repo.uri() + "\"], \"runtime\": { \"g:dep\": \"1.0.0\" },"
+        );
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         declares(s, "1.0.0");
         String installed = s.jpm("install");

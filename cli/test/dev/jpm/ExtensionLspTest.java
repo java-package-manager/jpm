@@ -20,7 +20,8 @@ class ExtensionLspTest {
         return Manifest.parse(
                 Path.of("project.jsonc"),
                 "{ \"name\": \"lint\", \"extension\": {\n\"id\": \"me/lint\", \"native\": true"
-                        + (lsp == null ? "" : ",\n\"lsp\": " + lsp) + " } }").extension;
+                        + (lsp == null ? "" : ",\n\"lsp\": " + lsp) + " } }"
+        ).extension;
     }
 
     @Test
@@ -43,7 +44,8 @@ class ExtensionLspTest {
         assertEquals(
                 List.of("lint.Lsp"),
                 extension("{ \"run\": [\"java:lint.Lsp\"], \"files\": [\"*\"], \"features\": [\"formatting\"] }")
-                        .javaMains());
+                        .javaMains()
+        );
         assertNull(extension(null).lsp());
         assertEquals(List.of(), extension(null).javaMains());
     }
@@ -53,7 +55,7 @@ class ExtensionLspTest {
         String run = "\"run\": [\"java:lint.Lsp\"]",
                 files = "\"files\": [\"*.java\"]",
                 features = "\"features\": [\"formatting\"]";
-        for (String[] c : new String[][] {
+        for (String[] c : new String[][]{
             {"true", "must be an object"},
             {"{ " + files + ", " + features + " }", "needs a \"run\""},
             {"{ " + run + ", " + features + " }", "needs \"files\" or \"languages\""},

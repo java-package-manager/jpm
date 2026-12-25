@@ -24,7 +24,8 @@ import java.util.Set;
 import java.util.TreeSet;
 
 public final class Shims {
-    private Shims() {}
+    private Shims() {
+    }
 
     static final List<String> TOOLS = List.of(
             "java",
@@ -45,7 +46,8 @@ public final class Shims {
             "jfr",
             "jdb",
             "keytool",
-            "native-image");
+            "native-image"
+    );
 
     public static boolean isTool(String invokedAs) {
         if (invokedAs == null || invokedAs.isEmpty()) return false;
@@ -69,7 +71,8 @@ public final class Shims {
         return Fs.home().resolve("default-java");
     }
 
-    record Choice(Jdk jdk, String reason, Path systemTool) {}
+    record Choice(Jdk jdk, String reason, Path systemTool) {
+    }
 
     static String defaultSpec() {
         Path f = defaultFile();
@@ -141,11 +144,13 @@ public final class Shims {
             exe = c.jdk().bin(tool);
             if (!Files.exists(exe)) {
                 throw new JpmException(
-                        tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason())
+                        tool + " is not part of " + c.jdk().id() + " (" + c.jdk().home() + "), chosen by " + c.reason()
+                )
                         .withHint(
                                 tool.equals("native-image")
                                         ? "use a GraalVM, such as `jvm use graalvm-" + c.jdk().major() + "`"
-                                        : null);
+                                        : null
+                        );
             }
             env = JavaCommand.envFor(c.jdk());
         } else {
@@ -187,8 +192,10 @@ public final class Shims {
     @SuppressWarnings("restriction")
     private static void ignoreInterrupts() {
         try {
-            Signal.handle(new Signal("INT"), sig -> {});
-        } catch (Throwable ignored) {}
+            Signal.handle(new Signal("INT"), sig -> {
+            });
+        } catch (Throwable ignored) {
+        }
     }
 
     static Path self() {
@@ -234,7 +241,9 @@ public final class Shims {
                 throw JpmException.io("Could not create the " + t + " shim in " + dir, e);
             } catch (UnsupportedOperationException e) {
                 throw new JpmException(
-                        "Could not create the " + t + " shim in " + dir + ": the file system has no links", e);
+                        "Could not create the " + t + " shim in " + dir + ": the file system has no links",
+                        e
+                );
             }
         }
         return done;

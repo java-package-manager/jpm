@@ -29,7 +29,8 @@ class NpmLockTest {
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"group\": \"g\","
-                        + " \"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"js\": {} } } }");
+                        + " \"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"js\": {} } } }"
+        );
         Fs.write(dir.resolve("project.js.npm-lock.json"), """
                 { "lockfileVersion": 3, "packages": {
                   "": { "name": "app", "dependencies": { "@js-joda/core": "3.2.0", "ws": "^8.0.0" } },
@@ -58,14 +59,17 @@ class NpmLockTest {
         List<?> dependencies = (List<?>) ((Map<?, ?>) Jsonc.parse(bom)).get("dependencies");
         assertTrue(
                 dependencies.contains(Map.of("ref", "pkg:npm/ws@8.18.0", "dependsOn", List.of("pkg:npm/ms@1.0.0"))),
-                dependencies.toString());
+                dependencies.toString()
+        );
         assertTrue(
                 dependencies.contains(Map.of(
                         "ref",
                         "pkg:maven/g/app@1.0.0",
                         "dependsOn",
-                        List.of("pkg:npm/%40js-joda/core@3.2.0", "pkg:npm/ws@8.18.0"))),
-                dependencies.toString());
+                        List.of("pkg:npm/%40js-joda/core@3.2.0", "pkg:npm/ws@8.18.0")
+                )),
+                dependencies.toString()
+        );
     }
 
     @Test

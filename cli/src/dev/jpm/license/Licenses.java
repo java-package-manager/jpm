@@ -26,7 +26,8 @@ import java.util.regex.Pattern;
  * expressions, finding the id for a license's name, URL or text, and writing a license file from SPDX's text.
  */
 public final class Licenses {
-    private Licenses() {}
+    private Licenses() {
+    }
 
     /**
      * The files a project's license is in, in the order jpm looks for them.
@@ -36,12 +37,13 @@ public final class Licenses {
     /**
      * One license of the list.
      *
-     * @param id its SPDX id, such as {@code Apache-2.0}
-     * @param name its full name
+     * @param id         its SPDX id, such as {@code Apache-2.0}
+     * @param name       its full name
      * @param deprecated whether SPDX deprecated the id
-     * @param urls where its text is published
+     * @param urls       where its text is published
      */
-    public record License(String id, String name, boolean deprecated, List<String> urls) {}
+    public record License(String id, String name, boolean deprecated, List<String> urls) {
+    }
 
     private static Map<String, License> byId;
     private static String listVersion;
@@ -81,7 +83,9 @@ public final class Licenses {
                                 id,
                                 String.valueOf(m.get("name")),
                                 Boolean.TRUE.equals(m.get("deprecated")),
-                                List.copyOf(urls)));
+                                List.copyOf(urls)
+                        )
+                );
             }
             byId = out;
             listVersion = String.valueOf(root.get("version"));
@@ -209,29 +213,35 @@ public final class Licenses {
     /**
      * A license family recognised from its text, with the ids that name it.
      */
-    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {}
+    private record Fingerprint(List<String> ids, List<String> phrases, List<String> absent) {
+    }
 
     private static final List<Fingerprint> FINGERPRINTS = List.of(
             new Fingerprint(
                     List.of("AGPL-3.0-or-later", "AGPL-3.0-only"),
                     List.of("gnu affero general public license", "version 3"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("LGPL-3.0-or-later", "LGPL-3.0-only"),
                     List.of("gnu lesser general public license", "version 3"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("LGPL-2.1-or-later", "LGPL-2.1-only"),
                     List.of("gnu lesser general public license", "version 2.1"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("GPL-3.0-or-later", "GPL-3.0-only"),
                     List.of("gnu general public license", "version 3, 29 june 2007"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("GPL-2.0-or-later", "GPL-2.0-only"),
                     List.of("gnu general public license", "version 2, june 1991"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(List.of("Apache-2.0"), List.of("apache license", "version 2.0, january 2004"), List.of()),
             new Fingerprint(List.of("MPL-2.0"), List.of("mozilla public license version 2.0"), List.of()),
             new Fingerprint(List.of("EPL-2.0"), List.of("eclipse public license - v 2.0"), List.of()),
@@ -240,32 +250,41 @@ public final class Licenses {
             new Fingerprint(
                     List.of("Unlicense"),
                     List.of("this is free and unencumbered software released into the public domain"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(List.of("CC0-1.0"), List.of("cc0 1.0 universal"), List.of()),
             new Fingerprint(
                     List.of("MIT"),
                     List.of(
                             "permission is hereby granted, free of charge",
-                            "the above copyright notice and this permission notice shall be included"),
-                    List.of()),
+                            "the above copyright notice and this permission notice shall be included"
+                    ),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("BSD-3-Clause"),
                     List.of("redistribution and use in source and binary forms", "neither the name"),
-                    List.of()),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("BSD-2-Clause"),
                     List.of("redistribution and use in source and binary forms"),
-                    List.of("neither the name")),
+                    List.of("neither the name")
+            ),
             new Fingerprint(
                     List.of("ISC"),
                     List.of(
                             "permission to use, copy, modify, and/or distribute this software for any purpose",
-                            "provided that the above copyright notice and this permission notice appear in all copies"),
-                    List.of()),
+                            "provided that the above copyright notice and this permission notice appear in all copies"
+                    ),
+                    List.of()
+            ),
             new Fingerprint(
                     List.of("0BSD"),
                     List.of("permission to use, copy, modify, and/or distribute this software for any purpose"),
-                    List.of("provided that the above copyright notice")));
+                    List.of("provided that the above copyright notice")
+            )
+    );
 
     /**
      * The ids that name the license this text is of, the most likely first (for the GPL family, {@code -or-later}, which
@@ -338,7 +357,8 @@ public final class Licenses {
             out = out.replaceAll(
                     "(?i)<\\s*(copyright holders?|owner|name of author|author)\\s*>|\\[name of copyright "
                             + "owner\\]|\\{name of copyright owner\\}",
-                    Matcher.quoteReplacement(holder));
+                    Matcher.quoteReplacement(holder)
+            );
         }
         return out.strip() + "\n";
     }
@@ -350,7 +370,8 @@ public final class Licenses {
      * @param text the placeholder as the text has it
      * @param line the first line it is on, from 1
      */
-    public record Placeholder(String text, int line) {}
+    public record Placeholder(String text, int line) {
+    }
 
     private static final String VALUE =
             "year|years|yyyy|xxxx|fullname|author|authors|owner|owners|holder|holders|licensor|organization|organisation"
@@ -360,7 +381,8 @@ public final class Licenses {
                     + "|related|entities|here|author's|holder's|information|notice";
     private static final Pattern BRACKETS = Pattern.compile(
             "\\$?(?:< *([^<>\n]{1,60}?) *>|\\[ *([^\\[\\]\n]{1,60}?) *\\](?![(\\[:])"
-                    + "|\\{{1,2} *([^{}\n]{1,60}?) *\\}{1,2})");
+                    + "|\\{{1,2} *([^{}\n]{1,60}?) *\\}{1,2})"
+    );
     private static final Pattern PLACEHOLDER = Pattern.compile("(?i)(?:(?:" + VALUE + "|" + WITH_VALUE
             + ")[ ,]+)*(?:" + VALUE + ")(?:[ ,]+(?:" + VALUE + "|" + WITH_VALUE + "))*");
     private static final Pattern INSTRUCTIONS =
@@ -378,7 +400,8 @@ public final class Licenses {
             "norwegian licence for open government data",
             "open government data license",
             "open publication license",
-            "w3c software and document");
+            "w3c software and document"
+    );
 
     /**
      * The placeholders a license file still has, each once. Those that belong to the official text and stay are not among them:

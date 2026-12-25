@@ -153,18 +153,23 @@ class ToolchainTest {
         String uh = System.getProperty("user.home");
         assertEquals(
                 "IntelliJ",
-                new Jdk(Path.of(uh, ".jdks", "ms-25.0.3"), 25, "25.0.3", false, "microsoft", false).origin());
+                new Jdk(Path.of(uh, ".jdks", "ms-25.0.3"), 25, "25.0.3", false, "microsoft", false).origin()
+        );
         assertEquals(
                 "SDKMAN",
                 new Jdk(Path.of(uh, ".sdkman", "candidates", "java", "21-tem"), 21, "21", false, "temurin", false)
-                        .origin());
+                        .origin()
+        );
         assertEquals(
-                "system", new Jdk(Path.of("/usr/lib/jvm/java-21-openjdk"), 21, "21", false, "openjdk", false).origin());
+                "system",
+                new Jdk(Path.of("/usr/lib/jvm/java-21-openjdk"), 21, "21", false, "openjdk", false).origin()
+        );
         assertEquals("jpm", new Jdk(Path.of("/anywhere"), 21, "21", false, "temurin", true).origin());
         assertNull(new Jdk(Path.of("/opt/somewhere"), 21, "21", false, "temurin", false).origin());
         assertEquals(
                 Path.of("/L/zulu-21.jdk"),
-                new Jdk(Path.of("/L/zulu-21.jdk/Contents/Home"), 21, "21", false, "zulu", false).folder());
+                new Jdk(Path.of("/L/zulu-21.jdk/Contents/Home"), 21, "21", false, "zulu", false).folder()
+        );
     }
 
     @Test

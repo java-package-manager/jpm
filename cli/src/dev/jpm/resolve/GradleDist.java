@@ -26,7 +26,8 @@ import java.util.stream.Stream;
  * <p>The SHA-256 of the archive is locked in {@code project.lock}, like a Maven jar's.
  */
 public final class GradleDist {
-    private GradleDist() {}
+    private GradleDist() {
+    }
 
     public static final String ID = "gradle:api";
 
@@ -53,7 +54,8 @@ public final class GradleDist {
     /**
      * An unpacked distribution: its home directory and the SHA-256 of the archive it came from.
      */
-    public record Installed(Path home, String sha256) {}
+    public record Installed(Path home, String sha256) {
+    }
 
     /**
      * Gradle versions as they name their distributions: 9.8.0, 8.14, 9.0-rc-1, 9.1.0-milestone-2.
@@ -121,7 +123,8 @@ public final class GradleDist {
                 .withHint(
                         installed == null
                                 ? "try again; if it stays, the server has another file than the one that was locked"
-                                : "delete " + installed + " and try again, in case the installed copy is corrupt");
+                                : "delete " + installed + " and try again, in case the installed copy is corrupt"
+                );
     }
 
     /**
@@ -156,6 +159,7 @@ public final class GradleDist {
     private static void delete(Path p) {
         try {
             Files.deleteIfExists(p);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 }

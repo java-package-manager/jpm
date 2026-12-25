@@ -16,7 +16,13 @@ import java.util.function.Function;
  * A module of a Git repository at a given commit, read without checking it out.
  */
 public record GitModule(
-        DepKey key, String commit, Manifest root, Manifest manifest, String subdir, Map<String, String> siblings) {
+        DepKey key,
+        String commit,
+        Manifest root,
+        Manifest manifest,
+        String subdir,
+        Map<String, String> siblings
+) {
     /**
      * The version the module's manifest declares (lockstep: the workspace version).
      */
@@ -51,7 +57,9 @@ public record GitModule(
         GitRepo repo = GitRepo.of(key);
         repo.ensureCommit(commit);
         Function<String, String> read = rel -> repo.show(
-                commit, rel.isEmpty() ? Manifest.FILE : rel + "/" + Manifest.FILE);
+                commit,
+                rel.isEmpty() ? Manifest.FILE : rel + "/" + Manifest.FILE
+        );
         String rootText = read.apply("");
         if (rootText == null) {
             Map<String, String> imported = ImportedRepo.manifests(key, commit);
@@ -66,7 +74,8 @@ public record GitModule(
                 String text = read.apply(rel);
                 if (text == null)
                     throw new JpmException(
-                            key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE);
+                            key.repoKey() + ": workspace module \"" + rel + "\" has no " + Manifest.FILE
+                    );
                 Manifest m = Manifest.parse(Path.of(label(key, commit), rel, Manifest.FILE), text, root);
                 siblings.put(m.name, rel);
                 manifests.put(m.name, m);
@@ -76,14 +85,17 @@ public record GitModule(
             if (root.isWorkspaceRoot()) {
                 throw new JpmException(key + " is a workspace; depend on one of its modules instead: "
                         + String.join(
-                                ", ", manifests.keySet().stream().map(n -> key.withModule(n).toString()).toList()));
+                                ", ",
+                                manifests.keySet().stream().map(n -> key.withModule(n).toString()).toList()
+                        ));
             }
             return new GitModule(key, commit, root, root, "", siblings);
         }
         if (!root.isWorkspaceRoot()) {
             if (key.module().equals(root.name)) return new GitModule(key, commit, root, root, "", siblings);
             throw new JpmException(
-                    key + ": " + key.repoKey() + " is not a workspace, so it has no module \"" + key.module() + "\"");
+                    key + ": " + key.repoKey() + " is not a workspace, so it has no module \"" + key.module() + "\""
+            );
         }
         String name = key.module();
         Manifest m = manifests.get(name);

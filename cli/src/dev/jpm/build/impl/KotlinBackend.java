@@ -40,9 +40,11 @@ interface KotlinBackend {
                 List.of(new Resolver.Root(
                         "kotlinc " + version,
                         DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"),
-                        version)),
+                        version
+                )),
                 null,
-                Graph.Walk.RUNTIME);
+                Graph.Walk.RUNTIME
+        );
     }
 
     static boolean has(List<Path> compiler, String main) {
@@ -84,7 +86,8 @@ interface KotlinBackend {
                     "-ir-output-dir",
                     out.toString(),
                     "-ir-output-name",
-                    name));
+                    name
+            ));
         }
 
         @Override
@@ -99,7 +102,13 @@ interface KotlinBackend {
 
         @Override
         public List<String> program(
-                Path out, String name, Path included, Collection<Path> libs, String main, boolean tests) {
+                Path out,
+                String name,
+                Path included,
+                Collection<Path> libs,
+                String main,
+                boolean tests
+        ) {
             List<String> args = common(libs, out, name);
             args.addAll(List.of("-Xir-produce-js", "-Xinclude=" + included, "-Xir-dce", "-source-map"));
             return args;
@@ -119,7 +128,8 @@ interface KotlinBackend {
                     "org.jetbrains.kotlin.cli.utilities.MainKt",
                     "konanc",
                     "-target",
-                    KotlinTarget.konan(target)));
+                    KotlinTarget.konan(target)
+            ));
             return out;
         }
 
@@ -144,7 +154,13 @@ interface KotlinBackend {
 
         @Override
         public List<String> program(
-                Path out, String name, Path included, Collection<Path> libs, String main, boolean tests) {
+                Path out,
+                String name,
+                Path included,
+                Collection<Path> libs,
+                String main,
+                boolean tests
+        ) {
             List<String> args = common(libs, out.resolve(name));
             args.addAll(List.of("-produce", "program", "-library", included.toString(), "-Xinclude=" + included));
             if (tests) args.addAll(List.of("-generate-test-runner", "-g"));

@@ -32,7 +32,8 @@ class BundleLauncherTest {
                 dir.resolve("out"),
                 dir.resolve("state.json"),
                 List.of("-nowarn"),
-                "k")));
+                "k"
+        )));
         for (String c : List.of("Launcher", "IsolatedLoader", "ContextLoader")) {
             assertTrue(Files.exists(dir.resolve("out/dev/jpm/bundle/" + c + ".class")), c);
         }

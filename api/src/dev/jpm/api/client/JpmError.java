@@ -12,7 +12,7 @@ public class JpmError extends RuntimeException {
     /**
      * An error.
      *
-     * @param code the JSON-RPC error code (see {@link dev.jpm.api.protocol.Protocol})
+     * @param code    the JSON-RPC error code (see {@link dev.jpm.api.protocol.Protocol})
      * @param message jpm's message
      * @param problem what is wrong, where and what to do next, or null
      */

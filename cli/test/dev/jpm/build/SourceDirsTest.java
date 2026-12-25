@@ -34,7 +34,8 @@ class SourceDirsTest {
                 """);
         Fs.write(
                 p.resolve("src/main/java/app/App.java"),
-                "package app; public class App { gen.Registry r = new gen.Registry(); }");
+                "package app; public class App { gen.Registry r = new gen.Registry(); }"
+        );
         Fs.write(p.resolve("src/generated/java/gen/Registry.java"), "package gen; public class Registry { }");
         Fs.write(p.resolve("src/main/resources/a.txt"), "main");
         Fs.write(p.resolve("src/main/resources/both.txt"), "main wins");
@@ -43,7 +44,8 @@ class SourceDirsTest {
         Project project = Project.load(p);
         assertEquals(
                 List.of(p.resolve("src/main/java"), p.resolve("src/generated/java")),
-                project.modules.getFirst().srcDirs());
+                project.modules.getFirst().srcDirs()
+        );
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
         Path jar = b.jar(project.modules.getFirst());
@@ -51,7 +53,8 @@ class SourceDirsTest {
             Set<String> names = jf.stream().map(ZipEntry::getName).collect(Collectors.toSet());
             assertTrue(
                     names.containsAll(Set.of("app/App.class", "gen/Registry.class", "a.txt", "b.txt", "both.txt")),
-                    names.toString());
+                    names.toString()
+            );
             assertEquals("main wins", new String(jf.getInputStream(jf.getEntry("both.txt")).readAllBytes()));
         }
     }

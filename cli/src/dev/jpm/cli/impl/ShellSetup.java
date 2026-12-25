@@ -15,7 +15,8 @@ import java.util.Map;
 import java.util.Set;
 
 final class ShellSetup {
-    private ShellSetup() {}
+    private ShellSetup() {
+    }
 
     static final String MARKER = "# Added by the jpm installer";
 
@@ -87,7 +88,9 @@ final class ShellSetup {
                     ;;
                 esac
                 """.formatted(
-                shownBin(), shown(completionsDir()));
+                shownBin(),
+                shown(completionsDir())
+        );
     }
 
     static String fishConf() {
@@ -104,7 +107,9 @@ final class ShellSetup {
                     set --global --append fish_complete_path "%2$s"
                 end
                 """.formatted(
-                bin, completionsDir().toAbsolutePath().normalize());
+                bin,
+                completionsDir().toAbsolutePath().normalize()
+        );
     }
 
     static String sourceLine() {
@@ -201,7 +206,9 @@ final class ShellSetup {
                 (( ${+functions[compdef]} )) && . "$__jpm_completions/_jpm"
                 unset __jpm_completions
                 """.formatted(
-                shown(envFile()), shown(completionsDir()));
+                shown(envFile()),
+                shown(completionsDir())
+        );
     }
 
     static boolean installCompletions() {

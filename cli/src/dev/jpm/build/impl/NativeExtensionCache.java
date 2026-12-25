@@ -49,7 +49,8 @@ public final class NativeExtensionCache implements NativeExtensions {
             List<Path> classpath,
             String mainClass,
             JavaSpec java,
-            List<String> options) {
+            List<String> options
+    ) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
         Path noGraalvm = base.resolve(NO_GRAALVM + safe(javaLabel(java)) + "-" + platform() + FAILED);
@@ -78,7 +79,9 @@ public final class NativeExtensionCache implements NativeExtensions {
         try {
             Fs.mkdirs(tmp);
             Log.step(
-                    "Native", extension + " " + mainClass + " with " + graalvm.id() + Log.dim(" (this takes a while)"));
+                    "Native",
+                    extension + " " + mainClass + " with " + graalvm.id() + Log.dim(" (this takes a while)")
+            );
             int code = image.run(graalvm, options, classpath, mainClass, tmp.resolve("image"));
             Path built = Jdk.windowsExe(tmp.resolve("image"));
             if (code != 0) return fail(failed, extension, mainClass, "native-image exited with " + code);
@@ -88,7 +91,11 @@ public final class NativeExtensionCache implements NativeExtensions {
             return Optional.of(binary);
         } catch (JpmException | IOException e) {
             return fail(
-                    failed, extension, mainClass, e instanceof IOException io ? Reasons.reason(io) : e.getMessage());
+                    failed,
+                    extension,
+                    mainClass,
+                    e instanceof IOException io ? Reasons.reason(io) : e.getMessage()
+            );
         } finally {
             Fs.deleteTree(tmp);
         }
@@ -151,7 +158,8 @@ public final class NativeExtensionCache implements NativeExtensions {
         Log.step(
                 "Downloaded",
                 extension + " " + mainClass
-                        + " natively" + Log.dim(" (from its release, checked against " + Releases.SUMS + ")"));
+                        + " natively" + Log.dim(" (from its release, checked against " + Releases.SUMS + ")")
+        );
         return Optional.of(binary);
     }
 
@@ -198,7 +206,8 @@ public final class NativeExtensionCache implements NativeExtensions {
 
     private static Optional<Path> fail(Path marker, String extension, String mainClass, String reason) {
         Log.warn(
-                "Could not build " + mainClass + " of " + extension + " natively (" + reason + "); it runs on the JVM");
+                "Could not build " + mainClass + " of " + extension + " natively (" + reason + "); it runs on the JVM"
+        );
         try {
             Fs.write(marker, reason + "\n");
         } catch (JpmException e) {

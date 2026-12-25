@@ -15,7 +15,8 @@ import java.util.Map;
  * into a type-safe constants class such as {@code BuildConfig.API_URL}.
  */
 public final class Defines {
-    private Defines() {}
+    private Defines() {
+    }
 
     /**
      * A resolved define: its name, type and value.
@@ -35,14 +36,19 @@ public final class Defines {
     /**
      * Resolves the defines a module declares.
      *
-     * @param m the module's manifest
-     * @param library the dependency key when the module is built as someone else's dependency, else null
+     * @param m        the module's manifest
+     * @param library  the dependency key when the module is built as someone else's dependency, else null
      * @param provided values the consuming project gives for this library (may be null)
      * @param consumer the consuming project's manifest, for error messages (may be null)
-     * @param env environment variables (files plus process)
+     * @param env      environment variables (files plus process)
      */
     public static List<Value> resolve(
-            Manifest m, String library, Map<String, Object> provided, Manifest consumer, Map<String, String> env) {
+            Manifest m,
+            String library,
+            Map<String, Object> provided,
+            Manifest consumer,
+            Map<String, String> env
+    ) {
         List<Value> out = new ArrayList<>();
         for (Manifest.Define d : m.defines.values()) {
             Object raw = null;
@@ -78,7 +84,13 @@ public final class Defines {
     }
 
     private static Object coerce(
-            Manifest m, Manifest.Define d, Object raw, String origin, String library, Manifest consumer) {
+            Manifest m,
+            Manifest.Define d,
+            Object raw,
+            String origin,
+            String library,
+            Manifest consumer
+    ) {
         String typeName = d.type().name().toLowerCase(Locale.ROOT);
         switch (d.type()) {
             case STRING:
@@ -153,7 +165,8 @@ public final class Defines {
             sb.append(
                     d.env() != null
                             ? "environment variable " + d.env() + " is not set and there is no default"
-                            : "it has no \"value\", \"env\" or \"default\"");
+                            : "it has no \"value\", \"env\" or \"default\""
+            );
             sb.append(" (").append(m.file).append(" line ").append(d.line()).append(").");
             if (d.env() != null) sb.append("\nSet ").append(d.env()).append(" in the environment or in .env.");
         }

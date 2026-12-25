@@ -26,14 +26,17 @@ public final class Ratchets {
     /**
      * A ratchet: what it counts, over which files.
      */
-    record Ratchet(String name, String description, List<String> roots, Function<Source, List<String>> find) {}
+    record Ratchet(String name, String description, List<String> roots, Function<Source, List<String>> find) {
+    }
 
     /**
      * A Java file split into code (comments and literals blanked) and its comments.
      */
-    record Source(Path path, String text, String code, List<Comment> comments) {}
+    record Source(Path path, String text, String code, List<Comment> comments) {
+    }
 
-    record Comment(int line, int lines, boolean javadoc, String text) {}
+    record Comment(int line, int lines, boolean javadoc, String text) {
+    }
 
     static final List<Ratchet> RATCHETS = List.of(
             new Ratchet(
@@ -42,27 +45,28 @@ public final class Ratchets {
                     List.of("api/src", "cli/src"),
                     s -> isLogger(s.path())
                             ? List.of()
-                            : matches(
-                                    s, Pattern.compile("\\bSystem\\s*\\.\\s*(out|err)\\b|\\.printStackTrace\\s*\\("))),
+                            : matches(s, Pattern.compile("\\bSystem\\s*\\.\\s*(out|err)\\b|\\.printStackTrace\\s*\\("))
+            ),
             new Ratchet(
                     "live-tests",
                     "tests that need the network (@Tag(\"live\"))",
                     List.of("api/test", "cli/test"),
-                    s -> matches(s.path(), s.text(), Pattern.compile("@Tag\\(\"live\"\\)"))),
+                    s -> matches(s.path(), s.text(), Pattern.compile("@Tag\\(\"live\"\\)"))
+            ),
             new Ratchet(
                     "exports-outside-api",
                     "packages a module-info.java exports outside dev.jpm.api",
                     List.of("api/src", "cli/src"),
                     s -> s.path().getFileName().toString().equals("module-info.java")
                             ? matches(s, Pattern.compile("\\bexports\\s+(?!dev\\.jpm\\.api\\b)[\\w.]+"))
-                            : List.of()),
+                            : List.of()
+            ),
             new Ratchet(
                     "text-reads-outside-fs",
                     "text reads that bypass Fs.read, which refuses .java and .kt files",
                     List.of("api/src", "cli/src"),
-                    s -> s.path().endsWith(Path.of("dev/jpm/util/Fs.java"))
-                            ? List.of()
-                            : matches(s, Ratchets.TEXT_READ)),
+                    s -> s.path().endsWith(Path.of("dev/jpm/util/Fs.java")) ? List.of() : matches(s, Ratchets.TEXT_READ)
+            ),
             new Ratchet(
                     "impl-javadoc",
                     "Javadoc in dev.jpm.<area>.impl (implementations have none)",
@@ -72,17 +76,21 @@ public final class Ratchets {
                                     .filter(Comment::javadoc)
                                     .map(c -> s.path() + ":" + c.line())
                                     .toList()
-                            : List.of()),
+                            : List.of()
+            ),
             new Ratchet(
                     "missing-internal-javadoc",
                     "public types and members of internal API (dev.jpm.<area>, not impl) without Javadoc",
                     List.of("cli/src"),
-                    s -> isImpl(s.path()) ? List.of() : missingJavadoc(s)),
+                    s -> isImpl(s.path()) ? List.of() : missingJavadoc(s)
+            ),
             new Ratchet(
                     "missing-api-javadoc",
                     "public types and members in dev.jpm.api without Javadoc",
                     List.of("api/src"),
-                    Ratchets::missingJavadoc));
+                    Ratchets::missingJavadoc
+            )
+    );
 
     private static boolean isImpl(Path p) {
         return p.toString().replace('\\', '/').contains("/impl/");
@@ -119,7 +127,8 @@ public final class Ratchets {
             if (m.group(1) != null && m.group(1).contains("@Override")) continue;
             String before = s.code().substring(
                     Math.max(0, s.code().lastIndexOf('\n', Math.max(0, s.code().lastIndexOf('\n', m.start()) - 1))),
-                    m.start());
+                    m.start()
+            );
             if (before.contains("@Override")) continue;
             boolean documented = s.comments().stream().anyMatch(c -> c.javadoc()
                     && c.line() + c.lines() >= line - annotationLines(m.group(1)) - 1
@@ -130,7 +139,8 @@ public final class Ratchets {
     }
 
     private static final Pattern TEXT_READ = Pattern.compile(
-            "\\b(Files\\.readString|Files\\.readAllLines|Files\\.lines|Files\\.newBufferedReader)\\s*\\(");
+            "\\b(Files\\.readString|Files\\.readAllLines|Files\\.lines|Files\\.newBufferedReader)\\s*\\("
+    );
 
     private static int annotationLines(String annotations) {
         return annotations == null ? 0 : (int) annotations.chars().filter(c -> c == '\n').count();
@@ -176,8 +186,9 @@ public final class Ratchets {
                 end = end < 0 ? n : end + 2;
                 String text = t.substring(i, end);
                 boolean javadoc = text.startsWith("/**") && !text.equals("/**/");
-                comments.add(new Comment(
-                        line(t, i), (int) text.chars().filter(ch -> ch == '\n').count() + 1, javadoc, text));
+                comments.add(
+                        new Comment(line(t, i), (int) text.chars().filter(ch -> ch == '\n').count() + 1, javadoc, text)
+                );
                 blank(code, t, i, end);
                 i = end;
             } else {
@@ -244,7 +255,8 @@ public final class Ratchets {
                 "-filter:none",
                 "--module-path",
                 api.toString(),
-                classes.toString());
+                classes.toString()
+        );
         java.util.TreeSet<String> hits = new java.util.TreeSet<>();
         for (String line : out.toString().split("\n")) {
             String[] t = line.trim().split("\\s+");

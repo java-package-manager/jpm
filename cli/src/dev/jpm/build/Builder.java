@@ -104,11 +104,15 @@ public final class Builder {
             Graph iso = graph.isolated.get(m.name());
             if (iso == null) return this;
             return isolatedBuilders.computeIfAbsent(
-                    m.name(), n -> new Builder(project.isolatedView(m), iso, repo, mode, this));
+                    m.name(),
+                    n -> new Builder(project.isolatedView(m), iso, repo, mode, this)
+            );
         }
         if (!graph.ownDev.containsKey(m.name())) return this;
         return isolatedBuilders.computeIfAbsent(
-                m.name(), n -> new Builder(project, graph.forModule(n), repo, mode, this));
+                m.name(),
+                n -> new Builder(project, graph.forModule(n), repo, mode, this)
+        );
     }
 
     /**
@@ -186,7 +190,12 @@ public final class Builder {
      * fallback images and warns that the option is deprecated.
      */
     public static List<String> nativeImageCommand(
-            Jdk graal, List<String> options, List<Path> classpath, Path out, String main) {
+            Jdk graal,
+            List<String> options,
+            List<Path> classpath,
+            Path out,
+            String main
+    ) {
         List<String> cmd = new ArrayList<>();
         cmd.add(graal.bin("native-image").toString());
         if (graal.major() < 24) cmd.add("--no-fallback");
@@ -223,7 +232,8 @@ public final class Builder {
                     code == 137
                             ? "it was killed, which is what Linux does when memory runs out: free some, or pass a lower"
                                     + " limit in \"nativeArgs\", such as \"-J-Xmx6g\""
-                            : null);
+                            : null
+            );
         }
         Log.step("Built", m.dir.relativize(Jdk.windowsExe(out)).toString());
     }
@@ -311,7 +321,8 @@ public final class Builder {
             case GIT -> List.of(buildGit(p));
             case EXTENSION -> ExtensionDeps.resolve(DepKey.parse(p.id), p.version).jars();
             case GRADLE -> GradleDist.jars(
-                    p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home());
+                    p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home()
+            );
         };
         artifacts.put(id, out);
         return out;
@@ -419,7 +430,8 @@ public final class Builder {
     private static void requireJvm(Project.Module m) {
         if (m.manifest.jvm()) return;
         throw new JpmException(
-                m.name() + " is not built for the JVM, only for " + String.join(" and ", m.manifest.targets.keySet()))
+                m.name() + " is not built for the JVM, only for " + String.join(" and ", m.manifest.targets.keySet())
+        )
                 .withHint("add \"jvm\": {} to kotlin.targets in " + m.manifest.file + " to build it for the JVM too");
     }
 
@@ -467,7 +479,9 @@ public final class Builder {
                             List.of(),
                             kotlinOut,
                             m.cacheDir().resolve("kotlin-classes.key"),
-                            m.cacheDir().resolve("classes.state.json")));
+                            m.cacheDir().resolve("classes.state.json")
+                    )
+            );
             List<Path> javaCp = cp;
             String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
             if (Files.isDirectory(kotlinOut)) {
@@ -489,7 +503,9 @@ public final class Builder {
                                 m.assetsDirs(),
                                 javaCp,
                                 out,
-                                m.cacheDir().resolve(lang.key + "-classes.key")));
+                                m.cacheDir().resolve(lang.key + "-classes.key")
+                        )
+                );
                 if (Files.isDirectory(out)) otherOut.add(out);
             }
             if (!otherOut.isEmpty()) {
@@ -513,7 +529,8 @@ public final class Builder {
                     key,
                     m.assetsDirs(),
                     processorFiles,
-                    outs));
+                    outs
+            ));
             ran |= kotlinRan;
             Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
             Resources.sync(
@@ -521,11 +538,13 @@ public final class Builder {
                     classesDir(m),
                     m.cacheDir().resolve("resources.list"),
                     m.manifest.filter,
-                    filterValues(m));
+                    filterValues(m)
+            );
             if (ran)
                 Log.step(
                         "Compiled",
-                        m.name() + " " + m.version() + Log.dim(" (" + jdk.id() + ", release " + release + ")"));
+                        m.name() + " " + m.version() + Log.dim(" (" + jdk.id() + ", release " + release + ")")
+                );
             compiledModules.put(m.name(), ran);
             return ran;
         } finally {
@@ -686,7 +705,9 @@ public final class Builder {
                         List.of(classesDir(m)),
                         kotlinOut,
                         m.cacheDir().resolve("test-kotlin-classes.key"),
-                        m.cacheDir().resolve("test-classes.state.json")));
+                        m.cacheDir().resolve("test-classes.state.json")
+                )
+        );
         List<Path> javaCp = cp;
         String key = inputsKey(cp, proc);
         if (Files.isDirectory(kotlinOut)) {
@@ -708,7 +729,9 @@ public final class Builder {
                             excludes,
                             javaCp,
                             out,
-                            m.cacheDir().resolve("test-" + lang.key + "-classes.key")));
+                            m.cacheDir().resolve("test-" + lang.key + "-classes.key")
+                    )
+            );
             if (Files.isDirectory(out)) otherOut.add(out);
         }
         if (!otherOut.isEmpty()) {
@@ -732,7 +755,8 @@ public final class Builder {
                 key,
                 excludes,
                 null,
-                outs));
+                outs
+        ));
         ran |= kotlinRan;
         Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
         Resources.sync(excludes, testClassesDir(m), m.cacheDir().resolve("test-resources.list"));
@@ -751,13 +775,17 @@ public final class Builder {
             Project.Module other = project.module(d.key().artifact());
             if (other == null)
                 throw JpmException.at(
-                        m.manifest.file, d.line(), "no workspace module named \"" + d.key().artifact() + "\"");
+                        m.manifest.file,
+                        d.line(),
+                        "no workspace module named \"" + d.key().artifact() + "\""
+                );
             if (other == m) throw JpmException.at(m.manifest.file, d.line(), "a module cannot depend on its own tests");
             if (!building.add(other.id() + " tests"))
                 throw JpmException.at(
                         m.manifest.file,
                         d.line(),
-                        "the tests of " + m.name() + " and " + other.name() + " depend on each other in a circle");
+                        "the tests of " + m.name() + " and " + other.name() + " depend on each other in a circle"
+                );
             try {
                 if (compileTests(other)) {
                     out.add(testClassesDir(other));
@@ -837,7 +865,8 @@ public final class Builder {
             throw m.error(
                     m.target != null ? "target" : "java",
                     null,
-                    "target " + release + " needs JDK " + release + " or newer, but " + jdk.id() + " was selected")
+                    "target " + release + " needs JDK " + release + " or newer, but " + jdk.id() + " was selected"
+            )
                     .withHint("set \"java\" to \"" + release + "\" or newer, or a lower \"target\"");
         }
         return release;
@@ -947,7 +976,8 @@ public final class Builder {
         if (Files.exists(out) && Files.exists(stamp) && Fs.read(stamp).equals(key.hex())) {
             Log.step(
                     "Up to date",
-                    m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)"));
+                    m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)")
+            );
             return out;
         }
         Minifier minifier = null;
@@ -955,7 +985,9 @@ public final class Builder {
             List<Path> in = inputs;
             List<String> roots = new ArrayList<>(m.manifest.mains.values());
             minifier = new Minifier(
-                    (index, cls) -> index > 0 && minifiable(minify, packageOf.get(in.get(index)), cls), roots);
+                    (index, cls) -> index > 0 && minifiable(minify, packageOf.get(in.get(index)), cls),
+                    roots
+            );
         }
         int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate), minifier);
         Fs.write(stamp, key.hex());
@@ -964,7 +996,8 @@ public final class Builder {
                 "Bundled",
                 m.dir.relativize(out)
                         + Log.dim(" (flat: " + (inputs.size() - 1) + " dependencies merged" + minified + ", " + entries
-                                + " files)"));
+                                + " files)")
+        );
         return out;
     }
 
@@ -1040,7 +1073,10 @@ public final class Builder {
             otherIsolated.remove(iso);
             List<String> own = new ArrayList<>();
             for (String x : graph.closure(
-                    List.of(new Graph.Edge(iso, false, Set.of())), Graph.Walk.RUNTIME, otherIsolated)) {
+                    List.of(new Graph.Edge(iso, false, Set.of())),
+                    Graph.Walk.RUNTIME,
+                    otherIsolated
+            )) {
                 if (!sharedSet.contains(x)) own.add(x);
             }
             Set<String> api = new TreeSet<>();
@@ -1075,7 +1111,8 @@ public final class Builder {
         Path launcherSrc = m.cacheDir().resolve("bundle-launcher/src");
         Fs.writeIfChanged(
                 launcherSrc.resolve(BundleLauncher.PACKAGE.replace('.', '/') + "/Launcher.java"),
-                BundleLauncher.LAUNCHER);
+                BundleLauncher.LAUNCHER
+        );
         Path launcherClasses = m.cacheDir().resolve("bundle-launcher/classes");
         Compiler.compile(new Compiler.Request(
                 "bundle launcher",
@@ -1087,7 +1124,8 @@ public final class Builder {
                 launcherClasses,
                 m.cacheDir().resolve("bundle-launcher/state.json"),
                 List.of("-nowarn"),
-                "launcher"));
+                "launcher"
+        ));
 
         Map<String, String> attrs = new LinkedHashMap<>();
         attrs.put("Main-Class", BundleLauncher.PACKAGE + ".Launcher");
@@ -1099,7 +1137,8 @@ public final class Builder {
                 "Bundled",
                 m.dir.relativize(out)
                         + Log.dim(" (" + sharedNames.size() + " shared jars"
-                                + (isolated.isEmpty() ? "" : ", isolated: " + String.join(", ", isolated)) + ")"));
+                                + (isolated.isEmpty() ? "" : ", isolated: " + String.join(", ", isolated)) + ")")
+        );
         return out;
     }
 
@@ -1139,7 +1178,10 @@ public final class Builder {
         Path patch = owner.dir().resolve(owner.patches.get(p.id));
         if (!Files.exists(patch))
             throw owner.error(
-                    "patches", p.id, "the patch file " + owner.patches.get(p.id) + " of " + p.id + " does not exist");
+                    "patches",
+                    p.id,
+                    "the patch file " + owner.patches.get(p.id) + " of " + p.id + " does not exist"
+            );
         Manifest.PatchOptions options = owner.patchOptions.get(p.id);
         List<Path> patchDeps = new ArrayList<>();
         if (options != null && !options.dependencies().isEmpty()) {
@@ -1168,9 +1210,8 @@ public final class Builder {
         return BuildLock.hold(
                 out.getParent().resolveSibling(key + ".lock"),
                 p.id + " " + p.version + " with its patch",
-                () -> Files.exists(out)
-                        ? out
-                        : patchedJar(p, consumer, jar, owner, patch, options, patchDeps, key, out));
+                () -> Files.exists(out) ? out : patchedJar(p, consumer, jar, owner, patch, options, patchDeps, key, out)
+        );
     }
 
     private Path patchedJar(
@@ -1182,12 +1223,16 @@ public final class Builder {
             Manifest.PatchOptions options,
             List<Path> patchDeps,
             String key,
-            Path out) {
+            Path out
+    ) {
         Log.step("Patching", p.id + " " + p.version);
         Path sources = repo.fetch(p.group(), p.name(), p.version, "sources", "jar");
         if (sources == null)
             throw owner.error(
-                    "patches", p.id, p.id + " " + p.version + " has no sources jar, so the patch cannot be applied");
+                    "patches",
+                    p.id,
+                    p.id + " " + p.version + " has no sources jar, so the patch cannot be applied"
+            );
         Path work = out.getParent().resolve("src");
         Fs.deleteTree(work);
         Jars.extract(sources, work);
@@ -1228,14 +1273,16 @@ public final class Builder {
                             "patches",
                             p.id,
                             "patches." + p.id + ".release is " + options.release() + ", lower than " + p.id
-                                    + "'s own bytecode level (" + own + ")");
+                                    + "'s own bytecode level (" + own + ")"
+                    );
                 }
                 if (options.release() > jdk.major()) {
                     throw owner.error(
                             "patches",
                             p.id,
                             "patches." + p.id + ".release is " + options.release() + ", newer than the JDK " + jdk.id()
-                                    + "; set \"java\" to " + options.release() + " or later");
+                                    + "; set \"java\" to " + options.release() + " or later"
+                    );
                 }
                 release = options.release();
             }
@@ -1281,7 +1328,8 @@ public final class Builder {
                         overlay,
                         out.getParent().resolve("state.json"),
                         extra,
-                        key));
+                        key
+                ));
             } catch (JpmException e) {
                 String hint = options == null || options.dependencies().isEmpty()
                         ? "\nIf the patched classes use other libraries, list them in the patch's \"dependencies\": "
@@ -1347,7 +1395,13 @@ public final class Builder {
         for (String id : compiled) {
             if (needs.get(id) > jdk.major())
                 throw newerTarget(
-                        m, id, needs.get(id), jdk.major(), m.name() + " compiles with JDK " + jdk.major(), "\"java\"")
+                        m,
+                        id,
+                        needs.get(id),
+                        jdk.major(),
+                        m.name() + " compiles with JDK " + jdk.major(),
+                        "\"java\""
+                )
                         .error();
         }
         for (String id : processors) {
@@ -1358,7 +1412,8 @@ public final class Builder {
                         needs.get(id),
                         jdk.major(),
                         m.name() + " runs its annotation processors on JDK " + jdk.major(),
-                        "\"java\"")
+                        "\"java\""
+                )
                         .error();
         }
         StringBuilder out = new StringBuilder(stamp);
@@ -1373,7 +1428,8 @@ public final class Builder {
                     n,
                     release,
                     m.name() + " targets Java " + release + ", so it fails to load on " + range,
-                    field);
+                    field
+            );
             String text = w.msg() + " (" + w.hint() + ")";
             Log.warn(text, m.manifest.file, w.line());
             out.append('\n').append(w.line()).append('\t').append(text);
@@ -1388,7 +1444,8 @@ public final class Builder {
             if (!Files.isRegularFile(jar)) continue;
             try (ZipFile zf = new ZipFile(jar.toFile())) {
                 if (zf.getEntry("META-INF/services/javax.annotation.processing.Processor") != null) return true;
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         return false;
     }
@@ -1434,7 +1491,8 @@ public final class Builder {
                         msg,
                         raise + ", or use a version of " + id + " that runs on Java " + level,
                         d.line(),
-                        m.manifest.file);
+                        m.manifest.file
+                );
         }
         Map<String, Collection<Graph.Edge>> roots = new LinkedHashMap<>();
         for (Manifest.Scope s : Manifest.Scope.values())
@@ -1446,7 +1504,8 @@ public final class Builder {
                 msg + "; it comes in through " + String.join(" > ", path),
                 raise + ", or use a version of " + path.get(1) + " that needs no newer Java than " + level,
                 0,
-                m.manifest.file);
+                m.manifest.file
+        );
     }
 
     static int highestRelease(Path jar) {
@@ -1463,7 +1522,8 @@ public final class Builder {
                         highest = Math.max(highest, ((h[6] & 0xff) << 8 | (h[7] & 0xff)) - 44);
                 }
             }
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
         return highest;
     }
 
@@ -1481,7 +1541,8 @@ public final class Builder {
                     return ((h[6] & 0xff) << 8 | (h[7] & 0xff)) - 44;
                 }
             }
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
         return 8;
     }
 
@@ -1565,7 +1626,8 @@ public final class Builder {
             Path sources = src;
             List<Path> classpath = cp, processors = proc;
             return BuildLock.hold(buildDir.resolveSibling(key + ".lock"), p.id + " " + p.version, () -> Files.exists(
-                    jar)
+                    jar
+            )
                     ? jar
                     : compileGit(p, mod, sources, buildDir, jar, jdk, release, defs, classpath, processors, key));
         } finally {
@@ -1584,7 +1646,8 @@ public final class Builder {
             List<Defines.Value> defs,
             List<Path> cp,
             List<Path> proc,
-            String key) {
+            String key
+    ) {
         Log.step("Building", p.id + " " + p.version + Log.dim(" (" + p.commit.substring(0, 7) + ")"));
         List<Path> roots = new ArrayList<>();
         roots.addAll(mod.manifest().sourceDirs(src));
@@ -1598,7 +1661,8 @@ public final class Builder {
                     gen.resolve(fqcn.replace('.', '/') + (kotlinOnly ? ".kt" : ".java")),
                     kotlinOnly
                             ? Defines.kotlinSource(fqcn, defs, mod.manifest().name, p.version)
-                            : Defines.source(fqcn, defs, mod.manifest().name, p.version));
+                            : Defines.source(fqcn, defs, mod.manifest().name, p.version)
+            );
             roots.add(gen);
         }
         Path classes = buildDir.resolve("classes");
@@ -1617,7 +1681,9 @@ public final class Builder {
                         List.of(),
                         kotlinOut,
                         buildDir.resolve("kotlin-classes.key"),
-                        null));
+                        null
+                )
+        );
         List<Path> javaCp = cp;
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
@@ -1634,11 +1700,13 @@ public final class Builder {
                 buildDir.resolve("state.json"),
                 mod.manifest().javacArgs,
                 key,
-                mod.manifest().resourceDirs(src)));
+                mod.manifest().resourceDirs(src)
+        ));
         Resources.sync(
                 Files.isDirectory(kotlinOut) ? List.of(kotlinOut) : List.of(),
                 classes,
-                buildDir.resolve("kotlin-classes.list"));
+                buildDir.resolve("kotlin-classes.list")
+        );
         Resources.sync(mod.manifest().resourceDirs(src), classes, buildDir.resolve("resources.list"));
         List<Path> dirs = new ArrayList<>();
         dirs.add(classes);

@@ -46,10 +46,10 @@ final class ManifestAssist {
             Map<String, Object> item = item(doc, at, e.getKey(), PROPERTY, quoted);
             if (!hasValue) {
                 String[] around = switch (schema.type(node)) {
-                    case "object" -> new String[] {"{", "}"};
-                    case "array" -> new String[] {"[", "]"};
-                    case "string" -> new String[] {"\"", "\""};
-                    default -> new String[] {"", ""};
+                    case "object" -> new String[]{"{", "}"};
+                    case "array" -> new String[]{"[", "]"};
+                    case "string" -> new String[]{"\"", "\""};
+                    default -> new String[]{"", ""};
                 };
                 if (snippets) {
                     edit(
@@ -57,7 +57,8 @@ final class ManifestAssist {
                             doc,
                             at,
                             quoted.replace("$", "\\$") + ": " + around[0].replace("{", "{ ")
-                                    + "$0" + around[1].replace("}", " }") + comma);
+                                    + "$0" + around[1].replace("}", " }") + comma
+                    );
                     item.put("insertTextFormat", SNIPPET);
                 } else {
                     edit(item, doc, at, quoted + ": " + around[0] + around[1] + (around[0].isEmpty() ? "" : comma));
@@ -84,8 +85,9 @@ final class ManifestAssist {
         }
         for (Object v : schema.values(schema.at(at.path), dependency == null)) {
             if (at.token.startsWith("\"") && !(v instanceof String)) continue;
-            out.add(item(
-                    doc, at, String.valueOf(v), VALUE, v instanceof String s ? Jsonc.quote(s) : String.valueOf(v)));
+            out.add(
+                    item(doc, at, String.valueOf(v), VALUE, v instanceof String s ? Jsonc.quote(s) : String.valueOf(v))
+            );
         }
         return out;
     }

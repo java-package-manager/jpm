@@ -26,7 +26,8 @@ import java.util.stream.Stream;
  * File helpers that throw unchecked exceptions.
  */
 public final class Fs {
-    private Fs() {}
+    private Fs() {
+    }
 
     /**
      * Global JPM home: {@code $JPM_HOME} or {@code ~/.jpm}.

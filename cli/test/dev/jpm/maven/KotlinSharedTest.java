@@ -52,7 +52,9 @@ class KotlinSharedTest {
                                         "linuxArm64ApiElements-published",
                                         "kotlin-api",
                                         "native",
-                                        konan + "linux_arm64\"") + " } }") + "] }")
+                                        konan + "linux_arm64\""
+                                ) + " } }"
+                        ) + "] }")
                 .publish();
         repo.publish("g:plain:1.0");
         return new MavenRepo(List.of(repo.uri()));
@@ -70,8 +72,10 @@ class KotlinSharedTest {
                         "linuxX64",
                         "linuxX64ApiElements",
                         "linuxArm64",
-                        "linuxArm64ApiElements"),
-                lib.variants());
+                        "linuxArm64ApiElements"
+                ),
+                lib.variants()
+        );
         assertEquals(Set.of("commonMain"), lib.visible(TARGETS));
         assertEquals(Set.of("nativeMain", "commonMain"), lib.visible(List.of("linuxX64", "linuxArm64")));
         assertEquals(Set.of(), lib.visible(List.of("js", "wasmJs")), "it is not for wasmJs");

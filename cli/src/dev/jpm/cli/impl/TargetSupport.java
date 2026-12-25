@@ -17,7 +17,8 @@ final class TargetSupport {
     private static final String MAVEN_PUBLISH = "java-package-manager/maven-publish";
     private static final Version PUBLISHES_TARGETS = Version.of("0.10.0");
 
-    private TargetSupport() {}
+    private TargetSupport() {
+    }
 
     static String others(Project.Module m) {
         return String.join(" and ", m.manifest.otherTargets().stream().map(Manifest.KotlinTarget::name).toList());
@@ -26,7 +27,8 @@ final class TargetSupport {
     static void requireJvm(Project.Module m, String command) {
         if (m.manifest.jvm()) return;
         throw new JpmException(
-                "`jpm " + command + "` runs programs on the JVM, but " + m.name() + " is only built for " + others(m))
+                "`jpm " + command + "` runs programs on the JVM, but " + m.name() + " is only built for " + others(m)
+        )
                 .withHint(hint(m));
     }
 
@@ -43,7 +45,8 @@ final class TargetSupport {
     static void requireJvmOutput(Project.Module m, String option) {
         if (m.manifest.jvm()) return;
         throw new JpmException(
-                "`jpm build " + option + "` packages JVM programs, but " + m.name() + " is only built for " + others(m))
+                "`jpm build " + option + "` packages JVM programs, but " + m.name() + " is only built for " + others(m)
+        )
                 .withHint("`jpm build` alone builds it into dist/");
     }
 
@@ -94,7 +97,8 @@ final class TargetSupport {
                     m.manifest.otherTargets().getFirst().line(),
                     "maven-publish " + old + " cannot publish " + m.name()
                             + ": it publishes only a module's JVM jar, and this one is built for " + others(m)
-                            + (m.manifest.jvm() ? " too" : ""))
+                            + (m.manifest.jvm() ? " too" : "")
+            )
                     .withHint("maven-publish 0.10 publishes every target: `jpm update --latest github:" + MAVEN_PUBLISH
                             + "`");
         }

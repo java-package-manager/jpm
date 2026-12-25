@@ -45,14 +45,16 @@ class NetworkSettingsTest {
     void proxiesFromTheEnvironment() {
         Assumptions.assumeTrue(
                 System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
-                "system properties take precedence");
+                "system properties take precedence"
+        );
         ProxySelector s = NetworkSettings.proxySelector(Map.of(
                 "HTTPS_PROXY",
                 "http://proxy.corp:3128",
                 "http_proxy",
                 "plain.corp:8080",
                 "NO_PROXY",
-                "localhost, .internal.corp,example.org"));
+                "localhost, .internal.corp,example.org"
+        ));
         assertEquals("proxy.corp:3128", hostPort(s.select(URI.create("https://repo.maven.apache.org/maven2/"))));
         assertEquals("plain.corp:8080", hostPort(s.select(URI.create("http://repo.example.com/"))));
         assertEquals("direct", hostPort(s.select(URI.create("https://localhost:8080/"))));
@@ -68,7 +70,8 @@ class NetworkSettingsTest {
     void clientsUseTheProxyFromTheEnvironment() throws Exception {
         Assumptions.assumeTrue(
                 System.getProperty("https.proxyHost") == null && System.getProperty("http.proxyHost") == null,
-                "system properties take precedence");
+                "system properties take precedence"
+        );
         HttpServer proxy = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
         List<String> seen = new CopyOnWriteArrayList<>();
         proxy.createContext("/", ex -> {
@@ -84,7 +87,8 @@ class NetworkSettingsTest {
             HttpClient c = NetworkSettings.client(Duration.ofSeconds(5), Map.of("HTTP_PROXY", addr)).build();
             HttpResponse<String> r = c.send(
                     HttpRequest.newBuilder(URI.create("http://repo.invalid/g/a/1.0/a-1.0.pom")).build(),
-                    HttpResponse.BodyHandlers.ofString());
+                    HttpResponse.BodyHandlers.ofString()
+            );
             assertEquals("via proxy", r.body());
             assertEquals(List.of("http://repo.invalid/g/a/1.0/a-1.0.pom"), seen);
         } finally {

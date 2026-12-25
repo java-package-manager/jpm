@@ -22,21 +22,24 @@ class SharedRequirementTest {
     private static Path workspace(Path dir, String appSpec, String coreSpec) {
         System.setProperty("jpm.home", dir.resolve("home").toString());
         Path repo = dir.resolve("repo");
-        for (String v : new String[] {"26.3.2", "26.4.1.build.75-alpha", "26.4.1.build.76-alpha"}) {
+        for (String v : new String[]{"26.3.2", "26.4.1.build.75-alpha", "26.4.1.build.76-alpha"}) {
             new TestRepo(repo).artifact("g:paper-api:" + v).publish();
         }
         Path ws = dir.resolve("ws");
         Fs.write(
                 ws.resolve("project.jsonc"),
                 "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"core\", \"app\"],"
-                        + " \"repositories\": [\"" + repo.toUri() + "\"] }");
+                        + " \"repositories\": [\"" + repo.toUri() + "\"] }"
+        );
         Fs.write(
                 ws.resolve("core/project.jsonc"),
-                "{ \"name\": \"core\", \"runtime\": { \"g:paper-api\": \"" + coreSpec + "\" } }");
+                "{ \"name\": \"core\", \"runtime\": { \"g:paper-api\": \"" + coreSpec + "\" } }"
+        );
         Fs.write(
                 ws.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"runtime\": { \"workspace:core\": \"*\", \"g:paper-api\": \"" + appSpec
-                        + "\" } }");
+                        + "\" } }"
+        );
         return ws;
     }
 
@@ -68,7 +71,8 @@ class SharedRequirementTest {
         Fs.write(
                 ws.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"runtime\": { \"workspace:core\": \"*\", \"g:checker\": \"1.0\","
-                        + " \"g:paper-api\": \"26.4+\" } }");
+                        + " \"g:paper-api\": \"26.4+\" } }"
+        );
         assertEquals("26.4.1.build.76-alpha", install(ws).get("g:paper-api").version);
     }
 

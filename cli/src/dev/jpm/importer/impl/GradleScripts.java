@@ -18,7 +18,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class GradleScripts {
-    private GradleScripts() {}
+    private GradleScripts() {
+    }
 
     static final Pattern QUOTED = Pattern.compile("[\"']([^\"']+)[\"']");
 
@@ -76,7 +77,9 @@ public final class GradleScripts {
             }
             if (settings.contains("projectDir"))
                 imp.warn(
-                        null, "custom projectDir settings are not supported; modules are assumed to sit at their path");
+                        null,
+                        "custom projectDir settings are not supported; modules are assumed to sit at their path"
+                );
         }
         String rootBuild = firstExisting(dir, "build.gradle.kts", "build.gradle");
         String defGroup = props.get("group"), defVersion = props.get("version");
@@ -108,7 +111,8 @@ public final class GradleScripts {
                     : withoutBlocks(noComments, "spotless");
             p.java =
                     Pattern.compile(
-                            "\\b(java|java-library|application)\\b|id\\s*\\(?\\s*[\"'](java|java-library|application)[\"']|apply\\s+plugin:\\s*[\"']java")
+                            "\\b(java|java-library|application)\\b|id\\s*\\(?\\s*[\"'](java|java-library|application)[\"']|apply\\s+plugin:\\s*[\"']java"
+                    )
                             .matcher(own)
                             .find()
                             || own.contains("libs.plugins.");
@@ -179,7 +183,7 @@ public final class GradleScripts {
     }
 
     static String[] platformCoords(GDep d) {
-        if (d.group() != null && d.version() != null) return new String[] {d.group(), d.name(), d.version()};
+        if (d.group() != null && d.version() != null) return new String[]{d.group(), d.name(), d.version()};
         return null;
     }
 
@@ -306,7 +310,8 @@ public final class GradleScripts {
         if (settings != null) {
             Matcher m =
                     Pattern.compile(
-                            "(?s)versionCatalogs\\s*\\{.*?(?:create|register)\\s*\\(\\s*[\"']libs[\"']\\s*\\)\\s*\\{[^}]*?from\\s*\\(\\s*files\\s*\\(\\s*[\"']([^\"']+)[\"']")
+                            "(?s)versionCatalogs\\s*\\{.*?(?:create|register)\\s*\\(\\s*[\"']libs[\"']\\s*\\)\\s*\\{[^}]*?from\\s*\\(\\s*files\\s*\\(\\s*[\"']([^\"']+)[\"']"
+                    )
                             .matcher(stripComments(settings));
             if (m.find()) return dir.resolve(m.group(1)).normalize();
         }
@@ -343,7 +348,8 @@ public final class GradleScripts {
 
     static String expandLoops(String block) {
         Pattern loop = Pattern.compile(
-                "\\bfor\\s*\\(\\s*(?:val\\s+|def\\s+)?(\\w+)\\s+in\\s+(?:listOf|setOf|arrayOf)?\\s*[(\\[]([^)\\]]*)[)\\]]\\s*\\)\\s*\\{");
+                "\\bfor\\s*\\(\\s*(?:val\\s+|def\\s+)?(\\w+)\\s+in\\s+(?:listOf|setOf|arrayOf)?\\s*[(\\[]([^)\\]]*)[)\\]]\\s*\\)\\s*\\{"
+        );
         for (int guard = 0; guard < 50; guard++) {
             Matcher m = loop.matcher(block);
             if (!m.find()) return block;
@@ -353,7 +359,9 @@ public final class GradleScripts {
             Matcher v = QUOTED.matcher(m.group(2));
             while (v.find())
                 rep.append(body.replaceAll(
-                        "\\b" + Pattern.quote(m.group(1)) + "\\b", Matcher.quoteReplacement("\"" + v.group(1) + "\"")))
+                        "\\b" + Pattern.quote(m.group(1)) + "\\b",
+                        Matcher.quoteReplacement("\"" + v.group(1) + "\"")
+                ))
                         .append('\n');
             block = block.substring(0, m.start()) + rep + block.substring(Math.min(block.length(), end + 1));
         }
@@ -363,10 +371,16 @@ public final class GradleScripts {
     static final Pattern CONF_CALL = Pattern.compile(
             "(?<![\"'\\w.$])(api|implementation|compileOnlyApi|compileOnly|runtimeOnly|annotationProcessor|testImplementation|"
                     + "testCompileOnly|testRuntimeOnly|testAnnotationProcessor)\\b(?:\\s*(\\()|[ "
-                    + "\\t]+(?=[\"'\\w])(?![\\w.]*\\s*[=(]))");
+                    + "\\t]+(?=[\"'\\w])(?![\\w.]*\\s*[=(]))"
+    );
 
     static void readDependencies(
-            String build, GProject p, Catalog catalog, Map<String, String> accessors, Imported imp) {
+            String build,
+            GProject p,
+            Catalog catalog,
+            Map<String, String> accessors,
+            Imported imp
+    ) {
         Matcher blocks = Pattern.compile("dependencies\\s*\\{").matcher(build);
         while (blocks.find()) {
             int start = blocks.end(), end = closing(build, blocks.end() - 1, '{', '}');
@@ -395,7 +409,8 @@ public final class GradleScripts {
                     String body = block.substring(cfg.end(), Math.min(close, block.length()));
                     Matcher ex =
                             Pattern.compile(
-                                    "exclude\\s*\\(?\\s*(?:group\\s*[:=]\\s*[\"']([^\"']+)[\"'])?\\s*,?\\s*(?:module\\s*[:=]\\s*[\"']([^\"']+)[\"'])?")
+                                    "exclude\\s*\\(?\\s*(?:group\\s*[:=]\\s*[\"']([^\"']+)[\"'])?\\s*,?\\s*(?:module\\s*[:=]\\s*[\"']([^\"']+)[\"'])?"
+                            )
                                     .matcher(body);
                     while (ex.find()) {
                         if (ex.group(1) == null && ex.group(2) == null) continue;
@@ -417,12 +432,14 @@ public final class GradleScripts {
             GProject p,
             Catalog catalog,
             Map<String, String> accessors,
-            Imported imp) {
+            Imported imp
+    ) {
         List<GDep> list = p.deps.computeIfAbsent(conf, k -> new ArrayList<>());
         String classifier = null;
         Matcher variant =
                 Pattern.compile(
-                        "^variantOf\\s*\\(\\s*(libs\\.[\\w.]+)\\s*\\)\\s*\\{[^}]*?classifier\\s*\\(?\\s*(?:[\"']([^\"']+)[\"']|(\\w+))")
+                        "^variantOf\\s*\\(\\s*(libs\\.[\\w.]+)\\s*\\)\\s*\\{[^}]*?classifier\\s*\\(?\\s*(?:[\"']([^\"']+)[\"']|(\\w+))"
+                )
                         .matcher(arg);
         if (variant.find()) {
             if (variant.group(2) == null) {
@@ -482,7 +499,8 @@ public final class GradleScripts {
                         null,
                         arg,
                         parts.length >= 4 ? parts[3] : null,
-                        excludes));
+                        excludes
+                ));
                 return;
             }
         }
@@ -500,7 +518,8 @@ public final class GradleScripts {
     static void readRepositories(String build, GProject p, Imported imp) {
         Matcher m =
                 Pattern.compile(
-                        "maven\\s*(?:\\{[^}]*?url\\s*[=(]?\\s*(?:uri\\s*\\()?|\\(\\s*(?:url\\s*=\\s*)?(?:uri\\s*\\()?)[\"']([^\"']+)[\"']")
+                        "maven\\s*(?:\\{[^}]*?url\\s*[=(]?\\s*(?:uri\\s*\\()?|\\(\\s*(?:url\\s*=\\s*)?(?:uri\\s*\\()?)[\"']([^\"']+)[\"']"
+                )
                         .matcher(build);
         while (m.find()) {
             String url = m.group(1);
@@ -508,7 +527,8 @@ public final class GradleScripts {
                 imp.warn(
                         p.dir,
                         "repository " + url
-                                + " is computed by the build; add it to \"repositories\" by hand if it is needed");
+                                + " is computed by the build; add it to \"repositories\" by hand if it is needed"
+                );
             else p.repositories.add(url);
         }
         if (build.contains("google()")) p.repositories.add("https://dl.google.com/dl/android/maven2/");
@@ -600,7 +620,7 @@ public final class GradleScripts {
                             version = ref != null ? c.versions.get(ref) : field(value, "version");
                         }
                         if (group != null && name != null)
-                            c.libraries.put(norm(key), new String[] {group, name, version});
+                            c.libraries.put(norm(key), new String[]{group, name, version});
                     }
                     case "bundles" -> {
                         List<String> members = new ArrayList<>();
@@ -608,7 +628,8 @@ public final class GradleScripts {
                         while (q.find()) members.add(norm(q.group(1)));
                         c.bundles.put(norm(key), members);
                     }
-                    default -> {}
+                    default -> {
+                    }
                 }
             }
             return c;

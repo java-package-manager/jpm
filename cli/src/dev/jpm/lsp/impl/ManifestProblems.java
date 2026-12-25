@@ -86,7 +86,8 @@ final class ManifestProblems {
                 p.line() == null ? 0 : p.line(),
                 p.check(),
                 p.message(),
-                p.hint());
+                p.hint()
+        );
     }
 
     private void add(int severity, int line, String code, String message, String hint) {

@@ -43,7 +43,8 @@ class ProjectExtensionsTest {
         Fs.write(
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
-                        + " \"runtime\": { \"g:lib\": \"1.0\" }, \"extensions\": " + extensions + " }");
+                        + " \"runtime\": { \"g:lib\": \"1.0\" }, \"extensions\": " + extensions + " }"
+        );
         return p;
     }
 
@@ -63,13 +64,18 @@ class ProjectExtensionsTest {
         assertEquals("1.0", lock.graph.extensions.get("tool").get("g:jpm-tool").version);
         assertTrue(
                 Fs.read(project.lockFile()).contains("\"extensions\": {\n    \"tool\": { \"packages\": {"),
-                Fs.read(project.lockFile()));
+                Fs.read(project.lockFile())
+        );
         Graph again = Install.run(
                 Project.load(p),
                 new MavenRepo(project.root.repositories),
-                new Install.Options(true, false, Set.of(), true));
+                new Install.Options(true, false, Set.of(), true)
+        );
         assertEquals(
-                "1.0", again.extensions.get("tool").get("g:jpm-tool").version, "--frozen accepts the locked extension");
+                "1.0",
+                again.extensions.get("tool").get("g:jpm-tool").version,
+                "--frozen accepts the locked extension"
+        );
     }
 
     @Test
@@ -79,14 +85,18 @@ class ProjectExtensionsTest {
         Install.run(project, new MavenRepo(project.root.repositories), Install.Options.normal());
         Fs.write(
                 p.resolve("project.jsonc"),
-                Fs.read(p.resolve("project.jsonc")).replace("\"g:jpm-tool\": \"1.0\"", "\"g:jpm-tool\": \"1.1\""));
+                Fs.read(p.resolve("project.jsonc")).replace("\"g:jpm-tool\": \"1.0\"", "\"g:jpm-tool\": \"1.1\"")
+        );
         Project changed = Project.load(p);
         MavenRepo repo = new MavenRepo(changed.root.repositories);
         assertThrows(
-                JpmException.class, () -> Install.run(changed, repo, new Install.Options(true, false, Set.of(), true)));
+                JpmException.class,
+                () -> Install.run(changed, repo, new Install.Options(true, false, Set.of(), true))
+        );
         assertEquals(
                 "1.1",
-                Install.run(changed, repo, Install.Options.normal()).extensions.get("tool").get("g:jpm-tool").version);
+                Install.run(changed, repo, Install.Options.normal()).extensions.get("tool").get("g:jpm-tool").version
+        );
     }
 
     @Test
@@ -95,7 +105,9 @@ class ProjectExtensionsTest {
         Project project = Project.load(p);
         Install.run(project, new MavenRepo(project.root.repositories), Install.Options.normal());
         Fs.write(
-                p.resolve("project.jsonc"), Fs.read(p.resolve("project.jsonc")).replace("\"g:jpm-tool\": \"1.0\"", ""));
+                p.resolve("project.jsonc"),
+                Fs.read(p.resolve("project.jsonc")).replace("\"g:jpm-tool\": \"1.0\"", "")
+        );
         Project without = Project.load(p);
         Install.run(without, new MavenRepo(without.root.repositories), Install.Options.normal());
         assertFalse(Fs.read(project.lockFile()).contains("extensions"));
@@ -110,7 +122,9 @@ class ProjectExtensionsTest {
                 assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"tool\": \"1.0\" }")));
         assertTrue(settings.getMessage().contains("\"tool\" in extensions is not an extension"), settings.getMessage());
         JpmException twice = assertThrows(
-                JpmException.class, () -> Manifest.load(project(dir, "{ \"g:jpm-tool\": \"1\", \"h:tool\": \"1\" }")));
+                JpmException.class,
+                () -> Manifest.load(project(dir, "{ \"g:jpm-tool\": \"1\", \"h:tool\": \"1\" }"))
+        );
         assertTrue(twice.getMessage().contains("would both be locked as tool"), twice.getMessage());
         JpmException workspace =
                 assertThrows(JpmException.class, () -> Manifest.load(project(dir, "{ \"workspace:a\": \"*\" }")));
@@ -130,7 +144,8 @@ class ProjectExtensionsTest {
     void theManifestMakesAProjectAnExtension(@TempDir Path dir) {
         Fs.write(
                 dir.resolve("e/project.jsonc"),
-                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }"
+        );
         Manifest m = Manifest.load(dir.resolve("e"));
         assertTrue(m.isExtension);
         assertEquals("me/x", m.extension.id());
@@ -145,7 +160,8 @@ class ProjectExtensionsTest {
             Fs.write(
                     dir.resolve("s/project.jsonc"),
                     "{ \"name\": \"x\", \"extension\": { \"id\": \"me/x\", \"scope\": \""
-                            + scope.name().toLowerCase(Locale.ROOT) + "\" } }");
+                            + scope.name().toLowerCase(Locale.ROOT) + "\" } }"
+            );
             assertEquals(scope, Manifest.load(dir.resolve("s")).extension.scope());
         }
         Fs.write(dir.resolve("s/project.jsonc"), "{ \"name\": \"x\", \"extension\": { \"id\": \"me/x\" } }");
@@ -157,7 +173,8 @@ class ProjectExtensionsTest {
     private static JpmException descriptorError(Path dir, String descriptor) {
         Fs.write(
                 dir.resolve("d/project.jsonc"),
-                "{ \"name\": \"lint\", \"version\": \"1.0.0\",\n\"extension\": " + descriptor + " }");
+                "{ \"name\": \"lint\", \"version\": \"1.0.0\",\n\"extension\": " + descriptor + " }"
+        );
         return assertThrows(JpmException.class, () -> Manifest.load(dir.resolve("d")));
     }
 
@@ -201,7 +218,8 @@ class ProjectExtensionsTest {
         assertEquals(new Manifest.ExtensionArgument("path", "file", null, true, false), lint.arguments().getFirst());
         assertEquals(
                 new Manifest.ExtensionOption("--module", "module", true, null, List.of("them/x"), "-m"),
-                lint.option("--module"));
+                lint.option("--module")
+        );
         assertEquals(new Manifest.ExtensionOption("--fix", null, false, null, List.of(), null), lint.option("--fix"));
         assertEquals(List.of("bin/lint-{os}-{arch}", "report"), d.command("lint report").run());
         assertEquals(List.of("test", "build:release"), List.copyOf(d.after().keySet()));
@@ -209,16 +227,19 @@ class ProjectExtensionsTest {
         assertEquals(
                 List.of("java:lint.Main", "check", "style"),
                 d.checks().getFirst().run(),
-                "a check runs the first command by default");
+                "a check runs the first command by default"
+        );
         assertEquals(List.of("lint", "--own"), d.checks().get(1).run());
         assertTrue(d.nativeImage());
         assertEquals(
                 List.of("lint.Main", "lint.After", "lint.Resolve"),
                 d.javaMains(),
-                "every distinct java: class of its commands, checks, after and resolve");
+                "every distinct java: class of its commands, checks, after and resolve"
+        );
         Fs.write(
                 dir.resolve("f/project.jsonc"),
-                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }"
+        );
         assertFalse(Manifest.load(dir.resolve("f")).extension.nativeImage(), "native is false unless declared");
     }
 
@@ -228,22 +249,26 @@ class ProjectExtensionsTest {
                 dir.resolve("e/project.jsonc"),
                 "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                         + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"./schema//lint.schema.json\" } } "
-                        + "}");
+                        + "}"
+        );
         Manifest.ExtensionSettings s = Manifest.load(dir.resolve("e")).extension.settings();
         assertEquals(
                 new Manifest.ExtensionSettings("lint.jsonc", "schema/lint.schema.json", false),
                 s,
-                "the path is normalized");
+                "the path is normalized"
+        );
         assertFalse(s.schemaIsUrl());
         assertEquals(
                 List.of(),
                 Manifest.load(dir.resolve("e")).extension.checks(),
-                "settings without a check are a warning on install, not a manifest error");
+                "settings without a check are a warning on install, not a manifest error"
+        );
         Fs.write(
                 dir.resolve("e/project.jsonc"),
                 "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                         + " \"settings\": { \"file\": \".lint.jsonc\", \"schema\": "
-                        + "\"https://example.com/lint.schema.json\" } } }");
+                        + "\"https://example.com/lint.schema.json\" } } }"
+        );
         s = Manifest.load(dir.resolve("e")).extension.settings();
         assertEquals(new Manifest.ExtensionSettings(".lint.jsonc", "https://example.com/lint.schema.json", false), s);
         assertTrue(s.schemaIsUrl());
@@ -251,11 +276,13 @@ class ProjectExtensionsTest {
                 dir.resolve("e/project.jsonc"),
                 "{ \"name\": \"lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                         + " \"settings\": { \"file\": \"lint.jsonc\", \"schema\": \"lint.schema.json\", "
-                        + "\"affectsBuild\": true } } }");
+                        + "\"affectsBuild\": true } } }"
+        );
         assertTrue(Manifest.load(dir.resolve("e")).extension.settings().affectsBuild());
         Fs.write(
                 dir.resolve("f/project.jsonc"),
-                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }");
+                "{ \"name\": \"x\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/x\" } }"
+        );
         assertNull(Manifest.load(dir.resolve("f")).extension.settings(), "settings are optional");
     }
 
@@ -267,23 +294,33 @@ class ProjectExtensionsTest {
         assertEquals(dir.resolve("d/project.jsonc") + ":2", notObject.location());
         assertTrue(error(dir, ext + "{ \"schema\": \"s.json\" } }").contains("extension.settings needs a \"file\""));
         assertTrue(
-                error(dir, ext + "{ \"file\": \"lint.jsonc\" } }").contains("extension.settings needs a \"schema\""));
+                error(dir, ext + "{ \"file\": \"lint.jsonc\" } }").contains("extension.settings needs a \"schema\"")
+        );
         assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"s.json\", \"files\": [] } }")
                 .contains("unknown field \"files\" in extension.settings"));
         assertTrue(
                 error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"s.json\", \"affectsBuild\": 1 } }")
-                        .contains("affectsBuild must be true or false"));
+                        .contains("affectsBuild must be true or false")
+        );
         for (String file : List.of("config/lint.jsonc", "config\\\\lint.jsonc", "..", "", "lint jsonc", "1")) {
             String value = file.equals("1") ? "1" : "\"" + file + "\"";
             assertTrue(
                     error(dir, ext + "{ \"file\": " + value + ", \"schema\": \"s.json\" } }")
                             .contains("extension.settings.file must be a file name"),
-                    file);
+                    file
+            );
         }
         assertTrue(error(dir, ext + "{ \"file\": \"project.jsonc\", \"schema\": \"s.json\" } }")
                 .contains("which is jpm's own"));
         for (String schema : List.of(
-                "../s.json", "schema/../../s.json", "/etc/s.json", "C:/s.json", "schema\\\\s.json", "", "./")) {
+                "../s.json",
+                "schema/../../s.json",
+                "/etc/s.json",
+                "C:/s.json",
+                "schema\\\\s.json",
+                "",
+                "./"
+        )) {
             String m = error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"" + schema + "\" } }");
             assertTrue(m.contains("extension.settings.schema"), schema + ": " + m);
         }
@@ -291,7 +328,8 @@ class ProjectExtensionsTest {
                 .contains("must stay inside the extension"));
         assertTrue(
                 error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"http://example.com/s.json\" } }")
-                        .contains("a path in the extension or an https:// URL"));
+                        .contains("a path in the extension or an https:// URL")
+        );
         assertTrue(error(dir, ext + "{ \"file\": \"lint.jsonc\", \"schema\": \"https:///s.json\" } }")
                 .contains("is not a valid URL"));
     }
@@ -314,7 +352,8 @@ class ProjectExtensionsTest {
                 .contains("is jpm's own"));
         assertTrue(
                 error(dir, cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { \"--x\": { \"value\": 1 } } } } }")
-                        .contains("unknown field \"value\" in the option --x"));
+                        .contains("unknown field \"value\" in the option --x")
+        );
         String opts = cmd + "\"lint\": { \"run\": [\"x\"], \"options\": { ";
         assertTrue(error(dir, opts + "\"--message\": { \"short\": \"-mm\" } } } } }")
                 .contains("short must be - and one letter or digit"));
@@ -330,7 +369,8 @@ class ProjectExtensionsTest {
                 .contains("only a --long option has a \"short\""));
         assertTrue(
                 error(dir, opts + "\"--message\": { \"short\": \"-m\" }, \"--module\": { \"short\": \"-m\" } } } } }")
-                        .contains("the option --module has the short form -m, which --message has already"));
+                        .contains("the option --module has the short form -m, which --message has already")
+        );
         assertTrue(error(dir, opts + "\"-m\": {}, \"--module\": { \"short\": \"-m\" } } } } }")
                 .contains("the option --module has the short form -m, which -m has already"));
         assertTrue(error(dir, opts + "\"--module\": { \"short\": \"-m\" }, \"-m\": {} } } } }")
@@ -341,24 +381,31 @@ class ProjectExtensionsTest {
                 error(
                         dir,
                         cmd + "\"lint\": { \"run\": [\"x\"], \"arguments\": [{ \"name\": \"a\", \"repeatable\": "
-                                + "true }, { \"name\": \"b\" }] } } }")
-                        .contains("only the last argument can repeat"));
+                                + "true }, { \"name\": \"b\" }] } } }"
+                )
+                        .contains("only the last argument can repeat")
+        );
         assertTrue(
                 error(
                         dir,
                         cmd + "\"lint\": { \"run\": [\"x\"], \"arguments\": [{ \"name\": \"a\" }, { \"name\": "
-                                + "\"b\", \"required\": true }] } } }")
-                        .contains("is required but follows an optional one"));
+                                + "\"b\", \"required\": true }] } } }"
+                )
+                        .contains("is required but follows an optional one")
+        );
         assertTrue(
                 error(
                         dir,
                         cmd + "\"lint\": { \"run\": [\"x\"] }, \"check\": { \"run\": [\"x\"], \"aliases\": "
-                                + "[\"lint\"] } } }")
-                        .contains("is also an alias"));
+                                + "[\"lint\"] } } }"
+                )
+                        .contains("is also an alias")
+        );
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"after\": { \"deploy\": [\"x\"] } }")
                 .contains("extension.after takes a built-in command"));
-        assertTrue(error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"Style\": {} } }")
-                .contains("a check id is lowercase"));
+        assertTrue(
+                error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"Style\": {} } }").contains("a check id is lowercase")
+        );
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"checks\": { \"style\": {} } }").contains("needs a \"run\""));
         assertTrue(error(dir, "{ \"id\": \"me/lint\", \"command\": {} }")
                 .contains("unknown field \"command\" in extension"));
@@ -378,7 +425,8 @@ class ProjectExtensionsTest {
                 p.resolve("project.jsonc"),
                 "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
                         + " \"runtime\": { \"g:lib\": \"[1.0,2.0)\" }, \"extensions\": { \"g:jpm-tool\": \"[1.0,2.0)\" "
-                        + "} }");
+                        + "} }"
+        );
         Project project = Project.load(p);
         MavenRepo mr = new MavenRepo(project.root.repositories);
         Install.run(project, mr, Install.Options.normal());
@@ -396,7 +444,8 @@ class ProjectExtensionsTest {
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"app\",\n  \"extensions\": { \"g:jpm-tool\": \"1.0\",\n"
-                        + "    \"tool\": { \"strict\": true } } }");
+                        + "    \"tool\": { \"strict\": true } } }"
+        );
         JpmException e = assertThrows(JpmException.class, () -> Project.load(dir));
         assertEquals(dir.resolve("project.jsonc") + ":3", e.location());
         assertTrue(e.getMessage().contains("\"tool\" in extensions is not an extension"), e.getMessage());

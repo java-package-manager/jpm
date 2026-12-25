@@ -14,7 +14,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 final class GradleConvert {
-    private GradleConvert() {}
+    private GradleConvert() {
+    }
 
     static void convert(List<GProject> projects, Imported imp) {
         GProject root = projects.stream().filter(p -> p.path.equals(":")).findFirst().orElse(projects.getFirst());
@@ -27,7 +28,8 @@ final class GradleConvert {
                 imp.warn(
                         "root",
                         "the root project applies the java plugin; a jpm workspace root holds no sources, so its own "
-                                + "sources are not imported");
+                                + "sources are not imported"
+                );
                 continue;
             }
             modules.add(p);
@@ -76,7 +78,8 @@ final class GradleConvert {
                     imp.warn(
                             where,
                             "Kotlin sources: set \"kotlin\" to the Kotlin version and add "
-                                    + "org.jetbrains.kotlin:kotlin-stdlib to \"runtime\"");
+                                    + "org.jetbrains.kotlin:kotlin-stdlib to \"runtime\""
+                    );
                 }
             }
             String expectedMain = (p.dir.isEmpty() ? "" : p.dir + "/") + "src/main/java";
@@ -97,7 +100,8 @@ final class GradleConvert {
                         imp.warn(
                                 where,
                                 "platform " + (d.group() != null ? d.group() + ":" + d.name() : d.raw())
-                                        + " is not carried over; the versions it manages are written out instead");
+                                        + " is not carried over; the versions it manages are written out instead"
+                        );
                         continue;
                     }
                     if ("org.junit.platform".equals(d.group()) && "junit-platform-launcher".equals(d.name())) continue;
@@ -110,7 +114,8 @@ final class GradleConvert {
                                     "workspace:" + name,
                                     d.excludes() == null || d.excludes().isEmpty()
                                             ? "*"
-                                            : MavenImport.depValue("*", d.excludes(), false, false));
+                                            : MavenImport.depValue("*", d.excludes(), false, false)
+                            );
                         }
                         continue;
                     }
@@ -132,7 +137,8 @@ final class GradleConvert {
                             imp.warn(
                                     where,
                                     "no version for " + key + (d.version() != null ? " (" + d.version() + ")" : "")
-                                            + "; skipped");
+                                            + "; skipped"
+                            );
                             continue;
                         }
                     }
@@ -140,7 +146,12 @@ final class GradleConvert {
                     target.put(
                             k,
                             MavenImport.depValue(
-                                    version, d.excludes(), conf.equals("runtimeOnly"), conf.equals("compileOnlyApi")));
+                                    version,
+                                    d.excludes(),
+                                    conf.equals("runtimeOnly"),
+                                    conf.equals("compileOnlyApi")
+                            )
+                    );
                 }
             }
             dev.keySet().removeAll(runtime.keySet());

@@ -24,7 +24,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Upgrade {
-    private Upgrade() {}
+    private Upgrade() {
+    }
 
     static boolean isCanary(String version) {
         return version.contains("-");
@@ -81,7 +82,8 @@ public final class Upgrade {
                     lines.add("jpm " + canary + " is the newest prerelease. Run `jpm upgrade --canary`.");
                 }
             }
-        } catch (RuntimeException ignored) {}
+        } catch (RuntimeException ignored) {
+        }
         return lines.isEmpty() ? null : String.join("\n", lines);
     }
 
@@ -137,7 +139,8 @@ public final class Upgrade {
                         latest.equals(current)
                                 ? "jpm " + current + " is the newest prerelease or release."
                                 : "jpm " + latest + " is the newest prerelease or release (you have " + current
-                                        + "). Run `jpm upgrade --canary`.");
+                                        + "). Run `jpm upgrade --canary`."
+                );
                 return current;
             }
             if (latest.equals(current) && !force) {
@@ -191,11 +194,13 @@ public final class Upgrade {
         if (self == null) {
             throw new JpmException("`jpm upgrade` replaces the native jpm binary, but this is the jar build").withHint(
                     "update the source (git pull) and run ./bootstrap.sh, or install the binary with the install "
-                            + "script");
+                            + "script"
+            );
         }
         try {
             self = self.toRealPath();
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
 
         String asset = asset();
         Log.step("Upgrading", "jpm " + current + " -> " + latest + Log.dim(" (" + asset + ")"));
@@ -226,7 +231,8 @@ public final class Upgrade {
                 Path old = self.resolveSibling(self.getFileName() + ".old");
                 try {
                     Files.deleteIfExists(old);
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
                 Files.move(self, old, StandardCopyOption.REPLACE_EXISTING);
                 Files.move(fresh, self);
             } else {

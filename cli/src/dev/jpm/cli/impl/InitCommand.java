@@ -37,7 +37,8 @@ final class InitCommand extends Command {
                         + "LICENSE)",
                 "Create a project in a new folder `<name>` (a path like `apps/hello` creates the folders, and the "
                         + "project is named after the last), or without a name in the current folder, named after it; "
-                        + "`--license <SPDX id>` sets its license and writes `LICENSE` (as `jpm license` does)"));
+                        + "`--license <SPDX id>` sets its license and writes `LICENSE` (as `jpm license` does)"
+        ));
     }
 
     @Override
@@ -85,7 +86,8 @@ final class InitCommand extends Command {
         try {
             Jdk found = Toolchain.find(JavaSpec.any());
             major = found == null ? 21 : found.major();
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         String manifest =
                 """
                         {
@@ -101,7 +103,8 @@ final class InitCommand extends Command {
                         name,
                         license == null ? "" : "\"license\": " + Jsonc.quote(license) + ",\n  ",
                         "\"java\": \"" + major + "\",\n  ",
-                        pkg);
+                        pkg
+                );
         Fs.write(dir.resolve(Manifest.FILE), manifest);
         Path app = dir.resolve("src").resolve(pkg).resolve("App.java");
         if (!Files.exists(app)) {
@@ -120,7 +123,10 @@ final class InitCommand extends Command {
                                 }
                             }
                             """.formatted(
-                            pkg, name));
+                            pkg,
+                            name
+                    )
+            );
         }
         Path test = dir.resolve("test").resolve(pkg).resolve("AppTest.java");
         if (!Files.exists(test)) {
@@ -140,18 +146,23 @@ final class InitCommand extends Command {
                                 }
                             }
                             """.formatted(
-                            pkg, name));
+                            pkg,
+                            name
+                    )
+            );
         }
         if (license != null) LicenseCommand.set(dir, dir.resolve(Manifest.FILE), license, author, false);
         ignoreJpmFolders(dir);
         Log.step(
                 "Created",
                 Manifest.FILE + ", src/" + pkg + "/App.java and test/" + pkg
-                        + "/AppTest.java" + (folder == null ? "" : " in " + folder + "/"));
+                        + "/AppTest.java" + (folder == null ? "" : " in " + folder + "/")
+        );
         Log.info(
                 folder == null
                         ? "Next: `jpm start` to run it, `jpm test` to test it."
-                        : "Next: `cd " + folder + "`, then `jpm start` to run it, `jpm test` to test it.");
+                        : "Next: `cd " + folder + "`, then `jpm start` to run it, `jpm test` to test it."
+        );
         return 0;
     }
 
@@ -165,7 +176,8 @@ final class InitCommand extends Command {
         try (Stream<Path> entries = Files.list(dir)) {
             if (entries.findAny().isPresent())
                 throw new JpmException("The folder " + folder + " already exists and is not empty").withHint(
-                        "pick another name, or run `jpm init` inside " + folder + " to create the project there");
+                        "pick another name, or run `jpm init` inside " + folder + " to create the project there"
+                );
         } catch (IOException e) {
             throw JpmException.io("Could not read " + folder, e);
         }

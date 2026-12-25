@@ -87,10 +87,12 @@ class WorkspaceTest {
         Project p = Project.load(dir);
         assertEquals(
                 Map.of("org.yaml", "ws.shaded.yaml", "com.google", "ws.shaded.google"),
-                p.module("a").manifest.relocate);
+                p.module("a").manifest.relocate
+        );
         assertEquals(
                 Map.of("org.yaml", "ws.shaded.yaml", "com.google", "b.shaded.google", "io.netty", "b.shaded.netty"),
-                p.module("b").manifest.relocate);
+                p.module("b").manifest.relocate
+        );
     }
 
     @Test
@@ -106,27 +108,32 @@ class WorkspaceTest {
                 """);
         assertEquals(
                 List.of("https://one.example/maven", "https://two.example/maven", "https://three.example/maven"),
-                Project.load(dir).repositories());
+                Project.load(dir).repositories()
+        );
     }
 
     @Test
     void aWorkspaceDependencyMayNameTheModulesFolder(@TempDir Path dir) {
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"lib\", \"app\"] }");
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"lib\", \"app\"] }"
+        );
         Fs.write(dir.resolve("lib/project.jsonc"), "{ \"name\": \"my-lib\" }");
         Fs.write(dir.resolve("app/project.jsonc"), "{ \"name\": \"app\", \"runtime\": { \"workspace:lib\": \"*\" } }");
         Project p = Project.load(dir);
         assertEquals("workspace:my-lib", p.module("app").manifest.dependencies.getFirst().key().toString());
         assertEquals(
                 List.of(new Graph.Edge("workspace:my-lib", false, Set.of())),
-                ResolveInputs.rootEdges(p.module("app"), Manifest.Scope.RUNTIME));
+                ResolveInputs.rootEdges(p.module("app"), Manifest.Scope.RUNTIME)
+        );
     }
 
     @Test
     void theArtifactNameIsNotInherited() {
         Manifest root = Manifest.parse(
-                Path.of("project.jsonc"), "{ \"name\": \"root\", \"artifactName\": \"Root\", \"workspace\": [\"a\"] }");
+                Path.of("project.jsonc"),
+                "{ \"name\": \"root\", \"artifactName\": \"Root\", \"workspace\": [\"a\"] }"
+        );
         assertEquals("a", Manifest.parse(Path.of("a/project.jsonc"), "{ \"name\": \"a\" }", root).artifactName);
     }
 }

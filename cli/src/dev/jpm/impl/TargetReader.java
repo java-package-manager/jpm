@@ -31,23 +31,32 @@ public final class TargetReader {
             "relocate",
             "minify",
             "patches",
-            "extension");
+            "extension"
+    );
     private static final Version FIRST_KOTLIN = Version.of("2.0.0");
 
-    private TargetReader() {}
+    private TargetReader() {
+    }
 
     public static Map<String, KotlinTarget> read(
-            ManifestReader reader, Jsonc.Node root, Set<String> exclude, boolean module) {
+            ManifestReader reader,
+            Jsonc.Node root,
+            Set<String> exclude,
+            boolean module
+    ) {
         Jsonc.Node kotlin = root.get("kotlin");
         Jsonc.Node n = kotlin == null || !kotlin.isObject() ? null : kotlin.get("targets");
         if (n == null) return Map.of();
         if (!module && root.get("workspace") != null) {
             throw reader.err(n, "the workspace root builds nothing, so it has no targets").withHint(
-                    "set \"targets\" in the \"kotlin\" of the" + " modules; they still take the version from the root");
+                    "set \"targets\" in the \"kotlin\" of the" + " modules; they still take the version from the root"
+            );
         }
         if (!n.isObject() || n.members.isEmpty()) {
             throw reader.err(
-                    n, "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}");
+                    n,
+                    "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}"
+            );
         }
         Map<String, KotlinTarget> out = new LinkedHashMap<>();
         for (Jsonc.Member t : n.members.values()) out.put(t.key, target(reader, t, exclude));
@@ -66,7 +75,8 @@ public final class TargetReader {
                     reader.file(),
                     line,
                     "unknown Kotlin target \"" + t.key
-                            + "\"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as linuxX64")
+                            + "\"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as linuxX64"
+            )
                     .withHint(near == null ? null : "did you mean \"" + near + "\"?");
         }
         boolean jvm = t.key.equals(KotlinTarget.JVM), nativeCode = KotlinTarget.isNative(t.key);
@@ -75,7 +85,10 @@ public final class TargetReader {
         for (Jsonc.Member f : t.value.members.values()) {
             if ((jvm ? JVM_FIELDS : nativeCode ? NATIVE_FIELDS : OTHER_FIELDS).contains(f.key)) continue;
             JpmException e = JpmException.at(
-                    reader.file(), reader.line(f.keyStart), "unknown field \"" + f.key + "\" in " + where);
+                    reader.file(),
+                    reader.line(f.keyStart),
+                    "unknown field \"" + f.key + "\" in " + where
+            );
             if (f.key.equals("dev"))
                 throw e.withHint("only the JVM has compile-only dependencies; everything a " + t.key
                         + " program uses is in \"runtime\"");
@@ -99,7 +112,12 @@ public final class TargetReader {
             }
         }
         return new KotlinTarget(
-                t.key, reader.strings(t.value.get("args"), where + ".args"), deps, main(reader, t), line);
+                t.key,
+                reader.strings(t.value.get("args"), where + ".args"),
+                deps,
+                main(reader, t),
+                line
+        );
     }
 
     private static String main(ManifestReader reader, Jsonc.Member t) {
@@ -108,7 +126,8 @@ public final class TargetReader {
         if (!(main.value instanceof String s) || !s.matches("[\\w$]+(\\.[\\w$]+)*"))
             throw reader.err(
                     main,
-                    "kotlin.targets." + t.key + ".main must be the name of a function, such as \"com.example.main\"");
+                    "kotlin.targets." + t.key + ".main must be the name of a function, such as \"com.example.main\""
+            );
         return s;
     }
 
@@ -128,11 +147,14 @@ public final class TargetReader {
             throw JpmException.at(
                     m.file,
                     others.getFirst().line(),
-                    "the target " + names + " needs Kotlin 2.0.0 or later, not " + m.kotlin.version());
+                    "the target " + names + " needs Kotlin 2.0.0 or later, not " + m.kotlin.version()
+            );
         }
         if (m.isolated)
             throw reader.err(
-                    m.root.get("isolated"), "an isolated module can only be built for the JVM, not for " + names);
+                    m.root.get("isolated"),
+                    "an isolated module can only be built for the JVM, not for " + names
+            );
         if (!m.jvm()) {
             for (String field : ONLY_FOR_THE_JVM) {
                 Jsonc.Member f = m.root.members.get(field);
@@ -141,7 +163,8 @@ public final class TargetReader {
                         m.file,
                         reader.line(f.keyStart),
                         "\"" + field + "\" is for the JVM, which is not one of the module's"
-                                + " targets (" + names + ")")
+                                + " targets (" + names + ")"
+                )
                         .withHint("remove it, or add \"jvm\": {} to kotlin.targets");
             }
         }
@@ -150,17 +173,20 @@ public final class TargetReader {
                 throw JpmException.at(
                         m.file,
                         d.line(),
-                        "\"dev\" dependencies are for the JVM only, but the module is built for " + names + " too")
+                        "\"dev\" dependencies are for the JVM only, but the module is built for " + names + " too"
+                )
                         .withHint(
                                 m.jvm()
                                         ? "move them to kotlin.targets.jvm.dev"
-                                        : "move what the code uses to \"runtime\"");
+                                        : "move what the code uses to \"runtime\""
+                        );
             }
         }
         for (KotlinTarget t : others) {
             for (Manifest.Dependency d : t.dependencies()) {
                 if (m.dependencies.stream().anyMatch(
-                        o -> o.target() == null && o.scope() == Manifest.Scope.RUNTIME && o.key().equals(d.key())))
+                        o -> o.target() == null && o.scope() == Manifest.Scope.RUNTIME && o.key().equals(d.key())
+                ))
                     throw twice(m, d);
             }
             for (Manifest.Dependency d : m.dependencies(t.name())) {
@@ -173,7 +199,8 @@ public final class TargetReader {
                         m.file,
                         d.line(),
                         d.key() + " is " + what + " only the JVM can use, but the module is built for " + t.name()
-                                + " too")
+                                + " too"
+                )
                         .withHint(m.jvm() ? "move it to kotlin.targets.jvm.runtime" : null);
             }
         }
@@ -183,7 +210,8 @@ public final class TargetReader {
         return JpmException.at(
                 m.file,
                 d.line(),
-                d.key() + " is declared for every target and again in " + String.join(".", d.section()))
+                d.key() + " is declared for every target and again in " + String.join(".", d.section())
+        )
                 .withHint("keep one of them");
     }
 }

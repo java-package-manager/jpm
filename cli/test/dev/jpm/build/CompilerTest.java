@@ -56,7 +56,8 @@ class CompilerTest {
         assertEquals(
                 0,
                 ToolProvider.getSystemJavaCompiler()
-                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Check.java").toString()));
+                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Check.java").toString())
+        );
         Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Check\n");
         Fs.write(dir.resolve("src/p/A.java"), "package p; public class A { }");
         assertTrue(Compiler.compile(new Compiler.Request(
@@ -69,7 +70,8 @@ class CompilerTest {
                 dir.resolve("classes"),
                 dir.resolve("state.json"),
                 List.of("-J-Djpm.test.marker=yes", "-Xlint:all"),
-                "k")));
+                "k"
+        )));
         assertTrue(Files.exists(dir.resolve("classes/p/A.class")));
         assertFalse(Fs.read(dir.resolve("classes.args")).contains("-J"), "javac refuses -J in an argfile");
     }
@@ -94,7 +96,8 @@ class CompilerTest {
                 dir.resolve("classes"),
                 dir.resolve("state.json"),
                 List.of(),
-                "k");
+                "k"
+        );
         assertTrue(Compiler.compile(req));
         assertEquals("p.Main", Fs.read(dir.resolve("classes/META-INF/plugin.txt")));
         assertTrue(Files.exists(dir.resolve("classes/p/Other.class")));
@@ -102,7 +105,8 @@ class CompilerTest {
         assertTrue(Compiler.compile(req));
         assertFalse(
                 Files.exists(dir.resolve("classes/META-INF/plugin.txt")),
-                "a file the processor no longer writes is removed");
+                "a file the processor no longer writes is removed"
+        );
         assertFalse(Files.exists(dir.resolve("classes.tmp")));
     }
 
@@ -142,7 +146,8 @@ class CompilerTest {
         assertEquals(
                 0,
                 ToolProvider.getSystemJavaCompiler()
-                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Meta.java").toString()));
+                        .run(null, null, null, "-d", proc.toString(), procSrc.resolve("proc/Meta.java").toString())
+        );
         Fs.write(proc.resolve("META-INF/services/javax.annotation.processing.Processor"), "proc.Meta\n");
         return proc;
     }
@@ -164,7 +169,8 @@ class CompilerTest {
                 dir.resolve("classes"),
                 dir.resolve("state.json"),
                 EXPORT_JAVAC_TREE,
-                "k")));
+                "k"
+        )));
         assertTrue(Files.exists(dir.resolve("classes/p/A.class")));
     }
 
@@ -183,7 +189,8 @@ class CompilerTest {
                 dir.resolve("classes"),
                 dir.resolve("state.json"),
                 List.of(),
-                "k");
+                "k"
+        );
         quietly(() -> assertThrows(JpmException.class, () -> Compiler.compile(req)));
     }
 
@@ -202,7 +209,8 @@ class CompilerTest {
                 dir.resolve("classes"),
                 dir.resolve("state.json"),
                 EXPORT_JAVAC_TREE,
-                "k");
+                "k"
+        );
         quietly(() -> {
             JpmException e = assertThrows(JpmException.class, () -> Compiler.compile(req));
             assertTrue(e.getMessage().contains("build with JDK 17"), e.getMessage());
@@ -214,10 +222,13 @@ class CompilerTest {
         assertEquals(
                 "--add-exports jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED",
                 Compiler.refusedWithRelease(
-                        List.of("--add-exports", "jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED")));
+                        List.of("--add-exports", "jdk.compiler/com.sun.tools.javac.api=ALL-UNNAMED")
+                )
+        );
         assertEquals(
                 "--add-exports java.base/sun.nio.ch=ALL-UNNAMED",
-                Compiler.refusedWithRelease(List.of("--add-exports=java.base/sun.nio.ch=ALL-UNNAMED")));
+                Compiler.refusedWithRelease(List.of("--add-exports=java.base/sun.nio.ch=ALL-UNNAMED"))
+        );
         assertEquals("--system", Compiler.refusedWithRelease(List.of("--system", "/opt/jdk")));
         assertNull(Compiler.refusedWithRelease(List.of("--add-exports", "my.module/my.pkg=ALL-UNNAMED", "-Xlint:all")));
         assertNull(Compiler.refusedWithRelease(List.of("-parameters")));

@@ -28,7 +28,8 @@ final class InfoCommand extends Command {
                 "Describe the project: modules, versions and dependencies",
                 "Describe the project: each module's version and folder, and its dependencies with what they resolve "
                         + "to. Programs"
-                        + " use the jpm protocol instead (`jpm api`, [docs/protocol.md](docs/protocol.md))"));
+                        + " use the jpm protocol instead (`jpm api`, [docs/protocol.md](docs/protocol.md))"
+        ));
     }
 
     @Override
@@ -37,7 +38,8 @@ final class InfoCommand extends Command {
             if (a.equals("--json") || a.equals("--ide") || a.equals("--classpath")) {
                 throw new JpmException("jpm info " + a + " was removed in jpm 0.12", 2).withHint(
                         "programs read the project over the jpm protocol (`jpm api`) with the client dev.jpm:jpm-api; "
-                                + "see docs/protocol.md");
+                                + "see docs/protocol.md"
+                );
             }
         }
         noMoreFlags(args);

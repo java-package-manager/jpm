@@ -32,7 +32,8 @@ class UpdateChangesTest {
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [" + Jsonc.quote(repo.uri())
-                        + "], \"runtime\": { \"org.example:lib\": \"^1.0.0\" } }");
+                        + "], \"runtime\": { \"org.example:lib\": \"^1.0.0\" } }"
+        );
         Project p = Project.find(dir);
         Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
 
@@ -43,8 +44,10 @@ class UpdateChangesTest {
                 List.of(
                         new Install.Change("org.example:lib", "1.0.0", "1.1.0", null),
                         new Install.Change("org.example:new", null, "1.0.0", null),
-                        new Install.Change("org.example:old", "1.0.0", null, null)),
-                update(p));
+                        new Install.Change("org.example:old", "1.0.0", null, null)
+                ),
+                update(p)
+        );
     }
 
     private static List<Install.Change> update(Project p) {

@@ -46,7 +46,8 @@ class GradleApiTest {
                     "lib/groovy-4.0.jar",
                     "lib/plugins/gradle-test-kit-" + version + ".jar",
                     "lib/gradle-core-api.properties",
-                    "bin/gradle")) {
+                    "bin/gradle"
+            )) {
                 z.putNextEntry(new ZipEntry("gradle-" + version + "/" + f));
                 z.write(f.endsWith(".jar") ? emptyJar() : "x".getBytes());
             }
@@ -106,7 +107,8 @@ class GradleApiTest {
         assertEquals(List.of("gradle-core-api-9.9.0.jar", "groovy-4.0.jar", "gradle-test-kit-9.9.0.jar"), cp);
         assertTrue(
                 b.classpath(m, Builder.Cp.RUNTIME).isEmpty(),
-                "the plugin's runtime classpath has no Gradle: Gradle provides it");
+                "the plugin's runtime classpath has no Gradle: Gradle provides it"
+        );
         assertEquals(3, b.classpath(m, Builder.Cp.TEST_RUNTIME).size());
         assertTrue(Files.isRegularFile(home.resolve("gradle/9.9.0/gradle-9.9.0/bin/gradle")));
 
@@ -135,10 +137,13 @@ class GradleApiTest {
         Path p = tmp.resolve("plugin");
         Fs.write(
                 p.resolve("project.jsonc"),
-                "{ \"name\": \"pl\", \"version\": \"1.0.0\", \"dev\": { \"gradle:api\": \"9.+\" } }");
+                "{ \"name\": \"pl\", \"version\": \"1.0.0\", \"dev\": { \"gradle:api\": \"9.+\" } }"
+        );
         Project project = Project.load(p);
         JpmException e = assertThrows(
-                JpmException.class, () -> Install.run(project, new MavenRepo(List.of()), Install.Options.normal()));
+                JpmException.class,
+                () -> Install.run(project, new MavenRepo(List.of()), Install.Options.normal())
+        );
         assertTrue(e.getMessage().contains("exact Gradle version"), e.getMessage());
     }
 
@@ -153,7 +158,8 @@ class GradleApiTest {
                 project,
                 Install.run(project, repo, new Install.Options(false, true, Set.of(), true)),
                 repo,
-                Env.Mode.DEVELOPMENT);
+                Env.Mode.DEVELOPMENT
+        );
         assertNull(b.pluginUnderTestMetadata(project.modules.getFirst()));
     }
 }

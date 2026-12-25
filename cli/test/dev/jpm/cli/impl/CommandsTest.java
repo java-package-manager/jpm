@@ -31,7 +31,8 @@ class CommandsTest {
             assertEquals(
                     want,
                     text,
-                    "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+                    "the command table in docs/commands.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it"
+            );
     }
 
     @Test

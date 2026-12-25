@@ -58,7 +58,9 @@ class TestProgressTest {
                         "org.junit.platform.console.ConsoleLauncher",
                         "execute",
                         "--disable-banner",
-                        "--select-class=" + test));
+                        "--select-class=" + test
+                )
+        );
         assertTrue(r.ok(), r.out() + r.err());
         List<String> lines = Fs.read(events).lines().toList();
         assertEquals("t 3", lines.getFirst());

@@ -18,7 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 public final class ImportedRepo {
-    private ImportedRepo() {}
+    private ImportedRepo() {
+    }
 
     public static Map<String, String> manifests(DepKey key, String commit) {
         DepKey rk = key.repoKey();
@@ -41,7 +42,8 @@ public final class ImportedRepo {
             Log.step(
                     "Importing",
                     rk + " from its " + (tool.equals("maven") ? "pom.xml" : "Gradle build")
-                            + Log.dim(" (" + commit.substring(0, 7) + ")"));
+                            + Log.dim(" (" + commit.substring(0, 7) + ")")
+            );
             Imported imp;
             try {
                 imp = Importer.run(src, new MavenRepo(List.of()), true);

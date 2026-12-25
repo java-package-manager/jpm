@@ -45,15 +45,19 @@ class KotlinVariantTest {
                                   { "group": "g", "module": "constrained" },
                                   { "group": "g", "module": "managed" },
                                   { "group": "g", "module": "bom", "version": { "requires": "1" }, "attributes": { "org.gradle.category": "platform" } } ],
-                                "dependencyConstraints": [{ "group": "g", "module": "constrained", "version": { "requires": "3.0" } }]"""));
+                                "dependencyConstraints": [{ "group": "g", "module": "constrained", "version": { "requires": "3.0" } }]"""
+                )
+        );
         assertTrue(v.klib());
         assertEquals(
                 List.of(
                         new KotlinVariant.Dep("g:plain", "1.0", Set.of("x:*")),
                         new KotlinVariant.Dep("g:strict", "2.0", Set.of()),
                         new KotlinVariant.Dep("g:constrained", "3.0", Set.of()),
-                        new KotlinVariant.Dep("g:managed", null, Set.of())),
-                v.dependencies());
+                        new KotlinVariant.Dep("g:managed", null, Set.of())
+                ),
+                v.dependencies()
+        );
     }
 
     @Test
@@ -63,7 +67,9 @@ class KotlinVariantTest {
                 variant(
                         "kotlin-runtime",
                         "",
-                        ", \"available-at\": { \"group\": \"g\", \"module\": \"a-js\", \"version\": \"1\" }"));
+                        ", \"available-at\": { \"group\": \"g\", \"module\": \"a-js\", \"version\": \"1\" }"
+                )
+        );
         assertEquals(new KotlinVariant(false, List.of(), List.of(new KotlinVariant.Dep("g:a-js", "1", Set.of()))), v);
     }
 
@@ -74,10 +80,12 @@ class KotlinVariantTest {
                         + " \"module\": \"std\", \"version\": { \"requires\": \"1\" } }]";
         assertEquals(
                 new KotlinVariant(false, List.of(), List.of(new KotlinVariant.Dep("g:std", "1", Set.of()))),
-                read(dir, common + " }"));
+                read(dir, common + " }")
+        );
         assertNull(
                 read(dir, common + KLIB.replace("klib", "jar") + " }"),
-                "files of no named platform may be for another one");
+                "files of no named platform may be for another one"
+        );
         assertTrue(KotlinVariant.onlyShared("org.jetbrains.kotlin:kotlin-stdlib-common"));
         assertFalse(KotlinVariant.onlyShared("g:a-common"));
     }
@@ -89,12 +97,14 @@ class KotlinVariantTest {
         String feature = variant(
                 "kotlin-runtime",
                 "",
-                KLIB + ", \"capabilities\": [{ \"group\": \"g\", \"name\": \"a-extra\", \"version\": \"1\" }]");
+                KLIB + ", \"capabilities\": [{ \"group\": \"g\", \"name\": \"a-extra\", \"version\": \"1\" }]"
+        );
         String jvm = variant("java-runtime", "", "").replace("\"js\"", "\"jvm\"");
         assertNull(read(dir, sources, legacy, feature, jvm));
         assertTrue(
                 read(dir, sources, legacy, feature, jvm, variant("kotlin-api", "", KLIB)).klib(),
-                "an API variant alone, as for Kotlin/Native");
+                "an API variant alone, as for Kotlin/Native"
+        );
         assertTrue(read(dir, feature.replace("a-extra", "a")).klib());
         Fs.write(dir.resolve("a.module"), "not json");
         assertNull(KotlinVariant.read(dir.resolve("a.module"), "g:a", "js"));
@@ -104,7 +114,8 @@ class KotlinVariantTest {
         Path file = dir.resolve("a.module");
         Fs.write(
                 file,
-                "{ \"variants\": [" + variant("kotlin-api", attributes, files).replace("\"js\"", platform) + "] }");
+                "{ \"variants\": [" + variant("kotlin-api", attributes, files).replace("\"js\"", platform) + "] }"
+        );
         return KotlinVariant.read(file, "g:a", target);
     }
 
@@ -127,6 +138,7 @@ class KotlinVariantTest {
         assertEquals(
                 new KotlinVariant(false, List.of(), List.of()),
                 v,
-                "the standard library: every native target has it in the compiler");
+                "the standard library: every native target has it in the compiler"
+        );
     }
 }

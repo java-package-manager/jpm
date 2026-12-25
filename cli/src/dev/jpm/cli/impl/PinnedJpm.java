@@ -28,7 +28,8 @@ public final class PinnedJpm {
     static final String OFF = "JPM_NO_PIN";
     private static final Set<String> OWN = Set.of("upgrade", "jvm", "java", "x", "version");
 
-    private PinnedJpm() {}
+    private PinnedJpm() {
+    }
 
     public static Integer delegate(Path cwd, String command, List<String> args, List<String> argv) {
         if (OWN.contains(command) || args.contains("-g") || args.contains("--global")) return null;
@@ -79,8 +80,8 @@ public final class PinnedJpm {
                         () ->
                                 new JpmException("This project uses jpm " + spec + " (\"jpm\" in " + Manifest.FILE
                                         + "), of which none is installed, and --offline was given")
-                                        .withHint(
-                                                "run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION));
+                                        .withHint("run it once online, or set " + OFF + "=1 to use jpm " + Main.VERSION)
+                );
     }
 
     private static ReleaseAge age(Path root) {
@@ -178,7 +179,8 @@ public final class PinnedJpm {
         } catch (Releases.ChecksumMismatch e) {
             Log.debug(asset + ": expected sha256 " + e.expected() + ", got " + e.actual());
             throw new JpmException(
-                    "The jpm " + version + " download does not match its SHA256SUMS; nothing was installed");
+                    "The jpm " + version + " download does not match its SHA256SUMS; nothing was installed"
+            );
         }
         try {
             tmp.toFile().setExecutable(true);

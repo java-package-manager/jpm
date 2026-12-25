@@ -77,7 +77,8 @@ class DebugSymbolsTest {
         assertEquals(t.url() + ".sha256.txt", t.checksumUrl());
         assertEquals(
                 "ibm-semeru-open-debugimage_x64_linux_21.0.5.tar.gz",
-                file(DebugSymbols.source("semeru", "https://x/ibm-semeru-open-jdk_x64_linux_21.0.5.tar.gz").url()));
+                file(DebugSymbols.source("semeru", "https://x/ibm-semeru-open-jdk_x64_linux_21.0.5.tar.gz").url())
+        );
         DebugSymbols.Source sap =
                 DebugSymbols.source("sap_machine", "https://x/sapmachine-jdk-21.0.5_windows-x64_bin.zip");
         assertEquals("sapmachine-jdk-21.0.5_windows-x64_bin-symbols.tar.gz", file(sap.url()));
@@ -88,14 +89,22 @@ class DebugSymbolsTest {
         assertEquals(ms.url() + ".sha256sum.txt", ms.checksumUrl());
         DebugSymbols.Source corretto = DebugSymbols.source(
                 "corretto",
-                "https://corretto.aws/downloads/resources/21.0.5.11.1/amazon-corretto-21.0.5.11.1-linux-x64.tar.gz");
+                "https://corretto.aws/downloads/resources/21.0.5.11.1/amazon-corretto-21.0.5.11.1-linux-x64.tar.gz"
+        );
         assertEquals("amazon-corretto-debugsymbols-21.0.5.11.1-linux-x64.tar.gz", file(corretto.url()));
         assertNull(corretto.checksumUrl(), "Corretto publishes no checksum file");
         DebugSymbols.Source jbr = DebugSymbols.source("jetbrains", "https://x/jbrsdk-21.0.5-linux-x64-b631.8.tar.gz");
         assertEquals("jbrsdk-21.0.5-linux-x64-b631.8_diz.tar.gz", file(jbr.url()));
         assertEquals("SHA-512", jbr.algorithm());
         for (String none : List.of(
-                "zulu", "liberica", "graalvm_community", "graalvm", "oracle", "dragonwell", "kona")) {
+                "zulu",
+                "liberica",
+                "graalvm_community",
+                "graalvm",
+                "oracle",
+                "dragonwell",
+                "kona"
+        )) {
             assertNull(DebugSymbols.source(none, "https://x/some-jdk.tar.gz"), none);
         }
     }
@@ -112,11 +121,13 @@ class DebugSymbolsTest {
                 "jdk-21.0.5+11-debug-image/jdk-21.0.5+11/lib/server/libjvm.debuginfo",
                 bytes("jvm symbols"),
                 "jdk-21.0.5+11-debug-image/jdk-21.0.5+11/bin/java.debuginfo",
-                bytes("java symbols")));
+                bytes("java symbols")
+        ));
         files.put("/temurin/OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip", image);
         files.put(
                 "/temurin/OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip.sha256.txt",
-                bytes(hex("SHA-256", image) + "  OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip\n"));
+                bytes(hex("SHA-256", image) + "  OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip\n")
+        );
 
         assertFalse(jdk.debugSymbols());
         DebugSymbols.add(jdk);
@@ -125,10 +136,13 @@ class DebugSymbolsTest {
         Jdk again = Jdk.probe(jdk.home());
         assertTrue(again.debugSymbols());
         assertTrue(
-                Fs.read(jdk.home().resolve(Jdk.METADATA)).startsWith("temurin\n21.0.5\n"), "the JDK's own lines stay");
+                Fs.read(jdk.home().resolve(Jdk.METADATA)).startsWith("temurin\n21.0.5\n"),
+                "the JDK's own lines stay"
+        );
         assertFalse(Files.exists(Jdk.managedRoot().resolve(".tmp-debug-temurin-21.0.5")));
         assertFalse(
-                Files.exists(Fs.home().resolve("downloads/OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip")));
+                Files.exists(Fs.home().resolve("downloads/OpenJDK21U-debugimage_x64_windows_hotspot_21.0.5_11.zip"))
+        );
 
         requests.clear();
         DebugSymbols.add(again);
@@ -142,7 +156,9 @@ class DebugSymbolsTest {
         byte[] archive = zip(Map.of("jbrsdk-21.0.5-windows-x64-b631.8_diz/lib/server/libjvm.diz", diz));
         files.put("/jbr/jbrsdk-21.0.5-windows-x64-b631.8_diz.zip", archive);
         files.put(
-                "/jbr/jbrsdk-21.0.5-windows-x64-b631.8_diz.zip.checksum", bytes(hex("SHA-512", archive) + "  x.zip\n"));
+                "/jbr/jbrsdk-21.0.5-windows-x64-b631.8_diz.zip.checksum",
+                bytes(hex("SHA-512", archive) + "  x.zip\n")
+        );
 
         DebugSymbols.add(jdk);
         assertEquals("jvm symbols", Fs.read(jdk.home().resolve("lib/server/libjvm.debuginfo")));
@@ -184,9 +200,13 @@ class DebugSymbolsTest {
     @Test
     void findsTheHomeInsideTheArchive(@TempDir Path dir) {
         Fs.write(
-                dir.resolve("a/jdk-21-debug-image/jdk-21/Contents/Home/lib/libjvm.dylib.dSYM/Contents/Info.plist"), "");
+                dir.resolve("a/jdk-21-debug-image/jdk-21/Contents/Home/lib/libjvm.dylib.dSYM/Contents/Info.plist"),
+                ""
+        );
         assertEquals(
-                dir.resolve("a/jdk-21-debug-image/jdk-21/Contents/Home"), DebugSymbols.imageRoot(dir.resolve("a")));
+                dir.resolve("a/jdk-21-debug-image/jdk-21/Contents/Home"),
+                DebugSymbols.imageRoot(dir.resolve("a"))
+        );
         Fs.write(dir.resolve("b/jdk8u-debug-image/jdk8u/jre/bin/java.debuginfo"), "");
         assertEquals(dir.resolve("b/jdk8u-debug-image/jdk8u"), DebugSymbols.imageRoot(dir.resolve("b")));
         Fs.write(dir.resolve("c/one/x.txt"), "");

@@ -32,7 +32,8 @@ final class TestCommand extends Command {
                 "Run tests on the JUnit Platform: a class, `Class#method` or a pattern selects tests, `--tag` and "
                         + "`--exclude-tag` select by JUnit tag;"
                         + " `--reports <dir>` writes JUnit XML reports for CI (one folder per module in a workspace); "
-                        + "in a workspace, " + WorkspaceFilter.USAGE));
+                        + "in a workspace, " + WorkspaceFilter.USAGE
+        ));
     }
 
     @Override
@@ -84,7 +85,8 @@ final class TestCommand extends Command {
                 try {
                     int code = once(false, module, filters, reports, selection);
                     Log.info(Log.dim(
-                            (code == 0 ? "tests passed" : "tests failed") + "; watching for changes (Ctrl+C to stop)"));
+                            (code == 0 ? "tests passed" : "tests failed") + "; watching for changes (Ctrl+C to stop)"
+                    ));
                 } catch (JpmException e) {
                     Main.report(e);
                     Log.info(Log.dim("waiting for changes (Ctrl+C to stop)"));
@@ -99,7 +101,12 @@ final class TestCommand extends Command {
     }
 
     private int once(
-            boolean frozen, String module, List<String> filters, String reports, TestRunner.Selection selection) {
+            boolean frozen,
+            String module,
+            List<String> filters,
+            String reports,
+            TestRunner.Selection selection
+    ) {
         List<String> args = selection.filters();
         Ctx c = open(frozen);
         Builder b = c.builder(Env.Mode.DEVELOPMENT);
@@ -132,7 +139,8 @@ final class TestCommand extends Command {
                             "Traced",
                             m.name()
                                     + ": what the tests use merged into " + m.dir.relativize(Builder.nativeConfigDir(m))
-                                    + "; `jpm build --native` uses it");
+                                    + "; `jpm build --native` uses it"
+                    );
                 }
                 matched = true;
                 if (code != 0) {

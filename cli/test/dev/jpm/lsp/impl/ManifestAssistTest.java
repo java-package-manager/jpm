@@ -63,7 +63,8 @@ class ManifestAssistTest {
         assertTrue(labels("{ \"extension\": { \"commands\": { \"lint\": { \"| } } } }").contains("requires"));
         assertEquals(
                 List.of("argument", "repeatable", "description", "short", "breaks"),
-                labels("{ \"extension\": { \"commands\": { \"lint\": { \"options\": { \"--fix\": {|} } } } } }"));
+                labels("{ \"extension\": { \"commands\": { \"lint\": { \"options\": { \"--fix\": {|} } } } } }")
+        );
     }
 
     @Test
@@ -84,13 +85,21 @@ class ManifestAssistTest {
         assertEquals("{ \"visibility\": \"internal\" }", accept("{ \"visibility\": \"pub|\" }", "internal", true));
         assertEquals(
                 List.of("diagnostics", "formatting", "rangeFormatting", "codeActions"),
-                labels("{ \"extension\": { \"lsp\": { \"features\": [\"diagnostics\", \"|\"] } } }"));
+                labels("{ \"extension\": { \"lsp\": { \"features\": [\"diagnostics\", \"|\"] } } }")
+        );
     }
 
     @Test
     void offersNothingWhereNothingFits() {
         for (String text : List.of(
-                "|", "{ } |", "{ \"name\" | }", "{ // na|\n }", "{ /* | */ }", "{ \"nope\": { | } }", "[|"))
+                "|",
+                "{ } |",
+                "{ \"name\" | }",
+                "{ // na|\n }",
+                "{ /* | */ }",
+                "{ \"nope\": { | } }",
+                "[|"
+        ))
             assertEquals(List.of(), labels(text), text);
     }
 
@@ -108,7 +117,8 @@ class ManifestAssistTest {
         assertEquals(List.of("1.10.0", "1.9.0", "1.0.0"), labels(text));
         assertEquals(
                 List.of("1.10.0", "1.9.0", "1.0.0"),
-                labels("{ \"test\": { \"org.example:money\": { \"version\": | } } }"));
+                labels("{ \"test\": { \"org.example:money\": { \"version\": | } } }")
+        );
         assertEquals(List.of(), labels("{ \"runtime\": { \"github:me/x\": \"|\" } }"));
     }
 

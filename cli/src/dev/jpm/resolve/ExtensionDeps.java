@@ -41,7 +41,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * an extension that produced different bytes for the same version fails the install.
  */
 public final class ExtensionDeps {
-    private ExtensionDeps() {}
+    private ExtensionDeps() {
+    }
 
     /**
      * What an extension provides for an {@code ext:} dependency: the version, jars, optional sources and dependencies.
@@ -136,7 +137,8 @@ public final class ExtensionDeps {
             Path p = Path.of(String.valueOf(j));
             if (!Files.isRegularFile(p))
                 throw new JpmException(
-                        "the extension " + key.group() + " gave " + p + " for " + key + ", which does not exist");
+                        "the extension " + key.group() + " gave " + p + " for " + key + ", which does not exist"
+                );
             jars.add(p);
         }
         Path sources = m.get("sources") instanceof String s && Files.isRegularFile(Path.of(s)) ? Path.of(s) : null;

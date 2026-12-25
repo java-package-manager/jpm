@@ -18,8 +18,13 @@ import java.util.Locale;
  *
  * @param module the Git module, or the Maven classifier
  */
-public record DepKey(Kind kind, String host, String group, String artifact, String module)
-        implements Comparable<DepKey> {
+public record DepKey(
+        Kind kind,
+        String host,
+        String group,
+        String artifact,
+        String module
+) implements Comparable<DepKey> {
     /**
      * Where a dependency comes from: a Maven repository, Git, the workspace, a Gradle plugin or an extension.
      */
@@ -101,7 +106,12 @@ public record DepKey(Kind kind, String host, String group, String artifact, Stri
      */
     public static DepKey maven(String group, String artifact, String classifier) {
         return new DepKey(
-                Kind.MAVEN, null, group, artifact, classifier == null || classifier.isEmpty() ? null : classifier);
+                Kind.MAVEN,
+                null,
+                group,
+                artifact,
+                classifier == null || classifier.isEmpty() ? null : classifier
+        );
     }
 
     /**

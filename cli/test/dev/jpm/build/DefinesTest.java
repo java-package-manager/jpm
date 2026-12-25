@@ -47,10 +47,15 @@ class DefinesTest {
         assertTrue(e.getMessage().contains("\"github:u/lib\": { \"API_URL\": \"...\" }"), e.getMessage());
         JpmException typed = assertThrows(
                 JpmException.class,
-                () -> Defines.resolve(m, "github:u/lib", Map.of("API_URL", new BigDecimal(3)), consumer, Map.of()));
+                () -> Defines.resolve(m, "github:u/lib", Map.of("API_URL", new BigDecimal(3)), consumer, Map.of())
+        );
         assertTrue(typed.getMessage().contains("must be a string"), typed.getMessage());
         assertEquals(
-                "x", Defines.resolve(m, "github:u/lib", Map.of("API_URL", "x"), consumer, Map.of()).getFirst().value());
+                "x",
+                Defines.resolve(m, "github:u/lib", Map.of("API_URL", "x"), consumer, Map.of())
+                        .getFirst()
+                        .value()
+        );
     }
 
     @Test
@@ -59,9 +64,11 @@ class DefinesTest {
                 "app.Config",
                 List.of(
                         new Defines.Value("GREETING", Manifest.DefineType.STRING, "hi $you \"x\""),
-                        new Defines.Value("RETRIES", Manifest.DefineType.INT, 3)),
+                        new Defines.Value("RETRIES", Manifest.DefineType.INT, 3)
+                ),
                 "app",
-                "1.0.0");
+                "1.0.0"
+        );
         assertEquals("""
                 package app
 

@@ -81,7 +81,8 @@ class IncrementalTest {
                     key,
                     List.of(),
                     out.resolve("files"),
-                    others);
+                    others
+            );
         }
 
         /**
@@ -107,7 +108,10 @@ class IncrementalTest {
             Compiler.compile(request(fresh));
             for (String part : List.of("classes", "classes-generated", "files"))
                 assertEquals(
-                        contents(fresh.resolve(part)), contents(out.resolve(part)), part + " as after a clean compile");
+                        contents(fresh.resolve(part)),
+                        contents(out.resolve(part)),
+                        part + " as after a clean compile"
+                );
             Fs.deleteTree(fresh);
             assertFalse(Files.exists(out.resolve("classes.tmp")));
             assertFalse(Files.exists(out.resolve("classes.old")));
@@ -143,20 +147,24 @@ class IncrementalTest {
                 .write(
                         "p/A.java",
                         "package p; public class A { public static final int K = 1; public int f() { return 1; } "
-                                + "static class N { } }")
+                                + "static class N { } }"
+                )
                 .write("p/B.java", "package p; public class B extends A { int g() { return f(); } }")
                 .write("p/C.java", "package p; public class C { long h() { return new B().f(); } }")
                 .write(
                         "p/K.java",
                         "package p; public class K { int k() { switch (2) { case A.K: return 0; default: return A.K + "
-                                + "1; } } }")
+                                + "1; } } }"
+                )
                 .write(
                         "p/L.java",
-                        "package p; import java.util.*; public class L { List<String> l = new ArrayList<>(); }")
+                        "package p; import java.util.*; public class L { List<String> l = new ArrayList<>(); }"
+                )
                 .write(
                         "p/Other.java",
                         "package p; public class Other { public static void main(String[] a) { System.out.println(new "
-                                + "C().h() + \" \" + new K().k()); } }")
+                                + "C().h() + \" \" + new K().k()); } }"
+                )
                 .write("p/package-info.java", "@Deprecated package p;");
         assertEquals(8, m.build().size());
         assertEquals("1 2", m.run("p.Other"));
@@ -165,23 +173,27 @@ class IncrementalTest {
         m.write(
                 "p/A.java",
                 "package p; public class A { public static final int K = 1; public int f() { return 3; } static class "
-                        + "N { } }");
+                        + "N { } }"
+        );
         assertEquals(Set.of("p/A", "p/A$N", "p/package-info"), m.build(), "a method body");
 
         m.write(
                 "p/A.java",
                 "package p; public class A { public static final int K = 5; public int f() { return 3; } static class "
-                        + "N { } }");
+                        + "N { } }"
+        );
         Set<String> constant = m.build();
         assertTrue(
                 constant.contains("p/K") && !constant.contains("p/L"),
-                "an inlined constant recompiles its users: " + constant);
+                "an inlined constant recompiles its users: " + constant
+        );
         assertEquals("3 6", m.run("p.Other"));
 
         m.write(
                 "p/A.java",
                 "package p; public class A { public static final int K = 5; public int f() { return 3; }"
-                        + " public long f(int... x) { return 4; } }");
+                        + " public long f(int... x) { return 4; } }"
+        );
         Set<String> abi = m.build();
         assertTrue(abi.containsAll(Set.of("p/A", "p/B", "p/C")) && !abi.contains("p/L"), "an inherited method: " + abi);
 
@@ -205,32 +217,38 @@ class IncrementalTest {
         Module m = new Module(dir)
                 .write(
                         "p/G.java",
-                        "package p; import java.util.*; public class G { static List<String> l() { return null; } }")
+                        "package p; import java.util.*; public class G { static List<String> l() { return null; } }"
+                )
                 .write(
                         "p/UseG.java",
                         "package p; public class UseG { static Object o(Object x) { return x; } Object u() { return "
-                                + "o(G.l().get(0)); } }")
+                                + "o(G.l().get(0)); } }"
+                )
                 .write("p/Fn.java", "package p; interface Fn { void run(); }")
                 .write("p/Fn2.java", "package p; interface Fn2 { int run(int x); }")
                 .write("p/Over.java", "package p; class Over { static void on(Fn f) { } static void on(Fn2 f) { } }")
                 .write("p/Lambda.java", "package p; class Lambda { void l() { Over.on(() -> { }); } }")
                 .write(
                         "p/Chain1.java",
-                        "package p; class Chain1 { static final int X = 1; static final int Z = Chain2.Y + 1; }")
+                        "package p; class Chain1 { static final int X = 1; static final int Z = Chain2.Y + 1; }"
+                )
                 .write("p/Chain2.java", "package p; class Chain2 { static final int Y = Chain1.X + 1; }")
                 .write(
                         "p/Shape.java",
                         "package p; sealed interface Shape permits Circle { } record Circle(int r) implements Shape { "
-                                + "}")
+                                + "}"
+                )
                 .write("p/Lone.java", "package p; class Lone { }");
         m.build();
         m.write(
                 "p/G.java",
-                "package p; import java.util.*; public class G { static List<Integer> l() { return null; } }");
+                "package p; import java.util.*; public class G { static List<Integer> l() { return null; } }"
+        );
         assertTrue(m.build().contains("p/UseG"), "a type argument");
         m.write(
                 "p/Chain1.java",
-                "package p; class Chain1 { static final int X = 7; static final int Z = Chain2.Y + 1; }");
+                "package p; class Chain1 { static final int X = 7; static final int Z = Chain2.Y + 1; }"
+        );
         assertEquals(Set.of("p/Chain1", "p/Chain2"), m.build(), "constants that depend on each other");
         m.write("p/Fn2.java", "package p; interface Fn2 { void run(); }");
         m.fails();
@@ -276,19 +294,22 @@ class IncrementalTest {
                 .write(
                         "p/q/B.java",
                         "package p.q; public class B implements Runnable { public void run() { } public static int b() "
-                                + "{ return 2; } }")
+                                + "{ return 2; } }"
+                )
                 .write("p/q/C.java", "package p.q; class C { int c() { return new p.api.A().a(); } }")
                 .write("p/q/D.java", "package p.q; class D { }");
         assertEquals(5, m.build().size());
         m.write(
                 "p/q/B.java",
                 "package p.q; public class B implements Runnable { public void run() { } public static int b() { "
-                        + "return 3; } }");
+                        + "return 3; } }"
+        );
         assertEquals(Set.of("module-info", "p/q/B"), m.build(), "a method body");
         m.write(
                 "p/q/B.java",
                 "package p.q; public class B implements Runnable { public void run() { } public static short b() { "
-                        + "return 3; } }");
+                        + "return 3; } }"
+        );
         assertEquals(Set.of("module-info", "p/api/A", "p/q/B"), m.build(), "a signature");
         m.delete("p/q/D.java");
         assertEquals(Set.of("module-info"), m.build());
@@ -314,7 +335,9 @@ class IncrementalTest {
         assertTrue(m.build().containsAll(Set.of("p/A", "p/AMaker", "p/B", "p/BMaker", "p/User")));
         assertEquals("p.A x hidden", Fs.read(dir.resolve("out/files/make/p.A.txt")));
         assertFalse(
-                Files.exists(dir.resolve("out/classes/make/p.A.txt")), "with a files folder, not next to the classes");
+                Files.exists(dir.resolve("out/classes/make/p.A.txt")),
+                "with a files folder, not next to the classes"
+        );
 
         m.write("p/Plain.java", "package p; class Plain { Base b; int i() { return 1; } }");
         assertEquals(Set.of("p/Plain"), m.build(), "a source without annotations");
@@ -326,7 +349,8 @@ class IncrementalTest {
         assertEquals(
                 Set.of("p/A", "p/AMaker", "p/Base", "p/User"),
                 m.build(),
-                "a private field that the processor reads for A");
+                "a private field that the processor reads for A"
+        );
         assertEquals("p.A x renamed", Fs.read(dir.resolve("out/files/make/p.A.txt")));
         m.write("p/A.java", "package p; @ann.Make class A extends Base { long x; }");
         assertEquals(Set.of("p/A", "p/AMaker", "p/User"), m.build(), "a generated class changed for its user");
@@ -338,7 +362,10 @@ class IncrementalTest {
         m.delete("p/B.java");
         assertEquals(Set.of(), m.build());
         assertEquals(
-                List.of(), Fs.files(dir.resolve("out/classes-generated"), null), "what was generated from B is gone");
+                List.of(),
+                Fs.files(dir.resolve("out/classes-generated"), null),
+                "what was generated from B is gone"
+        );
         assertEquals(List.of(), Fs.files(dir.resolve("out/files"), null));
     }
 
@@ -351,7 +378,8 @@ class IncrementalTest {
                 .write(
                         "p/User.java",
                         "package p; class User { public static void main(String[] a) { "
-                                + "System.out.print(gen.Registry.NAMES); } }")
+                                + "System.out.print(gen.Registry.NAMES); } }"
+                )
                 .write("p/Plain.java", "package p; class Plain { }")
                 .write("p/Plain2.java", "package p; class Plain2 { }");
         m.build();
@@ -360,7 +388,8 @@ class IncrementalTest {
         assertEquals(
                 Set.of("gen/Registry", "p/A", "p/AMaker", "p/B", "p/Plain"),
                 m.build(),
-                "with the sources the processor reads");
+                "with the sources the processor reads"
+        );
         m.write("p/C.java", "package p; @ann.Register class C { }");
         assertFalse(m.build().contains("p/Plain2"));
         assertEquals("p.A p.B p.C", m.run("p.User"), "the user of the generated constant is compiled again");
@@ -420,7 +449,8 @@ class IncrementalTest {
         m.write("p/A.java", "package p; @ann.Make class A { int x; int f() { return 1; } }");
         assertTrue(
                 m.build().contains("p/C"),
-                "a processor that generates from two sources is not isolating, whatever it says");
+                "a processor that generates from two sources is not isolating, whatever it says"
+        );
     }
 
     /**
@@ -454,19 +484,22 @@ class IncrementalTest {
                 m.jdk,
                 dir,
                 kotlin,
-                "package p; public class Kt { public static final int K = 1; public int k() { return 1; } }");
+                "package p; public class Kt { public static final int K = 1; public int k() { return 1; } }"
+        );
         m.build();
         other(
                 m.jdk,
                 dir,
                 kotlin,
-                "package p; public class Kt { public static final int K = 1; public int k() { return 2; } }");
+                "package p; public class Kt { public static final int K = 1; public int k() { return 2; } }"
+        );
         assertEquals(Set.of(), m.build(), "a function body");
         other(
                 m.jdk,
                 dir,
                 kotlin,
-                "package p; public class Kt { public static final int K = 3; public int k() { return 2; } }");
+                "package p; public class Kt { public static final int K = 3; public int k() { return 2; } }"
+        );
         assertEquals(Set.of("p/A"), m.build(), "a constant");
         m.write("p/C.java", "package p; class C { int i; }");
         assertEquals(Set.of("p/C"), m.build());
@@ -491,9 +524,10 @@ class IncrementalTest {
                 a,
                 source.replace("int i = 1;", "int j = 2;")
                         .replace("return 1;", "return 2 + x;")
-                        .replace("g() { }", "g() { f(1); }"));
+                        .replace("g() { }", "g() { f(1); }")
+        );
         assertEquals(before, Compiler.declarations(jdk, List.of(a), list));
-        for (String[] change : new String[][] {
+        for (String[] change : new String[][]{
             {"K = 1", "K = 2"}, {"int x", "int y"}, {"void g", "public void g"}, {"class N", "class M"}
         }) {
             Fs.write(a, source.replace(change[0], change[1]));
@@ -512,7 +546,8 @@ class IncrementalTest {
         Path ws = tmp.resolve("ws");
         Fs.write(
                 ws.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"a\", \"b\"] }");
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"a\", \"b\"] }"
+        );
         Fs.write(ws.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
         Fs.write(ws.resolve("b/project.jsonc"), "{ \"name\": \"b\", \"runtime\": { \"workspace:a\": \"*\" } }");
         Path a = ws.resolve("a/src/a/A.java");
@@ -522,7 +557,8 @@ class IncrementalTest {
         Fs.write(a, source);
         Fs.write(
                 ws.resolve("b/src/b/B.java"),
-                "package b; public class B { public static String v() { return a.A.V + a.A.twice(2); } }");
+                "package b; public class B { public static String v() { return a.A.V + a.A.twice(2); } }"
+        );
         Project p = Project.load(ws);
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, Set.of(), true));
         Path bClass = Builder.classesDir(p.module("b")).resolve("b/B.class");
@@ -555,7 +591,8 @@ class IncrementalTest {
                 () ->
                         ran[0] =
                                 new Builder(p, g, new MavenRepo(p.root.repositories), Env.Mode.DEVELOPMENT)
-                                        .compileMain(p.module("b")));
+                                        .compileMain(p.module("b"))
+        );
         return ran[0];
     }
 

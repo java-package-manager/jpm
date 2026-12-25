@@ -9,7 +9,14 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class ReportTest {
     private static Audit.Finding finding(
-            String pkg, String id, String cve, String severity, String fixed, String scope, String... path) {
+            String pkg,
+            String id,
+            String cve,
+            String severity,
+            String fixed,
+            String scope,
+            String... path
+    ) {
         return new Audit.Finding(
                 pkg,
                 "1.0.0",
@@ -19,7 +26,8 @@ class ReportTest {
                 "Summary of " + id,
                 fixed,
                 List.of(path),
-                scope);
+                scope
+        );
     }
 
     private static final List<Audit.Finding> FINDINGS = List.of(
@@ -32,7 +40,8 @@ class ReportTest {
                     "runtime",
                     "app",
                     "org.example:shop",
-                    "org.example:money"),
+                    "org.example:money"
+            ),
             finding("org.example:clock", "GHSA-bbbb", null, null, null, "test", "app", "org.example:clock"),
             finding(
                     "org.example:money",
@@ -43,7 +52,8 @@ class ReportTest {
                     "runtime",
                     "app",
                     "org.example:shop",
-                    "org.example:money"),
+                    "org.example:money"
+            ),
             finding(
                     "org.example:json",
                     "GHSA-dddd",
@@ -52,8 +62,10 @@ class ReportTest {
                     "2.0.0",
                     "dev",
                     "app",
-                    "org.example:json"),
-            finding("org.example:json", "GHSA-eeee", null, "LOW", null, "dev", "app", "org.example:json"));
+                    "org.example:json"
+            ),
+            finding("org.example:json", "GHSA-eeee", null, "LOW", null, "dev", "app", "org.example:json")
+    );
 
     @Test
     void groupsByPackageMostSevereFirstWithWhatToRun() {
@@ -80,8 +92,10 @@ class ReportTest {
                         "  UNKNOWN   GHSA-bbbb  no fix yet",
                         "            Summary of GHSA-bbbb",
                         "  -> no fixed version is known yet; `jpm audit --ignore <id>` accepts one that does not "
-                                + "apply"),
-                Report.lines(FINDINGS, 100, false));
+                                + "apply"
+                ),
+                Report.lines(FINDINGS, 100, false)
+        );
     }
 
     @Test
@@ -89,7 +103,8 @@ class ReportTest {
         assertEquals(
                 "5 vulnerabilities in 3 packages: 1 critical, 1 high, 1 moderate, 1 low, 1 of unknown severity; 3 have "
                         + "a fix",
-                Report.summary(FINDINGS));
+                Report.summary(FINDINGS)
+        );
         assertEquals("1 vulnerability in 1 package: 1 critical; it has a fix", Report.summary(FINDINGS.subList(2, 3)));
     }
 
@@ -97,7 +112,8 @@ class ReportTest {
     void longLinesWrapButCommandsStayWhole() {
         assertEquals(
                 List.of("one two three", "`jpm add org.example:a@1`", "four"),
-                Report.wrap("one two three `jpm add org.example:a@1` four", 20));
+                Report.wrap("one two three `jpm add org.example:a@1` four", 20)
+        );
         for (String line : Report.lines(FINDINGS, 60, false)) assertTrue(line.length() <= 60, line);
     }
 
@@ -112,7 +128,8 @@ class ReportTest {
                 "Guava",
                 "33.7.2-android",
                 List.of("app", "com.google.guava:guava"),
-                "runtime");
+                "runtime"
+        );
         List<String> lines = Report.lines(List.of(jre), 100, false);
         assertEquals("  HIGH      GHSA-xxph-c9ww-hj94  fixed in 33.7.2-jre", lines.get(2));
         assertEquals("  -> `jpm add com.google.guava:guava@33.7.2-jre`", lines.getLast());
@@ -125,7 +142,8 @@ class ReportTest {
                 "Guava",
                 "33.7.2-jre",
                 List.of("app", "com.google.guava:guava"),
-                "runtime");
+                "runtime"
+        );
         assertEquals("33.7.2-android", Report.fixedVersion(android));
         Audit.Finding plain = new Audit.Finding(
                 "org.example:money",
@@ -136,7 +154,8 @@ class ReportTest {
                 "Money",
                 "1.2.0-android",
                 List.of("app", "org.example:money"),
-                "runtime");
+                "runtime"
+        );
         assertEquals("1.2.0-android", Report.fixedVersion(plain));
     }
 

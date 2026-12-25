@@ -29,9 +29,11 @@ final class ExtensionSet {
         }
     }
 
-    record Excluded(Action action, String reason, boolean unintended, String other) {}
+    record Excluded(Action action, String reason, boolean unintended, String other) {
+    }
 
-    record Alias(String name, List<Action> actions, List<Excluded> excluded) {}
+    record Alias(String name, List<Action> actions, List<Excluded> excluded) {
+    }
 
     record Required(String command, List<String> args) {
         String line() {
@@ -113,8 +115,15 @@ final class ExtensionSet {
                         ? null
                         : Completer.quietly(
                                 () -> InstalledExtension.load(
-                                        Extensions.project(p, d), eg, d.key(), d.spec(), "project", 0),
-                                null);
+                                        Extensions.project(p, d),
+                                        eg,
+                                        d.key(),
+                                        d.spec(),
+                                        "project",
+                                        0
+                                ),
+                                null
+                        );
                 if (e != null) own.add(e);
             }
         }
@@ -185,7 +194,8 @@ final class ExtensionSet {
                                         + (o.argument() == null ? " takes no value and " : " takes a value and ")
                                         + b.id() + "'s " + (theirs.argument() == null ? "does not" : "does"),
                                 true,
-                                b.id());
+                                b.id()
+                        );
                         break;
                     }
                     String word = o.shortName() != null ? o.shortName() : o.name().startsWith("--") ? null : o.name();
@@ -249,7 +259,8 @@ final class ExtensionSet {
                     out.add(at(
                             e,
                             c,
-                            e.id() + ": \"" + c.name() + "\" is a built-in jpm command, so no extension can add it"));
+                            e.id() + ": \"" + c.name() + "\" is a built-in jpm command, so no extension can add it"
+                    ));
                     continue;
                 }
                 InstalledExtension other = commands.putIfAbsent(c.name(), e);
@@ -257,14 +268,16 @@ final class ExtensionSet {
                     out.add(
                             new JpmException("`" + program + c.name() + "` is a command of both " + other.id()
                                     + " and " + e.id() + ", so they cannot be installed together")
-                                    .withHint(remove));
+                                    .withHint(remove)
+                    );
                 }
                 InstalledExtension aliased = aliases.get(c.name());
                 if (aliased != null) {
                     out.add(
                             new JpmException("`" + program + c.name() + "` is a command of " + e.id()
                                     + " and an alias of " + aliased.id() + ", so they cannot be installed together")
-                                    .withHint(remove));
+                                    .withHint(remove)
+                    );
                 }
                 for (String r : c.requires()) {
                     try {
@@ -305,7 +318,8 @@ final class ExtensionSet {
             String w = words.get(i);
             if (!w.startsWith("-") && !(i > 0 && c.valueOptions().contains(words.get(i - 1)))) {
                 throw new JpmException(
-                        "requires \"" + line + "\": a required command takes options only, not \"" + w + "\"");
+                        "requires \"" + line + "\": a required command takes options only, not \"" + w + "\""
+                );
             }
         }
         return new Required(c.name(), List.copyOf(words));

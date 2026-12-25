@@ -43,11 +43,13 @@ class JarsTest {
             assertEquals(
                     -1,
                     Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("Pacific-Kiritimati").resolve(jar)),
-                    jar);
+                    jar
+            );
             assertEquals(
                     -1,
                     Files.mismatch(tmp.resolve("UTC").resolve(jar), tmp.resolve("America-Los_Angeles").resolve(jar)),
-                    jar);
+                    jar
+            );
             assertEquals(0x0041, (utc[12] & 0xff) | (utc[13] & 0xff) << 8, jar + ": 1980-02-01 as a DOS date");
         }
     }

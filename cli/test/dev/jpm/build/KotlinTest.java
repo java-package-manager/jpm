@@ -56,8 +56,10 @@ class KotlinTest {
                 List.of(
                         "org.jetbrains.kotlin:kotlin-assignment-compiler-plugin-embeddable:2.4.10",
                         "com.example:my-plugin:2.4.10",
-                        "com.example:pinned:1.0"),
-                full.kotlin.pluginCoordinates());
+                        "com.example:pinned:1.0"
+                ),
+                full.kotlin.pluginCoordinates()
+        );
         assertEquals(List.of(dir.resolve("src/main/java"), dir.resolve("src/main/kotlin")), full.sourceDirs(dir));
         assertEquals(List.of(dir.resolve("src/test/java"), dir.resolve("src/test/kotlin")), full.testSourceDirs(dir));
         assertEquals(List.of(dir.resolve("src")), plain.sourceDirs(dir));
@@ -66,9 +68,12 @@ class KotlinTest {
         assertThrows(JpmException.class, () -> parse(dir, "{ \"name\": \"a\", \"kotlin\": \"2.+\" }"));
         assertThrows(
                 JpmException.class,
-                () -> parse(dir, "{ \"name\": \"a\", \"kotlin\": { \"version\": \"2.2.20\", \"plugin\": [] } }"));
+                () -> parse(dir, "{ \"name\": \"a\", \"kotlin\": { \"version\": \"2.2.20\", \"plugin\": [] } }")
+        );
         JpmException e = assertThrows(JpmException.class, () -> parse(
-                dir, "{ \"name\": \"a\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"assigment\"] } }"));
+                dir,
+                "{ \"name\": \"a\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"assigment\"] } }"
+        ));
         assertTrue(e.getMessage().contains("sam-with-receiver"), e.getMessage());
     }
 
@@ -77,11 +82,13 @@ class KotlinTest {
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"workspace\": [\"a\", \"b\"],"
-                        + " \"kotlin\": \"2.4.10\", \"testJvmArgs\": [\"-Xmx1g\"] }");
+                        + " \"kotlin\": \"2.4.10\", \"testJvmArgs\": [\"-Xmx1g\"] }"
+        );
         Fs.write(dir.resolve("a/project.jsonc"), "{ \"name\": \"a\" }");
         Fs.write(
                 dir.resolve("b/project.jsonc"),
-                "{ \"name\": \"b\", \"kotlin\": \"2.2.20\", \"testJvmArgs\": [\"-ea\"] }");
+                "{ \"name\": \"b\", \"kotlin\": \"2.2.20\", \"testJvmArgs\": [\"-ea\"] }"
+        );
         Project p = Project.load(dir);
         assertEquals("2.4.10", p.module("a").manifest.kotlin.version());
         assertEquals("2.2.20", p.module("b").manifest.kotlin.version());
@@ -99,7 +106,8 @@ class KotlinTest {
                 project,
                 Install.run(project, r, new Install.Options(false, true, Set.of(), true)),
                 r,
-                Env.Mode.PRODUCTION);
+                Env.Mode.PRODUCTION
+        );
         JpmException e = assertThrows(JpmException.class, () -> b.compileMain(project.modules.getFirst()));
         assertTrue(e.getMessage().contains("\"kotlin\""), e.getMessage());
     }
@@ -131,11 +139,13 @@ class KotlinTest {
                 """);
         Fs.write(
                 p.resolve("src/main/java/app/Shout.java"),
-                "package app; public class Shout { public static String loud(String s) { return s.toUpperCase(); } }");
+                "package app; public class Shout { public static String loud(String s) { return s.toUpperCase(); } }"
+        );
         Fs.write(
                 p.resolve("src/main/java/app/UsesKotlin.java"),
                 "package app; public class UsesKotlin { public static String run() { return new "
-                        + "Greeter(\"jpm\").greet(); } }");
+                        + "Greeter(\"jpm\").greet(); } }"
+        );
         Fs.write(p.resolve("src/main/resources/app.txt"), "resource");
         Project project = Project.load(p);
         MavenRepo r = new MavenRepo(List.of());
@@ -152,8 +162,10 @@ class KotlinTest {
                             "app/UsesKotlin.class",
                             "app/Config.class",
                             "META-INF/mixed.kotlin_module",
-                            "app.txt")),
-                    names.toString());
+                            "app.txt"
+                    )),
+                    names.toString()
+            );
         }
         try (URLClassLoader cl =
                 new URLClassLoader(b.runtimeClasspath(m).stream().map(KotlinTest::url).toArray(URL[]::new), null)) {
@@ -163,17 +175,21 @@ class KotlinTest {
 
         Fs.write(
                 p.resolve("src/test/kotlin/app/SecretCheck.kt"),
-                "package app\nobject SecretCheck { fun value() = secret() }\n");
+                "package app\nobject SecretCheck { fun value() = secret() }\n"
+        );
         Fs.write(
                 p.resolve("project.jsonc"),
                 Fs.read(p.resolve("project.jsonc")).replace(
                         "\"defineClass\"",
-                        "\"test\": { \"org.junit.jupiter:junit-jupiter\": \"5.11.4\" }, \"defineClass\""));
+                        "\"test\": { \"org.junit.jupiter:junit-jupiter\": \"5.11.4\" }, \"defineClass\""
+                )
+        );
         Project again = Project.load(p);
         Builder b2 = new Builder(again, Install.run(again, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
         assertTrue(b2.compileTests(again.modules.getFirst()));
         assertTrue(
-                Files.isRegularFile(Builder.testClassesDir(again.modules.getFirst()).resolve("app/SecretCheck.class")));
+                Files.isRegularFile(Builder.testClassesDir(again.modules.getFirst()).resolve("app/SecretCheck.class"))
+        );
     }
 
     /**
@@ -200,18 +216,21 @@ class KotlinTest {
         Fs.write(src.resolve("Alone.kt"), "package app\nclass Alone { fun a() = 3 }\n");
         Fs.write(
                 src.resolve("J.java"),
-                "package app; public class J { public static int twice(int i) { return i * 2; } }\n");
+                "package app; public class J { public static int twice(int i) { return i * 2; } }\n"
+        );
         Fs.write(src.resolve("K.java"), "package app; public class K { int x() { return TopKt.X; } }\n");
         assertEquals(Set.of("TopKt", "UsesTop", "UsesJava", "UsesLib", "Alone", "J", "K"), rebuild(p));
         assertEquals(Set.of(), rebuild(p));
 
         Fs.write(
                 src.resolve("J.java"),
-                "package app; public class J { public static int twice(int i) { return i + i; } }\n");
+                "package app; public class J { public static int twice(int i) { return i + i; } }\n"
+        );
         assertEquals(Set.of("J"), rebuild(p), "the body of a Java method");
         Fs.write(
                 src.resolve("J.java"),
-                "package app; public class J { public static long twice(int i) { return i + i; } }\n");
+                "package app; public class J { public static long twice(int i) { return i + i; } }\n"
+        );
         assertEquals(Set.of("J", "UsesJava"), rebuild(p), "the signature of a Java method");
         Fs.write(src.resolve("Top.kt"), "package app\nconst val X = 2\nfun top() = X + 1\n");
         assertEquals(Set.of("TopKt", "UsesTop", "K"), rebuild(p), "a Kotlin constant");
@@ -254,7 +273,8 @@ class KotlinTest {
                         Fs.files(kotlin, ".class").stream(),
                         Fs.files(classes, ".class")
                                 .stream()
-                                .filter(f -> !fromKotlin.contains(f.getFileName().toString())))
+                                .filter(f -> !fromKotlin.contains(f.getFileName().toString()))
+                )
                         .filter(f -> f.toFile().lastModified() != 0)
                         .map(f -> f.getFileName().toString().replace(".class", ""))
                         .collect(Collectors.toSet());
@@ -292,14 +312,19 @@ class KotlinTest {
                           "define": { "GREETING": "hi" },
                           "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "VERSION", "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.9.0" } }
                         """.replace(
-                        "VERSION", version));
+                        "VERSION",
+                        version
+                )
+        );
         Fs.write(p.resolve("src/Greeting.kt"), """
                 package app
                 expect fun platform(): String
                 suspend fun greeting(): String { kotlinx.coroutines.delay(1); return "hello from " + platform() }
                 """);
         Fs.write(
-                p.resolve("src-jvm/Name.java"), "package app; class Name { static String get() { return \"Java\"; } }");
+                p.resolve("src-jvm/Name.java"),
+                "package app; class Name { static String get() { return \"Java\"; } }"
+        );
         Fs.write(p.resolve("src-jvm/Main.kt"), """
                 package app
                 actual fun platform() = Name.get()
@@ -330,7 +355,9 @@ class KotlinTest {
         Project.Module m = project.modules.getFirst();
         b.compileMain(m);
         Exec.Result jvm = Exec.capture(
-                p, List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt"));
+                p,
+                List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt")
+        );
         assertEquals("hello from Java", jvm.out().strip(), jvm.err());
         assertPublishable(b, m);
         b.buildTargets(m, false);
@@ -356,12 +383,14 @@ class KotlinTest {
         KotlinLibrary library = b.kotlinLibrary(m);
         assertEquals(
                 List.of("jvm", "js", "wasmJs", "wasmWasi"),
-                library.targets().stream().map(KotlinLibrary.Target::name).toList());
+                library.targets().stream().map(KotlinLibrary.Target::name).toList()
+        );
         assertNull(library.targets().getFirst().klib(), "the JVM has the module's jar");
         assertTrue(library.targets().stream().skip(1).allMatch(t -> Files.isRegularFile(t.klib())));
         assertEquals(
                 List.of("commonMain", "wasmMain"),
-                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList());
+                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList()
+        );
         KotlinLibrary.Fragment common = library.fragments().getFirst(), wasm = library.fragments().getLast();
         assertEquals(2, common.dependencies().size());
         assertEquals(List.of("commonMain"), wasm.refines());
@@ -416,7 +445,8 @@ class KotlinTest {
         KotlinLibrary library = b.kotlinLibrary(m);
         assertEquals(
                 List.of("commonMain", "nativeMain"),
-                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList());
+                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList()
+        );
         assertNull(library.fragments().getFirst().klib(), "there is no code for every target");
         assertTrue(Files.isRegularFile(library.fragments().getLast().klib().resolve("default/linkdata/module")));
         Exec.Result out = Exec.capture(p, List.of(p.resolve("dist/tool-linuxX64/tool").toString()));
@@ -437,17 +467,22 @@ class KotlinTest {
     void wrongKotlinSettingsSayWhatIsExpected() {
         JpmException notAVersion = assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"p\", \"kotlin\": 2 }"));
+                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"p\", \"kotlin\": 2 }")
+        );
         assertEquals(
                 "kotlin must be a Kotlin version or {\"version\": ..., \"plugins\": [...], \"args\": [...]}",
-                notAVersion.getMessage());
+                notAVersion.getMessage()
+        );
         JpmException plugin = assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"p\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"nope\"] } }"));
+                "{ \"name\": \"p\", \"kotlin\": { \"version\": \"2.2.20\", \"plugins\": [\"nope\"] } }"
+        ));
         assertTrue(
                 plugin.getMessage().startsWith(
-                        "kotlin.plugins: \"nope\" is neither group:artifact[:version] nor one of Kotlin's own: "),
-                plugin.getMessage());
+                        "kotlin.plugins: \"nope\" is neither group:artifact[:version] nor one of Kotlin's own: "
+                ),
+                plugin.getMessage()
+        );
     }
 
     private static void kotlinOnlyModuleWithDefines(Path dir) throws Exception {
@@ -459,7 +494,8 @@ class KotlinTest {
                 """);
         Fs.write(
                 p.resolve("src/app/Main.kt"),
-                "package app\nfun main() { println(Config.GREETING + \" \" + Config.VERSION) }\n");
+                "package app\nfun main() { println(Config.GREETING + \" \" + Config.VERSION) }\n"
+        );
         Project project = Project.load(p);
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
@@ -468,9 +504,12 @@ class KotlinTest {
         assertTrue(Files.exists(Builder.classesDir(m).resolve("app/Config.class")));
         assertFalse(
                 Files.exists(m.cacheDir().resolve("generated/app/Config.java")),
-                "no Java source for a Kotlin-only module");
+                "no Java source for a Kotlin-only module"
+        );
         Exec.Result run = Exec.capture(
-                p, List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt"));
+                p,
+                List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt")
+        );
         assertEquals("hi 2.0.0", run.out().strip(), run.err());
     }
 }

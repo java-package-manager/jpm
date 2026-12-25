@@ -32,7 +32,8 @@ final class LicenseCommand extends Command {
                 "Show the project's license and license file; `license <SPDX id>` sets `\"license\"` and writes "
                         + "`LICENSE` from SPDX's"
                         + " text with the year and the author (`--author`, else git's `user.name`) filled in; "
-                        + "`--force` replaces a license file"));
+                        + "`--force` replaces a license file"
+        ));
     }
 
     @Override
@@ -81,8 +82,9 @@ final class LicenseCommand extends Command {
             Log.out("file:    (none)");
         } else {
             List<String> detected = Licenses.detect(Fs.read(file));
-            Log.out("file:    " + p.dir.relativize(file)
-                    + (detected.isEmpty() ? "" : " (" + detected.getFirst() + ")"));
+            Log.out(
+                    "file:    " + p.dir.relativize(file) + (detected.isEmpty() ? "" : " (" + detected.getFirst() + ")")
+            );
         }
     }
 
@@ -94,7 +96,8 @@ final class LicenseCommand extends Command {
             throw new JpmException("\"" + id + "\" is not an SPDX license id", 2).withHint(
                     suggestion != null
                             ? "did you mean " + suggestion + "?"
-                            : "see https://spdx.org/licenses/ (SPDX license list " + Licenses.listVersion() + ")");
+                            : "see https://spdx.org/licenses/ (SPDX license list " + Licenses.listVersion() + ")"
+            );
         }
         if (Licenses.ids(expression).isEmpty()) throw new JpmException("\"" + expression + "\" names no license", 2);
     }

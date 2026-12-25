@@ -36,7 +36,8 @@ final class WhyCommand extends Command {
         return positional.isEmpty() ? Completer.lockedPackages(cwd) : Completer.Values.NONE;
     }
 
-    private record Tree(Graph graph, Map<String, Collection<Graph.Edge>> roots) {}
+    private record Tree(Graph graph, Map<String, Collection<Graph.Edge>> roots) {
+    }
 
     @Override
     int run(List<String> args) {
@@ -59,10 +60,12 @@ final class WhyCommand extends Command {
                 Map<String, Collection<Graph.Edge>> own = new LinkedHashMap<>();
                 own.put(
                         m.name() + " (" + t.name() + " " + Manifest.Scope.RUNTIME.key + ")",
-                        ResolveInputs.targetEdges(m, t.name()));
+                        ResolveInputs.targetEdges(m, t.name())
+                );
                 own.put(
                         m.name() + " (" + t.name() + " " + Manifest.Scope.TEST.key + ")",
-                        ResolveInputs.targetTestEdges(m, t.name()));
+                        ResolveInputs.targetTestEdges(m, t.name())
+                );
                 trees.add(new Tree(c.graph().targets.get(t.name()), own));
             }
         }

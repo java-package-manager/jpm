@@ -22,7 +22,8 @@ import java.util.stream.Stream;
  * outside that folder is changed (no PATH or JAVA_HOME edits).
  */
 public final class Toolchain {
-    private Toolchain() {}
+    private Toolchain() {
+    }
 
     /**
      * True unless automatic installation is switched off with {@code JPM_NO_INSTALL}.
@@ -65,7 +66,8 @@ public final class Toolchain {
         if (spec.version() == null && spec.distribution() == null) {
             throw new JpmException("No JDK found").withHint(
                     "`jpm jvm install 21` installs one; with \"java\" set in project.jsonc jpm installs it when it is "
-                            + "needed");
+                            + "needed"
+            );
         }
         if (!autoInstall()) {
             throw new JpmException(spec + " is not installed" + (Fs.offline() ? " and jpm is offline" : "")
@@ -101,9 +103,11 @@ public final class Toolchain {
         if (dl.sha256() != null && !dl.sha256().equals(sha)) {
             try {
                 Files.deleteIfExists(archive);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             throw new JpmException(
-                    "Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha)
+                    "Checksum mismatch for " + pkg.filename() + ":\n  expected " + dl.sha256() + "\n  got      " + sha
+            )
                     .withHint("the download was deleted; try again, and if it stays, the server has another file than "
                             + spec.installDistribution() + " published");
         }
@@ -125,13 +129,15 @@ public final class Toolchain {
         Fs.deleteTree(tmp);
         try {
             Files.deleteIfExists(archive);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
         Fs.write(target.resolve(Jdk.METADATA), pkg.distribution() + "\n" + pkg.javaVersion() + "\n" + dl.url() + "\n");
         Jdk.reset();
         Jdk j = probeInstalled(target);
         if (j == null) {
             throw new JpmException(
-                    "Installed " + pkg.filename() + " into " + target + ", but it does not look like a JDK");
+                    "Installed " + pkg.filename() + " into " + target + ", but it does not look like a JDK"
+            );
         }
         Log.step("Installed", j.id() + Log.dim(" (" + j.home() + ")"));
         return j;
@@ -153,7 +159,8 @@ public final class Toolchain {
                 j = Jdk.probe(h);
                 if (j != null) return j;
             }
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
         return null;
     }
 

@@ -35,14 +35,14 @@ import java.util.function.Supplier;
  * {@code jpm x} (ADR 0030), with the manifest it describes itself in (ADR 0023).
  *
  * @param descriptor the {@code "extension"} block of its manifest
- * @param source {@code project}, {@code global}, or {@code not installed} for one {@code jpm x} runs once
- * @param key its dependency key
- * @param spec the version it was declared or installed with
- * @param pkg its locked package
- * @param project the one-dependency project it is resolved and built as
- * @param graph that project's resolved graph
- * @param module its Git module, whose checkout is its source root
- * @param added for a global extension, when it was added (milliseconds), else 0
+ * @param source     {@code project}, {@code global}, or {@code not installed} for one {@code jpm x} runs once
+ * @param key        its dependency key
+ * @param spec       the version it was declared or installed with
+ * @param pkg        its locked package
+ * @param project    the one-dependency project it is resolved and built as
+ * @param graph      that project's resolved graph
+ * @param module     its Git module, whose checkout is its source root
+ * @param added      for a global extension, when it was added (milliseconds), else 0
  */
 public record InstalledExtension(
         Manifest.ExtensionDescriptor descriptor,
@@ -53,7 +53,8 @@ public record InstalledExtension(
         Project project,
         Graph graph,
         GitModule module,
-        long added) {
+        long added
+) {
     /**
      * The extension's id, such as {@code java-package-manager/maven-publish}.
      */
@@ -92,13 +93,17 @@ public record InstalledExtension(
                 throw JpmException.at(
                         p.root.file,
                         d.line(),
-                        e.id() + " is a global extension (its scope is \"global\"), so a project cannot declare it")
+                        e.id() + " is a global extension (its scope is \"global\"), so a project cannot declare it"
+                )
                         .withHint("install it with `jpm add -g " + d.key() + "` and run it with `jpm x`");
             }
             for (InstalledExtension o : out) {
                 if (o.id().equals(e.id()))
                     throw JpmException.at(
-                            p.root.file, d.line(), o.key() + " and " + d.key() + " are both the extension " + e.id());
+                            p.root.file,
+                            d.line(),
+                            o.key() + " and " + d.key() + " are both the extension " + e.id()
+                    );
             }
             out.add(e);
         }
@@ -178,12 +183,19 @@ public record InstalledExtension(
      * Reads the manifest of the extension {@code key}, resolved in {@code g} as the one dependency of {@code project}.
      */
     public static InstalledExtension load(
-            Project project, Graph g, DepKey key, String spec, String source, long added) {
+            Project project,
+            Graph g,
+            DepKey key,
+            String spec,
+            String source,
+            long added
+    ) {
         Graph.Pkg pkg = g.get(key.toString());
         if (pkg == null) throw new JpmException(key + " is not resolved").withHint("run `jpm install`");
         if (pkg.kind != Graph.Kind.GIT || pkg.commit == null) {
             throw new JpmException(
-                    key + " is not an extension: jpm reads an extension's manifest from its Git repository")
+                    key + " is not an extension: jpm reads an extension's manifest from its Git repository"
+            )
                     .withHint("declare extensions by their Git key, such as github:owner/repo");
         }
         GitModule module = GitModule.locate(key, pkg.commit);
@@ -219,11 +231,12 @@ public record InstalledExtension(
      * How a {@code "run"} of the extension is started.
      *
      * @param command the command line
-     * @param env the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE},
-     *     {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} for a {@code java:<class>} run, nothing
-     *     for a program
+     * @param env     the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE},
+     *                {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} for a {@code java:<class>} run, nothing
+     *                for a program
      */
-    public record Launch(List<String> command, Map<String, String> env) {}
+    public record Launch(List<String> command, Map<String, String> env) {
+    }
 
     /**
      * How to start {@code run} (a command's {@code "run"}, in the form of ADR 0023) followed by {@code args}:
@@ -258,7 +271,8 @@ public record InstalledExtension(
             List<String> args,
             NativeExtensions natives,
             Supplier<List<Path>> classpath,
-            Supplier<Jdk> jdk) {
+            Supplier<Jdk> jdk
+    ) {
         List<String> out = new ArrayList<>();
         Map<String, String> env = new LinkedHashMap<>();
         String first = run.getFirst();
@@ -272,8 +286,9 @@ public record InstalledExtension(
                 try {
                     env.putAll(variables(jdk.get(), Compiler.join(classpath.get())));
                 } catch (JpmException e) {
-                    Log.debug("running " + main + " of " + id() + " without " + CLASSPATH_VARIABLE
-                            + ": " + e.getMessage());
+                    Log.debug(
+                            "running " + main + " of " + id() + " without " + CLASSPATH_VARIABLE + ": " + e.getMessage()
+                    );
                 }
                 out.add(binary.get().toString());
             } else {
@@ -295,7 +310,13 @@ public record InstalledExtension(
 
     private static Map<String, String> variables(Jdk jdk, String classpath) {
         return Map.of(
-                CLASSPATH_VARIABLE, classpath, JAVA_VARIABLE, jdk.java(), JAVA_HOME_VARIABLE, jdk.home().toString());
+                CLASSPATH_VARIABLE,
+                classpath,
+                JAVA_VARIABLE,
+                jdk.java(),
+                JAVA_HOME_VARIABLE,
+                jdk.home().toString()
+        );
     }
 
     /**
@@ -408,7 +429,8 @@ public record InstalledExtension(
     void buildNative(
             NativeExtensions natives,
             Supplier<List<Path>> classpath,
-            Function<String, NativeExtensions.Release> releases) {
+            Function<String, NativeExtensions.Release> releases
+    ) {
         List<String> mains = downloadNative(natives, releases);
         if (mains.isEmpty()) return;
         List<Path> cp;
