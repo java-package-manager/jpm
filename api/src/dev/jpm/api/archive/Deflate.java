@@ -281,7 +281,6 @@ final class Deflate {
             return lengths;
         }
         Arrays.sort(leaves, 0, n);
-        long[][] weights = new long[limit][];
         boolean[][] leaf = new boolean[limit][];
         long[] below = new long[0];
         for (int level = 0; level < limit; level++) {
@@ -298,7 +297,6 @@ final class Deflate {
                     p++;
                 }
             }
-            weights[level] = weight;
             leaf[level] = isLeaf;
             below = weight;
         }
