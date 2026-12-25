@@ -29,14 +29,14 @@ jobs:
           mkdir -p t/src t/src-native t/src-jvm t/test && cd t
           cat > project.jsonc <<'EOF'
           { "name": "tool", "version": "1.0.0", "group": "com.example", "java": "21",
-            "kotlin": { "version": "2.4.20", "targets": { "jvm": {}, "HOST": { "main": "app.main" }, OTHERS } },
+            "kotlin": { "version": "2.4.20", "targets": { "jvm": { "test": { "org.jetbrains.kotlin:kotlin-test-junit5": "2.4.20" } }, "HOST": { "main": "app.main" }, OTHERS } },
             "runtime": { "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.10.2" } }
           EOF
           sed -i.bak 's/HOST/${{ matrix.host }}/; s/OTHERS/${{ matrix.others }}/' project.jsonc && cat project.jsonc
           printf 'package app\nexpect fun platform(): String\nsuspend fun greeting(): String { kotlinx.coroutines.delay(1); return "hello from " + platform() }\n' > src/G.kt
           printf 'package app\nactual fun platform() = "jvm"\n' > src-jvm/P.kt
           printf 'package app\nactual fun platform() = "native " + kotlin.native.Platform.osFamily\nfun main() { kotlinx.coroutines.runBlocking { println(greeting()) } }\n' > src-native/P.kt
-          printf 'package app\nimport kotlin.test.*\nclass T { @Test fun named() { assertTrue(platform().isNotEmpty()) } }\n' > test/T.kt
+          printf 'package app\nimport kotlin.test.*\nclass PlatformTest { @Test fun named() { assertTrue(platform().isNotEmpty()) } }\n' > test/PlatformTest.kt
           (echo '@file:OptIn(kotlin.experimental.ExperimentalNativeApi::class)'; cat src-native/P.kt) > P && mv P src-native/P.kt
           ../bin/jpm build
           find dist -type f
@@ -48,7 +48,7 @@ jobs:
         run: |
           cd t && cat > c.py <<'EOF'
           import subprocess, json, os, shutil
-          p = subprocess.Popen([shutil.which("java"), "-jar", __import__("glob").glob("../cli/dist/jpm-*.jar")[0], "api"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
+          p = subprocess.Popen([shutil.which("bash"), "../bin/jpm", "api"], stdin=subprocess.PIPE, stdout=subprocess.PIPE)
           def call(i, m, params):
               b = json.dumps({"jsonrpc": "2.0", "id": i, "method": m, "params": params}).encode()
               p.stdin.write(b"Content-Length: %d\r\n\r\n" % len(b) + b); p.stdin.flush()
