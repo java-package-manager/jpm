@@ -31,7 +31,8 @@ import java.util.UUID;
  * always gives the same file.
  */
 public final class Sbom {
-    private Sbom() {}
+    private Sbom() {
+    }
 
     /**
      * The CycloneDX version written.
@@ -41,9 +42,9 @@ public final class Sbom {
     /**
      * The bill of materials for a project and its resolved graph.
      *
-     * @param project the project
-     * @param graph its resolved graph, with the graphs of isolated modules and of Kotlin targets
-     * @param poms reads the cached POMs of Maven packages, for their licenses; null leaves licenses out
+     * @param project    the project
+     * @param graph      its resolved graph, with the graphs of isolated modules and of Kotlin targets
+     * @param poms       reads the cached POMs of Maven packages, for their licenses; null leaves licenses out
      * @param jpmVersion the version of jpm, named as the tool that wrote it
      * @return the document, as nested maps and lists for {@link Jsonc#write(Object)}
      */
@@ -150,7 +151,8 @@ public final class Sbom {
             Pom.Loader poms,
             Map<String, String> moduleRefs,
             List<Object> components,
-            Map<String, Set<String>> edges) {
+            Map<String, Set<String>> edges
+    ) {
         Map<String, Map<String, Object>> known = new LinkedHashMap<>();
         for (Object c : components)
             known.put((String) ((Map<String, Object>) c).get("bom-ref"), (Map<String, Object>) c);
@@ -184,7 +186,11 @@ public final class Sbom {
     }
 
     private static void npmComponents(
-            Project project, Map<String, String> moduleRefs, List<Object> components, Map<String, Set<String>> edges) {
+            Project project,
+            Map<String, String> moduleRefs,
+            List<Object> components,
+            Map<String, Set<String>> edges
+    ) {
         Set<String> known = new LinkedHashSet<>();
         for (NpmLock lock : NpmLock.of(project)) {
             Map<String, String> refs = new LinkedHashMap<>();
@@ -302,7 +308,9 @@ public final class Sbom {
                                 "vcs",
                                 "url",
                                 "https://" + host + "/" + k.group() + "/" + k.artifact()
-                                        + ".git" + (p.commit != null ? "#" + p.commit : ""))));
+                                        + ".git" + (p.commit != null ? "#" + p.commit : "")
+                        ))
+                );
             }
             default -> {
                 c.put("bom-ref", p.id + "@" + p.version);

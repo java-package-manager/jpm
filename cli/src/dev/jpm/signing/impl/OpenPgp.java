@@ -28,7 +28,8 @@ import java.util.List;
 import java.util.Locale;
 
 public final class OpenPgp {
-    private OpenPgp() {}
+    private OpenPgp() {
+    }
 
     public static final class FormatException extends RuntimeException {
         FormatException(String message) {
@@ -58,7 +59,8 @@ public final class OpenPgp {
             byte[] hashed,
             List<byte[]> values,
             String issuerKeyId,
-            String issuerFingerprint) {
+            String issuerFingerprint
+    ) {
         public String issuer() {
             return issuerFingerprint != null ? issuerFingerprint : issuerKeyId;
         }
@@ -69,7 +71,8 @@ public final class OpenPgp {
         }
     }
 
-    private record Packet(int tag, byte[] body) {}
+    private record Packet(int tag, byte[] body) {
+    }
 
     private static final byte[] ED25519_OID = {0x2B, 0x06, 0x01, 0x04, 0x01, (byte) 0xDA, 0x47, 0x0F, 0x01};
     private static final byte[] ED25519_X509 = HexFormat.of().parseHex("302a300506032b6570032100");
@@ -168,7 +171,7 @@ public final class OpenPgp {
         String fpr;
         try {
             MessageDigest sha1 = MessageDigest.getInstance("SHA-1");
-            sha1.update(new byte[] {(byte) 0x99, (byte) (body.length >> 8), (byte) body.length});
+            sha1.update(new byte[]{(byte) 0x99, (byte) (body.length >> 8), (byte) body.length});
             fpr = HexFormat.of().withUpperCase().formatHex(sha1.digest(body));
         } catch (GeneralSecurityException e) {
             throw new IllegalStateException(e);
@@ -197,7 +200,8 @@ public final class OpenPgp {
                     if (point[0] != 4) return null;
                     ECPoint w = new ECPoint(
                             new BigInteger(1, Arrays.copyOfRange(point, 1, 1 + size)),
-                            new BigInteger(1, Arrays.copyOfRange(point, 1 + size, point.length)));
+                            new BigInteger(1, Arrays.copyOfRange(point, 1 + size, point.length))
+                    );
                     return KeyFactory.getInstance("EC").generatePublic(new ECPublicKeySpec(w, spec));
                 }
                 case 22 -> {

@@ -23,7 +23,10 @@ class BuildLockTest {
         Path file = dir.resolve("locks/build.lock"), real = dir.toRealPath().resolve("locks/build.lock");
         assertTrue(BuildLock.childEnv().isEmpty());
         String held = BuildLock.hold(
-                file, "app", () -> BuildLock.hold(file, "app", () -> BuildLock.childEnv().get(BuildLock.HELD)));
+                file,
+                "app",
+                () -> BuildLock.hold(file, "app", () -> BuildLock.childEnv().get(BuildLock.HELD))
+        );
         assertTrue(List.of(held.split(File.pathSeparator)).contains(real.toString()), held);
         assertTrue(BuildLock.childEnv().isEmpty(), "and frees it");
         assertTrue(Files.exists(file));
@@ -51,7 +54,8 @@ class BuildLockTest {
                         most.accumulateAndGet(inside.incrementAndGet(), Math::max);
                         Thread.yield ();
                         return inside.decrementAndGet();
-                    })));
+                    }))
+            );
         for (Thread t : threads) t.join();
         assertEquals(1, most.get());
     }
@@ -62,7 +66,8 @@ class BuildLockTest {
         assertEquals("", BuildLock.holder(file));
         assertEquals(
                 " (PID " + ProcessHandle.current().pid() + ")",
-                BuildLock.hold(file, "app", () -> BuildLock.holder(file)));
+                BuildLock.hold(file, "app", () -> BuildLock.holder(file))
+        );
         assertEquals("", BuildLock.holder(file), "and no longer once it is free");
         Fs.write(file, Long.toString(Long.MAX_VALUE));
         assertEquals("", BuildLock.holder(file), "a jpm that was killed leaves its id");

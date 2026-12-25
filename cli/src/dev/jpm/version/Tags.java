@@ -6,14 +6,15 @@ import java.util.Collection;
  * Versions named by Git tags (ADR 0007).
  */
 public final class Tags {
-    private Tags() {}
+    private Tags() {
+    }
 
     /**
      * The version a tag names: {@code 1.2.0} or {@code v1.2.0}, or {@code <module>/1.2.0} when the repository
      * tags its modules that way (some tag starts with {@code <module>/}).
      *
-     * @param module the Git module the dependency names, or null
-     * @param tag the tag
+     * @param module  the Git module the dependency names, or null
+     * @param tag     the tag
      * @param allTags every tag of the repository
      * @return the version, or null when the tag names none for this module
      */

@@ -27,7 +27,8 @@ import java.util.Locale;
  * {@link NetworkSettings}, plain GETs and downloads with progress.
  */
 public final class Http {
-    private Http() {}
+    private Http() {
+    }
 
     private static HttpClient client;
 

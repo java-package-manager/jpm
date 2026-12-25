@@ -36,16 +36,20 @@ class ProtocolTest {
         Frames.write(out, "[]");
         assertTrue(
                 out.toString(StandardCharsets.UTF_8).startsWith("Content-Length: 10\r\n\r\n"),
-                "the length is in bytes");
+                "the length is in bytes"
+        );
         ByteArrayInputStream in = new ByteArrayInputStream(out.toByteArray());
         assertEquals("{\"a\":\"ü\"}", Frames.read(in));
         assertEquals("[]", Frames.read(in));
         assertNull(Frames.read(in));
         assertThrows(
-                IOException.class, () -> Frames.read(new ByteArrayInputStream("Content-Type: x\r\n\r\n{}".getBytes())));
+                IOException.class,
+                () -> Frames.read(new ByteArrayInputStream("Content-Type: x\r\n\r\n{}".getBytes()))
+        );
         assertThrows(
                 IOException.class,
-                () -> Frames.read(new ByteArrayInputStream("Content-Length: 9\r\n\r\n{}".getBytes())));
+                () -> Frames.read(new ByteArrayInputStream("Content-Length: 9\r\n\r\n{}".getBytes()))
+        );
     }
 
     @Test
@@ -72,7 +76,9 @@ class ProtocolTest {
         blocked.await();
         try {
             Assertions.assertTimeoutPreemptively(
-                    Duration.ofSeconds(20), () -> Frames.write(new ByteArrayOutputStream(), "{}"));
+                    Duration.ofSeconds(20),
+                    () -> Frames.write(new ByteArrayOutputStream(), "{}")
+            );
         } finally {
             release.countDown();
             stuck.join();

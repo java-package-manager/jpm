@@ -29,7 +29,8 @@ public final class Main {
      */
     public static final String VERSION = BuildConfig.VERSION;
 
-    private Main() {}
+    private Main() {
+    }
 
     /**
      * Runs jpm, or a shim when started as {@code java}, {@code javac} and so on, and exits with the command's code.
@@ -104,7 +105,8 @@ public final class Main {
                 while (end < b.length && b[end] != 0) end++;
                 if (end > 0) return new String(b, 0, end, StandardCharsets.UTF_8);
             }
-        } catch (IOException | RuntimeException ignored) {}
+        } catch (IOException | RuntimeException ignored) {
+        }
         try {
             return ProcessHandle.current().info().command().orElse("");
         } catch (RuntimeException e) {

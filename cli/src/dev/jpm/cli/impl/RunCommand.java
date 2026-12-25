@@ -30,13 +30,16 @@ final class RunCommand extends Command {
                         "run <script> [args]",
                         "Run a script from the manifest; <module>:<script> for another module's",
                         "Run a script from `scripts` (no shorthand); `<module>:<script>` runs a workspace module's "
-                                + "script from anywhere in the workspace"),
+                                + "script from anywhere in the workspace"
+                ),
                 new Usage(
                         Group.BUILD,
                         "run -r <script> [args]",
                         "Run a script in every workspace module that has it (--filter <pattern>)",
                         "Run a script in every workspace module that has it, in build order, stopping at the first "
-                                + "that fails; " + WorkspaceFilter.USAGE + " (and implies `-r`)"));
+                                + "that fails; " + WorkspaceFilter.USAGE + " (and implies `-r`)"
+                )
+        );
     }
 
     @Override
@@ -119,7 +122,8 @@ final class RunCommand extends Command {
                                                 with.subList(with.indexOf(m) + 1, with.size())
                                                         .stream()
                                                         .map(Project.Module::name)
-                                                        .toList())
+                                                        .toList()
+                                        )
                                 : ""));
                 return code;
             }

@@ -22,7 +22,8 @@ import java.util.Set;
  * packages by name and version, Git packages by commit, and the npm packages of Kotlin targets.
  */
 public final class Audit {
-    private Audit() {}
+    private Audit() {
+    }
 
     /**
      * Where OSV is: {@code JPM_OSV_URL}, else https://api.osv.dev.
@@ -35,15 +36,15 @@ public final class Audit {
     /**
      * One vulnerability of one package.
      *
-     * @param pkg the package id, such as {@code org.apache.logging.log4j:log4j-core}, or {@code npm:} and an npm package's name
-     * @param version its locked version
-     * @param id the OSV id, such as {@code GHSA-jfh8-c2jp-5v3q}
-     * @param aliases other ids, such as {@code CVE-2021-44228}
+     * @param pkg      the package id, such as {@code org.apache.logging.log4j:log4j-core}, or {@code npm:} and an npm package's name
+     * @param version  its locked version
+     * @param id       the OSV id, such as {@code GHSA-jfh8-c2jp-5v3q}
+     * @param aliases  other ids, such as {@code CVE-2021-44228}
      * @param severity {@code CRITICAL}, {@code HIGH}, {@code MODERATE}, {@code LOW}, or null when OSV gives none
-     * @param summary a one-line summary
-     * @param fixed the lowest version that fixes it for this version, or null when OSV names none
-     * @param path how the project gets the package: the module, then each package down to it
-     * @param scope the module's scope that the path starts from: {@code runtime}, {@code dev} or {@code test}
+     * @param summary  a one-line summary
+     * @param fixed    the lowest version that fixes it for this version, or null when OSV names none
+     * @param path     how the project gets the package: the module, then each package down to it
+     * @param scope    the module's scope that the path starts from: {@code runtime}, {@code dev} or {@code test}
      */
     public record Finding(
             String pkg,
@@ -54,7 +55,9 @@ public final class Audit {
             String summary,
             String fixed,
             List<String> path,
-            String scope) {}
+            String scope
+    ) {
+    }
 
     /**
      * Every finding for the project's graph (its modules' packages, not tools), without the ignored ids.
@@ -107,7 +110,8 @@ public final class Audit {
                         summary,
                         fixed(v, p),
                         p.route().path(),
-                        p.route().scope().key));
+                        p.route().scope().key
+                ));
             }
         }
         out.sort((a, b) -> Integer.compare(rank(b.severity()), rank(a.severity())));
@@ -158,7 +162,8 @@ public final class Audit {
         return best;
     }
 
-    private record Route(List<String> path, Manifest.Scope scope) {}
+    private record Route(List<String> path, Manifest.Scope scope) {
+    }
 
     private record Asked(String id, String name, String version, Route route) {
         static Asked of(Graph.Pkg p, Map<String, Route> routes) {
@@ -168,7 +173,11 @@ public final class Audit {
                 name = gac[0] + ":" + gac[1];
             }
             return new Asked(
-                    p.id, name, p.version, routes.getOrDefault(p.id, new Route(List.of(p.id), Manifest.Scope.RUNTIME)));
+                    p.id,
+                    name,
+                    p.version,
+                    routes.getOrDefault(p.id, new Route(List.of(p.id), Manifest.Scope.RUNTIME))
+            );
         }
     }
 
@@ -180,7 +189,8 @@ public final class Audit {
                 for (String n : p.path()) path.add(NPM + n);
                 out.putIfAbsent(
                         p.id(),
-                        new Asked(NPM + p.name(), p.name(), p.version(), new Route(path, Manifest.Scope.RUNTIME)));
+                        new Asked(NPM + p.name(), p.name(), p.version(), new Route(path, Manifest.Scope.RUNTIME))
+                );
             }
         }
         return out;

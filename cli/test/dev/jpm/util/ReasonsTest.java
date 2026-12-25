@@ -29,17 +29,21 @@ class ReasonsTest {
     void aFileFailureSaysWhyInsteadOfRepeatingTheFile() {
         assertEquals(
                 "Could not read a.txt: no such file or folder",
-                JpmException.io("Could not read a.txt", new NoSuchFileException("a.txt")).getMessage());
+                JpmException.io("Could not read a.txt", new NoSuchFileException("a.txt")).getMessage()
+        );
         String file = Path.of("src", "a.txt").toString();
         assertEquals(
                 "Could not copy src: permission denied (" + file + ")",
-                JpmException.io("Could not copy src", new AccessDeniedException(file)).getMessage());
+                JpmException.io("Could not copy src", new AccessDeniedException(file)).getMessage()
+        );
         assertEquals(
                 "Could not write a.txt: permission denied",
-                JpmException.io("Could not write a.txt", new AccessDeniedException("a.txt.123.tmp")).getMessage());
+                JpmException.io("Could not write a.txt", new AccessDeniedException("a.txt.123.tmp")).getMessage()
+        );
         assertEquals(
                 "Could not read a.txt: it is not UTF-8 text",
-                JpmException.io("Could not read a.txt", new MalformedInputException(1)).getMessage());
+                JpmException.io("Could not read a.txt", new MalformedInputException(1)).getMessage()
+        );
     }
 
     @Test
@@ -72,8 +76,12 @@ class ReasonsTest {
                 .startsWith("delete " + cached));
         assertNull(
                 JpmException.archive(
-                        "Could not read", Path.of("mine.jar"), new ZipException("zip END header not found"))
-                        .hint());
+                        "Could not read",
+                        Path.of("mine.jar"),
+                        new ZipException("zip END header not found")
+                )
+                        .hint()
+        );
     }
 
     @Test
@@ -84,7 +92,8 @@ class ReasonsTest {
         assertEquals("connection refused", Reasons.reason(new ConnectException()));
         assertEquals("no answer in time", Reasons.reason(new HttpTimeoutException("request timed out")));
         SSLHandshakeException untrusted = new SSLHandshakeException(
-                "PKIX path building failed: unable to find valid certification path to requested target");
+                "PKIX path building failed: unable to find valid certification path to requested target"
+        );
         assertEquals("the server's certificate is not trusted", Reasons.reason(untrusted));
         assertTrue(Reasons.hint(untrusted).contains("SSL_CERT_FILE"));
     }
@@ -106,7 +115,9 @@ class ReasonsTest {
         assertEquals("could not add it: wrong (fix it)", other.summary());
         assertSame(e, e.in(Path.of("other.jsonc"), 1));
         assertEquals(
-                "other.jsonc:1", new JpmException("wrong").withHint("fix it").in(Path.of("other.jsonc"), 1).location());
+                "other.jsonc:1",
+                new JpmException("wrong").withHint("fix it").in(Path.of("other.jsonc"), 1).location()
+        );
     }
 
     @Test

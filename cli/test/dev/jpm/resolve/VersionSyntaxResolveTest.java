@@ -70,7 +70,8 @@ class VersionSyntaxResolveTest {
                 project.resolve("project.jsonc"),
                 "{\n  \"name\": \"p\",\n  \"version\": \"1.0.0\",\n"
                         + "  \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],\n"
-                        + "  \"runtime\": {\n" + deps + "\n  }\n}\n");
+                        + "  \"runtime\": {\n" + deps + "\n  }\n}\n"
+        );
 
         Project p = Project.load(project);
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), new Install.Options(false, true, Set.of(), true));

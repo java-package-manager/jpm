@@ -27,7 +27,8 @@ import java.util.regex.Pattern;
  * from {@code JPM_KEYSERVER} (keys.openpgp.org by default) into {@code ~/.jpm/keys}.
  */
 public final class Signatures {
-    private Signatures() {}
+    private Signatures() {
+    }
 
     /**
      * Where keys are fetched from by fingerprint, unless {@code JPM_KEYSERVER} names another.
@@ -64,7 +65,8 @@ public final class Signatures {
             sig = OpenPgp.readSignature(Fs.read(asc));
         } catch (OpenPgp.FormatException e) {
             throw new JpmException("The signature of " + what + " cannot be read: " + e.getMessage()).withHint(
-                    "delete " + asc + " and try again; if it stays, the repository publishes a broken signature");
+                    "delete " + asc + " and try again; if it stays, the repository publishes a broken signature"
+            );
         }
         Path marker = asc.resolveSibling(asc.getFileName() + ".ok");
         List<String> candidates = new ArrayList<>();
@@ -93,7 +95,8 @@ public final class Signatures {
                                                     ? "an algorithm jpm does not support"
                                                     : "hash " + OpenPgp.hashName(sig.hash())) + ");"
                                             + " delete " + jar.getParent()
-                                            + " and try again, and report it to the publisher if it stays");
+                                            + " and try again, and report it to the publisher if it stays"
+                            );
                 }
                 Fs.write(marker, sha + " " + fpr);
                 Log.debug("verified the signature of " + what + " (key " + fpr + ")");
@@ -105,7 +108,8 @@ public final class Signatures {
                 ? "no key is trusted for " + p.group()
                 : "the keys trusted for it are " + String.join(", ", candidates);
         throw new JpmException(
-                what + " is signed by " + id + ", which \"trustedKeys\" does not trust for it (" + trustedFor + ")")
+                what + " is signed by " + id + ", which \"trustedKeys\" does not trust for it (" + trustedFor + ")"
+        )
                 .withHint("once you have checked whose key it is, add \""
                         + (sig.issuer() == null ? "<fingerprint>" : sig.issuer()) + "\": \"" + p.group()
                         + "\" to \"trustedKeys\" in " + Manifest.FILE
@@ -152,7 +156,8 @@ public final class Signatures {
                     text = Http.getString(url);
                 } catch (JpmException e) {
                     throw e.withMessage(
-                            "Could not fetch the trusted key " + fpr + " from " + base + ": " + e.getMessage())
+                            "Could not fetch the trusted key " + fpr + " from " + base + ": " + e.getMessage()
+                    )
                             .withHint("check the fingerprint in \"trustedKeys\", or put the key, exported with `gpg "
                                     + "--armor --export " + fpr + "`, in " + cached);
                 }
@@ -174,9 +179,11 @@ public final class Signatures {
         }
         if (!ring.primary().fingerprint().equals(fpr)) {
             throw new JpmException(
-                    "The key from " + where + " has the fingerprint " + ring.primary().fingerprint() + ", not " + fpr)
+                    "The key from " + where + " has the fingerprint " + ring.primary().fingerprint() + ", not " + fpr
+            )
                     .withHint(
-                            "a key is trusted only by its own fingerprint; delete " + where + " if it is a local file");
+                            "a key is trusted only by its own fingerprint; delete " + where + " if it is a local file"
+                    );
         }
         return ring;
     }

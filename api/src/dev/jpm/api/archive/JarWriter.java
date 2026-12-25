@@ -30,9 +30,11 @@ public final class JarWriter implements Closeable {
             ForkJoinPool.getCommonPoolParallelism() > 1 ? ForkJoinPool.commonPool() : Runnable::run;
     private static final byte[] JAR_MARK = {(byte) 0xFE, (byte) 0xCA, 0, 0};
 
-    private record Entry(byte[] name, int flags, int method, long crc, long size, byte[] data) {}
+    private record Entry(byte[] name, int flags, int method, long crc, long size, byte[] data) {
+    }
 
-    private record Waiting(CompletableFuture<Entry> entry, long bytes) {}
+    private record Waiting(CompletableFuture<Entry> entry, long bytes) {
+    }
 
     private final OutputStream out;
     private final Set<String> names = new HashSet<>();
@@ -56,7 +58,7 @@ public final class JarWriter implements Closeable {
      * Adds a file, after the folders it is in that are not there yet. A manifest that is added first stays the first
      * entry, where {@link java.util.jar.JarInputStream} looks for it.
      *
-     * @param name its path in the jar, with {@code /} between folders
+     * @param name    its path in the jar, with {@code /} between folders
      * @param content its content, which must not change afterwards
      * @throws IOException when it cannot be written, or an entry of that name is there already
      */

@@ -85,11 +85,13 @@ class LogTest {
     void annotationsEscapeWhatGitHubReads() {
         assertEquals(
                 "::error file=a/project.jsonc,line=3,title=jpm::bad \"x\"",
-                Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3));
+                Log.annotation("error", "bad \"x\"", Path.of("a/project.jsonc"), 3)
+        );
         assertEquals("::warning title=jpm::50%25 done%0Anext", Log.annotation("warning", "50% done\nnext", null, 0));
         assertEquals(
                 "::error file=C%3A/w/a%2Cb.java,title=jpm::m",
-                Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0));
+                Log.annotation("error", "m", Path.of("C:/w/a,b.java"), 0)
+        );
     }
 
     @Test
@@ -110,7 +112,8 @@ class LogTest {
         Files.writeString(real.resolve("project.jsonc"), "{}");
         assertEquals(
                 "::error file=project.jsonc,line=2,title=jpm::m",
-                Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString()));
+                Log.annotation("error", "m", real.resolve("project.jsonc"), 2, real.toString())
+        );
         Path link;
         try {
             link = Files.createSymbolicLink(dir.resolve("link"), real);
@@ -120,11 +123,13 @@ class LogTest {
         assertEquals(
                 "::error file=project.jsonc,line=2,title=jpm::m",
                 Log.annotation("error", "m", real.resolve("project.jsonc"), 2, link.toString()),
-                "as on macOS, where /var is /private/var");
+                "as on macOS, where /var is /private/var"
+        );
         assertEquals(
                 "::error file=a/b.java,title=jpm::m",
                 Log.annotation("error", "m", link.resolve("a/b.java"), 0, real.toString()),
-                "a file that does not exist");
+                "a file that does not exist"
+        );
     }
 
     @Test
@@ -134,13 +139,16 @@ class LogTest {
         assertEquals("[>                       ] 0/8 packages", Log.render("packages", null, 0, 8, false));
         assertEquals(
                 "[======>                 ] 1.0/4.0 MB Temurin 21",
-                Log.render("Temurin 21", null, 1 << 20, 4 << 20, true));
+                Log.render("Temurin 21", null, 1 << 20, 4 << 20, true)
+        );
     }
 
     @Test
     void withoutATotalOnlyTheCountShows() {
         assertEquals(
-                "42 packages: com.google.guava:guava", Log.render("packages", "com.google.guava:guava", 42, 0, false));
+                "42 packages: com.google.guava:guava",
+                Log.render("packages", "com.google.guava:guava", 42, 0, false)
+        );
         assertEquals("2.5 MB Gradle 9.2", Log.render("Gradle 9.2", null, 5 << 19, 0, true));
     }
 

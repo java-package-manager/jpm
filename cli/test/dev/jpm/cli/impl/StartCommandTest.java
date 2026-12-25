@@ -48,9 +48,11 @@ class StartCommandTest {
 
         assertEquals(
                 Set.of("com.example.app", "com.example.api"),
-                StartCommand.classPathReaders("com.example.app", List.of(api, automatic)));
+                StartCommand.classPathReaders("com.example.app", List.of(api, automatic))
+        );
         assertEquals(
                 Set.of("com.example.app", "com.example.api"),
-                StartCommand.classPathReaders("com.example.app", List.of(apiJar, automatic)));
+                StartCommand.classPathReaders("com.example.app", List.of(apiJar, automatic))
+        );
     }
 }

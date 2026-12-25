@@ -35,15 +35,18 @@ class ModuleRequiresTest {
         Path money = jar(
                 "money-lib-1.0",
                 null,
-                Map.of(
-                        "money/Money.java",
-                        "package money; public class Money { public static int x() { return 1; } }"));
+                Map.of("money/Money.java", "package money; public class Money { public static int x() { return 1; } }")
+        );
         Path unused = jar("unused-1.0", null, Map.of("unused/Unused.java", "package unused; public class Unused {}"));
         Path app = classes(
-                "app", List.of(money), Map.of("app/App.java", "package app; class App { int x = money.Money.x(); }"));
+                "app",
+                List.of(money),
+                Map.of("app/App.java", "package app; class App { int x = money.Money.x(); }")
+        );
         assertEquals(
                 List.of(new ModuleRequires.Missing(money, "money.lib", "money.Money")),
-                missing(Set.of(), app, money, unused));
+                missing(Set.of(), app, money, unused)
+        );
         assertEquals(List.of(), missing(Set.of("money.lib"), app, money, unused));
     }
 
@@ -56,7 +59,9 @@ class ModuleRequiresTest {
                         "module-info.java",
                         "module org.deep { exports deep; }",
                         "deep/Deep.java",
-                        "package deep; public class Deep {}"));
+                        "package deep; public class Deep {}"
+                )
+        );
         Path wide = jar(
                 "wide-1.0",
                 null,
@@ -64,8 +69,10 @@ class ModuleRequiresTest {
                         "module-info.java",
                         "module org.wide { requires transitive org.deep; exports wide; }",
                         "wide/Wide.java",
-                        "package wide; public class Wide {}"),
-                deep);
+                        "package wide; public class Wide {}"
+                ),
+                deep
+        );
         Path closed = jar(
                 "closed-1.0",
                 null,
@@ -73,19 +80,23 @@ class ModuleRequiresTest {
                         "module-info.java",
                         "module org.closed { requires org.deep; exports closed; }",
                         "closed/Closed.java",
-                        "package closed; public class Closed {}"),
-                deep);
+                        "package closed; public class Closed {}"
+                ),
+                deep
+        );
         Path app = classes(
                 "app",
                 List.of(deep, wide, closed),
-                Map.of("app/App.java", "package app; class App { deep.Deep d; wide.Wide w; closed.Closed c; }"));
+                Map.of("app/App.java", "package app; class App { deep.Deep d; wide.Wide w; closed.Closed c; }")
+        );
         assertEquals(List.of(), missing(Set.of("org.wide", "org.closed"), app, deep, wide, closed));
         assertEquals(
                 List.of("org.deep", "org.wide"),
                 missing(Set.of("org.closed"), app, deep, wide, closed)
                         .stream()
                         .map(ModuleRequires.Missing::module)
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -96,13 +107,15 @@ class ModuleRequiresTest {
         Path app = classes(
                 "app",
                 List.of(one, two, plain),
-                Map.of("app/App.java", "package app; class App { one.One o; two.Two t; plain.Plain p; }"));
+                Map.of("app/App.java", "package app; class App { one.One o; two.Two t; plain.Plain p; }")
+        );
         assertEquals(
                 List.of("plain"),
                 missing(Set.of("org.one"), app, one, two, plain)
                         .stream()
                         .map(ModuleRequires.Missing::module)
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -113,23 +126,28 @@ class ModuleRequiresTest {
                 null,
                 Map.of(
                         "calls/Calls.java",
-                        "package calls; public class Calls { public static result.Result run() { return null; } }"),
-                result);
+                        "package calls; public class Calls { public static result.Result run() { return null; } }"
+                ),
+                result
+        );
         Path ignores = classes(
                 "ignores",
                 List.of(calls, result),
-                Map.of("app/App.java", "package app; class App { void a() { calls.Calls.run(); } }"));
+                Map.of("app/App.java", "package app; class App { void a() { calls.Calls.run(); } }")
+        );
         assertEquals(List.of(), missing(Set.of("calls"), ignores, calls, result));
         Path returns = classes(
                 "returns",
                 List.of(calls, result),
-                Map.of("app/App.java", "package app; class App { result.Result a() { return calls.Calls.run(); } }"));
+                Map.of("app/App.java", "package app; class App { result.Result a() { return calls.Calls.run(); } }")
+        );
         assertEquals(
                 List.of("result"),
                 missing(Set.of("calls"), returns, calls, result)
                         .stream()
                         .map(ModuleRequires.Missing::module)
-                        .toList());
+                        .toList()
+        );
     }
 
     @Test
@@ -138,7 +156,8 @@ class ModuleRequiresTest {
                 "xml-apis-1.4",
                 null,
                 Map.of("other/Other.java", "package other; public class Other {}"),
-                Map.of("org/w3c/dom/Node.class", ""));
+                Map.of("org/w3c/dom/Node.class", "")
+        );
         Path number = jar("scala_2.13-1.0", null, Map.of("scala/Scala.java", "package scala; public class Scala {}"));
         Path vault = jar("vault-1.0", "org.vault", Map.of("vault/Vault.java", "package vault; public class Vault {}"));
         Path fork = jar("fork-1.0", null, Map.of("vault/Fork.java", "package vault; public class Fork {}"));
@@ -150,7 +169,9 @@ class ModuleRequiresTest {
                 Map.of(
                         "app/App.java",
                         "package app; class App { org.w3c.dom.Node n; other.Other o; scala.Scala s; vault.Fork f; "
-                                + "sib.Sib b; }"));
+                                + "sib.Sib b; }"
+                )
+        );
         assertEquals(List.of(), missing(Set.of("org.vault"), app, all.toArray(Path[]::new)));
     }
 
@@ -158,7 +179,12 @@ class ModuleRequiresTest {
             throws IOException {
         Jdk jdk = Toolchain.require(JavaSpec.any());
         return ModuleRequires.missing(
-                new Modules.Declaration("app", requires), classes, List.of(classpath), jdk, jdk.major());
+                new Modules.Declaration("app", requires),
+                classes,
+                List.of(classpath),
+                jdk,
+                jdk.major()
+        );
     }
 
     private Path classes(String name, List<Path> classpath, Map<String, String> sources) {
@@ -168,7 +194,8 @@ class ModuleRequiresTest {
                 "-d",
                 out.toString(),
                 module ? "-p" : "-cp",
-                String.join(File.pathSeparator, classpath.stream().map(Path::toString).toList())));
+                String.join(File.pathSeparator, classpath.stream().map(Path::toString).toList())
+        ));
         sources.forEach((path, text) -> {
             Fs.write(src.resolve(path), text);
             args.add(src.resolve(path).toString());
@@ -187,7 +214,8 @@ class ModuleRequiresTest {
             String automaticName,
             Map<String, String> sources,
             Map<String, String> entries,
-            Path... classpath) throws IOException {
+            Path... classpath
+    ) throws IOException {
         Path out = classes(name, List.of(classpath), sources), jar = dir.resolve(name + ".jar");
         entries.forEach((path, text) -> Fs.write(out.resolve(path), text));
         Manifest mf = new Manifest();

@@ -72,7 +72,10 @@ public final class CoverageSummary {
         for (Element c : children(e, "counter")) {
             if (c.getAttribute("type").equals("LINE")) {
                 return new Counts(
-                        name, Integer.parseInt(c.getAttribute("missed")), Integer.parseInt(c.getAttribute("covered")));
+                        name,
+                        Integer.parseInt(c.getAttribute("missed")),
+                        Integer.parseInt(c.getAttribute("covered"))
+                );
             }
         }
         return new Counts(name, 0, 0);

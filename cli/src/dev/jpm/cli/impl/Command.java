@@ -122,7 +122,8 @@ abstract class Command {
                             ? "did you mean " + near + "?"
                             : known.isEmpty()
                             ? "`jpm " + name() + "` takes no options"
-                            : "`jpm " + name() + "` takes " + String.join(", ", known));
+                            : "`jpm " + name() + "` takes " + String.join(", ", known)
+            );
         }
     }
 

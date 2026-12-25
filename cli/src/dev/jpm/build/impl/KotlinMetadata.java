@@ -102,14 +102,21 @@ final class KotlinMetadata {
             List<Fragment> refines,
             List<String> its,
             List<Path> folders,
-            List<Path> roots) {
+            List<Path> roots
+    ) {
         List<Manifest.Dependency> dependencies = shared(m, its);
         for (Fragment f : refines)
             dependencies.removeIf(d -> f.dependencies().stream().anyMatch(o -> o.key().equals(d.key())));
         List<Path> sources = KotlinCompiler.sources(roots, resources(m, its.getFirst()));
         Path klib = sources.isEmpty() ? null : compile(m, name, refines, its, sources);
         return new Fragment(
-                sourceSet(name), refines.stream().map(Fragment::name).toList(), its, klib, folders, dependencies);
+                sourceSet(name),
+                refines.stream().map(Fragment::name).toList(),
+                its,
+                klib,
+                folders,
+                dependencies
+        );
     }
 
     private static List<Manifest.Dependency> shared(Project.Module m, List<String> its) {
@@ -183,7 +190,8 @@ final class KotlinMetadata {
                 environment,
                 out,
                 args,
-                sources);
+                sources
+        );
         Fs.write(stamp, key);
         Log.step("Compiled", m.name() + " " + m.version() + Log.dim(" (" + set + ", for other projects' shared code)"));
         return out;
@@ -235,7 +243,8 @@ final class KotlinMetadata {
     private static List<Path> unpacked(Project.Module m, Graph.Pkg p, KotlinShared lib, List<String> its) {
         DepKey key = DepKey.parse(p.id);
         Path dir = KotlinTargets.cache(m, "metadata").resolve("libraries").resolve(
-                key.group() + "_" + key.artifact() + "-" + p.version + "-" + Hash.sha256(lib.jar()).substring(0, 12));
+                key.group() + "_" + key.artifact() + "-" + p.version + "-" + Hash.sha256(lib.jar()).substring(0, 12)
+        );
         if (!Files.isDirectory(dir)) {
             Path tmp = dir.resolveSibling(dir.getFileName() + ".tmp");
             Fs.deleteTree(tmp);

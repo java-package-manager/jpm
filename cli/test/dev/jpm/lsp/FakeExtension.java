@@ -18,7 +18,8 @@ import java.util.Map;
 final class FakeExtension {
     private static OutputStream out;
 
-    private FakeExtension() {}
+    private FakeExtension() {
+    }
 
     public static void main(String[] args) throws Exception {
         out = Log.claimStdout();
@@ -54,7 +55,10 @@ final class FakeExtension {
                                         "documentFormattingProvider",
                                         !behavior.equals("cannot"),
                                         "codeActionProvider",
-                                        Map.of("resolveProvider", true))));
+                                        Map.of("resolveProvider", true)
+                                )
+                        )
+                );
                 send(Map.of(
                         "jsonrpc",
                         "2.0",
@@ -63,7 +67,8 @@ final class FakeExtension {
                         "method",
                         "workspace/configuration",
                         "params",
-                        Map.of("items", List.of(Map.of()))));
+                        Map.of("items", List.of(Map.of()))
+                ));
             } else if (method.equals("shutdown")) answer(m, null);
             else if (method.startsWith("textDocument/did")) changed(behavior, name, method, params);
             else if (behavior.equals("silent")) System.err.println("silent about " + method);
@@ -75,7 +80,9 @@ final class FakeExtension {
                         m,
                         List.of(
                                 Map.of("title", name, "data", Map.of("of", name)),
-                                Map.of("title", "runs a command", "command", "x")));
+                                Map.of("title", "runs a command", "command", "x")
+                        )
+                );
             } else if (method.equals("codeAction/resolve")) {
                 Map<String, Object> action = new LinkedHashMap<>(params);
                 action.put("edit", Map.of("changes", params.get("data")));
@@ -106,7 +113,8 @@ final class FakeExtension {
                 "method",
                 "textDocument/publishDiagnostics",
                 "params",
-                Map.of("uri", file.get("uri"), "diagnostics", diagnostics)));
+                Map.of("uri", file.get("uri"), "diagnostics", diagnostics)
+        ));
     }
 
     private static Map<String, Object> diagnostic(String message, String source) {

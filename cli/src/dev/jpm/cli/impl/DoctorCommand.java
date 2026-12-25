@@ -50,7 +50,8 @@ final class DoctorCommand extends Command {
                         + "default one,"
                         + " jpm's home and caches, and whether the Maven repositories answer; prints what to fix and "
                         + "exits 1 on an error."
-                        + " `--offline` skips the network"));
+                        + " `--offline` skips the network"
+        ));
     }
 
     @Override
@@ -110,14 +111,16 @@ final class DoctorCommand extends Command {
                     bin + " is not on PATH, so `jpm` and the java shims are not found by name",
                     ShellSetup.windows()
                             ? "add it to PATH in the system settings"
-                            : "add `" + ShellSetup.sourceLine() + "` to your shell's rc file, or run `jpm jvm setup`");
+                            : "add `" + ShellSetup.sourceLine() + "` to your shell's rc file, or run `jpm jvm setup`"
+            );
         } else {
             ok(bin + " is on PATH");
         }
         if (!Shims.installed()) {
             warn(
                     "no java shims in " + bin + ", so `java` outside jpm does not follow the project's \"java\"",
-                    "run `jpm jvm setup`");
+                    "run `jpm jvm setup`"
+            );
         } else {
             List<String> missing = new ArrayList<>();
             for (String t : Shims.TOOLS) {
@@ -133,8 +136,8 @@ final class DoctorCommand extends Command {
                     if (Files.isExecutable(java) && !Files.isDirectory(java)) {
                         warn(
                                 java + " comes before the jpm shims on PATH, so `java` runs it instead",
-                                "put " + bin
-                                        + " first on PATH (`jpm jvm setup` writes that into your shell's rc file)");
+                                "put " + bin + " first on PATH (`jpm jvm setup` writes that into your shell's rc file)"
+                        );
                         break;
                     }
                 }
@@ -147,9 +150,11 @@ final class DoctorCommand extends Command {
                 if (!Files.isSameFile(jpm, self) && !jpm.toRealPath().equals(self.toRealPath())) {
                     warn(
                             "`jpm` on PATH is " + jpm + ", not this jpm (" + self + ")",
-                            "remove the other one, or put " + bin + " first on PATH");
+                            "remove the other one, or put " + bin + " first on PATH"
+                    );
                 }
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         if (!ShellSetup.windows() && System.getenv("JPM_NO_MODIFY_PATH") == null && !ShellSetup.configured()) {
             warn("your shell's rc files do not load " + ShellSetup.envFile(), "run `jpm jvm setup`");
@@ -174,7 +179,8 @@ final class DoctorCommand extends Command {
                     if (good.stream().noneMatch(g -> g.startsWith(n))) {
                         fail(
                                 d + " is not a working JDK (an interrupted install?)",
-                                "delete it, or run `jpm jvm remove " + d.getFileName() + "`");
+                                "delete it, or run `jpm jvm remove " + d.getFileName() + "`"
+                        );
                     }
                 }
             } catch (IOException e) {
@@ -192,7 +198,8 @@ final class DoctorCommand extends Command {
             if (j == null)
                 fail(
                         "the default java \"" + spec + "\" (from `jpm jvm use`) is not installed",
-                        "run `jpm jvm install " + spec + "`");
+                        "run `jpm jvm install " + spec + "`"
+                );
             else ok("the default java is " + j.id());
         }
         String jh = System.getenv("JAVA_HOME");
@@ -215,12 +222,14 @@ final class DoctorCommand extends Command {
         if (Files.isDirectory(repo)) {
             try (var s = Files.walk(repo)) {
                 parts = (int) s.filter(p -> p.getFileName().toString().endsWith(".part")).count();
-            } catch (IOException | UncheckedIOException ignored) {}
+            } catch (IOException | UncheckedIOException ignored) {
+            }
         }
         if (parts > 0)
             warn(
                     parts + " unfinished downloads in " + repo,
-                    "run `jpm cache clean repository`, or delete the .part files");
+                    "run `jpm cache clean repository`, or delete the .part files"
+            );
         long total = 0;
         for (String n : CacheCommand.FOLDERS.keySet())
             if (Files.isDirectory(home.resolve(n))) total += CacheCommand.size(home.resolve(n));
@@ -230,9 +239,11 @@ final class DoctorCommand extends Command {
             if (free < 1024L * 1024 * 1024)
                 warn(
                         "only " + CacheCommand.human(free) + " free on the disk of " + home,
-                        "free some space, or run `jpm cache clean`");
+                        "free some space, or run `jpm cache clean`"
+                );
             else ok(CacheCommand.human(free) + " free on its disk");
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 
     private void repositories() {
@@ -243,7 +254,8 @@ final class DoctorCommand extends Command {
             Project p = Project.find(cwd);
             for (String r : p.repositories())
                 if (!repos.contains(r)) repos.add(r);
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         if (Fs.offline()) {
             ok("offline: not checked");
             return;
@@ -276,11 +288,13 @@ final class DoctorCommand extends Command {
                         warn(
                                 url + " answered HTTP " + s + Log.dim(" (fine if it only refuses listings)"),
                                 "if it needs a login, set " + p + "_USERNAME and " + p + "_PASSWORD (or " + p
-                                        + "_TOKEN)");
+                                        + "_TOKEN)"
+                        );
                     else
                         fail(
                                 url + " refuses the credentials in " + p + "_*",
-                                "check " + p + "_USERNAME and _PASSWORD (or _TOKEN)");
+                                "check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"
+                        );
                 } else if (s >= 500) {
                     warn(url + " answered HTTP " + s, "try again later");
                 } else {
@@ -289,7 +303,8 @@ final class DoctorCommand extends Command {
             } catch (IOException e) {
                 fail(
                         url + " cannot be reached: " + Reasons.reason(e),
-                        "check the network and proxy settings (HTTPS_PROXY, NO_PROXY), or work with --offline");
+                        "check the network and proxy settings (HTTPS_PROXY, NO_PROXY), or work with --offline"
+                );
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 return;

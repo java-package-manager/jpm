@@ -64,7 +64,9 @@ class MinifyTest {
                         "lib.Unused",
                         "package lib; public class Unused { Helper h; }",
                         "lib.Helper",
-                        "package lib; public class Helper {}"));
+                        "package lib; public class Helper {}"
+                )
+        );
         entries.put("META-INF/services/lib.Spi", "lib.SpiImpl\n".getBytes(StandardCharsets.UTF_8));
         entries.put("META-INF/services/lib.Other", "lib.OtherImpl\n".getBytes(StandardCharsets.UTF_8));
         entries.put("lib/data.txt", "kept".getBytes(StandardCharsets.UTF_8));
@@ -81,8 +83,10 @@ class MinifyTest {
                         "lib/C.class",
                         "lib/Spi.class",
                         "lib/SpiImpl.class",
-                        "lib/data.txt"),
-                List.copyOf(entries.keySet()));
+                        "lib/data.txt"
+                ),
+                List.copyOf(entries.keySet())
+        );
         assertEquals(4, minifier.removed());
     }
 
@@ -93,7 +97,10 @@ class MinifyTest {
                 Map.of(
                         "lib.Entry",
                         "package lib; public class Entry {}",
-                        "lib.Driver", "package lib; public abstract class Driver implements java.sql.Driver {}"));
+                        "lib.Driver",
+                        "package lib; public abstract class Driver implements java.sql.Driver {}"
+                )
+        );
         entries.put("META-INF/services/java.sql.Driver", "lib.Driver\n".getBytes(StandardCharsets.UTF_8));
         Map<String, Integer> origins = new HashMap<>();
         for (String name : entries.keySet()) origins.put(name, 1);
@@ -125,7 +132,8 @@ class MinifyTest {
         assertEquals(new Manifest.Minify(List.of(), List.of()), parse("true").minify);
         assertEquals(
                 new Manifest.Minify(List.of("a.b"), List.of("g:a")),
-                parse("{ \"include\": [\"a.b\"], \"exclude\": [\"g:a\"] }").minify);
+                parse("{ \"include\": [\"a.b\"], \"exclude\": [\"g:a\"] }").minify
+        );
         assertThrows(JpmException.class, () -> parse("{ \"keep\": [] }"));
         assertThrows(JpmException.class, () -> parse("{ \"include\": [\"not a package\"] }"));
         assertThrows(JpmException.class, () -> parse("\"yes\""));
@@ -134,6 +142,7 @@ class MinifyTest {
     private static Manifest parse(String minify) {
         return Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"a\"" + (minify == null ? "" : ", \"minify\": " + minify) + " }");
+                "{ \"name\": \"a\"" + (minify == null ? "" : ", \"minify\": " + minify) + " }"
+        );
     }
 }

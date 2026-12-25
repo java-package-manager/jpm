@@ -17,14 +17,15 @@ public final class Report {
     private static final int INDENT = 2;
     private static final int SEVERITY = 8;
 
-    private Report() {}
+    private Report() {
+    }
 
     /**
      * The lines for the findings.
      *
      * @param findings what {@link Audit#run} found
-     * @param width the width to wrap at
-     * @param color whether to color severities and names
+     * @param width    the width to wrap at
+     * @param color    whether to color severities and names
      * @return the lines, with an empty line between packages
      */
     public static List<String> lines(List<Audit.Finding> findings, int width, boolean color) {
@@ -53,7 +54,8 @@ public final class Report {
         out.sort(
                 Comparator.comparingInt((List<Audit.Finding> g) -> -Audit.rank(g.getFirst().severity()))
                         .thenComparingInt(g -> -g.size())
-                        .thenComparing(g -> g.getFirst().pkg()));
+                        .thenComparing(g -> g.getFirst().pkg())
+        );
         return out;
     }
 
@@ -104,7 +106,8 @@ public final class Report {
             out.add(
                     (" ".repeat(INDENT) + paint(severityColor(f.severity()), pad(severity, SEVERITY), color)
                             + "  " + ids + "  " + fix)
-                            .stripTrailing());
+                            .stripTrailing()
+            );
             if (!f.summary().isBlank()) {
                 for (String l : wrap(f.summary().strip(), width - hanging.length())) out.add(hanging + l);
             }
@@ -148,7 +151,7 @@ public final class Report {
     static String fixedVersion(Audit.Finding f) {
         String fixed = f.fixed();
         if (fixed == null) return null;
-        for (String[] pair : new String[][] {{"-jre", "-android"}, {"-android", "-jre"}}) {
+        for (String[] pair : new String[][]{{"-jre", "-android"}, {"-android", "-jre"}}) {
             if (f.version().endsWith(pair[0]) && fixed.endsWith(pair[1]))
                 return fixed.substring(0, fixed.length() - pair[1].length()) + pair[0];
         }

@@ -26,7 +26,8 @@ import java.util.TreeMap;
 import java.util.TreeSet;
 
 public final class KotlinCompiler {
-    private KotlinCompiler() {}
+    private KotlinCompiler() {
+    }
 
     public static final String MAIN = "org.jetbrains.kotlin.cli.jvm.K2JVMCompiler";
 
@@ -42,14 +43,18 @@ public final class KotlinCompiler {
             List<Path> friends,
             Path outDir,
             Path stateFile,
-            Path javaState) {}
+            Path javaState
+    ) {
+    }
 
     record State(
             String key,
             String classpath,
             Map<String, String> kotlin,
             Map<String, String> java,
-            Map<String, String> declarations) {}
+            Map<String, String> declarations
+    ) {
+    }
 
     public static List<Path> sources(List<Path> roots, List<Path> excludes) {
         List<Path> out = new ArrayList<>();
@@ -118,9 +123,11 @@ public final class KotlinCompiler {
                     List.of(new Resolver.Root(
                             "kotlinc " + r.kotlin.version(),
                             DepKey.maven("org.jetbrains.kotlin", "kotlin-compiler-embeddable"),
-                            r.kotlin.version())),
+                            r.kotlin.version()
+                    )),
                     null,
-                    Graph.Walk.RUNTIME);
+                    Graph.Walk.RUNTIME
+            );
             full(r, compiler, plugins, kt, java);
         }
         writeState(r.stateFile, now);
@@ -146,7 +153,10 @@ public final class KotlinCompiler {
             changed.add(Path.of(e.getKey()));
         }
         return Compiler.declarations(
-                r.jdk, changed, r.stateFile.resolveSibling(r.stateFile.getFileName() + ".declarations"))
+                r.jdk,
+                changed,
+                r.stateFile.resolveSibling(r.stateFile.getFileName() + ".declarations")
+        )
                 .equals(changed.stream().map(p -> now.declarations().get(p.toString())).toList());
     }
 
@@ -162,9 +172,11 @@ public final class KotlinCompiler {
                     List.of(new Resolver.Root(
                             "Kotlin build tools " + version,
                             DepKey.maven("org.jetbrains.kotlin", "kotlin-build-tools-impl"),
-                            version)),
+                            version
+                    )),
                     null,
-                    Graph.Walk.RUNTIME);
+                    Graph.Walk.RUNTIME
+            );
             return Helpers.classpath(r.jdk, KotlinDriver.CLASS, KotlinDriver.SOURCE, tools);
         } catch (JpmException e) {
             Log.debug(r.label + ": compiling every Kotlin file, without Kotlin's build tools: " + e.getMessage());
@@ -173,7 +185,14 @@ public final class KotlinCompiler {
     }
 
     private static boolean incremental(
-            Request r, List<Path> driver, List<Path> plugins, List<Path> kt, List<Path> java, State before, State now) {
+            Request r,
+            List<Path> driver,
+            List<Path> plugins,
+            List<Path> kt,
+            List<Path> java,
+            State before,
+            State now
+    ) {
         Path work = work(r);
         if (before == null || !Files.isDirectory(work.resolve("caches"))) {
             Fs.deleteTree(work);
@@ -251,7 +270,11 @@ public final class KotlinCompiler {
     }
 
     private static void difference(
-            Map<String, String> before, Map<String, String> now, List<String> modified, List<String> removed) {
+            Map<String, String> before,
+            Map<String, String> now,
+            List<String> modified,
+            List<String> removed
+    ) {
         for (Map.Entry<String, String> e : now.entrySet())
             if (!e.getValue().equals(before.get(e.getKey()))) modified.add(e.getKey());
         for (String f : before.keySet())
@@ -317,7 +340,13 @@ public final class KotlinCompiler {
     }
 
     private static void run(
-            Request r, List<Path> compiler, List<Path> plugins, List<Path> kt, List<Path> java, Path tmp) {
+            Request r,
+            List<Path> compiler,
+            List<Path> plugins,
+            List<Path> kt,
+            List<Path> java,
+            Path tmp
+    ) {
         Fs.deleteTree(tmp);
         Fs.mkdirs(tmp);
         List<String> args = arguments(r, plugins, tmp);
@@ -352,7 +381,8 @@ public final class KotlinCompiler {
                     String.valueOf(root.get("classpath")),
                     strings(root.get("kotlin")),
                     strings(root.get("java")),
-                    strings(root.get("declarations")));
+                    strings(root.get("declarations"))
+            );
         } catch (RuntimeException e) {
             return null;
         }
@@ -379,7 +409,8 @@ public final class KotlinCompiler {
         List<Path> jars = b.resolveTool(
                 List.of(new Resolver.Root("kotlin plugin " + coords, DepKey.maven(p[0], p[1]), p[2])),
                 null,
-                Graph.Walk.RUNTIME);
+                Graph.Walk.RUNTIME
+        );
         String prefix = p[1] + "-" + p[2];
         for (Path j : jars)
             if (j.getFileName().toString().startsWith(prefix)) return j;

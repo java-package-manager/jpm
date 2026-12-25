@@ -31,7 +31,8 @@ import java.util.Locale;
 import java.util.Map;
 
 public final class NetworkSettings {
-    private NetworkSettings() {}
+    private NetworkSettings() {
+    }
 
     private static volatile SSLContext ssl;
 
@@ -118,7 +119,8 @@ public final class NetworkSettings {
             "/etc/ssl/certs/ca-certificates.crt",
             "/etc/pki/tls/certs/ca-bundle.crt",
             "/etc/ssl/ca-bundle.pem",
-            "/etc/ssl/cert.pem");
+            "/etc/ssl/cert.pem"
+    );
 
     static SSLContext sslContext() {
         if (ssl != null) return ssl;
@@ -137,7 +139,7 @@ public final class NetworkSettings {
                 sys.init(ks);
                 X509TrustManager both = combine(trustManager(def), trustManager(sys));
                 SSLContext ctx = SSLContext.getInstance("TLS");
-                ctx.init(null, new TrustManager[] {both}, null);
+                ctx.init(null, new TrustManager[]{both}, null);
                 ssl = ctx;
                 return ctx;
             } catch (Exception e) {

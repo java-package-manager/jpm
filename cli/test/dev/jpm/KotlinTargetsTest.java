@@ -54,7 +54,8 @@ class KotlinTargetsTest {
         assertEquals(List.of("jvm", "js"), List.copyOf(m.targets.keySet()));
         assertEquals(
                 List.of("runtime g:all", "test g:test", "jvm runtime g:jvm", "jvm dev g:dev", "jvm test g:jt"),
-                names(m.dependencies));
+                names(m.dependencies)
+        );
         assertEquals(List.of("runtime g:all", "test g:test", "js runtime g:js"), names(m.dependencies("js")));
         assertEquals(6, m.declaredDependencies().size());
         Manifest.Dependency js = m.targets.get("js").dependencies().getFirst(), all = m.dependencies.getFirst();
@@ -80,28 +81,37 @@ class KotlinTargetsTest {
         Manifest maven = parse(dir, "{ \"name\": \"a\", \"layout\": \"gradle\", " + targets + " }");
         assertEquals(
                 List.of(dir.resolve("src/commonMain/kotlin"), dir.resolve("src/jsMain/kotlin")),
-                maven.sourceDirs(dir, "js"));
+                maven.sourceDirs(dir, "js")
+        );
         assertEquals(
                 List.of(
                         dir.resolve("src/commonMain/kotlin"),
                         dir.resolve("src/jvmMain/kotlin"),
-                        dir.resolve("src/jvmMain/java")),
-                maven.sourceDirs(dir));
+                        dir.resolve("src/jvmMain/java")
+                ),
+                maven.sourceDirs(dir)
+        );
         assertEquals(
                 List.of(dir.resolve("src/jsMain/resources"), dir.resolve("src/commonMain/resources")),
-                maven.resourceDirs(dir, "js"));
+                maven.resourceDirs(dir, "js")
+        );
         assertEquals(
                 List.of(
                         dir.resolve("src/commonTest/kotlin"),
                         dir.resolve("src/jvmTest/kotlin"),
-                        dir.resolve("src/jvmTest/java")),
-                maven.testSourceDirs(dir));
+                        dir.resolve("src/jvmTest/java")
+                ),
+                maven.testSourceDirs(dir)
+        );
 
         Manifest listed = parse(
                 dir,
-                "{ \"name\": \"a\", \"sources\": [\"code\", \"more\"], \"resources\": [\"res\"], " + targets + " }");
+                "{ \"name\": \"a\", \"sources\": [\"code\", \"more\"], \"resources\": [\"res\"], " + targets + " }"
+        );
         assertEquals(
-                List.of(dir.resolve("code"), dir.resolve("more"), dir.resolve("src-js")), listed.sourceDirs(dir, "js"));
+                List.of(dir.resolve("code"), dir.resolve("more"), dir.resolve("src-js")),
+                listed.sourceDirs(dir, "js")
+        );
         assertEquals(List.of(dir.resolve("src-js/assets"), dir.resolve("res")), listed.resourceDirs(dir, "js"));
     }
 
@@ -114,23 +124,29 @@ class KotlinTargetsTest {
         assertEquals("app.main", m.targets.get("linuxX64").main());
         assertEquals(
                 List.of(dir.resolve("src"), dir.resolve("src-native"), dir.resolve("src-linuxX64")),
-                m.sourceDirs(dir, "linuxX64"));
+                m.sourceDirs(dir, "linuxX64")
+        );
         assertEquals(
                 List.of(dir.resolve("test"), dir.resolve("test-wasm"), dir.resolve("test-wasmWasi")),
-                m.testSourceDirs(dir, "wasmWasi"));
+                m.testSourceDirs(dir, "wasmWasi")
+        );
         assertEquals(
                 List.of(
                         dir.resolve("src-linuxX64/assets"),
                         dir.resolve("src-native/assets"),
-                        dir.resolve("src/assets")),
-                m.resourceDirs(dir, "linuxX64"));
+                        dir.resolve("src/assets")
+                ),
+                m.resourceDirs(dir, "linuxX64")
+        );
         Manifest maven = parse(dir, "{ \"name\": \"a\", \"layout\": \"maven\", " + targets + " }");
         assertEquals(
                 List.of(
                         dir.resolve("src/commonMain/kotlin"),
                         dir.resolve("src/nativeMain/kotlin"),
-                        dir.resolve("src/linuxX64Main/kotlin")),
-                maven.sourceDirs(dir, "linuxX64"));
+                        dir.resolve("src/linuxX64Main/kotlin")
+                ),
+                maven.sourceDirs(dir, "linuxX64")
+        );
         assertEquals("macos_arm64", Manifest.KotlinTarget.konan("macosArm64"));
         assertEquals("ios_simulator_arm64", Manifest.KotlinTarget.konan("iosSimulatorArm64"));
         assertEquals("watchos_device_arm64", Manifest.KotlinTarget.konan("watchosDeviceArm64"));
@@ -144,17 +160,20 @@ class KotlinTargetsTest {
         assertEquals(
                 "unknown Kotlin target \"jsx\"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as "
                         + "linuxX64",
-                e.getMessage());
+                e.getMessage()
+        );
         assertEquals("did you mean \"js\"?", e.hint());
         assertEquals(dir.resolve("project.jsonc") + ":3", e.location());
 
         assertEquals("did you mean \"linuxX64\"?", fails(dir, start + "{ \"linuxx64\": {} } } }").hint());
         assertEquals(
                 "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}",
-                fails(dir, start + "[\"js\"] } }").getMessage());
+                fails(dir, start + "[\"js\"] } }").getMessage()
+        );
         assertEquals(
                 "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}",
-                fails(dir, start + "{} } }").getMessage());
+                fails(dir, start + "{} } }").getMessage()
+        );
         assertTrue(fails(dir, start + "{ \"js\": true } } }")
                 .getMessage()
                 .startsWith("kotlin.targets.js must be an object"));
@@ -162,14 +181,17 @@ class KotlinTargetsTest {
         assertTrue(fails(dir, start + "{ \"js\": { \"dev\": {} } } } }").hint().contains("only the JVM"));
         assertEquals(
                 "it has \"runtime\", \"test\" and \"args\"",
-                fails(dir, start + "{ \"js\": { \"main\": \"x\" } } } }").hint());
+                fails(dir, start + "{ \"js\": { \"main\": \"x\" } } } }").hint()
+        );
 
         assertEquals(
                 "it has \"runtime\", \"test\", \"args\" and \"main\"",
-                fails(dir, start + "{ \"linuxX64\": { \"entry\": \"x\" } } } }").hint());
+                fails(dir, start + "{ \"linuxX64\": { \"entry\": \"x\" } } } }").hint()
+        );
         assertEquals(
                 "kotlin.targets.linuxX64.main must be the name of a function, such as \"com.example.main\"",
-                fails(dir, start + "{ \"linuxX64\": { \"main\": \"a b\" } } } }").getMessage());
+                fails(dir, start + "{ \"linuxX64\": { \"main\": \"a b\" } } } }").getMessage()
+        );
         assertTrue(fails(dir, start + "{ \"js\": { \"test\": { \"github:o/r\": \"1.0.0\" } } } } }")
                 .getMessage()
                 .startsWith("github:o/r is a Git dependency only the JVM can use"));
@@ -184,11 +206,14 @@ class KotlinTargetsTest {
         assertEquals(dir.resolve("project.jsonc") + ":3", e.location());
 
         e = fails(
-                dir, start + "{ \"js\": { \"runtime\": { \"g:a\": \"1\" } } } },\n  \"runtime\": { \"g:a\": \"1\" } }");
+                dir,
+                start + "{ \"js\": { \"runtime\": { \"g:a\": \"1\" } } } },\n  \"runtime\": { \"g:a\": \"1\" } }"
+        );
         assertEquals("g:a is declared for every target and again in kotlin.targets.js.runtime", e.getMessage());
         e = fails(
                 dir,
-                start + "{ \"jvm\": { \"runtime\": { \"g:a\": \"1\" } } } },\n  \"runtime\": { \"g:a\": \"1\" } }");
+                start + "{ \"jvm\": { \"runtime\": { \"g:a\": \"1\" } } } },\n  \"runtime\": { \"g:a\": \"1\" } }"
+        );
         assertEquals("g:a is declared for every target and again in kotlin.targets.jvm.runtime", e.getMessage());
 
         e = fails(dir, start + "{ \"js\": {}, \"jvm\": {} } },\n  \"runtime\": { \"github:o/r\": \"1.0.0\" } }");
@@ -201,14 +226,16 @@ class KotlinTargetsTest {
         assertEquals(
                 "the target js needs Kotlin 2.0.0 or later, not 1.9.25",
                 fails(dir, "{ \"name\": \"a\", \"kotlin\": { \"version\": \"1.9.25\", \"targets\": { \"js\": {} } } }")
-                        .getMessage());
+                        .getMessage()
+        );
     }
 
     private static Path workspace(Path dir, String lib, String app) {
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"w\", \"version\": \"1.0.0\", \"workspace\": [\"lib\", \"app\"],"
-                        + " \"kotlin\": { \"version\": \"2.5.0\", \"args\": [\"-Xroot\"] } }");
+                        + " \"kotlin\": { \"version\": \"2.5.0\", \"args\": [\"-Xroot\"] } }"
+        );
         Fs.write(dir.resolve("lib/project.jsonc"), "{ \"name\": \"lib\"" + lib + " }");
         Fs.write(dir.resolve("app/project.jsonc"), "{ \"name\": \"app\"" + app + " }");
         return dir;
@@ -225,10 +252,12 @@ class KotlinTargetsTest {
 
         Fs.write(
                 dir.resolve("project.jsonc"),
-                Fs.read(dir.resolve("project.jsonc")).replace("\"args\"", "\"targets\": {}, \"args\""));
+                Fs.read(dir.resolve("project.jsonc")).replace("\"args\"", "\"targets\": {}, \"args\"")
+        );
         assertEquals(
                 "the workspace root builds nothing, so it has no targets",
-                assertThrows(JpmException.class, () -> Project.load(dir)).getMessage());
+                assertThrows(JpmException.class, () -> Project.load(dir)).getMessage()
+        );
     }
 
     @Test
@@ -242,13 +271,15 @@ class KotlinTargetsTest {
                         .buildOrder()
                         .stream()
                         .map(Project.Module::name)
-                        .toList());
+                        .toList()
+        );
         Project.load(workspace(dir, both, js + on));
         Project.load(workspace(
                 dir,
                 js,
                 ", \"kotlin\": { \"targets\": { \"jvm\": {}, \"js\": { \"runtime\": { \"workspace:lib\": \"*\" } } } "
-                        + "}"));
+                        + "}"
+        ));
 
         JpmException e = assertThrows(JpmException.class, () -> Project.load(workspace(dir, "", js + on)));
         assertEquals("lib is not built for the target js, which app needs it for", e.getMessage());

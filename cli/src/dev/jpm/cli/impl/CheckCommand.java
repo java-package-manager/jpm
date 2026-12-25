@@ -32,7 +32,8 @@ final class CheckCommand extends Command {
                         + "module-requires, duplicate-classes), the checks"
                         + " of the extensions the project declares, then the tests, and report every problem; "
                         + "`--no-test`, `--fail-on-warning`,"
-                        + " `--exclude-tag <tag>`, `--sarif <file>`, `--junit <file>`, `--frozen`"));
+                        + " `--exclude-tag <tag>`, `--sarif <file>`, `--junit <file>`, `--frozen`"
+        ));
     }
 
     @Override

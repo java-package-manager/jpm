@@ -33,7 +33,8 @@ final class ExtensionServer {
             Object initialize,
             ScheduledExecutorService timers,
             Consumer<Runnable> main,
-            Diagnostics diagnostics) {
+            Diagnostics diagnostics
+    ) {
         this.provider = provider;
         this.rank = rank;
         this.limits = limits;
@@ -109,7 +110,8 @@ final class ExtensionServer {
                         .map(d -> (Object) d)
                         .filter(d -> Rpc.isRange(Rpc.at(d, "range")) && Rpc.at(d, "message") instanceof String)
                         .filter(d -> !Diagnostics.JPM.equals(Rpc.at(d, "source")))
-                        .toList());
+                        .toList()
+        );
     }
 
     private void ended(Connection from, String reason) {

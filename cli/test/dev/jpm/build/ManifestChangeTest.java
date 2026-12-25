@@ -64,7 +64,8 @@ class ManifestChangeTest {
         repo.artifact("org.example:lib:1.0.0")
                 .javaClass(
                         "org.example.lib.Tool",
-                        "package org.example.lib; public class Tool { public static void main(String[] a) {} }")
+                        "package org.example.lib; public class Tool { public static void main(String[] a) {} }"
+                )
                 .publish();
         Fs.write(tmp.resolve("p/src/a/A.java"), "package a; public class A { public static void main(String[] a) {} }");
         String manifest = "{ \"name\": \"p\", \"minify\": true, \"repositories\": [\"" + repo.uri() + "\"],"
@@ -74,8 +75,10 @@ class ManifestChangeTest {
         assertTrue(
                 build(
                         manifest.formatted("{ \"main\": \"a.A\", \"tool\": \"org.example.lib.Tool\" }"),
-                        Builder::flatBundle)
-                        .containsKey("org/example/lib/Tool.class"));
+                        Builder::flatBundle
+                )
+                        .containsKey("org/example/lib/Tool.class")
+        );
     }
 
     @Test

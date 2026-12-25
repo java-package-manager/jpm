@@ -25,7 +25,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 public final class Resources {
-    private Resources() {}
+    private Resources() {
+    }
 
     public static TreeMap<String, Path> find(List<Path> roots) {
         TreeMap<String, Path> out = new TreeMap<>();
@@ -42,7 +43,12 @@ public final class Resources {
     }
 
     public static boolean sync(
-            List<Path> roots, Path out, Path stateFile, List<String> filter, Map<String, String> values) {
+            List<Path> roots,
+            Path out,
+            Path stateFile,
+            List<String> filter,
+            Map<String, String> values
+    ) {
         List<PathMatcher> matchers =
                 filter.stream().map(g -> FileSystems.getDefault().getPathMatcher("glob:" + g)).toList();
         TreeMap<String, Path> now = find(roots);

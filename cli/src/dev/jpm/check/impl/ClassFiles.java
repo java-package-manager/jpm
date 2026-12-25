@@ -17,7 +17,8 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 
 public final class ClassFiles {
-    private ClassFiles() {}
+    private ClassFiles() {
+    }
 
     public static Set<String> referencedClasses(Path classesDir) throws IOException {
         return referencedClasses(classesDir, true);

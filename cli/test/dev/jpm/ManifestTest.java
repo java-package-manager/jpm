@@ -56,30 +56,37 @@ class ManifestTest {
         assertEquals("linux", m.dependencies.get(2).key().classifier());
         assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"x\", \"test\": { \"a:b\": { \"version\": \"1\", \"runtimeOnly\": true } } }"));
+                "{ \"name\": \"x\", \"test\": { \"a:b\": { \"version\": \"1\", \"runtimeOnly\": true } } }"
+        ));
         assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"x\", \"runtime\": { \"a:b\": { \"version\": \"1\", \"excludes\": [] } } }"));
+                "{ \"name\": \"x\", \"runtime\": { \"a:b\": { \"version\": \"1\", \"excludes\": [] } } }"
+        ));
     }
 
     @Test
     void manifestErrorsNameTheLine() {
         JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
-                Path.of("project.jsonc"), "{\n  \"name\": \"x\",\n  \"runtime\": {\n    \"guava\": \"1\"\n  }\n}"));
+                Path.of("project.jsonc"),
+                "{\n  \"name\": \"x\",\n  \"runtime\": {\n    \"guava\": \"1\"\n  }\n}"
+        ));
         assertEquals("project.jsonc:4", e.location());
         JpmException dup = assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"x\", \"runtime\": { \"a:b\": \"1\" },\n \"dev\": { \"a:b\": \"2\" } }"));
+                "{ \"name\": \"x\", \"runtime\": { \"a:b\": \"1\" },\n \"dev\": { \"a:b\": \"2\" } }"
+        ));
         assertEquals("project.jsonc:2", dup.location());
         assertTrue(dup.getMessage().contains("different versions"), dup.getMessage());
         JpmException unknown = assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"x\",\n \"dependencies\": {} }"));
+                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"x\",\n \"dependencies\": {} }")
+        );
         assertEquals("project.jsonc:2", unknown.location());
         assertEquals("unknown field \"dependencies\"", unknown.getMessage());
         JpmException typo = assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"x\", \"runtim\": {} }"));
+                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"x\", \"runtim\": {} }")
+        );
         assertEquals("did you mean \"runtime\"?", typo.hint());
     }
 
@@ -89,13 +96,18 @@ class ManifestTest {
                 "MyPlugin+mc",
                 Manifest.parse(
                         Path.of("project.jsonc"),
-                        "{ \"name\": \"a\", \"artifactName\": \"MyPlugin+mc\" }").artifactName);
+                        "{ \"name\": \"a\", \"artifactName\": \"MyPlugin+mc\" }"
+                ).artifactName
+        );
         for (String bad : List.of("../x", "a/b", "a\\\\b", "", " ", ".hidden", "-x", "a:b")) {
             JpmException e = assertThrows(
                     JpmException.class,
                     () -> Manifest.parse(
-                            Path.of("project.jsonc"), "{\n  \"name\": \"a\",\n  \"artifactName\": \"" + bad + "\"\n}"),
-                    bad);
+                            Path.of("project.jsonc"),
+                            "{\n  \"name\": \"a\",\n  \"artifactName\": \"" + bad + "\"\n}"
+                    ),
+                    bad
+            );
             assertTrue(e.getMessage().contains("invalid artifactName"), e.getMessage());
             assertEquals(3, e.line());
         }

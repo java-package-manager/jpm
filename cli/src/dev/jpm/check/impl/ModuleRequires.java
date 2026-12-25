@@ -76,15 +76,22 @@ public final class ModuleRequires {
             "void",
             "volatile",
             "while",
-            "_");
+            "_"
+    );
 
-    private ModuleRequires() {}
+    private ModuleRequires() {
+    }
 
-    public record Missing(Path jar, String module, String usedClass) {}
+    public record Missing(Path jar, String module, String usedClass) {
+    }
 
     public static List<Missing> missing(
-            Modules.Declaration declaration, Path classes, List<Path> classpath, Jdk jdk, int release)
-            throws IOException {
+            Modules.Declaration declaration,
+            Path classes,
+            List<Path> classpath,
+            Jdk jdk,
+            int release
+    ) throws IOException {
         Map<Path, String> names = new LinkedHashMap<>();
         for (Path p : classpath) {
             String declared = Modules.declaredName(p);

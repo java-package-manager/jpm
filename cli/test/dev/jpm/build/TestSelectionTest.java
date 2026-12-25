@@ -16,7 +16,8 @@ class TestSelectionTest {
     void classesAndMethodsAreSelectedByName() {
         assertEquals(
                 List.of("--select-class=shop.CartTest", "--select-method=shop.CartTest#adds()"),
-                TestRunner.selectors(List.of("shop.CartTest", "shop.CartTest#adds()"), CLASSES));
+                TestRunner.selectors(List.of("shop.CartTest", "shop.CartTest#adds()"), CLASSES)
+        );
     }
 
     @Test
@@ -25,8 +26,10 @@ class TestSelectionTest {
                 List.of(
                         "--scan-class-path=classes",
                         "--include-classname=shop\\.CartTest",
-                        "--include-classname=api\\..*"),
-                TestRunner.selectors(List.of("shop.CartTest", "api.*"), CLASSES));
+                        "--include-classname=api\\..*"
+                ),
+                TestRunner.selectors(List.of("shop.CartTest", "api.*"), CLASSES)
+        );
     }
 
     @Test

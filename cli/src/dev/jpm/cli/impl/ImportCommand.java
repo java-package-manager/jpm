@@ -31,7 +31,8 @@ final class ImportCommand extends Command {
                 Group.PROJECT,
                 "import [dir]",
                 "Create project.jsonc from a Maven or Gradle build (--dry-run, --static, --force)",
-                "Create `project.jsonc` from a Maven or Gradle build (`--dry-run`, `--static`, `--force`)"));
+                "Create `project.jsonc` from a Maven or Gradle build (`--dry-run`, `--static`, `--force`)"
+        ));
     }
 
     @Override

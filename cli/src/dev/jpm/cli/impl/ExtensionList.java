@@ -13,7 +13,8 @@ import java.util.List;
 import java.util.Map;
 
 final class ExtensionList {
-    private ExtensionList() {}
+    private ExtensionList() {
+    }
 
     static List<Map<String, Object>> list(Project project) {
         if (project == null) return InstalledExtension.global(true).stream().map(ExtensionList::describe).toList();

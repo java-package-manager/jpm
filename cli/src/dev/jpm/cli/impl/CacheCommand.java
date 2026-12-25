@@ -55,7 +55,8 @@ final class CacheCommand extends Command {
                         "Show how much space jpm's caches use",
                         "Show how much space each of jpm's caches in `~/.jpm` uses (Maven packages, Git dependencies "
                                 + "and their builds,"
-                                + " native builds of extensions, patched jars, Gradle distributions, JDK downloads)"),
+                                + " native builds of extensions, patched jars, Gradle distributions, JDK downloads)"
+                ),
                 new Usage(
                         Group.MAINTENANCE,
                         "cache clean [cache...]",
@@ -63,7 +64,9 @@ final class CacheCommand extends Command {
                         "Delete jpm's caches, or only the ones named (`repository`, `git`, `builds`, ...: see `jpm "
                                 + "cache size`); what a"
                                 + " project needs is downloaded or built again. Installed JDKs, global extensions and "
-                                + "shims are kept"));
+                                + "shims are kept"
+                )
+        );
     }
 
     @Override
@@ -98,10 +101,16 @@ final class CacheCommand extends Command {
                     long size = size(dir);
                     total += size;
                     Log.out(String.format(
-                            Locale.ROOT, "%9s  %-" + width + "s  %s", human(size), e.getKey(), Log.dim(e.getValue())));
+                            Locale.ROOT,
+                            "%9s  %-" + width + "s  %s",
+                            human(size),
+                            e.getKey(),
+                            Log.dim(e.getValue())
+                    ));
                 }
-                Log.out(String.format(
-                        Locale.ROOT, "%9s  %s", human(total), Log.bold("total") + Log.dim(" in " + home)));
+                Log.out(
+                        String.format(Locale.ROOT, "%9s  %s", human(total), Log.bold("total") + Log.dim(" in " + home))
+                );
                 return 0;
             }
             case "clean" -> {
@@ -110,7 +119,8 @@ final class CacheCommand extends Command {
                     if (!FOLDERS.containsKey(n)) {
                         throw new JpmException(
                                 "No cache named \"" + n + "\"; the caches are " + String.join(", ", FOLDERS.keySet()),
-                                2);
+                                2
+                        );
                     }
                 }
                 long freed = 0;
@@ -122,11 +132,14 @@ final class CacheCommand extends Command {
                 }
                 Log.step(
                         "Cleaned",
-                        (args.isEmpty() ? "jpm's caches" : String.join(", ", names)) + ": " + human(freed) + " freed");
+                        (args.isEmpty() ? "jpm's caches" : String.join(", ", names)) + ": " + human(freed) + " freed"
+                );
                 return 0;
             }
             default -> throw new JpmException(
-                    "Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]", 2);
+                    "Unknown subcommand \"" + sub + "\". Usage: jpm cache size | jpm cache clean [cache...]",
+                    2
+            );
         }
     }
 

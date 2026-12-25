@@ -37,7 +37,8 @@ final class AuditCommand extends Command {
                         + " gets it, each vulnerability's severity, id and the version that fixes it, and the command "
                         + "that fixes"
                         + " them; exits 1 when there are any. `--ignore <id>` (repeatable)"
-                        + " accepts one, `--json` prints them as JSON, `--frozen`"));
+                        + " accepts one, `--json` prints them as JSON, `--frozen`"
+        ));
     }
 
     @Override
@@ -89,13 +90,15 @@ final class AuditCommand extends Command {
             Log.step(
                     "Audited",
                     n + (n == 1 ? " package" : " packages") + ": no known vulnerabilities"
-                            + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)"));
+                            + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)")
+            );
         } else {
             for (String line : Report.lines(findings, Math.max(60, Math.min(Log.width(), 100)), Log.color()))
                 Log.out(line);
             Log.out("");
-            Log.info(Log.dim(
-                    "Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply."));
+            Log.info(
+                    Log.dim("Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply.")
+            );
             Log.error(Report.summary(findings));
         }
         return findings.isEmpty() ? 0 : 1;

@@ -25,7 +25,8 @@ import java.util.Optional;
  * reading, where {@code 1.2} means {@code 1.2.x}.
  */
 public final class VersionSpecs {
-    private VersionSpecs() {}
+    private VersionSpecs() {
+    }
 
     /**
      * Reads a requirement of a Maven dependency: a bare version is exact.
@@ -112,7 +113,8 @@ public final class VersionSpecs {
         Preferring(String text, VersionSpec inner, Version preferred) {
             if (!inner.matches(preferred)) {
                 throw new IllegalArgumentException(
-                        "Invalid version \"" + text + "\": " + preferred + " is outside " + inner.text());
+                        "Invalid version \"" + text + "\": " + preferred + " is outside " + inner.text()
+                );
             }
             this.text = text;
             this.inner = inner;
@@ -226,7 +228,8 @@ public final class VersionSpecs {
                 prefix = prefix.substring(1);
             if (!prefix.matches("[0-9A-Za-z][0-9A-Za-z._-]*")) {
                 throw new IllegalArgumentException(
-                        "Invalid version \"" + text + "\": a + goes after a version prefix, as in 1.+ or 1.2.+");
+                        "Invalid version \"" + text + "\": a + goes after a version prefix, as in 1.+ or 1.2.+"
+                );
             }
             return new GradlePrefix(text, prefix);
         }

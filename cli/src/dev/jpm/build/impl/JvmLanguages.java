@@ -20,7 +20,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class JvmLanguages {
-    private JvmLanguages() {}
+    private JvmLanguages() {
+    }
 
     public enum Language {
         GROOVY("Groovy", "groovy", ".groovy"), SCALA("Scala", "scala", ".scala");
@@ -44,7 +45,9 @@ public final class JvmLanguages {
             List<Path> excludes,
             List<Path> classpath,
             Path outDir,
-            Path stateFile) {}
+            Path stateFile
+    ) {
+    }
 
     private static List<Path> files(List<Path> roots, List<Path> excludes, String ext) {
         List<Path> out = new ArrayList<>();
@@ -60,7 +63,8 @@ public final class JvmLanguages {
             Fs.deleteTree(r.outDir);
             try {
                 Files.deleteIfExists(r.stateFile);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             return false;
         }
         if (r.version == null) {
@@ -87,10 +91,12 @@ public final class JvmLanguages {
         }
         String[] coords = compiler(r.lang, r.version).split(":");
         List<Path> tool = b.resolveTool(
-                List.of(new Resolver.Root(
-                        r.lang.key + "c " + r.version, DepKey.maven(coords[0], coords[1]), r.version)),
+                List.of(
+                        new Resolver.Root(r.lang.key + "c " + r.version, DepKey.maven(coords[0], coords[1]), r.version)
+                ),
                 null,
-                Graph.Walk.RUNTIME);
+                Graph.Walk.RUNTIME
+        );
 
         Path tmp = r.outDir.resolveSibling(r.outDir.getFileName() + ".tmp");
         Fs.deleteTree(tmp);
@@ -145,7 +151,8 @@ public final class JvmLanguages {
             Fs.deleteTree(tmp);
             try {
                 Files.deleteIfExists(r.stateFile);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             Log.tool(out);
             throw new JpmException(r.label + ": " + r.lang.title + " compilation failed");
         }

@@ -20,7 +20,8 @@ import java.util.Set;
 import java.util.function.Supplier;
 
 public final class Completer {
-    private Completer() {}
+    private Completer() {
+    }
 
     public static final String COMMAND = "__complete";
 
@@ -153,9 +154,21 @@ public final class Completer {
         } else {
             declared.addAll(Calls.union(set.alias(name)).values());
             declared.add(new Manifest.ExtensionOption(
-                    "--fail-fast", null, false, "Stop at the first action that fails", List.of(), null));
+                    "--fail-fast",
+                    null,
+                    false,
+                    "Stop at the first action that fails",
+                    List.of(),
+                    null
+            ));
             declared.add(new Manifest.ExtensionOption(
-                    "--parallel", null, false, "Run the actions at the same time", List.of(), null));
+                    "--parallel",
+                    null,
+                    false,
+                    "Run the actions at the same time",
+                    List.of(),
+                    null
+            ));
         }
         Map<String, Manifest.ExtensionOption> options = Calls.lookup(declared);
         if (rest.contains("--")) return Values.FILES;
@@ -260,7 +273,8 @@ public final class Completer {
                     d.spec()
                             + (d.target() == null && d.scope() == Manifest.Scope.RUNTIME
                                     ? ""
-                                    : " (" + d.scopeName() + ")")));
+                                    : " (" + d.scopeName() + ")")
+            ));
         }
         return Values.of(out);
     }
@@ -301,7 +315,8 @@ public final class Completer {
                         .filter(l -> !l.deprecated())
                         .map(l -> new Candidate(l.id(), l.name()))
                         .toList(),
-                List.of()));
+                List.of()
+        ));
     }
 
     static Values jdks(boolean onlyRemovable) {
@@ -336,7 +351,8 @@ public final class Completer {
                 "graalvm",
                 "oracle-graalvm",
                 "mandrel",
-                "jetbrains")) {
+                "jetbrains"
+        )) {
             out.add(new Candidate(d + "-" + lts.get(1)));
         }
         return Values.of(out);

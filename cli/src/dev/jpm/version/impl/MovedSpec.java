@@ -92,7 +92,8 @@ public final class MovedSpec {
                         case ">", ">=" -> moved;
                         case "<=" -> newest.toString();
                         default -> above(low, up);
-                    }));
+                    }
+            ));
         });
     }
 

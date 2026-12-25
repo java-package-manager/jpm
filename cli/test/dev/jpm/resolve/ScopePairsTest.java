@@ -44,7 +44,7 @@ class ScopePairsTest {
         List<String> deps = new ArrayList<>();
         String err = Logs.capture(() -> Manifest.parse(FILE, manifest(scopes))
                 .dependencies.forEach(d -> deps.add(d.scope().key + " " + d.key() + " " + d.spec())));
-        return new Object[] {deps, err};
+        return new Object[]{deps, err};
     }
 
     @Test
@@ -54,9 +54,12 @@ class ScopePairsTest {
         assertEquals("", r[1], "no warning");
         JpmException e = assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(FILE, manifest("\"dev\": { \"g:a\": \"1.0\" }, \"test\": { \"g:a\": \"2.0\" }")));
+                () -> Manifest.parse(FILE, manifest("\"dev\": { \"g:a\": \"1.0\" }, \"test\": { \"g:a\": \"2.0\" }"))
+        );
         assertTrue(
-                e.getMessage().contains("\"dev\" (1.0) and in \"test\" (2.0) with different versions"), e.getMessage());
+                e.getMessage().contains("\"dev\" (1.0) and in \"test\" (2.0) with different versions"),
+                e.getMessage()
+        );
     }
 
     @Test
@@ -76,16 +79,20 @@ class ScopePairsTest {
         assertEquals(List.of("runtime g:a 1.0"), r[0]);
         assertTrue(((String) r[1]).contains("the \"dev\" entry is ignored"), (String) r[1]);
         JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
-                FILE, manifest("\"runtime\": { \"g:a\": \"1.0\" }, \"dev\": { \"g:a\": \"2.0\" }")));
+                FILE,
+                manifest("\"runtime\": { \"g:a\": \"1.0\" }, \"dev\": { \"g:a\": \"2.0\" }")
+        ));
         assertTrue(
                 e.getMessage().contains("\"runtime\" (1.0) and in \"dev\" (2.0) with different versions"),
-                e.getMessage());
+                e.getMessage()
+        );
     }
 
     @Test
     void allThreeKeepOnlyRuntime() {
         Object[] r = parse(
-                "\"runtime\": { \"g:a\": \"1.0\" }, \"dev\": { \"g:a\": \"1.0\" }, \"test\": { \"g:a\": \"1.0\" }");
+                "\"runtime\": { \"g:a\": \"1.0\" }, \"dev\": { \"g:a\": \"1.0\" }, \"test\": { \"g:a\": \"1.0\" }"
+        );
         assertEquals(List.of("runtime g:a 1.0"), r[0]);
     }
 
@@ -100,16 +107,18 @@ class ScopePairsTest {
         Fs.write(
                 dir.resolve("1.0/platform-1.0.pom"),
                 "<project><modelVersion>4.0.0</modelVersion><groupId>org.example</groupId>"
-                        + "<artifactId>platform</artifactId><version>1.0</version></project>");
+                        + "<artifactId>platform</artifactId><version>1.0</version></project>"
+        );
         Path jar = dir.resolve("1.0/platform-1.0.jar");
         Files.createDirectories(jar.getParent());
         try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream z = new ZipOutputStream(out)) {
             z.putNextEntry(new ZipEntry("org/example/Platform.class"));
-            z.write(new byte[] {1});
+            z.write(new byte[]{1});
         }
         Fs.write(
                 dir.resolve("maven-metadata.xml"),
-                "<metadata><versioning><versions><version>1.0</version></versions></versioning></metadata>");
+                "<metadata><versioning><versions><version>1.0</version></versions></versioning></metadata>"
+        );
 
         Path project = tmp.resolve("plugin");
         Fs.write(
@@ -117,7 +126,8 @@ class ScopePairsTest {
                 "{ \"name\": \"plugin\", \"version\": \"0.1.0\", \"java\": \"21\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
                         + " \"dev\": { \"org.example:platform\": \"1.0\" }, \"test\": { \"org.example:platform\": "
-                        + "\"1.0\" } }");
+                        + "\"1.0\" } }"
+        );
         Fs.write(project.resolve("src/p/Plugin.java"), "package p; public class Plugin {}");
         Project p = Project.load(project);
         MavenRepo mr = new MavenRepo(p.root.repositories);

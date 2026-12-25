@@ -29,7 +29,8 @@ class SchemaTest {
         assertEquals(
                 Boolean.FALSE,
                 schema.get("additionalProperties"),
-                "unknown fields are errors in jpm, so in the schema too");
+                "unknown fields are errors in jpm, so in the schema too"
+        );
         assertEquals(Manifest.SCHEMA_URL, schema.get("$id"));
     }
 

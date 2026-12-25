@@ -19,7 +19,7 @@ import java.util.stream.Stream;
  *
  * @param distribution Foojay distribution name ({@code temurin}, {@code graalvm_community}, ...),
  *                     or {@code openjdk} when the vendor is not recognized
- * @param managed installed by jpm (and removable with {@code jpm jvm remove})
+ * @param managed      installed by jpm (and removable with {@code jpm jvm remove})
  */
 public record Jdk(Path home, int major, String version, boolean graal, String distribution, boolean managed) {
     public static final String METADATA = ".jpm-jdk";
@@ -34,7 +34,7 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
     public Path bin(String tool) {
         Path base = home.resolve("bin");
         if (!windows()) return base.resolve(tool);
-        for (String ext : new String[] {".exe", ".cmd", ".bat"}) {
+        for (String ext : new String[]{".exe", ".cmd", ".bat"}) {
             Path p = base.resolve(tool + ext);
             if (Files.exists(p)) return p;
         }
@@ -125,7 +125,8 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
                 for (Path q = home.toRealPath(); q.getParent() != null; q = q.getParent()) {
                     if (q.getParent().equals(root)) return q;
                 }
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         return p;
     }
@@ -162,7 +163,8 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
         if (onPath != null) {
             try {
                 homes.add(onPath.toRealPath().getParent().getParent());
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         }
         String uh = System.getProperty("user.home");
         homes.addAll(children(Path.of("/usr/lib/jvm")));
@@ -186,7 +188,8 @@ public record Jdk(Path home, int major, String version, boolean graal, String di
                         found.put(real, j);
                         break;
                     }
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
         }
         cached = new ArrayList<>(found.values());

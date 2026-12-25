@@ -20,7 +20,8 @@ public final class Releases {
      */
     public static final String SUMS = "SHA256SUMS";
 
-    private Releases() {}
+    private Releases() {
+    }
 
     /**
      * Thrown when a downloaded asset does not match its {@code SHA256SUMS}; the download is deleted before.

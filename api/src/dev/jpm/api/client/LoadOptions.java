@@ -3,7 +3,7 @@ package dev.jpm.api.client;
 /**
  * Options for {@link JpmClient#load}.
  *
- * @param frozen fail instead of writing {@code project.lock} when it is out of date
+ * @param frozen  fail instead of writing {@code project.lock} when it is out of date
  * @param sources download the sources jars of Maven dependencies
  */
 public record LoadOptions(boolean frozen, boolean sources) {

@@ -48,7 +48,8 @@ class ModulesTest {
         assertEquals(
                 Set.of("org.jspecify", "java.sql"),
                 d.requires(),
-                "javac's parser, not a pattern, reads the declaration");
+                "javac's parser, not a pattern, reads the declaration"
+        );
     }
 
     @Test
@@ -87,7 +88,8 @@ class ModulesTest {
                 """);
         Fs.write(
                 src.resolve("fr/fidorial/example/A.java"),
-                "package fr.fidorial.example; public class A { long l = 1L; double d = 2.0; }");
+                "package fr.fidorial.example; public class A { long l = 1L; double d = 2.0; }"
+        );
         Path out = dir.resolve("classes");
         int rc = ToolProvider.getSystemJavaCompiler().run(
                 null,
@@ -96,13 +98,15 @@ class ModulesTest {
                 "-d",
                 out.toString(),
                 src.resolve("module-info.java").toString(),
-                src.resolve("fr/fidorial/example/A.java").toString());
+                src.resolve("fr/fidorial/example/A.java").toString()
+        );
         assertEquals(0, rc);
         byte[] compiled = Files.readAllBytes(out.resolve("module-info.class"));
         assertEquals(
                 new Modules.Descriptor("fr.fidorial.example", Set.of("java.sql")),
-                Modules.descriptorFromBytes(compiled));
-        for (int major : new int[] {69, 100}) {
+                Modules.descriptorFromBytes(compiled)
+        );
+        for (int major : new int[]{69, 100}) {
             byte[] newer = compiled.clone();
             newer[6] = (byte) (major >> 8);
             newer[7] = (byte) major;
@@ -121,7 +125,7 @@ class ModulesTest {
             }
             assertEquals("fr.fidorial.example", Modules.declaredName(jar));
         }
-        assertNull(Modules.descriptorFromBytes(new byte[] {(byte) 0xCA, (byte) 0xFE}));
+        assertNull(Modules.descriptorFromBytes(new byte[]{(byte) 0xCA, (byte) 0xFE}));
         assertNull(Modules.descriptorFromBytes(Files.readAllBytes(out.resolve("fr/fidorial/example/A.class"))));
     }
 

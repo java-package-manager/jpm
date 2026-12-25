@@ -59,7 +59,7 @@ public final class Imported {
      * Smallest LTS JDK that can compile for the given release (at least 17, so modern tools run).
      */
     public static String jdkFor(int release) {
-        for (int lts : new int[] {17, 21, 25})
+        for (int lts : new int[]{17, 21, 25})
             if (release <= lts) return Integer.toString(lts);
         return Integer.toString(release);
     }

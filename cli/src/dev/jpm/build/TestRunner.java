@@ -26,13 +26,14 @@ import java.util.Map;
  * any other platform engine on the test classpath works too.
  */
 public final class TestRunner {
-    private TestRunner() {}
+    private TestRunner() {
+    }
 
     /**
      * Which tests to run.
      *
-     * @param filters class names, {@code Class#method} or class name patterns with {@code *}; empty runs all tests
-     * @param tags JUnit tag expressions a test must match, all tests when empty
+     * @param filters      class names, {@code Class#method} or class name patterns with {@code *}; empty runs all tests
+     * @param tags         JUnit tag expressions a test must match, all tests when empty
      * @param excludedTags JUnit tag expressions of tests to leave out
      */
     public record Selection(List<String> filters, List<String> tags, List<String> excludedTags, boolean trace) {
@@ -51,7 +52,12 @@ public final class TestRunner {
     static String traceFilter(Path testClasses) {
         List<String> rules = new ArrayList<>(List.of("{ \"includeClasses\": \"**\" }"));
         for (String pkg : List.of(
-                "org.junit.**", "org.opentest4j.**", "org.apiguardian.**", "org.jspecify.**", "jdk.internal.**")) {
+                "org.junit.**",
+                "org.opentest4j.**",
+                "org.apiguardian.**",
+                "org.jspecify.**",
+                "jdk.internal.**"
+        )) {
             rules.add("{ \"excludeClasses\": \"" + pkg + "\" }");
         }
         for (Path f : Fs.files(testClasses, ".class")) {
@@ -90,9 +96,13 @@ public final class TestRunner {
         }
         List<Path> launcher = b.resolveTool(
                 List.of(new Resolver.Root(
-                        "jpm test runner", DepKey.maven("org.junit.platform", "junit-platform-console"), platform)),
+                        "jpm test runner",
+                        DepKey.maven("org.junit.platform", "junit-platform-console"),
+                        platform
+                )),
                 null,
-                Graph.Walk.RUNTIME);
+                Graph.Walk.RUNTIME
+        );
         List<Path> full = new ArrayList<>(launcher);
         full.addAll(cp);
         Jdk jdk = selection.trace() ? b.graalvm(m.manifest) : b.jdk(m.manifest);
@@ -213,7 +223,8 @@ public final class TestRunner {
             "--add-opens=java.base/java.net=ALL-UNNAMED",
             "--add-opens=java.base/java.util.concurrent.atomic=ALL-UNNAMED",
             "--add-opens=java.xml/javax.xml.namespace=ALL-UNNAMED",
-            "--add-opens=java.base/java.time=ALL-UNNAMED");
+            "--add-opens=java.base/java.time=ALL-UNNAMED"
+    );
 
     private static String platformVersion(Graph g, Project.Module m) {
         List<Graph.Edge> roots = new ArrayList<>(ResolveInputs.rootEdges(m, Manifest.Scope.TEST));

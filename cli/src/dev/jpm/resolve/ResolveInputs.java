@@ -24,7 +24,8 @@ import java.util.stream.Stream;
 public final class ResolveInputs {
     private static final String KOTLIN_TEST = "org.jetbrains.kotlin:kotlin-test";
 
-    private ResolveInputs() {}
+    private ResolveInputs() {
+    }
 
     /**
      * JUnit added to tests when no test framework is declared.
@@ -76,7 +77,11 @@ public final class ResolveInputs {
                         || d.key().group().startsWith("net.jqwik")));
         if (hasTests && !hasFramework) {
             deps.add(new Manifest.Dependency(
-                    DepKey.parse(JUNIT_JUPITER), junitVersion(m.manifest), Manifest.Scope.TEST, 0));
+                    DepKey.parse(JUNIT_JUPITER),
+                    junitVersion(m.manifest),
+                    Manifest.Scope.TEST,
+                    0
+            ));
         }
         return deps;
     }

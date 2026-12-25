@@ -19,7 +19,10 @@ class WindowsShTest {
         Fs.write(git.resolve("cmd/git.exe"), "");
         Fs.write(git.resolve("mingw64/bin/git.exe"), "");
         assertEquals(
-                git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("cmd/git.exe")), "git on PATH from Git/cmd");
+                git.resolve("bin/sh.exe"),
+                Scripts.shNextToGit(git.resolve("cmd/git.exe")),
+                "git on PATH from Git/cmd"
+        );
         assertEquals(git.resolve("bin/sh.exe"), Scripts.shNextToGit(git.resolve("mingw64/bin/git.exe")));
     }
 

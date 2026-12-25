@@ -12,7 +12,8 @@ import java.util.Map;
  * Machine-readable reports of {@code jpm check}: SARIF, which GitHub code scanning shows as annotations, and JUnit XML.
  */
 public final class Reports {
-    private Reports() {}
+    private Reports() {
+    }
 
     /**
      * A SARIF 2.1.0 log: one rule per check, one result per problem, paths relative to {@code root}.

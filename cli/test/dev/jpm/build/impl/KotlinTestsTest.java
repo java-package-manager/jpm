@@ -29,14 +29,17 @@ class KotlinTestsTest {
                 ##teamcity[testIgnored name='later']
                 ##teamcity[testSuiteFinished name='app.GreetingTest']
                 """.split(
-                "\n"))
+                "\n"
+        ))
             t.read(line);
         assertEquals(
                 List.of(
                         new KotlinTests.Case("app.GreetingTest", "fails", "a'b [c] |", "first\n  at x\n", false, 1203),
                         new KotlinTests.Case("app.GreetingTest", "passes", null, null, false, 0),
-                        new KotlinTests.Case("app.GreetingTest", "later", null, null, true, 0)),
-                t.cases());
+                        new KotlinTests.Case("app.GreetingTest", "later", null, null, true, 0)
+                ),
+                t.cases()
+        );
         String xml = t.xml("hello js");
         assertTrue(xml.contains("tests=\"3\" skipped=\"1\" failures=\"1\" errors=\"0\""), xml);
         assertTrue(xml.contains("time=\"1.203\""), xml);
@@ -48,9 +51,9 @@ class KotlinTestsTest {
     @Test
     void filtersAreTheOnesOfTheJvm() {
         KotlinTests.Case c = new KotlinTests.Case("app.GreetingTest", "greets", null, null, false, 0);
-        for (String f : new String[] {"app.GreetingTest", "app.GreetingTest#greets", "app.*", "*Greeting*"})
+        for (String f : new String[]{"app.GreetingTest", "app.GreetingTest#greets", "app.*", "*Greeting*"})
             assertTrue(KotlinTests.selects(List.of("x.Y", f), c), f);
-        for (String f : new String[] {"app.Greeting", "app.GreetingTest#other", "appX*"})
+        for (String f : new String[]{"app.Greeting", "app.GreetingTest#other", "appX*"})
             assertFalse(KotlinTests.selects(List.of(f), c), f);
         assertTrue(KotlinTests.selects(List.of(), c));
         assertEquals("a.T.m:b.*.*:c.U.*", KotlinTests.nativeFilter(List.of("a.T#m", "b.*", "c.U")));
@@ -74,15 +77,18 @@ class KotlinTestsTest {
                         "-Xinclude=app.klib",
                         "-opt",
                         "-entry",
-                        "app.main"),
-                program);
+                        "app.main"
+                ),
+                program
+        );
         List<String> tests = b.program(out, "app", klib, List.of(), null, true);
         assertTrue(tests.contains("-generate-test-runner"));
         assertFalse(tests.contains("-entry"));
         assertTrue(b.library("2.4.20", "app_test", klib, List.of(), lib).contains("-friend-modules"));
         assertEquals(
                 List.of("-Dhttps.proxyHost=proxy.corp", "-Dhttps.proxyPort=3128"),
-                KotlinNative.proxy(Map.of("https_proxy", "http://user:pw@proxy.corp:3128/")));
+                KotlinNative.proxy(Map.of("https_proxy", "http://user:pw@proxy.corp:3128/"))
+        );
         assertEquals(List.of(), KotlinNative.proxy(Map.of("HTTPS_PROXY", "a b")));
         assertTrue(KotlinNative.apple("watchosDeviceArm64"));
         assertFalse(KotlinNative.apple("mingwX64"));

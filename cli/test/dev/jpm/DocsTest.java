@@ -37,7 +37,8 @@ class DocsTest {
             assertEquals(
                     want,
                     text,
-                    "the field reference in docs/manifest.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+                    "the field reference in docs/manifest.md is out of date: JPM_UPDATE_EXPECTED=1 rewrites it"
+            );
     }
 
     static final String KNOWN_START =
@@ -72,6 +73,7 @@ class DocsTest {
             assertEquals(
                     want,
                     text,
-                    "the known extensions in docs/extensions.md are out of date: JPM_UPDATE_EXPECTED=1 rewrites it");
+                    "the known extensions in docs/extensions.md are out of date: JPM_UPDATE_EXPECTED=1 rewrites it"
+            );
     }
 }

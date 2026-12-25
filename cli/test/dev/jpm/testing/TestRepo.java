@@ -116,7 +116,8 @@ public final class TestRepo {
                 });
                 Fs.write(
                         target.resolve(ga[1] + "-" + e.getValue() + ".pom"),
-                        pom.append("</dependencies></project>").toString());
+                        pom.append("</dependencies></project>").toString()
+                );
             }
             if (ga[0].startsWith("org.junit")) {
                 Path bom = cache.resolve("org/junit/junit-bom").resolve(e.getValue());
@@ -312,7 +313,8 @@ public final class TestRepo {
                     v.resolve(name + "-" + version + ".pom"),
                     "<project><modelVersion>4.0.0</modelVersion><groupId>" + group + "</groupId><artifactId>" + name
                             + "</artifactId><version>" + version + "</version>" + pomExtra
-                            + "<dependencies>" + String.join("", dependencies) + "</dependencies></project>");
+                            + "<dependencies>" + String.join("", dependencies) + "</dependencies></project>"
+            );
             writeJar(v.resolve(name + "-" + version + "." + type), entries);
             if (module != null) Fs.write(v.resolve(name + "-" + version + ".module"), module);
             if (!sources.isEmpty()) writeJar(v.resolve(name + "-" + version + "-sources.jar"), sources);

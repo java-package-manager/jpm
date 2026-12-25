@@ -13,7 +13,8 @@ import java.util.Objects;
 import java.util.function.Predicate;
 
 final class Watch {
-    private Watch() {}
+    private Watch() {
+    }
 
     static String snapshot(Project p, boolean tests) {
         return snapshot(p, tests, f -> false);
@@ -47,7 +48,8 @@ final class Watch {
                             .append(' ')
                             .append(Files.getLastModifiedTime(f).toMillis())
                             .append('\n');
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
         }
         return Integer.toHexString(Objects.hash(sb.toString())) + sb.length();
@@ -80,7 +82,8 @@ final class Watch {
                             .append(' ')
                             .append(Files.getLastModifiedTime(f).toMillis())
                             .append('\n');
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
         }
         return Integer.toHexString(Objects.hash(sb.toString())) + sb.length();

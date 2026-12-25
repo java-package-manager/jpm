@@ -64,7 +64,9 @@ public final class TestProgress implements AutoCloseable {
                             launcher.stream().map(Path::toString).collect(Collectors.joining(File.pathSeparator)),
                             "-d",
                             tmp.toString(),
-                            source.toString()));
+                            source.toString()
+                    )
+            );
             if (!r.ok()) {
                 Log.debug("no progress for each test: " + r.err().strip());
                 return null;
@@ -130,7 +132,8 @@ public final class TestProgress implements AutoCloseable {
                 case 's' -> item = new String(value.getBytes(StandardCharsets.ISO_8859_1), StandardCharsets.UTF_8);
                 case 'd' -> done += Long.parseLong(value);
                 case 'f' -> failed++;
-                default -> {}
+                default -> {
+                }
             }
         }
     }

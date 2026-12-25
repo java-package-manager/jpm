@@ -16,7 +16,8 @@ import java.util.Set;
 import java.util.TreeMap;
 
 public final class ScopeChecks {
-    private ScopeChecks() {}
+    private ScopeChecks() {
+    }
 
     public static List<Manifest.Dependency> dedupe(Path file, List<Manifest.Dependency> deps) {
         Map<DepKey, Map<Manifest.Scope, Manifest.Dependency>> byKey = new TreeMap<>();
@@ -36,7 +37,8 @@ public final class ScopeChecks {
                             dev.key() + " is declared in \"runtime\" (" + runtime.spec()
                                     + ") and in \"dev\" (" + dev.spec()
                                     + ") with different versions; runtime dependencies are on the"
-                                    + " compile classpath already, so remove the \"dev\" entry");
+                                    + " compile classpath already, so remove the \"dev\" entry"
+                    );
                 }
                 Log.warn(file + ":" + dev.line() + ": " + dev.key()
                         + " is in \"runtime\" and \"dev\"; runtime dependencies are on"
@@ -60,7 +62,8 @@ public final class ScopeChecks {
                         test.line(),
                         test.key() + " is declared in \"dev\" (" + dev.spec() + ") and in \"test\" (" + test.spec()
                                 + ") with different versions; a project uses one version of a"
-                                + " package, so give both the same");
+                                + " package, so give both the same"
+                );
             }
         }
         if (drop.isEmpty()) return deps;

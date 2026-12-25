@@ -14,7 +14,8 @@ import java.util.Map;
  * {@code JPM_REPO_REPO_EXAMPLE_DEV_USERNAME}. They are sent only over HTTPS, or to this machine.
  */
 public final class Credentials {
-    private Credentials() {}
+    private Credentials() {
+    }
 
     /**
      * The {@code <HOST>} part of the variables for a repository URL, or null when it has no host.

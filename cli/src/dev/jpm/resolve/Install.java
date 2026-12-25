@@ -25,13 +25,19 @@ import java.util.concurrent.Future;
  * Brings {@code project.lock} and the package cache up to date.
  */
 public final class Install {
-    private Install() {}
+    private Install() {
+    }
 
     /**
      * How to install: frozen (fail when the lockfile is out of date), update everything, update some packages, quiet.
      */
     public record Options(
-            boolean frozen, boolean updateAll, Set<String> update, boolean quiet, boolean updateExtensions) {
+            boolean frozen,
+            boolean updateAll,
+            Set<String> update,
+            boolean quiet,
+            boolean updateExtensions
+    ) {
         /**
          * Options that leave the extensions' own packages as locked unless {@code updateAll}.
          */
@@ -52,7 +58,8 @@ public final class Install {
      * when it was removed. {@code where} names the graph outside the project's own: a key of
      * {@link Graph#sections()}, else null.
      */
-    public record Change(String id, String before, String after, String where) {}
+    public record Change(String id, String before, String after, String where) {
+    }
 
     /**
      * Brings {@code project.lock} up to date (resolving when it is not) and downloads every package; returns the graph.
@@ -103,7 +110,8 @@ public final class Install {
                 Graph own = graph.targets.get(t);
                 if (own == null)
                     throw new JpmException(
-                            Manifest.LOCK + " has no section for the target " + t + ". Run `jpm install`.");
+                            Manifest.LOCK + " has no section for the target " + t + ". Run `jpm install`."
+                    );
                 ResolveInputs.addLocal(own, project, t);
             }
             graph.isolated.keySet().retainAll(project.isolatedModules().stream().map(Project.Module::name).toList());
@@ -124,7 +132,8 @@ public final class Install {
                 throw new JpmException(
                         lock == null
                                 ? Manifest.LOCK + " is missing and --frozen was given"
-                                : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given")
+                                : Manifest.LOCK + " is out of date with " + Manifest.FILE + " and --frozen was given"
+                )
                         .withHint("run `jpm install` and commit " + Manifest.LOCK);
             }
             if (lock != null && lock.conflicted)
@@ -137,7 +146,8 @@ public final class Install {
                 Graph before = prev == null ? null : prev.isolated.get(m.name());
                 graph.isolated.put(
                         m.name(),
-                        new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve());
+                        new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve()
+                );
             }
             for (String t : ResolveInputs.targets(project)) {
                 Graph before = prev == null ? null : prev.targets.get(t);
@@ -152,8 +162,10 @@ public final class Install {
                                 repo,
                                 before,
                                 o.update(),
-                                o.updateAll() || o.updateExtensions())
-                                .resolve());
+                                o.updateAll() || o.updateExtensions()
+                        )
+                                .resolve()
+                );
             }
         }
         Map<String, Graph> sections = graph.sections();
@@ -245,8 +257,16 @@ public final class Install {
             graph.ownDev.put(
                     e.getKey(),
                     Resolver.ownDev(
-                            project, project.module(e.getKey()), e.getValue(), repo, before, o.update(), o.updateAll())
-                            .resolve());
+                            project,
+                            project.module(e.getKey()),
+                            e.getValue(),
+                            repo,
+                            before,
+                            o.update(),
+                            o.updateAll()
+                    )
+                            .resolve()
+            );
         }
         return graph;
     }
@@ -433,6 +453,7 @@ public final class Install {
                 total + " package" + (total == 1 ? "" : "s")
                         + (added + changed + removed > 0
                                 ? " (" + added + " added, " + changed + " changed, " + removed + " removed)"
-                                : ""));
+                                : "")
+        );
     }
 }

@@ -18,7 +18,8 @@ import java.util.stream.Stream;
  * </ul>
  */
 public final class Comments {
-    record Found(int start, int end, int line) {}
+    record Found(int start, int end, int line) {
+    }
 
     public static void main(String[] args) throws IOException {
         if (args.length < 2 || !List.of("list", "strip").contains(args[0])) {
@@ -42,7 +43,8 @@ public final class Comments {
                             ? (f.line() < text.length ? "next: " + nextCode(text, f.line()) : "")
                             : "on: " + before;
                     System.out.println(
-                            p + ":" + f.line() + "  " + t.substring(f.start(), f.end()).replace("\n", " ").strip());
+                            p + ":" + f.line() + "  " + t.substring(f.start(), f.end()).replace("\n", " ").strip()
+                    );
                     System.out.println("      " + context);
                 }
             } else {
@@ -132,7 +134,8 @@ public final class Comments {
             }
             try (Stream<Path> s = Files.walk(root)) {
                 s.filter(
-                        p -> (p.toString().endsWith(".java") || p.toString().endsWith(".kt")) && Files.isRegularFile(p))
+                        p -> (p.toString().endsWith(".java") || p.toString().endsWith(".kt")) && Files.isRegularFile(p)
+                )
                         .sorted()
                         .forEach(out::add);
             }

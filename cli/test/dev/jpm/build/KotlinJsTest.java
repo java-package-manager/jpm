@@ -46,7 +46,8 @@ class KotlinJsTest {
                 dir.resolve("p/project.jsonc"),
                 "{ \"name\": \"hello\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.uri()
                         + "\"], \"kotlin\": { \"version\": \"" + KotlinStubs.VERSION + "\", \"targets\": " + targets
-                        + " }" + rest + " }");
+                        + " }" + rest + " }"
+        );
     }
 
     private static final String STDLIB = "\"org.jetbrains.kotlin:kotlin-stdlib\": \"" + KotlinStubs.VERSION + "\"";
@@ -83,7 +84,8 @@ class KotlinJsTest {
         manifest(
                 "{ \"js\": { \"runtime\": { \"g:lib\": \"1.0\" } } }",
                 ", \"group\": \"com.example\", \"filter\": [\"*.txt\"],"
-                        + " \"runtime\": { " + STDLIB + " }, \"define\": { \"GREETING\": \"hi\" }");
+                        + " \"runtime\": { " + STDLIB + " }, \"define\": { \"GREETING\": \"hi\" }"
+        );
         file("src/Common.kt", "// shared\n");
         file("src-js/Main.kt", "// main\n");
         file("src/assets/v.txt", "${VERSION}");
@@ -95,7 +97,7 @@ class KotlinJsTest {
         assertTrue(js.contains("// common Common.kt\n// shared\n"), js);
         assertTrue(js.contains("// js Main.kt\n// main\n"), js);
         assertTrue(js.contains("GREETING: String = \"hi\""), "the generated class is Kotlin, for every target: " + js);
-        for (String lib : new String[] {"kotlin-stdlib-js-2.5.0", "lib-js-1.0", "deep-js-1.0"})
+        for (String lib : new String[]{"kotlin-stdlib-js-2.5.0", "lib-js-1.0", "deep-js-1.0"})
             assertTrue(js.contains("// uses " + lib + ".klib"), js);
         assertEquals("1.0.0", Fs.read(dir.resolve("p/dist/hello-js/v.txt")));
         assertEquals("js", Fs.read(dir.resolve("p/dist/hello-js/both.html")));
@@ -129,11 +131,13 @@ class KotlinJsTest {
         repo.publish("g:jvm-only:1.0");
         manifest(
                 "{ \"jvm\": { \"runtime\": { \"g:jvm-only\": \"1.0\" } }, \"js\": {} }",
-                ", \"runtime\": { " + STDLIB + ", \"g:lib\": \"1.0\" }");
+                ", \"runtime\": { " + STDLIB + ", \"g:lib\": \"1.0\" }"
+        );
         Graph g = builder().graph;
         assertEquals(
                 Set.of("g:jvm-only", "g:lib", "org.jetbrains.kotlin:kotlin-stdlib", "workspace:hello"),
-                g.pkgs.keySet());
+                g.pkgs.keySet()
+        );
         Graph js = g.targets.get("js");
         assertEquals(
                 Set.of(
@@ -141,8 +145,10 @@ class KotlinJsTest {
                         "g:lib-js",
                         "org.jetbrains.kotlin:kotlin-stdlib",
                         "org.jetbrains.kotlin:kotlin-stdlib-js",
-                        "workspace:hello"),
-                js.pkgs.keySet());
+                        "workspace:hello"
+                ),
+                js.pkgs.keySet()
+        );
         assertFalse(js.get("g:lib").hasJar);
         assertEquals("klib", js.get("g:lib-js").type);
 
@@ -194,7 +200,7 @@ class KotlinJsTest {
         file("src-wasmJs/Main.kt", "// main\n");
         build();
         String js = Fs.read(dir.resolve("p/dist/hello-wasmJs/hello.mjs"));
-        for (String part : new String[] {
+        for (String part : new String[]{
             "// uses lib-wasm-js-1.0.klib",
             "// common Common.kt\n// shared",
             "// wasm Both.kt\n// both",
@@ -223,7 +229,7 @@ class KotlinJsTest {
         Project.Module m = b.project.modules.getFirst();
         Path program = b.targetTests(m, "js"), reports = dir.resolve("reports");
         String js = Fs.read(program);
-        for (String part : new String[] {
+        for (String part : new String[]{
             "// uses hello.klib", "// uses only-tests-js-1.0.klib", "// common Shared.kt"
         })
             assertTrue(js.contains(part), js);
@@ -253,7 +259,8 @@ class KotlinJsTest {
                 "hello: the Kotlin standard library is not among the dependencies for js. Add "
                         + "\"org.jetbrains.kotlin:kotlin-stdlib\": \"2.5.0\""
                         + " to \"runtime\"",
-                assertThrows(JpmException.class, this::build).getMessage());
+                assertThrows(JpmException.class, this::build).getMessage()
+        );
 
         manifest("{ \"js\": {} }", ", \"runtime\": { " + STDLIB + " }");
         Path java = file("src/app/J.java", "package app; class J { }");
@@ -261,7 +268,8 @@ class KotlinJsTest {
         assertEquals(
                 "hello is built for js from src, but " + Path.of("src/app/J.java")
                         + " is Java, which only the JVM runs",
-                e.getMessage());
+                e.getMessage()
+        );
         assertEquals("write it in Kotlin", e.hint());
         manifest("{ \"js\": {}, \"jvm\": {} }", ", \"runtime\": { " + STDLIB + " }");
         assertEquals("move it to src-jvm", assertThrows(JpmException.class, this::build).hint());
@@ -284,16 +292,19 @@ class KotlinJsTest {
         Fs.write(
                 dir.resolve("p/project.jsonc"),
                 "{ \"name\": \"w\", \"version\": \"1.0.0\", \"workspace\": [\"core\", \"app\"], \"repositories\": [\""
-                        + repo.uri() + "\"], \"kotlin\": \"" + KotlinStubs.VERSION + "\" }");
+                        + repo.uri() + "\"], \"kotlin\": \"" + KotlinStubs.VERSION + "\" }"
+        );
         file(
                 "core/project.jsonc",
                 "{ \"name\": \"core\", \"kotlin\": { \"targets\": { \"js\": {}, \"jvm\": {} } }, \"runtime\": { "
-                        + STDLIB + " } }");
+                        + STDLIB + " } }"
+        );
         file(
                 "app/project.jsonc",
                 "{ \"name\": \"hello\", \"kotlin\": { \"targets\": { \"js\": { \"args\": [\"-module-kind\", \"umd\"] } "
                         + "} },"
-                        + " \"runtime\": { \"workspace:core\": \"*\" } }");
+                        + " \"runtime\": { \"workspace:core\": \"*\" } }"
+        );
         file("core/src/Core.kt", "// core\n");
         file("app/src/App.kt", "// app\n");
         build();
@@ -311,12 +322,13 @@ class KotlinJsTest {
         Builder b = builder();
         Project.Module m = b.project.modules.getFirst();
         assertTrue(b.compileMain(m));
-        for (String c : new String[] {"SharedKt", "MainKt", "Old"})
+        for (String c : new String[]{"SharedKt", "MainKt", "Old"})
             assertTrue(Files.exists(Builder.classesDir(m).resolve(c + ".class")), c);
         file("src/Shared.kt", "class SharedKt { int changed; }\n");
         assertTrue(
                 builder().compileMain(m),
-                "a changed file is compiled with all others: kotlinc needs to know them for expect and actual");
+                "a changed file is compiled with all others: kotlinc needs to know them for expect and actual"
+        );
         assertFalse(builder().compileMain(m));
         file("src/a,b.kt", "");
         assertTrue(assertThrows(JpmException.class, () -> builder().compileMain(m))

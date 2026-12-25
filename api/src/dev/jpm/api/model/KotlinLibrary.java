@@ -6,30 +6,31 @@ import java.util.List;
 /**
  * What a Kotlin Multiplatform module is published as.
  *
- * @param targets the library for each target
+ * @param targets   the library for each target
  * @param fragments the code that several targets share, those a fragment refines before it
  */
 public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
     /**
      * A module's library for one target.
      *
-     * @param name the target, such as {@code jvm} or {@code linuxX64}
-     * @param konan for a target of Kotlin/Native, its name there, such as {@code linux_x64}; otherwise null
-     * @param klib the compiled library; null for the JVM, whose library is the module's jar, and for a target without sources
-     * @param sources the source sets it is compiled from, the most shared first
+     * @param name         the target, such as {@code jvm} or {@code linuxX64}
+     * @param konan        for a target of Kotlin/Native, its name there, such as {@code linux_x64}; otherwise null
+     * @param klib         the compiled library; null for the JVM, whose library is the module's jar, and for a target without sources
+     * @param sources      the source sets it is compiled from, the most shared first
      * @param dependencies what consumers need with it: the runtime dependencies of the module and of the target
      */
-    public record Target(String name, String konan, Path klib, List<Sources> sources, List<Dependency> dependencies) {}
+    public record Target(String name, String konan, Path klib, List<Sources> sources, List<Dependency> dependencies) {
+    }
 
     /**
      * Code that several targets share.
      *
-     * @param name the source set, such as {@code commonMain}
-     * @param refines the names of the fragments it is built on
-     * @param targets the targets that have it
-     * @param klib a folder with its declarations as a klib, which consumers compile their own shared code against; null
-     *     when it has no sources
-     * @param sources its source folders
+     * @param name         the source set, such as {@code commonMain}
+     * @param refines      the names of the fragments it is built on
+     * @param targets      the targets that have it
+     * @param klib         a folder with its declarations as a klib, which consumers compile their own shared code against; null
+     *                     when it has no sources
+     * @param sources      its source folders
      * @param dependencies what it needs that the fragments it refines do not name
      */
     public record Fragment(
@@ -38,13 +39,16 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
             List<String> targets,
             Path klib,
             List<Path> sources,
-            List<Dependency> dependencies) {}
+            List<Dependency> dependencies
+    ) {
+    }
 
     /**
      * A source set.
      *
-     * @param name such as {@code commonMain}
+     * @param name    such as {@code commonMain}
      * @param folders its folders, some of which may not exist
      */
-    public record Sources(String name, List<Path> folders) {}
+    public record Sources(String name, List<Path> folders) {
+    }
 }

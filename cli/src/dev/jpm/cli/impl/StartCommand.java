@@ -44,19 +44,23 @@ final class StartCommand extends Command {
                             + "into the running"
                             + " JVM (method bodies; any change on JetBrains Runtime), anything else, or a change that "
                             + "cannot be reloaded,"
-                            + " restarts it; `--restart` always restarts"));
+                            + " restarts it; `--restart` always restarts"
+            ));
         }
         return List.of(
                 new Usage(
                         Group.BUILD,
                         "start [entry] [-- args]",
                         "Build, then run main with production env variables",
-                        "Build, then run `main` with the production env"),
+                        "Build, then run `main` with the production env"
+                ),
                 new Usage(
                         Group.TOOLCHAIN,
                         "start --trace",
                         "Run under the native-image tracing agent to record its config",
-                        "Run under the native-image tracing agent, recording configuration for native builds"));
+                        "Run under the native-image tracing agent, recording configuration for native builds"
+                )
+        );
     }
 
     @Override
@@ -92,7 +96,8 @@ final class StartCommand extends Command {
                 Log.step(
                         "Traced",
                         "native-image configuration merged into " + m.dir.relativize(traceDir(m))
-                                + "; `jpm build --native` uses it");
+                                + "; `jpm build --native` uses it"
+                );
             }
             if (code == 0) AfterRuns.run(cwd, c.project(), c.graph(), "start", null);
             return code;

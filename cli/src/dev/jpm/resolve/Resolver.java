@@ -51,7 +51,8 @@ public final class Resolver {
     /**
      * One request for a package: its spec, whether it is a requirement (not a preference), whether the project asks for it directly, and who asks.
      */
-    public record Request(String spec, boolean hard, boolean direct, String from) {}
+    public record Request(String spec, boolean hard, boolean direct, String from) {
+    }
 
     /**
      * The version chosen for a package, with its commit and tag for Git packages.
@@ -78,7 +79,8 @@ public final class Resolver {
             String spec,
             boolean runtimeOnly,
             Set<String> exclusions,
-            boolean compileOnly) {
+            boolean compileOnly
+    ) {
         EdgeReq(String target, Graph.Kind kind, String spec, boolean runtimeOnly, Set<String> exclusions) {
             this(target, kind, spec, runtimeOnly, exclusions, false);
         }
@@ -131,7 +133,8 @@ public final class Resolver {
             if (modules.size() < 2) return this;
             return withHint(
                     "modules of a workspace share one version of each package; only a dev dependency that is not"
-                            + " \"api\" can have a version of its own in a module");
+                            + " \"api\" can have a version of its own in a module"
+            );
         }
     }
 
@@ -169,7 +172,8 @@ public final class Resolver {
             Graph previous,
             Set<String> unlocked,
             boolean unlockAll,
-            Map<String, Set<String>> ownDev) {
+            Map<String, Set<String>> ownDev
+    ) {
         this(project, repo, previous, unlocked, unlockAll, true, null);
         for (Project.Module m : project.sharedModules()) {
             for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
@@ -205,7 +209,8 @@ public final class Resolver {
             MavenRepo repo,
             Graph previous,
             Set<String> unlocked,
-            boolean unlockAll) {
+            boolean unlockAll
+    ) {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, false, null);
         for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
             if (!splittable(d) || !ids.contains(ResolveInputs.idOf(d.key()))) continue;
@@ -220,7 +225,13 @@ public final class Resolver {
      * library in its variant for the target.
      */
     public static Resolver forTarget(
-            Project project, String target, MavenRepo repo, Graph previous, Set<String> unlocked, boolean unlockAll) {
+            Project project,
+            String target,
+            MavenRepo repo,
+            Graph previous,
+            Set<String> unlocked,
+            boolean unlockAll
+    ) {
         Resolver r = new Resolver(project, repo, previous, unlocked, unlockAll, true, target);
         for (Project.Module m : project.sharedModules()) {
             List<Manifest.Dependency> deps = new ArrayList<>(ResolveInputs.targetDeps(m, target));
@@ -241,7 +252,8 @@ public final class Resolver {
             Set<String> unlocked,
             boolean unlockAll,
             boolean addLocal,
-            String target) {
+            String target
+    ) {
         this.project = project;
         this.roots = new ArrayList<>();
         this.addLocal = addLocal;
@@ -312,7 +324,7 @@ public final class Resolver {
                         kinds.put(id, ResolveInputs.kindOf(r.key()));
                         requests.computeIfAbsent(id, k -> new ArrayList<>())
                                 .add(new Request(r.spec(), true, true, r.from()));
-                        queue.add(new Object[] {id, new LinkedHashSet<>(r.exclusions())});
+                        queue.add(new Object[]{id, new LinkedHashSet<>(r.exclusions())});
                     }
                     int level = 0;
                     while (!queue.isEmpty()) {
@@ -351,7 +363,7 @@ public final class Resolver {
                             visitedFrom.computeIfAbsent(e.target, k -> new LinkedHashSet<>()).add(id);
                             Set<String> next = new LinkedHashSet<>(ex);
                             next.addAll(e.exclusions);
-                            queue.add(new Object[] {e.target, next});
+                            queue.add(new Object[]{e.target, next});
                         }
                     }
                     Map<String, Selected> next = new HashMap<>();
@@ -592,7 +604,10 @@ public final class Resolver {
      * gets to the package.
      */
     private void loadAhead(
-            Collection<Object[]> queue, Map<String, Selected> provisional, Map<String, List<Request>> requests) {
+            Collection<Object[]> queue,
+            Map<String, Selected> provisional,
+            Map<String, List<Request>> requests
+    ) {
         Set<String> ids = new LinkedHashSet<>();
         for (Object[] item : queue) {
             String id = (String) item[0];
@@ -712,7 +727,13 @@ public final class Resolver {
                 else if (meta.runtimeOnly(d.key())) runtimeOnly = true;
             }
             edges.add(new EdgeReq(
-                    target, Graph.Kind.MAVEN, d.version(), runtimeOnly && !compileOnly, d.exclusions(), compileOnly));
+                    target,
+                    Graph.Kind.MAVEN,
+                    d.version(),
+                    runtimeOnly && !compileOnly,
+                    d.exclusions(),
+                    compileOnly
+            ));
         }
         return new Expanded(edges, !"pom".equals(pom.packaging), null);
     }
@@ -727,7 +748,8 @@ public final class Resolver {
             throw new JpmException(id + " " + version + " is not published for the Kotlin target " + target).withHint(
                     "a library that only the JVM code uses belongs in kotlin.targets.jvm.runtime; one that a library "
                             + "brings along"
-                            + " can be left out with \"exclude\"");
+                            + " can be left out with \"exclude\""
+            );
         }
         List<EdgeReq> edges = new ArrayList<>();
         for (KotlinVariant.Dep d : variant.dependencies()) {
@@ -759,7 +781,8 @@ public final class Resolver {
                 String sib = d.key().artifact();
                 if (!mod.siblings().containsKey(sib)) {
                     throw new JpmException(
-                            id + ": depends on workspace:" + sib + ", which is not a module of " + key.repoKey());
+                            id + ": depends on workspace:" + sib + ", which is not a module of " + key.repoKey()
+                    );
                 }
                 GitModule sm = GitModule.locate(key.withModule(sib), sel.commit);
                 boolean runtimeOnly = !sm.isPublic();
@@ -771,13 +794,20 @@ public final class Resolver {
                         ResolveInputs.kindOf(d.key()),
                         d.spec(),
                         d.runtimeOnly(),
-                        d.exclusions()));
+                        d.exclusions()
+                ));
             }
         }
         for (Manifest.Dependency d : mod.manifest().deps(Manifest.Scope.DEV)) {
             if (!d.api() || d.key().isWorkspace()) continue;
             edges.add(new EdgeReq(
-                    ResolveInputs.idOf(d.key()), ResolveInputs.kindOf(d.key()), d.spec(), false, d.exclusions(), true));
+                    ResolveInputs.idOf(d.key()),
+                    ResolveInputs.kindOf(d.key()),
+                    d.spec(),
+                    false,
+                    d.exclusions(),
+                    true
+            ));
         }
         return new Expanded(edges, true, mod.isPublic());
     }

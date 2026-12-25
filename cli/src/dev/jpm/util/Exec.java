@@ -18,7 +18,8 @@ import java.util.function.Predicate;
  * Runs external processes.
  */
 public final class Exec {
-    private Exec() {}
+    private Exec() {
+    }
 
     /**
      * The exit code and output of a process.
@@ -164,7 +165,8 @@ public final class Exec {
     private static void copy(InputStream in, ByteArrayOutputStream out) {
         try {
             in.transferTo(out);
-        } catch (IOException ignored) {}
+        } catch (IOException ignored) {
+        }
     }
 
     /**
@@ -192,7 +194,7 @@ public final class Exec {
         for (String dir : path.split(File.pathSeparator)) {
             if (dir.isEmpty()) continue;
             if (skipNorm != null && Path.of(dir).toAbsolutePath().normalize().equals(skipNorm)) continue;
-            for (String ext : win ? new String[] {".exe", ".cmd", ".bat", ""} : new String[] {""}) {
+            for (String ext : win ? new String[]{".exe", ".cmd", ".bat", ""} : new String[]{""}) {
                 Path p = Path.of(dir, name + ext);
                 if (Files.isExecutable(p) && !Files.isDirectory(p) && !skipFile.test(p)) return p;
             }

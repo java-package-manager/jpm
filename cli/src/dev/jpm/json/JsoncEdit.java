@@ -10,7 +10,8 @@ import java.util.List;
  * Each method returns the new document text.
  */
 public final class JsoncEdit {
-    private JsoncEdit() {}
+    private JsoncEdit() {
+    }
 
     /**
      * Sets {@code path... -> key} to the given raw JSON value, creating parent objects as needed.

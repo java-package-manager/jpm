@@ -46,7 +46,8 @@ import java.util.TreeSet;
  * </ul>
  */
 public final class Compiler {
-    private Compiler() {}
+    private Compiler() {
+    }
 
     /**
      * One javac run. The files annotation processors write next to the classes go to {@code filesDir}, or with the
@@ -66,7 +67,8 @@ public final class Compiler {
             String inputsKey,
             List<Path> excludes,
             Path filesDir,
-            List<Path> otherClasses) {
+            List<Path> otherClasses
+    ) {
         /**
          * A request that puts the files processors write with the classes.
          */
@@ -81,7 +83,8 @@ public final class Compiler {
                 Path stateFile,
                 List<String> extraArgs,
                 String inputsKey,
-                List<Path> excludes) {
+                List<Path> excludes
+        ) {
             this(
                     label,
                     jdk,
@@ -95,7 +98,8 @@ public final class Compiler {
                     inputsKey,
                     excludes,
                     null,
-                    List.of());
+                    List.of()
+            );
         }
 
         /**
@@ -111,7 +115,8 @@ public final class Compiler {
                 Path outDir,
                 Path stateFile,
                 List<String> extraArgs,
-                String inputsKey) {
+                String inputsKey
+        ) {
             this(
                     label,
                     jdk,
@@ -125,14 +130,16 @@ public final class Compiler {
                     inputsKey,
                     List.of(),
                     null,
-                    List.of());
+                    List.of()
+            );
         }
     }
 
     /**
      * What one javac run reported and wrote: classes in {@code classes}, generated sources in {@code generated}.
      */
-    private record Compiled(CompileState state, Path classes, Path generated) {}
+    private record Compiled(CompileState state, Path classes, Path generated) {
+    }
 
     /**
      * Compiles if needed. Returns true if javac ran.
@@ -246,7 +253,8 @@ public final class Compiler {
             String stamp,
             Changes start,
             Set<String> removed,
-            Set<String> batch) {
+            Set<String> batch
+    ) {
         for (String s : sources.keySet()) {
             CompileState.Source before = old.sources.get(s);
             if (before != null && before.aggregated
@@ -439,7 +447,13 @@ public final class Compiler {
     }
 
     private static void full(
-            Request r, Map<String, Path> sources, Map<String, String> hashes, String key, String stamp, String reason) {
+            Request r,
+            Map<String, Path> sources,
+            Map<String, String> hashes,
+            String key,
+            String stamp,
+            String reason
+    ) {
         Log.debug(r.label + ": full compile of " + sources.size() + " file(s): " + reason);
         try {
             Compiled c = javac(r, sources, sources.keySet(), null);
@@ -557,7 +571,13 @@ public final class Compiler {
         if (jdk.major() < 9) return List.of();
         Fs.write(list, String.join("\n", files.stream().map(f -> f.toAbsolutePath().toString()).toList()) + "\n");
         List<String> cmd = new ArrayList<>(List.of(
-                jdk.java(), "-cp", join(driver(jdk)), JavacDriver.CLASS, JavacDriver.DECLARATIONS, list.toString()));
+                jdk.java(),
+                "-cp",
+                join(driver(jdk)),
+                JavacDriver.CLASS,
+                JavacDriver.DECLARATIONS,
+                list.toString()
+        ));
         Exec.Result res = Exec.capture(null, cmd);
         Fs.deleteTree(list);
         return res.ok() ? res.out().strip().lines().toList() : List.of();
@@ -622,7 +642,8 @@ public final class Compiler {
                     declared,
                     0,
                     r.label + " is a Java module (module-info.java), and modules need target 9 or newer;"
-                            + " the target is " + r.release)
+                            + " the target is " + r.release
+            )
                     .withHint("set \"target\" to 9 or newer, or remove module-info.java to build for " + r.release);
         }
         List<String> args = new ArrayList<>();
@@ -718,7 +739,13 @@ public final class Compiler {
     }
 
     private static CompileState driver(
-            Request r, List<String> args, Map<String, String> keyOf, Path argFile, Path tmp, Path gen) {
+            Request r,
+            List<String> args,
+            Map<String, String> keyOf,
+            Path argFile,
+            Path tmp,
+            Path gen
+    ) {
         Path report = r.stateFile.resolveSibling(r.outDir.getFileName() + ".report");
         List<String> lines =
                 new ArrayList<>(List.of(report.toString(), join(r.processorPath), Integer.toString(args.size())));
@@ -813,7 +840,9 @@ public final class Compiler {
                 case "aggregating" -> st.aggregating = true;
                 case "source" ->
                         s = st.sources.computeIfAbsent(
-                                byPath.getOrDefault(value, JavacDriver.AGGREGATING), k -> new CompileState.Source());
+                                byPath.getOrDefault(value, JavacDriver.AGGREGATING),
+                                k -> new CompileState.Source()
+                        );
                 case "decl" -> s.declarations = value;
                 case "generated" -> s.generated = value;
                 case "processed" -> s.processed = true;

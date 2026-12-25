@@ -32,7 +32,8 @@ final class SbomCommand extends Command {
                         + " software bill of materials (JSON) for the locked dependencies: package URLs,"
                         + " SHA-256 hashes, licenses and the dependency graph; the same lock gives the same file. `-o "
                         + "<file>` writes it"
-                        + " to a file instead of stdout, `--frozen`"));
+                        + " to a file instead of stdout, `--frozen`"
+        ));
     }
 
     @Override
@@ -64,7 +65,8 @@ final class SbomCommand extends Command {
         int n = ((List<?>) bom.get("components")).size();
         Log.step(
                 "Wrote",
-                output + " (CycloneDX " + Sbom.SPEC_VERSION + ", " + n + (n == 1 ? " component)" : " components)"));
+                output + " (CycloneDX " + Sbom.SPEC_VERSION + ", " + n + (n == 1 ? " component)" : " components)")
+        );
         return 0;
     }
 }

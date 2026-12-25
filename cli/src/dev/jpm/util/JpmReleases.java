@@ -4,7 +4,8 @@ package dev.jpm.util;
  * Where jpm's own releases are: its GitHub repository ({@code JPM_REPO}) or a mirror ({@code JPM_INSTALL_BASE}).
  */
 public final class JpmReleases {
-    private JpmReleases() {}
+    private JpmReleases() {
+    }
 
     /**
      * The GitHub repository, as {@code owner/name}.

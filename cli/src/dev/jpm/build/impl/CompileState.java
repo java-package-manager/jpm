@@ -32,7 +32,8 @@ public final class CompileState {
         public final Set<String> names = new TreeSet<>();
     }
 
-    public record Other(ClassInfo info, String bytes) {}
+    public record Other(ClassInfo info, String bytes) {
+    }
 
     private static final String VERSION = "4";
 

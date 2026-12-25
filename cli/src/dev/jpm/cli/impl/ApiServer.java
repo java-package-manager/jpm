@@ -55,7 +55,8 @@ final class ApiServer {
             "dependencies/resolve",
             "dependencies/search",
             "jvm/list",
-            "$/cancelRequest");
+            "$/cancelRequest"
+    );
 
     private static final Object EOF = new Object();
 
@@ -78,7 +79,9 @@ final class ApiServer {
         reader.start();
         Log.configure(Log.Level.INFO, Log.Color.NEVER);
         Log.sink((level, message) -> notify(
-                "log", Map.of("level", level.name().toLowerCase(Locale.ROOT), "message", message)));
+                "log",
+                Map.of("level", level.name().toLowerCase(Locale.ROOT), "message", message)
+        ));
         try {
             while (true) {
                 Object next = queue.take();
@@ -170,9 +173,13 @@ final class ApiServer {
             case "jvm/list" -> jvms();
             case "extensions/list" -> Map.of(
                     "extensions",
-                    ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null));
+                    ExtensionList.list(params.get("dir") instanceof String ? Project.find(dir(params)) : null)
+            );
             default -> throw new ApiError(
-                    -32601, "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS), null);
+                    -32601,
+                    "no method \"" + method + "\"; this jpm has " + String.join(", ", METHODS),
+                    null
+            );
         };
     }
 
@@ -194,14 +201,18 @@ final class ApiServer {
                     "jpm " + Main.VERSION + " speaks protocol " + Protocol.VERSION + ", " + client
                             + " speaks protocol " + theirs
                             + ": " + (older ? "upgrade " + client.split(" ")[0] : "upgrade jpm with `jpm upgrade`"),
-                    null);
+                    null
+            );
         }
         if (params.get("logLevel") instanceof String level) {
             try {
                 Log.configure(Log.Level.valueOf(level.toUpperCase(Locale.ROOT)), Log.Color.NEVER);
             } catch (IllegalArgumentException e) {
                 throw new ApiError(
-                        -32602, "logLevel must be error, warn, info, debug or trace, not \"" + level + "\"", null);
+                        -32602,
+                        "logLevel must be error, warn, info, debug or trace, not \"" + level + "\"",
+                        null
+                );
             }
         }
         initialized = true;
@@ -266,7 +277,8 @@ final class ApiServer {
             throw new ApiError(
                     -32602,
                     "\"query\" is required: a word of a group or artifact, or group: and the start of an artifact",
-                    null);
+                    null
+            );
         }
         int limit = params.get("limit") instanceof Number n ? Math.max(1, Math.min(200, n.intValue())) : 20;
         List<Object> out = new ArrayList<>();
@@ -284,7 +296,8 @@ final class ApiServer {
             throw new ApiError(
                     -32602,
                     "\"dependencies\" is required: Maven dependency keys (group:artifact) and their versions",
-                    null);
+                    null
+            );
         }
         Project project = params.get("dir") instanceof String ? Project.find(dir(params)) : null;
         List<String> repos = project != null ? project.repositories() : List.of();
@@ -300,7 +313,10 @@ final class ApiServer {
             }
             if (key.isGit() && project == null)
                 throw new ApiError(
-                        -32602, d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"", null);
+                        -32602,
+                        d.getKey() + " is a Git dependency, which jpm builds in a project: pass \"dir\"",
+                        null
+                );
             if (!key.isMaven() && !key.isGit())
                 throw new ApiError(-32602, d.getKey() + " is not a Maven or Git dependency key", null);
             if (!(d.getValue() instanceof String spec) || spec.isBlank())
@@ -341,7 +357,10 @@ final class ApiServer {
         MavenRepo repo = new MavenRepo(p.repositories());
         String before = lock(p);
         Graph g = Install.run(
-                p, repo, new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true));
+                p,
+                repo,
+                new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true)
+        );
         boolean changed = !Objects.equals(before, lock(p));
         return new ProjectModel(p, repo, g).project(Boolean.TRUE.equals(params.get("sources")), changed);
     }

@@ -42,8 +42,13 @@ class PatchOptionsTest {
      * Compiles {@code sources} (relative path to text) and publishes them as g:name:1.0 with a sources jar.
      */
     private static void publish(
-            Path repo, Path work, String name, Map<String, String> sources, int release, List<Path> cp)
-            throws Exception {
+            Path repo,
+            Path work,
+            String name,
+            Map<String, String> sources,
+            int release,
+            List<Path> cp
+    ) throws Exception {
         Path src = work.resolve(name + "-src"), classes = work.resolve(name + "-classes");
         List<String> args = new ArrayList<>(List.of("--release", Integer.toString(release), "-d", classes.toString()));
         if (!cp.isEmpty()) {
@@ -59,7 +64,8 @@ class PatchOptionsTest {
         Fs.write(
                 dir.resolve(name + "-1.0.pom"),
                 "<project><modelVersion>4.0.0</modelVersion><groupId>g</groupId><artifactId>" + name
-                        + "</artifactId><version>1.0</version></project>");
+                        + "</artifactId><version>1.0</version></project>"
+        );
         Jars.write(dir.resolve(name + "-1.0.jar"), List.of(classes), Map.of());
         Jars.write(dir.resolve(name + "-1.0-sources.jar"), List.of(src), Map.of());
     }
@@ -98,7 +104,8 @@ class PatchOptionsTest {
                 "extra",
                 Map.of("extra/ComponentLike.java", "package extra; public interface ComponentLike { }"),
                 8,
-                List.of());
+                List.of()
+        );
 
         Path ws = dir.resolve("app");
         Fs.write(
@@ -111,7 +118,10 @@ class PatchOptionsTest {
                                 "package base;\npublic interface Message extends extra.ComponentLike {\n    String "
                                         + "getString();\n}\n",
                                 "base/Pair.java",
-                                "package base;\npublic record Pair(String a, String b) { }\n")));
+                                "package base;\npublic record Pair(String a, String b) { }\n"
+                        )
+                )
+        );
         String manifest = "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
                 + " \"runtime\": { \"g:base\": \"1.0\" }, \"patches\": { \"g:base\": %s } }";
 
@@ -129,7 +139,9 @@ class PatchOptionsTest {
                 ws.resolve("project.jsonc"),
                 manifest.formatted(
                         "{ \"file\": \"patches/base.patch\", \"dependencies\": { \"g:extra\": \"1.0\" }, \"release\": "
-                                + "17 }"));
+                                + "17 }"
+                )
+        );
         Project p = Project.load(ws);
         Graph g = Install.run(p, r, Install.Options.normal());
         assertNotNull(g.get("g:extra"), "patch dependencies are resolved and locked");
@@ -146,7 +158,8 @@ class PatchOptionsTest {
 
         Fs.write(
                 ws.resolve("project.jsonc"),
-                manifest.formatted("{ \"file\": \"patches/base.patch\", \"release\": 7 }"));
+                manifest.formatted("{ \"file\": \"patches/base.patch\", \"release\": 7 }")
+        );
         assertThrows(JpmException.class, () -> Project.load(ws));
     }
 
@@ -161,20 +174,23 @@ class PatchOptionsTest {
                 "g/mod/api/A.java",
                 "package g.mod.api; public class A { }",
                 "g/mod/internal/B.java",
-                "package g.mod.internal; public class B { static int hidden() { return 1; } }");
+                "package g.mod.internal; public class B { static int hidden() { return 1; } }"
+        );
         publish(repo, work, "mod", before, Math.min(jdk.major(), Runtime.version().feature()), List.of());
         Map<String, String> after = new HashMap<>(before);
         after.put("module-info.java", "module g.mod {\n    exports g.mod.api;\n    exports g.mod.internal;\n}\n");
         after.put(
                 "g/mod/internal/C.java",
-                "package g.mod.internal; public class C { public static int f() { return B.hidden(); } }");
+                "package g.mod.internal; public class C { public static int f() { return B.hidden(); } }"
+        );
 
         Path ws = dir.resolve("app");
         Fs.write(ws.resolve("patches/mod.patch"), diff(work, before, after));
         Fs.write(
                 ws.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
-                        + " \"runtime\": { \"g:mod\": \"1.0\" }, \"patches\": { \"g:mod\": \"patches/mod.patch\" } }");
+                        + " \"runtime\": { \"g:mod\": \"1.0\" }, \"patches\": { \"g:mod\": \"patches/mod.patch\" } }"
+        );
         Project p = Project.load(ws);
         MavenRepo r = new MavenRepo(p.root.repositories);
         Builder b = new Builder(p, Install.run(p, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
@@ -184,7 +200,8 @@ class PatchOptionsTest {
             ModuleDescriptor d = ModuleDescriptor.read(jf.getInputStream(jf.getEntry("module-info.class")));
             assertEquals(
                     Set.of("g.mod.api", "g.mod.internal"),
-                    d.exports().stream().map(ModuleDescriptor.Exports::source).collect(Collectors.toSet()));
+                    d.exports().stream().map(ModuleDescriptor.Exports::source).collect(Collectors.toSet())
+            );
         }
     }
 }

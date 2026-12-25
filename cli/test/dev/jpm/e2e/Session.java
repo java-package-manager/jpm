@@ -221,8 +221,8 @@ final class Session {
         assertEquals(
                 Fs.read(expected).replace("\r\n", "\n"),
                 actual,
-                "transcript differs from " + expected
-                        + " (JPM_UPDATE_EXPECTED=1 writes it, if the change is intended)");
+                "transcript differs from " + expected + " (JPM_UPDATE_EXPECTED=1 writes it, if the change is intended)"
+        );
     }
 
     /**
@@ -243,7 +243,8 @@ final class Session {
         for (ProcessHandle h : tree) {
             try {
                 h.onExit().get(seconds, TimeUnit.SECONDS);
-            } catch (Exception ignored) {}
+            } catch (Exception ignored) {
+            }
         }
     }
 
@@ -289,7 +290,8 @@ final class Session {
         List<String> cmd = new ArrayList<>(List.of(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-XX:+UseSerialGC",
-                "-XX:TieredStopAtLevel=1"));
+                "-XX:TieredStopAtLevel=1"
+        ));
         String extra = System.getenv("JPM_TEST_JVM_ARGS");
         if (extra != null && !extra.isBlank()) cmd.addAll(List.of(extra.strip().split("\\s+")));
         cmd.addAll(List.of("-cp", System.getProperty("java.class.path"), "dev.jpm.cli.Main"));
@@ -345,7 +347,8 @@ final class Session {
             try {
                 Path real = p.toRealPath();
                 s = s.replace(real.toUri().toString(), label + "/").replace(real.toString(), label);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             s = s.replace(p.toUri().toString(), label + "/").replace(p.toString(), label);
             String sh = shView(p);
             if (sh != null) s = s.replace(sh, label);
@@ -372,7 +375,8 @@ final class Session {
             String artifact = e.getKey().substring(e.getKey().indexOf(':') + 1);
             s = s.replaceAll(
                     "(" + Pattern.quote(artifact) + "\\b[^\\n0-9]{0,20}?)" + Pattern.quote(e.getValue()) + "\\b",
-                    "$1<test-framework>");
+                    "$1<test-framework>"
+            );
         }
         return s;
     }

@@ -25,7 +25,8 @@ class ScriptEnvTest {
         Path ws = dir.resolve("p");
         Fs.write(
                 ws.resolve("project.jsonc"),
-                "{ \"name\": \"p\", \"version\": \"1.0.0\", \"scripts\": { \"env\": \"Env.java\" } }");
+                "{ \"name\": \"p\", \"version\": \"1.0.0\", \"scripts\": { \"env\": \"Env.java\" } }"
+        );
         Fs.write(ws.resolve("Env.java"), """
                 public class Env {
                     public static void main(String[] a) throws Exception {

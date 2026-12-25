@@ -122,7 +122,8 @@ public class JpmException extends RuntimeException {
         if (location == null) return null;
         int colon = location.lastIndexOf(':');
         return Path.of(
-                colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location);
+                colon > 0 && location.substring(colon + 1).matches("\\d+") ? location.substring(0, colon) : location
+        );
     }
 
     /**

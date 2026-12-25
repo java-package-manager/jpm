@@ -34,12 +34,14 @@ import java.util.zip.ZipEntry;
  * </ul>
  */
 public final class Modules {
-    private Modules() {}
+    private Modules() {
+    }
 
     /**
      * A module declaration: its name and the modules it requires.
      */
-    public record Declaration(String name, Set<String> requires) {}
+    public record Declaration(String name, Set<String> requires) {
+    }
 
     /**
      * The module-info.java directly in one of the source roots, or null.
@@ -63,7 +65,10 @@ public final class Modules {
         if (!Files.exists(cached)) {
             if (jdk.major() < 11) {
                 throw JpmException.at(
-                        moduleInfo, 0, "jpm reads module-info.java with JDK 11 or newer; " + jdk.id() + " is older")
+                        moduleInfo,
+                        0,
+                        "jpm reads module-info.java with JDK 11 or newer; " + jdk.id() + " is older"
+                )
                         .withHint("set \"java\" to 11 or newer and \"target\" to the release you build for");
             }
             Path reader = Fs.home()
@@ -76,7 +81,10 @@ public final class Modules {
                     Exec.capture(moduleInfo.getParent(), List.of(jdk.java(), reader.toString(), moduleInfo.toString()));
             if (!r.ok())
                 throw JpmException.at(
-                        moduleInfo, 0, "javac could not read the module declaration:\n" + r.err().strip());
+                        moduleInfo,
+                        0,
+                        "javac could not read the module declaration:\n" + r.err().strip()
+                );
             Fs.write(cached, r.out());
         }
         String name = null;
@@ -160,7 +168,8 @@ public final class Modules {
     /**
      * What a compiled module-info.class says: the module's name, and the modules it {@code requires transitive}.
      */
-    public record Descriptor(String name, Set<String> transitive) {}
+    public record Descriptor(String name, Set<String> transitive) {
+    }
 
     /**
      * The module-info.class of a jar (also under META-INF/versions/N/) or a class folder, or null when it has none.

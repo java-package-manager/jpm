@@ -21,7 +21,8 @@ import java.util.TreeSet;
  * {@code JPM_FOOJAY_URL} points it at a mirror.
  */
 public final class Foojay {
-    private Foojay() {}
+    private Foojay() {
+    }
 
     /**
      * A downloadable JDK package.
@@ -34,12 +35,15 @@ public final class Foojay {
             String filename,
             String archiveType,
             String libc,
-            String infoUri) {}
+            String infoUri
+    ) {
+    }
 
     /**
      * Where the package lives and how to verify it.
      */
-    public record Download(String url, String sha256) {}
+    public record Download(String url, String sha256) {
+    }
 
     static String base() {
         String b = System.getenv("JPM_FOOJAY_URL");
@@ -102,7 +106,8 @@ public final class Foojay {
         Package best = choose(all, spec, os.equals("alpine_linux") ? "musl" : os.equals("linux") ? "glibc" : null);
         if (best == null) {
             throw new JpmException(
-                    "No " + spec + " download found for " + os + "/" + arch() + " (distribution " + dist + ")")
+                    "No " + spec + " download found for " + os + "/" + arch() + " (distribution " + dist + ")"
+            )
                     .withHint("`jpm jvm list --available " + dist + "` lists what there is");
         }
         return best;
@@ -168,7 +173,8 @@ public final class Foojay {
                     (String) p.get("filename"),
                     (String) p.get("archive_type"),
                     libc,
-                    (String) links.get("pkg_info_uri")));
+                    (String) links.get("pkg_info_uri")
+            ));
         }
         return out;
     }

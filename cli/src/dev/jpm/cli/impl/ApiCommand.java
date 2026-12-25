@@ -24,7 +24,8 @@ final class ApiCommand extends Command {
                 "Serve the jpm protocol on stdin and stdout, for IDEs and tools",
                 "Serve the jpm protocol (JSON-RPC on stdin and stdout, see [docs/protocol.md](docs/protocol.md)) for "
                         + "IDEs, extensions"
-                        + " and tools; the client `dev.jpm:jpm-api` starts it"));
+                        + " and tools; the client `dev.jpm:jpm-api` starts it"
+        ));
     }
 
     @Override

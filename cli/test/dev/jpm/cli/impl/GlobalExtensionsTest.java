@@ -27,14 +27,19 @@ class GlobalExtensionsTest {
         DepKey key = DepKey.parse("org.example:jpm-lint");
         assertEquals(
                 new GlobalExtensions.Available("1.2.0", "2.0.0"),
-                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.0.0")));
+                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.0.0"))
+        );
         assertEquals(
                 new GlobalExtensions.Available(null, "2.0.0"),
-                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.2.0")));
+                GlobalExtensions.available(repo, key, "[1.0,2.0)", locked("1.2.0"))
+        );
         assertEquals(
                 new GlobalExtensions.Available(null, null),
-                GlobalExtensions.available(repo, key, "[1.0,)", locked("2.0.0")));
+                GlobalExtensions.available(repo, key, "[1.0,)", locked("2.0.0"))
+        );
         assertEquals(
-                new GlobalExtensions.Available("2.0.0", null), GlobalExtensions.available(repo, key, "[1.0,)", null));
+                new GlobalExtensions.Available("2.0.0", null),
+                GlobalExtensions.available(repo, key, "[1.0,)", null)
+        );
     }
 }

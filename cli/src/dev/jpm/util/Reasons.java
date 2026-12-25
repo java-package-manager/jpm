@@ -24,7 +24,8 @@ import java.util.zip.ZipException;
  * name as its message, or none at all.
  */
 public final class Reasons {
-    private Reasons() {}
+    private Reasons() {
+    }
 
     private static final Pattern PROCESS =
             Pattern.compile("(?s)Cannot run program .*?(?:error=\\d+, (.*)|error: \\d+ \\((.*)\\)\\s*)");

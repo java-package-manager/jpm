@@ -13,7 +13,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 final class AliasMemory {
-    private AliasMemory() {}
+    private AliasMemory() {
+    }
 
     static Path file(Path cwd, Project p) {
         return p != null

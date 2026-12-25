@@ -37,11 +37,12 @@ public interface NativeExtensions {
     /**
      * A binary an extension's release may publish for one of its classes on this platform.
      *
-     * @param url where the release's assets are, such as
-     *     {@code https://github.com/<owner>/<repo>/releases/download/<tag>}
+     * @param url   where the release's assets are, such as
+     *              {@code https://github.com/<owner>/<repo>/releases/download/<tag>}
      * @param asset the binary's name among them, such as {@code jpm-format-linux-x64}
      */
-    record Release(String url, String asset) {}
+    record Release(String url, String asset) {
+    }
 
     /**
      * The binary for {@code mainClass} from the extension's release: the one downloaded before for this version, or
@@ -51,9 +52,9 @@ public interface NativeExtensions {
      * class is built from source as before.
      *
      * @param extension the extension's id
-     * @param version its version, or the commit of a Git extension
+     * @param version   its version, or the commit of a Git extension
      * @param mainClass the fully qualified class a {@code java:} run names
-     * @param release where the release's binary for the class is
+     * @param release   where the release's binary for the class is
      * @throws dev.jpm.util.JpmException when the downloaded binary does not match the release's {@code SHA256SUMS}:
      *                                   it is deleted, never run, and nothing is built in its place
      */
@@ -66,11 +67,11 @@ public interface NativeExtensions {
      * is remembered, so that it is not tried again for the same version, GraalVM and platform.
      *
      * @param extension the extension's id or dependency key
-     * @param version its version, or the commit of a Git extension
+     * @param version   its version, or the commit of a Git extension
      * @param classpath its runtime classpath: its jar and its dependencies
      * @param mainClass the fully qualified class a {@code java:} run names
-     * @param java the extension's Java version
-     * @param options the extension's {@code "nativeArgs"}, passed to native-image as for {@code jpm build --native}
+     * @param java      the extension's Java version
+     * @param options   the extension's {@code "nativeArgs"}, passed to native-image as for {@code jpm build --native}
      */
     Optional<Path> build(
             String extension,
@@ -78,7 +79,8 @@ public interface NativeExtensions {
             List<Path> classpath,
             String mainClass,
             JavaSpec java,
-            List<String> options);
+            List<String> options
+    );
 
     /**
      * Whether native builds are on: {@link #build} and {@link #find} return nothing when they are off.
@@ -91,9 +93,9 @@ public interface NativeExtensions {
      * one built, unless downloads are off. Empty when native builds are off or none was built or downloaded.
      *
      * @param extension the extension's id or dependency key
-     * @param version its version, or the commit of a Git extension
+     * @param version   its version, or the commit of a Git extension
      * @param mainClass the fully qualified class a {@code java:} run names
-     * @param options the extension's {@code "nativeArgs"}: a binary built with others is not found
+     * @param options   the extension's {@code "nativeArgs"}: a binary built with others is not found
      */
     Optional<Path> find(String extension, String version, String mainClass, List<String> options);
 
@@ -105,7 +107,8 @@ public interface NativeExtensions {
                 Fs.home().resolve(FOLDER),
                 enabled(System.getenv(SWITCH)),
                 enabled(System.getenv(DOWNLOADS)),
-                new GraalNativeImage());
+                new GraalNativeImage()
+        );
     }
 
     /**

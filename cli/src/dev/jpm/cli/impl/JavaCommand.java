@@ -54,23 +54,27 @@ public final class JavaCommand extends Command {
                         "Choose the JDK that `java` runs outside projects (shims in `~/.jpm/bin`); `--project` sets "
                                 + "`\"java\"` in the"
                                 + " manifest instead. Installs it if needed. `jvm …`, `jpm jvm …` and `jpm java …` are "
-                                + "the same commands"),
+                                + "the same commands"
+                ),
                 new Usage(Group.TOOLCHAIN, "jvm current", "Show which JDK `java` runs here, and why"),
                 new Usage(
                         Group.TOOLCHAIN,
                         "jvm list [--available]",
                         "List installed JDKs, or what can be installed",
                         "Installed JDKs (`*` marks what `java` runs here), or what can be installed (`--available "
-                                + "[vendor]`)"),
+                                + "[vendor]`)"
+                ),
                 new Usage(
                         Group.TOOLCHAIN,
                         "jvm install <java> [--debug-symbols]",
                         "Install a JDK or GraalVM (21, temurin-17, graalvm-21, ...)",
                         "Install a JDK or GraalVM into `~/.jpm/jdks` (`21`, `temurin-17`, `graalvm-21`, ...); "
                                 + "`--debug-symbols`"
-                                + " adds the vendor's native debug symbols for debuggers and profilers"),
+                                + " adds the vendor's native debug symbols for debuggers and profilers"
+                ),
                 new Usage(Group.TOOLCHAIN, "jvm remove <java>", "Remove a JDK jpm installed"),
-                new Usage(Group.TOOLCHAIN, "jvm exec [java] <cmd>", "Run one command with a JDK"));
+                new Usage(Group.TOOLCHAIN, "jvm exec [java] <cmd>", "Run one command with a JDK")
+        );
     }
 
     @Override
@@ -88,7 +92,8 @@ public final class JavaCommand extends Command {
                 "--project",
                 "--unset",
                 "--remove",
-                "--no-shims");
+                "--no-shims"
+        );
     }
 
     public static final String JVM_HELP = """
@@ -125,7 +130,8 @@ public final class JavaCommand extends Command {
     Completer.Values completeArgument(List<String> positional, String current) {
         if (positional.isEmpty()) {
             return Completer.Values.words(
-                    List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help"));
+                    List.of("use", "current", "install", "remove", "list", "exec", "env", "home", "setup", "help")
+            );
         }
         boolean first = positional.size() == 1;
         return switch (positional.getFirst()) {
@@ -228,7 +234,8 @@ public final class JavaCommand extends Command {
             Shims.Choice c = Shims.choose(cwd, "java");
             current = c.jdk();
             reason = c.reason();
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         String def = Shims.defaultSpec();
         Jdk defJdk = def == null ? null : Toolchain.find(JavaSpec.parse(def));
         for (String row : listRows(all, current, defJdk)) Log.out(row);
@@ -243,7 +250,8 @@ public final class JavaCommand extends Command {
         for (Jdk j : all)
             if (!j.managed()) groups.computeIfAbsent(j.folder().getParent(), k -> new ArrayList<>()).add(j);
         groups.values().forEach(
-                g -> g.sort(Comparator.comparing((Jdk j) -> Version.of(j.version())).thenComparing(Jdk::name)));
+                g -> g.sort(Comparator.comparing((Jdk j) -> Version.of(j.version())).thenComparing(Jdk::name))
+        );
         int nameWidth = 0, tagWidth = 0;
         for (Jdk j : all) {
             nameWidth = Math.max(nameWidth, j.name().length());
@@ -274,9 +282,11 @@ public final class JavaCommand extends Command {
                 Stream.of(
                         j.graal() ? "native-image" : "",
                         j.debugSymbols() ? "debug-symbols" : "",
-                        j.equals(defJdk) ? "(default)" : "")
+                        j.equals(defJdk) ? "(default)" : ""
+                )
                         .filter(t -> !t.isEmpty())
-                        .toList());
+                        .toList()
+        );
     }
 
     private static String pad(String s, int width) {
@@ -328,7 +338,8 @@ public final class JavaCommand extends Command {
         if (hits.isEmpty()) {
             String near = closestJdk(a, all);
             return new JpmException("No JDK on this machine matches " + a).withHint(
-                    near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine");
+                    near != null ? "did you mean " + near + "?" : "`jvm list` shows the JDKs on this machine"
+            );
         }
         Jdk j = hits.getFirst();
         String more = hits.size() > 1 ? " (and " + (hits.size() - 1) + " more)" : "";
@@ -369,7 +380,8 @@ public final class JavaCommand extends Command {
             JavaSpec spec = JavaSpec.any();
             try {
                 spec = JavaSpec.parse(Project.find(cwd).modules.getFirst().manifest.java);
-            } catch (JpmException ignored) {}
+            } catch (JpmException ignored) {
+            }
             j = Toolchain.require(spec);
         } else {
             j = Toolchain.require(JavaSpec.parse(args.getFirst()));
@@ -526,7 +538,8 @@ public final class JavaCommand extends Command {
             Fs.write(m.manifest.file, JsoncEdit.set(src, List.of(), "java", Jsonc.quote(value)));
             Log.step(
                     "Using",
-                    value + " (" + j.id() + ") in " + p.dir.relativize(m.manifest.file).toString().replace('\\', '/'));
+                    value + " (" + j.id() + ") in " + p.dir.relativize(m.manifest.file).toString().replace('\\', '/')
+            );
         } else {
             Fs.write(Shims.defaultFile(), value + "\n");
             Log.step("Default", value + " (" + j.id() + ") for java, javac, ... outside jpm projects");

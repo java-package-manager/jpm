@@ -21,9 +21,9 @@ import java.util.Set;
 /**
  * The npm packages of a Kotlin target of a module, from the lockfile that npm wrote for it (ADR 0032).
  *
- * @param module the module
- * @param target the Kotlin target, such as {@code js}
- * @param direct the ids of the packages the module's libraries ask for
+ * @param module   the module
+ * @param target   the Kotlin target, such as {@code js}
+ * @param direct   the ids of the packages the module's libraries ask for
  * @param packages every package by id, those asked for first
  */
 public record NpmLock(Project.Module module, String target, Set<String> direct, Map<String, Pkg> packages) {
@@ -32,15 +32,21 @@ public record NpmLock(Project.Module module, String target, Set<String> direct, 
     /**
      * One locked package.
      *
-     * @param name its name, such as {@code @js-joda/core}
-     * @param version its version
-     * @param sha512 the SHA-512 of its archive as lowercase hex, or null when the lockfile has none
-     * @param license its license as its author wrote it, or null
+     * @param name         its name, such as {@code @js-joda/core}
+     * @param version      its version
+     * @param sha512       the SHA-512 of its archive as lowercase hex, or null when the lockfile has none
+     * @param license      its license as its author wrote it, or null
      * @param dependencies the ids of the packages it uses
-     * @param path the packages that lead to it from the module, itself included, by name
+     * @param path         the packages that lead to it from the module, itself included, by name
      */
     public record Pkg(
-            String name, String version, String sha512, String license, Set<String> dependencies, List<String> path) {
+            String name,
+            String version,
+            String sha512,
+            String license,
+            Set<String> dependencies,
+            List<String> path
+    ) {
         /**
          * Its name and version, such as {@code ws@8.18.0}.
          */
@@ -107,7 +113,8 @@ public record NpmLock(Project.Module module, String target, Set<String> direct, 
                     sha512(entry.get("integrity")),
                     entry.get("license") instanceof String s ? s : null,
                     dependencies,
-                    paths.get(at));
+                    paths.get(at)
+            );
             packages.putIfAbsent(p.id(), p);
         }
         return new NpmLock(m, target, direct, packages);

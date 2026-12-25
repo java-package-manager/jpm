@@ -55,7 +55,8 @@ class ShellSetupTest {
         assertTrue(
                 conf.contains("set --global --append fish_complete_path \""
                         + ShellSetup.completionsDir().toAbsolutePath().normalize() + "\""),
-                conf);
+                conf
+        );
     }
 
     @Test
@@ -73,7 +74,8 @@ class ShellSetupTest {
         assertTrue(loader.contains("${+functions[compdef]}"), loader);
         assertTrue(
                 ShellSetup.completionFiles().get("_jpm").contains("if [ \"$funcstack[1]\" = _jpm ]"),
-                "works when autoloaded from fpath");
+                "works when autoloaded from fpath"
+        );
     }
 
     @Test

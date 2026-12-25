@@ -61,17 +61,20 @@ class ProfilesTest {
                 "<profile><id>default</id><activation><activeByDefault>true</activeByDefault></activation></profile>";
         assertEquals(
                 List.of("default"),
-                active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>"));
+                active(byDefault + "<profile><id>old</id><activation><jdk>1.8</jdk></activation></profile>")
+        );
         assertEquals(
                 List.of("new"),
-                active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>"));
+                active(byDefault + "<profile><id>new</id><activation><jdk>21</jdk></activation></profile>")
+        );
     }
 
     @Test
     void fileActivationNeedsAPomOnDisk() throws Exception {
         assertEquals(
                 List.of(),
-                active("<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>"));
+                active("<profile><id>f</id><activation><file><missing>x.txt</missing></file></activation></profile>")
+        );
     }
 
     @Test

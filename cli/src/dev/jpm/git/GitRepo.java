@@ -79,7 +79,8 @@ public final class GitRepo {
             Exec.Result r = remotely(
                     "Cloning",
                     mirror.getParent(),
-                    Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString()));
+                    Exec.cmd("git", "clone", "--mirror", "--quiet", url, mirror.getFileName().toString())
+            );
             if (!r.ok()) {
                 Fs.deleteTree(mirror);
                 throw remote("Could not clone " + url, r);
@@ -90,7 +91,10 @@ public final class GitRepo {
             if (!set.ok())
                 throw new JpmException("Could not point " + mirror + " at " + url + ":\n" + set.err().strip());
             Exec.Result r = remotely(
-                    "Fetching", mirror, Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin"));
+                    "Fetching",
+                    mirror,
+                    Exec.cmd("git", "fetch", "--quiet", "--prune", "--prune-tags", "origin")
+            );
             if (!r.ok()) throw remote("Could not fetch " + url, r);
         }
         fetched = true;
@@ -130,7 +134,8 @@ public final class GitRepo {
         fetch();
         if (!hasCommit(commit)) {
             throw new JpmException(key + ": commit " + commit + " not found in " + url).withHint(
-                    "its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there");
+                    "its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there"
+            );
         }
     }
 
@@ -145,11 +150,8 @@ public final class GitRepo {
         fetch();
         Exec.Result r = Exec.checked(
                 mirror,
-                Exec.cmd(
-                        "git",
-                        "for-each-ref",
-                        "refs/tags",
-                        "--format=%(refname:strip=2) %(objectname) %(*objectname)"));
+                Exec.cmd("git", "for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(objectname) %(*objectname)")
+        );
         Map<String, String> out = new LinkedHashMap<>();
         for (String line : r.out().split("\n")) {
             if (line.isBlank()) continue;
@@ -166,7 +168,8 @@ public final class GitRepo {
         fetch();
         Exec.Result r = Exec.checked(
                 mirror,
-                Exec.cmd("git", "for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(creatordate:unix)"));
+                Exec.cmd("git", "for-each-ref", "refs/tags", "--format=%(refname:strip=2) %(creatordate:unix)")
+        );
         Map<String, Instant> out = new LinkedHashMap<>();
         for (String line : r.out().split("\n")) {
             String[] p = line.trim().split(" ");
@@ -192,7 +195,9 @@ public final class GitRepo {
     public boolean hasBranch(String branch) {
         fetch();
         return Exec.capture(
-                mirror, Exec.cmd("git", "rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}"))
+                mirror,
+                Exec.cmd("git", "rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}")
+        )
                 .ok();
     }
 
@@ -245,7 +250,9 @@ public final class GitRepo {
                         "--shared",
                         "--no-checkout",
                         mirror.toString(),
-                        dir.getFileName().toString()));
+                        dir.getFileName().toString()
+                )
+        );
         Exec.checked(dir, Exec.cmd("git", "-c", "advice.detachedHead=false", "checkout", "--quiet", commit));
         Fs.mkdirs(dir.resolve(".jpm-complete"));
         return dir;

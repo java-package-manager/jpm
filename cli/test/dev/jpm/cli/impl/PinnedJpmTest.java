@@ -15,14 +15,16 @@ class PinnedJpmTest {
     void readsThePinFromTheWorkspaceRoot(@TempDir Path dir) {
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"jpm\": \"9.9.9\", \"workspace\": [\"libs/core\"] }");
+                "{ \"name\": \"ws\", \"jpm\": \"9.9.9\", \"workspace\": [\"libs/core\"] }"
+        );
         Fs.write(dir.resolve("libs/core/project.jsonc"), "{ \"name\": \"core\" }");
         Fs.write(dir.resolve("other/project.jsonc"), "{ \"name\": \"other\" }");
         assertEquals(dir, PinnedJpm.root(dir.resolve("libs/core/src")));
         assertEquals("9.9.9", PinnedJpm.pinned(dir.resolve("libs/core/src")), "a module runs its workspace's jpm");
         assertNull(
                 PinnedJpm.pinned(dir.resolve("other")),
-                "a project below the root that is not one of its modules is its own");
+                "a project below the root that is not one of its modules is its own"
+        );
         assertNull(PinnedJpm.pinned(dir.getParent().resolve("elsewhere")));
     }
 
@@ -30,7 +32,8 @@ class PinnedJpmTest {
     void aModuleInAnotherModulesFolderIsOfTheWorkspace(@TempDir Path dir) {
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"ws\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\", \"core/extra\"] }");
+                "{ \"name\": \"ws\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\", \"core/extra\"] }"
+        );
         Fs.write(dir.resolve("core/project.jsonc"), "{ \"name\": \"core\" }");
         Fs.write(dir.resolve("core/extra/project.jsonc"), "{ \"name\": \"extra\" }");
         assertEquals("9.9.9", PinnedJpm.pinned(dir.resolve("core/extra")));
@@ -40,7 +43,8 @@ class PinnedJpmTest {
     void readsAManifestThisJpmWouldReject(@TempDir Path dir) {
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"jpm\": \"9.9.9\", \"fieldFromTheFuture\": true }");
+                "{ \"name\": \"app\", \"jpm\": \"9.9.9\", \"fieldFromTheFuture\": true }"
+        );
         assertEquals("9.9.9", PinnedJpm.pinned(dir));
         Fs.write(dir.resolve("project.jsonc"), "{ \"name\": ");
         assertNull(PinnedJpm.pinned(dir), "a broken manifest is left to the command to report");

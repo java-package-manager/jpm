@@ -257,7 +257,8 @@ public final class MavenRepo {
 
     private static final Duration DOWN_FOR = Duration.ofMinutes(10);
 
-    private record Down(String why, Instant since) {}
+    private record Down(String why, Instant since) {
+    }
 
     /**
      * For tests: forgets the repositories that failed, as a new run of jpm does.
@@ -397,7 +398,8 @@ public final class MavenRepo {
             String classifier,
             String ext,
             boolean download,
-            List<String> problems) {
+            List<String> problems
+    ) {
         if (ask(repo + path(group, artifact, version, classifier, ext), local, download, problems)) return true;
         if (version.endsWith("-SNAPSHOT")) {
             String timestamped = snapshotVersion(repo, group, artifact, version, classifier, ext, problems);
@@ -406,7 +408,8 @@ public final class MavenRepo {
                             repo + file(group, artifact, version, timestamped, classifier, ext),
                             local,
                             download,
-                            problems)) {
+                            problems
+                    )) {
                 return true;
             }
         }
@@ -416,7 +419,13 @@ public final class MavenRepo {
     }
 
     private static String file(
-            String group, String artifact, String dir, String version, String classifier, String ext) {
+            String group,
+            String artifact,
+            String dir,
+            String version,
+            String classifier,
+            String ext
+    ) {
         return group.replace('.', '/') + "/" + artifact + "/" + dir + "/" + artifact + "-" + version
                 + (classifier == null || classifier.isEmpty() ? "" : "-" + classifier) + "." + ext;
     }
@@ -511,7 +520,8 @@ public final class MavenRepo {
             } finally {
                 try {
                     Files.deleteIfExists(sum);
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
             }
             if (!checksum.matches(CHECKSUM)) {
                 Log.debug(url + "." + algorithm + " is not a checksum; ignoring it");
@@ -530,7 +540,8 @@ public final class MavenRepo {
         if (!actual.equals(published)) {
             try {
                 Files.deleteIfExists(local);
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             throw new JpmException("Checksum mismatch for " + url + ":\n  " + algorithm + " published: " + published
                     + "\n  downloaded:       " + actual)
                     .withHint("the download or the repository is corrupt or was tampered with;"
@@ -550,7 +561,8 @@ public final class MavenRepo {
             String version,
             String classifier,
             String ext,
-            List<String> problems) {
+            List<String> problems
+    ) {
         String rel = group.replace('.', '/') + "/" + artifact + "/" + version + "/maven-metadata.xml";
         Path meta =
                 cache.resolve(rel).resolveSibling("maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
@@ -646,7 +658,8 @@ public final class MavenRepo {
         return Optional.empty();
     }
 
-    private record Released(boolean found, Instant time, String problem) {}
+    private record Released(boolean found, Instant time, String problem) {
+    }
 
     private Released lastModified(String url) {
         String invalid = Http.invalid(url);
@@ -656,7 +669,10 @@ public final class MavenRepo {
                 Path src = Path.of(URI.create(url));
                 if (!Files.isRegularFile(src)) return new Released(false, null, null);
                 return new Released(
-                        true, Files.getLastModifiedTime(src).toInstant().truncatedTo(ChronoUnit.SECONDS), null);
+                        true,
+                        Files.getLastModifiedTime(src).toInstant().truncatedTo(ChronoUnit.SECONDS),
+                        null
+                );
             } catch (IOException | IllegalArgumentException e) {
                 return new Released(false, null, url + ": " + e.getMessage());
             }
@@ -742,7 +758,8 @@ public final class MavenRepo {
                 fresh = Files.exists(local)
                         && !refreshMetadata
                         && Files.getLastModifiedTime(local).toInstant().plus(METADATA_TTL).isAfter(Instant.now());
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
             if (!fresh && !offline) {
                 Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
                 if (r.problem() != null) problems.add(r.problem());
@@ -752,7 +769,8 @@ public final class MavenRepo {
         if (out.isEmpty()) {
             if (!problems.isEmpty()) {
                 throw new JpmException(
-                        "Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems))
+                        "Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems)
+                )
                         .withHint(networkHint(String.join("; ", problems)));
             }
             JpmException e = new JpmException("Could not find " + group + ":" + artifact
@@ -850,7 +868,9 @@ public final class MavenRepo {
                 if (url.endsWith(".jar") && isPage(tmp)) {
                     Files.deleteIfExists(tmp);
                     return new Result(
-                            false, url + " answered with a web page, perhaps a login page, instead of the jar");
+                            false,
+                            url + " answered with a web page, perhaps a login page, instead of the jar"
+                    );
                 }
                 Fs.replace(tmp, target);
                 return new Result(true, null, checksums(resp));
@@ -864,7 +884,8 @@ public final class MavenRepo {
                         url + " answered HTTP " + status
                                 + (auth == null
                                         ? LOGIN + p + "_USERNAME and " + p + "_PASSWORD (or " + p + "_TOKEN)"
-                                        : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)"));
+                                        : "; check " + p + "_USERNAME and _PASSWORD (or _TOKEN)")
+                );
             }
             if (repositoryDown(status)) failed(url, "HTTP " + status);
             return new Result(false, url + " answered HTTP " + status);

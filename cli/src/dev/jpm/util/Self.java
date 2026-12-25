@@ -14,7 +14,8 @@ public final class Self {
      */
     public static final Map<String, String> PROGRAMS = Map.of("jvm", "jvm", "jpmx", "x");
 
-    private Self() {}
+    private Self() {
+    }
 
     /**
      * The jpm to run: {@code JPM_EXE} when a launcher set it (the jar build runs as {@code java -jar}, which

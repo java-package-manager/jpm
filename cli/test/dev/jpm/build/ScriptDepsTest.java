@@ -27,11 +27,19 @@ class ScriptDepsTest {
         Path repo = dir.resolve("repo"), classes = dir.resolve("classes");
         Fs.write(
                 dir.resolve("src/lib/Greeter.java"),
-                "package lib; public class Greeter { public static String hi() { return \"hi from lib\"; } }");
+                "package lib; public class Greeter { public static String hi() { return \"hi from lib\"; } }"
+        );
         assertEquals(
                 0,
                 ToolProvider.getSystemJavaCompiler().run(
-                        null, null, null, "-d", classes.toString(), dir.resolve("src/lib/Greeter.java").toString()));
+                        null,
+                        null,
+                        null,
+                        "-d",
+                        classes.toString(),
+                        dir.resolve("src/lib/Greeter.java").toString()
+                )
+        );
         new TestRepo(repo).artifact("g:lib:1.0").entries(classes).publish();
 
         Path ws = dir.resolve("p");
@@ -39,7 +47,8 @@ class ScriptDepsTest {
                 ws.resolve("project.jsonc"),
                 "{ \"name\": \"p\", \"version\": \"1.0.0\", \"repositories\": [\"" + repo.toUri() + "\"],"
                         + " \"scripts\": { \"hi\": { \"run\": \"Hi.java\", \"dependencies\": { \"g:lib\": \"1.0\" } }, "
-                        + "\"plain\": \"Plain.java\" } }");
+                        + "\"plain\": \"Plain.java\" } }"
+        );
         Fs.write(ws.resolve("Hi.java"), """
                 public class Hi {
                     public static void main(String[] a) throws Exception {
@@ -55,22 +64,27 @@ class ScriptDepsTest {
         assertEquals("hi from lib", Fs.read(ws.resolve("out.txt")));
         assertEquals(0, Scripts.run(b, p.modules.getFirst(), "plain", List.of(), Env.Mode.DEVELOPMENT));
         assertTrue(
-                Fs.read(ws.resolve("project.lock")).indexOf("g:lib") < 0, "script dependencies are not the project's");
+                Fs.read(ws.resolve("project.lock")).indexOf("g:lib") < 0,
+                "script dependencies are not the project's"
+        );
     }
 
     @Test
     void wrongScriptEntriesSayWhatIsExpected() {
         JpmException unknown = assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"p\", \"scripts\": { \"a\": { \"run\": \"A.java\", \"deps\": {} } } }"));
+                "{ \"name\": \"p\", \"scripts\": { \"a\": { \"run\": \"A.java\", \"deps\": {} } } }"
+        ));
         assertEquals("unknown script option \"deps\"", unknown.getMessage());
         JpmException git = assertThrows(JpmException.class, () -> Manifest.parse(
                 Path.of("project.jsonc"),
                 "{ \"name\": \"p\", \"scripts\": { \"a\": { \"run\": \"A.java\", \"dependencies\": { \"github:me/x\": "
-                        + "\"1.0\" } } } }"));
+                        + "\"1.0\" } } } }"
+        ));
         assertEquals("script dependencies are Maven packages, not github:me/x", git.getMessage());
         assertThrows(
                 JpmException.class,
-                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"p\", \"scripts\": { \"a\": {} } }"));
+                () -> Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"p\", \"scripts\": { \"a\": {} } }")
+        );
     }
 }

@@ -22,7 +22,8 @@ class ConfigRecordTest {
     void project() {
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }");
+                "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }"
+        );
         Fs.write(dir.resolve("core/project.jsonc"), "{ \"name\": \"core\" }");
     }
 
@@ -44,7 +45,8 @@ class ConfigRecordTest {
         update();
         Fs.write(
                 dir.resolve("core/project.jsonc"),
-                "// the core\n{\n  \"$schema\": \"x\",\n  \"name\": \"core\", // its name\n}\n");
+                "// the core\n{\n  \"$schema\": \"x\",\n  \"name\": \"core\", // its name\n}\n"
+        );
         assertEquals(List.of(), update());
     }
 

@@ -11,7 +11,8 @@ final class Diagnostics {
     static final String JPM = "jpm";
     static final int OWN = -1;
 
-    private record Entry(String uri, TreeMap<Integer, List<Object>> bySource) {}
+    private record Entry(String uri, TreeMap<Integer, List<Object>> bySource) {
+    }
 
     private final Map<String, Entry> files = new HashMap<>();
     private final Map<String, String> open = new HashMap<>();

@@ -29,7 +29,8 @@ class UpdateCommandTest {
         assertEquals(
                 "github:java-package-manager/jpm-format",
                 UpdateCommand.keyOf(p, "format"),
-                "a known extension by its name");
+                "a known extension by its name"
+        );
         assertEquals("org.slf4j:slf4j-api", UpdateCommand.keyOf(p, "org.slf4j:slf4j-api"));
         assertThrows(JpmException.class, () -> UpdateCommand.keyOf(p, "nothing"));
     }
@@ -58,11 +59,14 @@ class UpdateCommandTest {
                     out.stream().anyMatch(l -> l.contains("Outdated")
                             && l.contains("g:lib 1.0.0 -> 1.1.0")
                             && l.contains("app runtime")),
-                    out.toString());
+                    out.toString()
+            );
             assertTrue(
                     out.stream().anyMatch(
-                            l -> l.contains("newer outside ^1.0.0: 2.0.0") && l.contains("jpm update --latest g:lib")),
-                    out.toString());
+                            l -> l.contains("newer outside ^1.0.0: 2.0.0") && l.contains("jpm update --latest g:lib")
+                    ),
+                    out.toString()
+            );
             assertEquals(lock, Fs.read(p.resolve("project.lock")), "--check changes nothing");
             assertEquals(manifest, Fs.read(p.resolve("project.jsonc")));
         } finally {
@@ -103,7 +107,8 @@ class UpdateCommandTest {
                           }
                         }
                         """.formatted(
-                        repo.uri());
+                        repo.uri()
+                );
         Fs.write(file, manifest);
         assertEquals(0, new UpdateCommand(file.getParent()).run(new ArrayList<>(List.of("--latest"))));
         String updated = manifest.replace("\"^1.0.0\", // why", "\"^2.0.0\", // why")
@@ -118,7 +123,9 @@ class UpdateCommandTest {
             Log.sink(null);
         }
         assertTrue(
-                out.contains("Nothing changed: every package is already the newest its range allows."), out.toString());
+                out.contains("Nothing changed: every package is already the newest its range allows."),
+                out.toString()
+        );
         assertEquals(updated, Fs.read(file));
     }
 }

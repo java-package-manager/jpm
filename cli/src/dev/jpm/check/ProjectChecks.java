@@ -42,7 +42,8 @@ import java.util.regex.PatternSyntaxException;
  * jpm's own checks of a project, each returning what it found. They never throw for what they check.
  */
 public final class ProjectChecks {
-    private ProjectChecks() {}
+    private ProjectChecks() {
+    }
 
     /**
      * A warning for every repository the manifests list that no locked Maven package came from. It says nothing when
@@ -73,10 +74,13 @@ public final class ProjectChecks {
                                 "repositories",
                                 "no locked package comes from the repository " + r,
                                 mf.file,
-                                line(mf, "repositories"))
+                                line(mf, "repositories")
+                        )
                                 .withHint(
                                         "remove it from \"repositories\" if nothing needs it (a parent POM or BOM may "
-                                                + "still come from it)"));
+                                                + "still come from it)"
+                                )
+                );
             }
         }
         return out;
@@ -112,10 +116,13 @@ public final class ProjectChecks {
                                 "manifest",
                                 "minify.include is ignored because minify.exclude is set",
                                 mf.file,
-                                line(mf, "minify", "include"))
+                                line(mf, "minify", "include")
+                        )
                                 .withHint(
                                         "keep one of them: \"include\" lists what may be removed, \"exclude\" what is "
-                                                + "always kept"));
+                                                + "always kept"
+                                )
+                );
             }
             files(out, m, mf.scripts, "scripts", "script");
             files(out, m, mf.hooks, "hooks", "hook");
@@ -134,7 +141,11 @@ public final class ProjectChecks {
                         .forEach(f -> resources.add(dir.relativize(f).toString().replace('\\', '/')));
             } catch (IOException e) {
                 out.add(Problem.error(
-                        "paths", m.name() + ": could not read " + dir + ": " + Reasons.reason(e), mf.file, null));
+                        "paths",
+                        m.name() + ": could not read " + dir + ": " + Reasons.reason(e),
+                        mf.file,
+                        null
+                ));
                 return;
             }
         }
@@ -147,22 +158,33 @@ public final class ProjectChecks {
                         "paths",
                         "the filter " + glob + " is not a glob: " + e.getDescription(),
                         mf.file,
-                        line(mf, "filter")));
+                        line(mf, "filter")
+                ));
                 continue;
             }
             if (mf.deps(Manifest.Scope.DEV).isEmpty()
                     && resources.stream().noneMatch(r -> matcher.matches(Path.of(r)))) {
                 out.add(
                         Problem.warning(
-                                "paths", "the filter " + glob + " matches no resource", mf.file, line(mf, "filter"))
+                                "paths",
+                                "the filter " + glob + " matches no resource",
+                                mf.file,
+                                line(mf, "filter")
+                        )
                                 .withHint("globs are relative to the resource folder, such as \"*.properties\" or "
-                                        + "\"config/**.yml\""));
+                                        + "\"config/**.yml\"")
+                );
             }
         }
     }
 
     private static void files(
-            List<Problem> out, Project.Module m, Map<String, String> entries, String field, String what) {
+            List<Problem> out,
+            Project.Module m,
+            Map<String, String> entries,
+            String field,
+            String what
+    ) {
         for (Map.Entry<String, String> e : entries.entrySet()) {
             String v = e.getValue().strip();
             boolean file = !v.contains(" ") && (v.endsWith(".java") || v.endsWith(".sh"));
@@ -192,9 +214,11 @@ public final class ProjectChecks {
                                     "license",
                                     m.name() + " has a \"group\" but no \"license\"",
                                     mf.file,
-                                    line(mf, "group"))
+                                    line(mf, "group")
+                            )
                                     .withHint("set one with `jpm license <SPDX id>`, such as `jpm license MIT`, which "
-                                            + "also writes the license file"));
+                                            + "also writes the license file")
+                    );
                 }
                 continue;
             }
@@ -203,12 +227,18 @@ public final class ProjectChecks {
                 String suggestion = Licenses.suggest(id);
                 out.add(
                         Problem.warning(
-                                "license", "\"" + id + "\" is not an SPDX license id", mf.file, line(mf, "license"))
+                                "license",
+                                "\"" + id + "\" is not an SPDX license id",
+                                mf.file,
+                                line(mf, "license")
+                        )
                                 .withHint(
                                         suggestion != null
                                                 ? "did you mean \"" + suggestion + "\"?"
                                                 : "use an id from https://spdx.org/licenses/, such as MIT or "
-                                                        + "Apache-2.0"));
+                                                        + "Apache-2.0"
+                                )
+                );
             }
         }
         if (p.root.isWorkspaceRoot() && p.root.license != null) {
@@ -219,12 +249,15 @@ public final class ProjectChecks {
                                 "license",
                                 "\"" + id + "\" is not an SPDX license id",
                                 p.root.file,
-                                line(p.root, "license"))
+                                line(p.root, "license")
+                        )
                                 .withHint(
                                         suggestion != null
                                                 ? "did you mean \"" + suggestion + "\"?"
                                                 : "use an id from https://spdx.org/licenses/, such as MIT or "
-                                                        + "Apache-2.0"));
+                                                        + "Apache-2.0"
+                                )
+                );
             }
         }
         String license = p.root.license != null
@@ -246,12 +279,14 @@ public final class ProjectChecks {
                                 "the license still has " + (left.size() == 1 ? "a placeholder" : "placeholders") + ": "
                                         + String.join(", ", left.stream().map(Licenses.Placeholder::text).toList()),
                                 file,
-                                left.getFirst().line())
+                                left.getFirst().line()
+                        )
                                 .withHint("replace " + (left.size() == 1 ? "it" : "them") + " in the file"
                                         + (known
                                                 ? ", or run `jpm license " + license + " --force`, which writes it"
                                                         + " again with the year and the author"
-                                                : "")));
+                                                : ""))
+                );
             }
             List<String> detected = Licenses.detect(text);
             if (license == null) {
@@ -261,13 +296,16 @@ public final class ProjectChecks {
                                 p.dir.relativize(file) + " is " + (detected.isEmpty() ? "there" : detected.getFirst())
                                         + ", but " + p.dir.relativize(owner.file) + " has no \"license\"",
                                 owner.file,
-                                null)
+                                null
+                        )
                                 .withHint(
                                         detected.isEmpty()
                                                 ? "add \"license\" with its SPDX id (https://spdx.org/licenses/)"
                                                 : "add \"license\": \"" + detected.getFirst()
                                                         + "\" (or run `jpm license " + detected.getFirst()
-                                                        + "`, which keeps the file)"));
+                                                        + "`, which keeps the file)"
+                                )
+                );
             } else if (!detected.isEmpty() && !Licenses.names(license, detected)) {
                 out.add(
                         Problem.warning(
@@ -275,8 +313,10 @@ public final class ProjectChecks {
                                 "\"license\" is " + license + ", but " + p.dir.relativize(file)
                                         + " is " + detected.getFirst(),
                                 owner.file,
-                                line(owner, "license"))
-                                .withHint("make them agree: the license file is what users read"));
+                                line(owner, "license")
+                        )
+                                .withHint("make them agree: the license file is what users read")
+                );
             }
         } else if (license != null && Licenses.unknown(license).isEmpty() && Licenses.ids(license).size() == 1) {
             String id = Licenses.find(Licenses.ids(license).getFirst()).id();
@@ -285,8 +325,10 @@ public final class ProjectChecks {
                             "license",
                             "the project is " + id + " but has no license file",
                             owner.file,
-                            line(owner, "license"))
-                            .withHint("`jpm license " + id + "` writes LICENSE from SPDX's text"));
+                            line(owner, "license")
+                    )
+                            .withHint("`jpm license " + id + "` writes LICENSE from SPDX's text")
+            );
         }
         return out;
     }
@@ -307,8 +349,10 @@ public final class ProjectChecks {
                                 "release-age",
                                 "the exception for " + id + " does nothing: there is no \"minimumReleaseAge\"",
                                 root.file,
-                                line(root, "releaseAgeExceptions", id))
-                                .withHint("remove it, or set \"minimumReleaseAge\", such as \"7 days\""));
+                                line(root, "releaseAgeExceptions", id)
+                        )
+                                .withHint("remove it, or set \"minimumReleaseAge\", such as \"7 days\"")
+                );
             }
             return out;
         }
@@ -334,10 +378,13 @@ public final class ProjectChecks {
                                         "release-age",
                                         "no repository says when " + pkg.id + " " + version + " was released",
                                         root.file,
-                                        null)
+                                        null
+                                )
                                         .withHint(
                                                 "its age cannot be checked; the repository sends no Last-Modified time "
-                                                        + "for the POM"));
+                                                        + "for the POM"
+                                        )
+                        );
                         continue;
                     }
                     released = when.get();
@@ -355,8 +402,10 @@ public final class ProjectChecks {
                                         "the exception for " + pkg.id + " " + version
                                                 + " is not needed: it was released " + age.ago(released) + " ago",
                                         root.file,
-                                        line(root, "releaseAgeExceptions", pkg.id))
-                                        .withHint("remove it from" + " \"releaseAgeExceptions\""));
+                                        line(root, "releaseAgeExceptions", pkg.id)
+                                )
+                                        .withHint("remove it from" + " \"releaseAgeExceptions\"")
+                        );
                     }
                     continue;
                 }
@@ -380,7 +429,8 @@ public final class ProjectChecks {
                         "take it now with \"releaseAgeExceptions\": {\"" + pkg.id + "\": \"" + version
                                 + "\"} in " + p.dir.relativize(root.file)
                                 + ", or wait until it is " + ReleaseAge.describe(age.minimum) + " old",
-                        "release-age"));
+                        "release-age"
+                ));
             }
         }
         for (Map.Entry<String, String> e : root.releaseAgeExceptions.entrySet()) {
@@ -392,8 +442,10 @@ public final class ProjectChecks {
                             "the exception for " + e.getKey() + " " + e.getValue() + " is not needed: "
                                     + (now == null ? "it is not a dependency" : "the locked version is " + now),
                             root.file,
-                            line(root, "releaseAgeExceptions", e.getKey()))
-                            .withHint("remove it from \"releaseAgeExceptions\""));
+                            line(root, "releaseAgeExceptions", e.getKey())
+                    )
+                            .withHint("remove it from \"releaseAgeExceptions\"")
+            );
         }
         return out;
     }
@@ -439,8 +491,10 @@ public final class ProjectChecks {
                                             "unused-dependencies",
                                             m.name() + " does not use " + d.key() + " (" + d.scope().key + ")",
                                             m.manifest.file,
-                                            d.line())
-                                            .withHint(hint));
+                                            d.line()
+                                    )
+                                            .withHint(hint)
+                    );
                 }
             }
         } catch (IOException | JpmException e) {
@@ -449,7 +503,8 @@ public final class ProjectChecks {
                     m.name() + ": could not read its classes: "
                             + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()),
                     m.manifest.file,
-                    null));
+                    null
+            ));
         }
         return out;
     }
@@ -461,8 +516,12 @@ public final class ProjectChecks {
      * when neither applies. {@code references} keeps what the classes of each package refer to, for the next dependency.
      */
     private static Optional<Problem> onlyThrough(
-            Builder b, Project.Module m, Manifest.Dependency d, Set<String> refs, Map<String, Set<String>> references)
-            throws IOException {
+            Builder b,
+            Project.Module m,
+            Manifest.Dependency d,
+            Set<String> refs,
+            Map<String, Set<String>> references
+    ) throws IOException {
         Graph graph = b.graph;
         String id = ResolveInputs.idOf(d.key());
         List<Manifest.Scope> scopes = d.scope() == Manifest.Scope.TEST
@@ -517,16 +576,22 @@ public final class ProjectChecks {
                         m.name() + " does not use " + d.key() + " (" + d.scope().key + ") itself, only " + names
                                 + ", which it brings in" + (neededBy == null ? "" : " (" + neededBy + " needs it)"),
                         m.manifest.file,
-                        d.line())
+                        d.line()
+                )
                         .withHint("depend on " + (needed.size() == 1 ? "it" : "them") + " directly: `jpm add" + flag
-                                + " " + String.join(" ", needed) + "`, then " + removal(m, d, "")));
+                                + " " + String.join(" ", needed) + "`, then " + removal(m, d, ""))
+        );
     }
 
     /**
      * Puts what the classes of each of {@code ids} refer to into {@code references}, reading several jars at once.
      */
     private static void readReferences(
-            Builder b, Project.Module m, List<String> ids, Map<String, Set<String>> references) throws IOException {
+            Builder b,
+            Project.Module m,
+            List<String> ids,
+            Map<String, Set<String>> references
+    ) throws IOException {
         Map<String, List<Path>> todo = new LinkedHashMap<>();
         for (String id : ids) {
             Graph.Pkg p = b.graph.get(id);
@@ -586,16 +651,19 @@ public final class ProjectChecks {
                     Builder.classesDir(m),
                     List.copyOf(ids.keySet()),
                     jdk,
-                    target == null ? jdk.major() : target)) {
+                    target == null ? jdk.major() : target
+            )) {
                 out.add(
                         Problem.warning(
                                 "module-requires",
                                 m.name() + " uses " + ids.get(x.jar()) + " (" + x.usedClass()
                                         + "), which its module-info.java does not require",
                                 moduleInfo,
-                                null)
+                                null
+                        )
                                 .withHint("add `requires " + (runtime.contains(x.jar()) ? "" : "static ") + x.module()
-                                        + ";`"));
+                                        + ";`")
+                );
             }
         } catch (IOException | JpmException e) {
             out.add(Problem.error(
@@ -603,7 +671,8 @@ public final class ProjectChecks {
                     m.name() + ": could not read its classes: "
                             + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()),
                     moduleInfo,
-                    null));
+                    null
+            ));
         }
         return out;
     }
@@ -634,8 +703,10 @@ public final class ProjectChecks {
                                         + (classes.size() == 1 ? " class" : " classes") + " (" + classes.getFirst()
                                         + (classes.size() > 1 ? ", ..." : "") + ")",
                                 m.manifest.file,
-                                null)
-                                .withHint("exclude one of them, or drop the dependency that brings the second copy"));
+                                null
+                        )
+                                .withHint("exclude one of them, or drop the dependency that brings the second copy")
+                );
             }
         } catch (IOException | JpmException e) {
             out.add(Problem.error(
@@ -643,7 +714,8 @@ public final class ProjectChecks {
                     m.name() + ": could not read its classpath: "
                             + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage()),
                     m.manifest.file,
-                    null));
+                    null
+            ));
         }
         return out;
     }
@@ -655,7 +727,9 @@ public final class ProjectChecks {
     }
 
     private static final Pattern TESTCASE = Pattern.compile(
-            "<testcase\\s+name=\"([^\"]*)\"\\s+classname=\"([^\"]*)\"[^>]*?(?:/>|>(.*?)</testcase>)", Pattern.DOTALL);
+            "<testcase\\s+name=\"([^\"]*)\"\\s+classname=\"([^\"]*)\"[^>]*?(?:/>|>(.*?)</testcase>)",
+            Pattern.DOTALL
+    );
     private static final Pattern FAILURE =
             Pattern.compile("<(failure|error)(?:\\s+message=\"([^\"]*)\")?[^>]*>(.*?)</\\1>", Pattern.DOTALL);
 
@@ -699,7 +773,11 @@ public final class ProjectChecks {
             }
         } catch (IOException e) {
             out.add(Problem.error(
-                    "tests", m.name() + ": could not read the test reports: " + Reasons.reason(e), null, null));
+                    "tests",
+                    m.name() + ": could not read the test reports: " + Reasons.reason(e),
+                    null,
+                    null
+            ));
         }
         return out;
     }

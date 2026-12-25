@@ -34,7 +34,9 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 @Execution(ExecutionMode.CONCURRENT)
 @DisabledOnOs(
-        value = OS.WINDOWS, disabledReason = "the fixtures run through sh-free jpm start, but CI covers this on Linux")
+        value = OS.WINDOWS,
+        disabledReason = "the fixtures run through sh-free jpm start, but CI covers this on Linux"
+)
 class JavaVersionsTest {
     static final List<Integer> TARGETS = List.of(8, 11, 17, 21, 25, 27);
 
@@ -47,13 +49,16 @@ class JavaVersionsTest {
                 s.project.resolve("project.jsonc"),
                 manifest.replace(
                         "\"version\": \"1.0.0\"",
-                        "\"version\": \"1.0.0\", \"java\": \"" + jdk + "\", \"target\": \"" + target + "\""));
+                        "\"version\": \"1.0.0\", \"java\": \"" + jdk + "\", \"target\": \"" + target + "\""
+                )
+        );
         boolean module = fixture.equals("java-module");
         String build = s.jpm("build");
         if (module && target < 9) {
             assertTrue(
                     build.contains("modules need target 9 or newer"),
-                    "expected the error for modules on 8, got\n" + build);
+                    "expected the error for modules on 8, got\n" + build
+            );
             return;
         }
         Path jar = s.project.resolve("dist/" + (module ? "module-app" : "plain") + "-1.0.0.jar");
@@ -61,7 +66,8 @@ class JavaVersionsTest {
         assertEquals(
                 44 + target,
                 classVersion(jar, module ? "demo/mod/Main.class" : "plain/Main.class"),
-                "class file version");
+                "class file version"
+        );
         String run = s.jpm("start");
         assertTrue(run.contains(module ? "module demo.mod" : "plain ok"), "jpm start printed\n" + run);
     }

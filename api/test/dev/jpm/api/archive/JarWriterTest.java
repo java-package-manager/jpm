@@ -64,7 +64,7 @@ class JarWriterTest {
     private static List<byte[]> samples() {
         Random random = new Random(42);
         List<byte[]> out = new ArrayList<>();
-        for (int size : new int[] {0, 1, 2, 3, 4, 257, 258, 259, 260, 32767, 32768, 32769, 65535, 65536, 200_000}) {
+        for (int size : new int[]{0, 1, 2, 3, 4, 257, 258, 259, 260, 32767, 32768, 32769, 65535, 65536, 200_000}) {
             out.add(new byte[size]);
             byte[] noise = new byte[size], few = new byte[size], runs = new byte[size];
             random.nextBytes(noise);
@@ -107,7 +107,8 @@ class JarWriterTest {
         assertEquals(
                 "3d888febe3078a758d314a87be0047d4c75ffaf4c7cd344fcc8238de71e0fb26",
                 HexFormat.of().formatHex(digest.digest()),
-                "another compression writes other jars: raise dev.jpm.build.Jars.FORMAT with it");
+                "another compression writes other jars: raise dev.jpm.build.Jars.FORMAT with it"
+        );
     }
 
     @Test
@@ -127,7 +128,8 @@ class JarWriterTest {
         try (JarWriter jar = new JarWriter(Files.newOutputStream(file))) {
             jar.file(
                     "META-INF/MANIFEST.MF",
-                    "Manifest-Version: 1.0\r\nMain-Class: a.B\r\n\r\n".getBytes(StandardCharsets.UTF_8));
+                    "Manifest-Version: 1.0\r\nMain-Class: a.B\r\n\r\n".getBytes(StandardCharsets.UTF_8)
+            );
             jar.file("a/b/text.txt", text);
             jar.file("a/empty", new byte[0]);
             jar.file("a/gr\u00fc\u00dfe.txt", text);
@@ -137,7 +139,8 @@ class JarWriterTest {
             assertEquals("a.B", jar.getManifest().getMainAttributes().getValue("Main-Class"));
             assertEquals(
                     List.of("META-INF/MANIFEST.MF", "a/", "a/b/", "a/b/text.txt", "a/empty", "a/gr\u00fc\u00dfe.txt"),
-                    Collections.list(jar.entries()).stream().map(ZipEntry::getName).toList());
+                    Collections.list(jar.entries()).stream().map(ZipEntry::getName).toList()
+            );
             for (ZipEntry e : Collections.list(jar.entries()))
                 assertEquals(LocalDateTime.of(1980, 2, 1, 0, 0), e.getTimeLocal());
             assertArrayEquals(text, jar.getInputStream(jar.getEntry("a/gr\u00fc\u00dfe.txt")).readAllBytes());
@@ -152,11 +155,11 @@ class JarWriterTest {
     void moreEntriesThanAPlainZipCounts(@TempDir Path tmp) throws Exception {
         Path file = tmp.resolve("many.jar");
         try (JarWriter jar = new JarWriter(Files.newOutputStream(file))) {
-            for (int i = 0; i < 70_000; i++) jar.file("f" + i, new byte[] {(byte) i});
+            for (int i = 0; i < 70_000; i++) jar.file("f" + i, new byte[]{(byte) i});
         }
         try (ZipFile zip = new ZipFile(file.toFile())) {
             assertEquals(70_000, zip.size());
-            assertArrayEquals(new byte[] {(byte) 69_999}, zip.getInputStream(zip.getEntry("f69999")).readAllBytes());
+            assertArrayEquals(new byte[]{(byte) 69_999}, zip.getInputStream(zip.getEntry("f69999")).readAllBytes());
         }
     }
 

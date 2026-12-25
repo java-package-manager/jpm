@@ -15,7 +15,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 public final class Helpers {
-    private Helpers() {}
+    private Helpers() {
+    }
 
     public static List<Path> classpath(Jdk jdk, String name, String source, List<Path> libraries) {
         Hash h = new Hash().add("helper-v1").add(jdk.id()).add(name).add(source);
@@ -47,13 +48,15 @@ public final class Helpers {
             Path classes = tmp.resolve("classes");
             Fs.mkdirs(classes);
             List<String> cmd = new ArrayList<>(
-                    List.of(jdk.javac(), "-nowarn", "-proc:none", "-encoding", "UTF-8", "-d", classes.toString()));
+                    List.of(jdk.javac(), "-nowarn", "-proc:none", "-encoding", "UTF-8", "-d", classes.toString())
+            );
             if (!cp.isEmpty()) cmd.addAll(List.of("-cp", Compiler.join(cp)));
             cmd.add(java.toString());
             Exec.Result r = Exec.capture(null, cmd);
             if (!r.ok())
                 throw new JpmException(
-                        "Could not compile jpm's " + name + " with " + jdk.id() + ":\n" + (r.out() + r.err()).strip());
+                        "Could not compile jpm's " + name + " with " + jdk.id() + ":\n" + (r.out() + r.err()).strip()
+                );
             try {
                 if (Files.isDirectory(out) && !Files.isRegularFile(out.resolve(main))) Fs.deleteTree(out);
                 Fs.replace(classes, out);

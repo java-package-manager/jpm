@@ -19,6 +19,9 @@ public final class GraalNativeImage implements NativeExtensions.NativeImage {
     @Override
     public int run(Jdk graalvm, List<String> options, List<Path> classpath, String mainClass, Path out) {
         return Exec.inherit(
-                out.getParent(), Builder.nativeImageCommand(graalvm, options, classpath, out, mainClass), Map.of());
+                out.getParent(),
+                Builder.nativeImageCommand(graalvm, options, classpath, out, mainClass),
+                Map.of()
+        );
     }
 }

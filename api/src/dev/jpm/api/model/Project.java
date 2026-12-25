@@ -6,13 +6,13 @@ import java.util.List;
 /**
  * A jpm project: one module, or a workspace of several.
  *
- * @param dir the folder of the root {@code project.jsonc}
- * @param name the root's name
- * @param version the root's version, or null
- * @param workspace true when the root lists workspace modules
- * @param repositories the Maven repositories besides Maven Central
- * @param scripts the root's scripts
- * @param modules the modules, in build order
+ * @param dir             the folder of the root {@code project.jsonc}
+ * @param name            the root's name
+ * @param version         the root's version, or null
+ * @param workspace       true when the root lists workspace modules
+ * @param repositories    the Maven repositories besides Maven Central
+ * @param scripts         the root's scripts
+ * @param modules         the modules, in build order
  * @param lockfileChanged true when loading wrote {@code project.lock}
  */
 public record Project(
@@ -23,7 +23,8 @@ public record Project(
         List<String> repositories,
         List<Script> scripts,
         List<Module> modules,
-        boolean lockfileChanged) {
+        boolean lockfileChanged
+) {
     /**
      * The module with this name.
      *

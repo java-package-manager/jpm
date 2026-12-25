@@ -159,7 +159,10 @@ public final class ReleaseAge {
      * young; the first answer when none is old enough, with a warning. Empty only when {@code best} gives nothing.
      */
     public Optional<Version> pick(
-            String id, List<Version> candidates, Function<List<Version>, Optional<Version>> best) {
+            String id,
+            List<Version> candidates,
+            Function<List<Version>, Optional<Version>> best
+    ) {
         Optional<Version> first = best.apply(candidates);
         if (!active() || first.isEmpty()) return first;
         List<Version> left = new ArrayList<>(candidates);

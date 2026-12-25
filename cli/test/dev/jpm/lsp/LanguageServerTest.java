@@ -62,7 +62,8 @@ class LanguageServerTest {
                 System.getProperty("java.class.path"),
                 FakeExtension.class.getName(),
                 behavior,
-                name);
+                name
+        );
         providers.add(new LanguageServer.Provider("me/" + name, root(), lsp, () -> {
             starts.incrementAndGet();
             return new InstalledExtension.Launch(command, Map.of());
@@ -76,10 +77,13 @@ class LanguageServerTest {
         LanguageServer.Host host = new LanguageServer.Host(
                 "1.2.3",
                 () -> Fs.read(Checkout.root().resolve("cli/src/assets/dev/jpm/project.schema.json")),
-                folder -> providers);
+                folder -> providers
+        );
         exit = new CompletableFuture<>();
         Thread t = new Thread(
-                () -> exit.complete(LanguageServer.run(serverIn, serverOut, root(), host, limits)), "server");
+                () -> exit.complete(LanguageServer.run(serverIn, serverOut, root(), host, limits)),
+                "server"
+        );
         t.setDaemon(true);
         t.start();
         client = new LspClient(clientIn, toServer);
@@ -95,13 +99,15 @@ class LanguageServerTest {
     private Object format(String file) {
         return client.call(
                 "textDocument/formatting",
-                Map.of("textDocument", Map.of("uri", uri(file)), "options", Map.of("tabSize", 4)));
+                Map.of("textDocument", Map.of("uri", uri(file)), "options", Map.of("tabSize", 4))
+        );
     }
 
     private int formatting(String file) {
         return client.request(
                 "textDocument/formatting",
-                Map.of("textDocument", Map.of("uri", uri(file)), "options", Map.of("tabSize", 4)));
+                Map.of("textDocument", Map.of("uri", uri(file)), "options", Map.of("tabSize", 4))
+        );
     }
 
     private Map<String, Object> actions(String file) {
@@ -111,7 +117,8 @@ class LanguageServerTest {
                 "range",
                 LspClient.range(0, 0, 0),
                 "context",
-                Map.of("diagnostics", List.of()));
+                Map.of("diagnostics", List.of())
+        );
     }
 
     private static List<Object> inserted(String text) {
@@ -121,9 +128,11 @@ class LanguageServerTest {
                         "start",
                         Map.of("line", number(0), "character", number(0)),
                         "end",
-                        Map.of("line", number(0), "character", number(0))),
+                        Map.of("line", number(0), "character", number(0))
+                ),
                 "newText",
-                text));
+                text
+        ));
     }
 
     private static Object number(int n) {
@@ -143,11 +152,14 @@ class LanguageServerTest {
         assertEquals(-32602, client.errorOf("textDocument/hover", Map.of()));
         client.raw("{ nope");
         assertEquals(
-                -32700, LspClient.code(client.await("parse error", m -> m.containsKey("id") && m.get("id") == null)));
+                -32700,
+                LspClient.code(client.await("parse error", m -> m.containsKey("id") && m.get("id") == null))
+        );
         client.raw("[]");
         assertEquals(
                 -32600,
-                LspClient.code(client.await("invalid request", m -> m.containsKey("id") && m.get("id") == null)));
+                LspClient.code(client.await("invalid request", m -> m.containsKey("id") && m.get("id") == null))
+        );
         client.notify("no/such", Map.of());
         client.notify("textDocument/didChange", Map.of());
         assertNull(client.call("shutdown", Map.of()));
@@ -188,11 +200,14 @@ class LanguageServerTest {
                         "textDocument",
                         Map.of("uri", manifest, "version", 2),
                         "contentChanges",
-                        List.of(Map.of("range", LspClient.range(0, 22, 22), "text", "e"))));
+                        List.of(Map.of("range", LspClient.range(0, 22, 22), "text", "e"))
+                )
+        );
         client.diagnostics(manifest);
         Object hover = client.call(
                 "textDocument/hover",
-                Map.of("textDocument", Map.of("uri", manifest), "position", Map.of("line", 0, "character", 4)));
+                Map.of("textDocument", Map.of("uri", manifest), "position", Map.of("line", 0, "character", 4))
+        );
         assertTrue(hover.toString().contains("**name**"), hover.toString());
         assertNull(client.call("textDocument/formatting", Map.of("textDocument", Map.of("uri", manifest))));
     }
@@ -297,7 +312,8 @@ class LanguageServerTest {
         assertEquals(-32803, LspClient.code(failed));
         assertTrue(
                 failed.toString().contains("me/silent: it did not answer textDocument/formatting in 4 s"),
-                failed.toString());
+                failed.toString()
+        );
     }
 
     @Test

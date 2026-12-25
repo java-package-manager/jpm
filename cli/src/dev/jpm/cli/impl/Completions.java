@@ -3,7 +3,8 @@ package dev.jpm.cli.impl;
 import java.util.List;
 
 final class Completions {
-    private Completions() {}
+    private Completions() {
+    }
 
     static final List<String> SHELLS = List.of("bash", "zsh", "fish", "powershell");
 

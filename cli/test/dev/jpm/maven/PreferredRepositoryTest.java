@@ -55,15 +55,19 @@ class PreferredRepositoryTest {
                 new MavenRepo(List.of(other + "/maven", host + "/releases", other + "/second", host + "/beta"), true);
         assertEquals(
                 List.of(other + "/maven/", host + "/releases/", other + "/second/", host + "/beta/"),
-                repo.order("g", "a"));
+                repo.order("g", "a")
+        );
 
         repo.prefer("g", "a", host + "/releases");
         assertEquals(
                 List.of(host + "/releases/", host + "/beta/", other + "/maven/", other + "/second/"),
-                repo.order("g", "a"));
+                repo.order("g", "a")
+        );
         assertNotNull(repo.fetch("g", "a", "2.0-beta", null, "jar"));
         assertEquals(
-                List.of("host/releases/g/a/2.0-beta/a-2.0-beta.jar", "host/beta/g/a/2.0-beta/a-2.0-beta.jar"), asked);
+                List.of("host/releases/g/a/2.0-beta/a-2.0-beta.jar", "host/beta/g/a/2.0-beta/a-2.0-beta.jar"),
+                asked
+        );
         assertEquals(host + "/beta/", repo.servedBy("g", "a", "2.0-beta", null, "jar"));
 
         repo.prefer("g", "a", "https://not.searched/");

@@ -16,7 +16,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class DependencyTargetTest {
     private static byte[] header(int release) {
         int major = release + 44;
-        return new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, (byte) (major >> 8), (byte) major};
+        return new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, (byte) (major >> 8), (byte) major};
     }
 
     private static void put(ZipOutputStream z, String name, byte[] bytes) throws IOException {
@@ -53,10 +53,12 @@ class DependencyTargetTest {
                 Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1\", \"java\": \"25\" }");
         Manifest extension = Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"ext\", \"version\": \"1\", \"java\": \"21\", \"extension\": { \"id\": \"me/ext\" } }");
+                "{ \"name\": \"ext\", \"version\": \"1\", \"java\": \"21\", \"extension\": { \"id\": \"me/ext\" } }"
+        );
         Manifest anyJava = Manifest.parse(
                 Path.of("project.jsonc"),
-                "{ \"name\": \"ext\", \"version\": \"1\", \"extension\": { \"id\": \"me/ext\" } }");
+                "{ \"name\": \"ext\", \"version\": \"1\", \"extension\": { \"id\": \"me/ext\" } }"
+        );
         Manifest library =
                 Manifest.parse(Path.of("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"1\", \"java\": \"21\" }");
         assertEquals(extension, Builder.buildJdkManifest(extension, consumer));

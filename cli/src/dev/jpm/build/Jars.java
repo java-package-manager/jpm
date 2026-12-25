@@ -33,7 +33,8 @@ import java.util.zip.ZipFile;
  * Writes reproducible jars.
  */
 public final class Jars {
-    private Jars() {}
+    private Jars() {
+    }
 
     /**
      * Changes when the bytes jpm writes for the same entries change, so that jars jpm keeps between builds
@@ -106,7 +107,12 @@ public final class Jars {
      * (when it is not null) before the jar is written. Returns how many entries were written.
      */
     public static int merge(
-            Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator, Minifier minifier) {
+            Path jar,
+            List<Path> inputs,
+            Map<String, String> attrs,
+            Relocator relocator,
+            Minifier minifier
+    ) {
         Map<String, byte[]> entries = new TreeMap<>();
         Map<String, Integer> origins = new HashMap<>();
         Map<String, String> originals = new HashMap<>();

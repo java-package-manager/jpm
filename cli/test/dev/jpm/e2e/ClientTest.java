@@ -53,7 +53,8 @@ class ClientTest {
                 .javaClass(
                         "org.example.money.Money",
                         "package org.example.money; public final class Money { public static String format(long c) { "
-                                + "return \"\" + c; } }")
+                                + "return \"\" + c; } }"
+                )
                 .publish();
         return s;
     }
@@ -81,7 +82,8 @@ class ClientTest {
             Map<String, Classpaths> cps = jpm.classpaths(s.project, List.of("app"));
             assertEquals(
                     List.of("workspace:core", "org.example:money"),
-                    cps.get("app").runtime().stream().map(x -> x.id()).toList());
+                    cps.get("app").runtime().stream().map(x -> x.id()).toList()
+            );
             assertEquals("jpm project.jsonc", jpm.manifestSchema().get("title"));
             assertTrue(jpm.supports("dependencies/resolve"));
             List<Path> jars = jpm.resolve(s.project, Map.of("org.example:money", "1.2.0"));
@@ -95,12 +97,15 @@ class ClientTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 Fs.read(s.project.resolve("project.jsonc"))
-                        .replace("\"java\": \"21\",", "\"java\": \"21\",\n  \"javacArgs\": [\"-parameters\"],"));
+                        .replace("\"java\": \"21\",", "\"java\": \"21\",\n  \"javacArgs\": [\"-parameters\"],")
+        );
         Fs.write(
                 s.project.resolve("app/project.jsonc"),
                 Fs.read(s.project.resolve("app/project.jsonc")).replace(
                         "\"name\": \"app\",",
-                        "\"name\": \"app\",\n  \"javacArgs\": [\"--add-modules\", \"jdk.httpserver\"],"));
+                        "\"name\": \"app\",\n  \"javacArgs\": [\"--add-modules\", \"jdk.httpserver\"],"
+                )
+        );
         try (JpmClient jpm = connect(s)) {
             Project p = jpm.load(s.project, LoadOptions.defaults());
             assertEquals(List.of("-parameters"), p.module("core").javacArgs());
@@ -134,8 +139,10 @@ class ClientTest {
                 assertEquals(
                         List.of(
                                 Map.of("key", "org.example:money", "latest", "2.0.0"),
-                                Map.of("key", "org.example:money-extra", "latest", "0.3")),
-                        hits);
+                                Map.of("key", "org.example:money-extra", "latest", "0.3")
+                        ),
+                        hits
+                );
                 assertEquals(List.of("q=g:\"org.example\" AND a:mo*&rows=5&wt=json"), asked);
                 assertEquals(List.of(Map.of("key", "org.example:money")), jpm.search("org.example:mo", 1));
             }
@@ -144,7 +151,8 @@ class ClientTest {
                 assertEquals(
                         List.of(Map.of("key", "org.example:money")),
                         jpm.search("org.example:", 5),
-                        "the cache answers when the service cannot");
+                        "the cache answers when the service cannot"
+                );
             }
         } finally {
             search.stop(0);
@@ -161,7 +169,8 @@ class ClientTest {
                 "-c",
                 "commit.gpgsign=false",
                 "-c",
-                "tag.gpgsign=false"));
+                "tag.gpgsign=false"
+        ));
         cmd.addAll(List.of(args));
         Exec.Result r = Exec.capture(dir, cmd);
         if (r.exit() != 0) throw new AssertionError(String.join(" ", cmd) + ": " + r.out() + r.err());
@@ -170,11 +179,13 @@ class ClientTest {
     private static void extension(Path dir, String name, String version, String descriptor) {
         Fs.write(
                 dir.resolve("src/x/Main.java"),
-                "package x; public class Main { public static void main(String[] a) {} }");
+                "package x; public class Main { public static void main(String[] a) {} }"
+        );
         Fs.write(
                 dir.resolve("project.jsonc"),
                 "{ \"name\": \"" + name + "\", \"version\": \"" + version + "\", \"main\": \"x.Main\","
-                        + " \"extension\": " + descriptor + " }");
+                        + " \"extension\": " + descriptor + " }"
+        );
         if (!Files.isDirectory(dir.resolve(".git"))) git(dir, "init", "-q", "-b", "main");
         git(dir, "add", "-A");
         git(dir, "commit", "-qm", version);
@@ -188,10 +199,12 @@ class ClientTest {
         Fs.write(
                 lib.resolve("src/fmt/Upper.java"),
                 "package fmt; public class Upper { public static String of(String s) {"
-                        + " return org.example.money.Money.format(s.length()) + s.toUpperCase(); } }");
+                        + " return org.example.money.Money.format(s.length()) + s.toUpperCase(); } }"
+        );
         Fs.write(
                 lib.resolve("project.jsonc"),
-                "{ \"name\": \"fmt\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"1.2.0\" } }");
+                "{ \"name\": \"fmt\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"1.2.0\" } }"
+        );
         git(lib, "init", "-q", "-b", "main");
         git(lib, "add", "-A");
         git(lib, "commit", "-qm", "1.0.0");
@@ -220,7 +233,8 @@ class ClientTest {
                 lint,
                 "jpm-lint",
                 "1.0.0",
-                "{ \"id\": \"me/lint\", \"commands\": { \"lint\": { \"run\": [\"java:x.Main\"] } } }");
+                "{ \"id\": \"me/lint\", \"commands\": { \"lint\": { \"run\": [\"java:x.Main\"] } } }"
+        );
         Fs.write(lint.resolve("schema/lint.schema.json"), "{ \"title\": \"lint.jsonc\" }");
         extension(
                 lint,
@@ -236,36 +250,44 @@ class ClientTest {
                         + "\"module\", \"repeatable\": true, \"short\": \"-m\" } } },"
                         + " \"lint report\": { \"run\": [\"java:x.Main\", \"report\"], \"parallel\": true } },"
                         + " \"after\": { \"test\": [\"java:x.Main\"] }, \"checks\": { \"style\": { \"description\": "
-                        + "\"The style\" } } }");
+                        + "\"The style\" } } }"
+        );
         extension(
                 tmp.resolve("git/me/jpm-hello"),
                 "jpm-hello",
                 "1.0.0",
                 "{ \"id\": \"me/hello\","
-                        + " \"settings\": { \"file\": \"hello.jsonc\", \"schema\": \"hello.schema.json\" } }");
+                        + " \"settings\": { \"file\": \"hello.jsonc\", \"schema\": \"hello.schema.json\" } }"
+        );
         String lintAdded = s.jpm("add", "-g", "github:me/jpm-lint@1.0.0");
         assertFalse(lintAdded.contains("but no check"), "lint 1.0.0 declares no settings: " + lintAdded);
         String added = s.jpm("add", "-g", "github:me/jpm-hello@1.0.0");
         assertTrue(
                 added.contains(
                         "me/hello declares the schema hello.schema.json for hello.jsonc, which is not a file of the "
-                                + "extension"),
-                added);
+                                + "extension"
+                ),
+                added
+        );
         assertTrue(
                 added.contains(
                         "me/hello declares the settings file hello.jsonc but no check; jpm check cannot verify it (ADR "
-                                + "0026"),
-                added);
+                                + "0026"
+                ),
+                added
+        );
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-lint\": \"^2.0\" } }");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-lint\": \"^2.0\" } }"
+        );
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("extensions/list"));
             List<Extension> all = jpm.extensions(s.project);
             assertEquals(
                     List.of("me/lint project 2.0.0"),
                     all.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList(),
-                    "what the project declares; the global ones are for jpm x");
+                    "what the project declares; the global ones are for jpm x"
+            );
             Extension l = all.getFirst();
             assertEquals("github:me/jpm-lint", l.key());
             assertEquals("Lints the sources", l.description());
@@ -277,8 +299,10 @@ class ClientTest {
             assertEquals(
                     List.of(
                             new Extension.Option("--fix", null, false, "Fix it"),
-                            new Extension.Option("--module", "module", true, null, "-m")),
-                    c.options());
+                            new Extension.Option("--module", "module", true, null, "-m")
+                    ),
+                    c.options()
+            );
             assertTrue(l.commands().get(1).parallel());
             assertEquals(List.of("test"), l.after());
             assertEquals(List.of(new Extension.Check("style", "The style")), l.checks());
@@ -290,16 +314,20 @@ class ClientTest {
             assertEquals(
                     "{ \"title\": \"lint.jsonc\" }",
                     Fs.read(schema),
-                    "the schema is the file in the installed extension");
+                    "the schema is the file in the installed extension"
+            );
 
             List<Extension> global = jpm.extensions(null);
             assertEquals(
                     List.of("me/lint global 1.0.0", "me/hello global 1.0.0"),
-                    global.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList());
+                    global.stream().map(e -> e.id() + " " + e.source() + " " + e.version()).toList()
+            );
             assertEquals(List.of(), global.get(1).commands(), "an extension may have no commands");
             assertEquals("hello.jsonc", global.get(1).settings().file());
             assertTrue(
-                    global.get(1).settings().schema().endsWith("hello.schema.json"), "a missing schema is still named");
+                    global.get(1).settings().schema().endsWith("hello.schema.json"),
+                    "a missing schema is still named"
+            );
         }
         String installed = s.jpm("install");
         assertFalse(installed.contains("declares the schema"), "the project's lint has its schema: " + installed);
@@ -311,7 +339,8 @@ class ClientTest {
         Session s = new Session(tmp);
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"sources\": [\"src\", \"gen\"]\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"sources\": [\"src\", \"gen\"]\n}\n"
+        );
         Fs.write(s.project.resolve("src/app/A.java"), "package app; public class A {}");
         try (JpmClient jpm = connect(s)) {
             assertTrue(jpm.supports("check/run"));
@@ -325,8 +354,10 @@ class ClientTest {
                             "license",
                             "compile",
                             "unused-dependencies",
-                            "duplicate-classes"),
-                    r.ran());
+                            "duplicate-classes"
+                    ),
+                    r.ran()
+            );
             assertTrue(r.failed());
             Problem p = r.problems().getFirst();
             assertEquals("paths", p.check());

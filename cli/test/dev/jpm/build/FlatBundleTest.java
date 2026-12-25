@@ -77,7 +77,9 @@ class FlatBundleTest {
                         "module-info.class",
                         "a",
                         "META-INF/MANIFEST.MF",
-                        "Manifest-Version: 1.0\n"));
+                        "Manifest-Version: 1.0\n"
+                )
+        );
         zip(
                 b,
                 Map.of(
@@ -86,7 +88,9 @@ class FlatBundleTest {
                         "META-INF/services/x.Api",
                         "# comment\nb.Impl\na.Impl\n",
                         "META-INF/B.RSA",
-                        "sig"));
+                        "sig"
+                )
+        );
         Path out = tmp.resolve("out.jar");
         Jars.merge(out, List.of(own, a, b), Map.of("Implementation-Title", "p"));
         Map<String, String> e = read(out);
@@ -107,7 +111,8 @@ class FlatBundleTest {
                 repo,
                 "i18n",
                 "1.2.0",
-                Map.of("org/i18n/I18n.class", "i18n", "META-INF/services/x.Api", "org.i18n.Impl\n"));
+                Map.of("org/i18n/I18n.class", "i18n", "META-INF/services/x.Api", "org.i18n.Impl\n")
+        );
         publish(repo, "server-api", "26.3", Map.of("org/server/Api.class", "provided by the server"));
         Path project = tmp.resolve("bedwars");
         Fs.write(
@@ -115,7 +120,8 @@ class FlatBundleTest {
                 "{ \"name\": \"bedwars\", \"version\": \"0.1.0\", \"java\": \"21\","
                         + " \"repositories\": [" + Jsonc.quote(repo.toUri().toString()) + "],"
                         + " \"runtime\": { \"org.example:files\": \"4.0.0\", \"org.example:i18n\": \"1.2.0\" },"
-                        + " \"dev\": { \"org.example:server-api\": \"26.3\" } }");
+                        + " \"dev\": { \"org.example:server-api\": \"26.3\" } }"
+        );
         Fs.write(project.resolve("src/bw/BedWars.java"), "package bw; public class BedWars {}");
         Fs.write(project.resolve("src/assets/plugin.yml"), "name: BedWars\nmain: bw.BedWars\n");
 
@@ -133,8 +139,10 @@ class FlatBundleTest {
                         "plugin.yml",
                         "org/files/Files.class",
                         "org/i18n/I18n.class",
-                        "META-INF/services/x.Api")),
-                names.toString());
+                        "META-INF/services/x.Api"
+                )),
+                names.toString()
+        );
         assertFalse(names.contains("org/server/Api.class"), "dev dependencies are provided by the platform");
 
         long before = Files.getLastModifiedTime(jar).toMillis();

@@ -45,7 +45,8 @@ final class AddCommand extends Command {
                 "Add dependencies (`--dev`, `--test`, `-r <url>` to add a Maven repository). An extension (a Git "
                         + "project with `\"extension\"` in its manifest) is declared in the root's `\"extensions\"` "
                         + "instead; `-g` installs one globally, for `jpm x`. A known extension can be added by its "
-                        + "name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git)"));
+                        + "name (`jpm add format`). Without a version: latest release (Maven) or `^latest-tag` (Git)"
+        ));
     }
 
     @Override
@@ -130,7 +131,9 @@ final class AddCommand extends Command {
                         src = JsoncEdit.set(src, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                     else rootSrc = JsoncEdit.set(rootSrc, List.of("extensions"), d.key().toString(), Jsonc.quote(spec));
                     Log.step(
-                            "Adding", "extension " + ext.id() + " (" + d.key() + " " + spec + ")" + Log.dim(runs(ext)));
+                            "Adding",
+                            "extension " + ext.id() + " (" + d.key() + " " + spec + ")" + Log.dim(runs(ext))
+                    );
                     continue;
                 }
                 Manifest.Scope pair = scope == Manifest.Scope.DEV
@@ -141,7 +144,8 @@ final class AddCommand extends Command {
                     if (s == pair
                             && declared.stream()
                                     .anyMatch(
-                                            x -> x.target() == null && x.key().equals(d.key()) && x.scope() == pair)) {
+                                            x -> x.target() == null && x.key().equals(d.key()) && x.scope() == pair
+                                    )) {
                         src = DepArgs.setSpec(src, List.of(s.key), d.key().toString(), spec);
                     } else {
                         src = JsoncEdit.remove(src, List.of(s.key), d.key().toString());
@@ -153,7 +157,8 @@ final class AddCommand extends Command {
                                 src,
                                 List.of("kotlin", "targets", t.name(), scope.key),
                                 d.key().toString(),
-                                Jsonc.quote(spec));
+                                Jsonc.quote(spec)
+                        );
                     Log.step("Adding", d.key() + " " + spec + " (" + scope.key + ")");
                     continue;
                 }
@@ -165,7 +170,8 @@ final class AddCommand extends Command {
                 src = JsoncEdit.set(src, section, d.key().toString(), Jsonc.quote(spec));
                 Log.step(
                         "Adding",
-                        d.key() + " " + spec + (scope == Manifest.Scope.RUNTIME ? "" : " (" + scope.key + ")"));
+                        d.key() + " " + spec + (scope == Manifest.Scope.RUNTIME ? "" : " (" + scope.key + ")")
+                );
             }
             Fs.write(moduleFile, src);
             if (rootSrc != null) Fs.write(rootFile, rootSrc);
@@ -226,7 +232,8 @@ final class AddCommand extends Command {
             String url = u.trim();
             if (!url.matches("(?i)(https?|file)://.+")) {
                 throw new JpmException(
-                        "Invalid repository URL \"" + u + "\": expected https://..., http://... or file://...");
+                        "Invalid repository URL \"" + u + "\": expected https://..., http://... or file://..."
+                );
             }
             String norm = url.replaceAll("/+$", "");
             boolean present = all.stream().anyMatch(x -> x.replaceAll("/+$", "").equalsIgnoreCase(norm));

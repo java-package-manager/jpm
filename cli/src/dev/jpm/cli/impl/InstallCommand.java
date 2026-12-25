@@ -36,7 +36,8 @@ final class InstallCommand extends Command {
                 "install",
                 "Resolve dependencies and write project.lock (--frozen in CI)",
                 "Resolve dependencies and declared extensions and write `project.lock`; `--frozen` fails if the lock "
-                        + "is stale (CI)"));
+                        + "is stale (CI)"
+        ));
     }
 
     @Override
@@ -57,8 +58,8 @@ final class InstallCommand extends Command {
             Log.step(
                     "Up to date",
                     n + " package" + (n == 1 ? "" : "s")
-                            + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s")) + " in "
-                            + Manifest.LOCK);
+                            + (e == 0 ? "" : " and " + e + " extension" + (e == 1 ? "" : "s")) + " in " + Manifest.LOCK
+            );
         }
         ExtensionSet.load(cwd, p, g).check();
         ExtensionSet.warnAboutSettings(p, g);

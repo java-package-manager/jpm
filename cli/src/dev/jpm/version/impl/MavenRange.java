@@ -65,7 +65,8 @@ public final class MavenRange implements VersionSpec {
                 String lo = inner.substring(0, comma).trim();
                 String hi = inner.substring(comma + 1).trim();
                 bounds.add(
-                        new Bound(lo.isEmpty() ? null : Version.of(lo), li, hi.isEmpty() ? null : Version.of(hi), ui));
+                        new Bound(lo.isEmpty() ? null : Version.of(lo), li, hi.isEmpty() ? null : Version.of(hi), ui)
+                );
             }
             i = close + 1;
             while (i < s.length() && (s.charAt(i) == ',' || s.charAt(i) == ' ')) i++;

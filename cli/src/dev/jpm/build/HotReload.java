@@ -24,12 +24,14 @@ import java.util.TreeMap;
  * takes added and removed members. When redefinition fails, jpm restarts the app.
  */
 public final class HotReload {
-    private HotReload() {}
+    private HotReload() {
+    }
 
     /**
      * What a reload did: {@code ok} with how many loaded classes were redefined, or not with the JVM's reason.
      */
-    public record Result(boolean ok, int redefined, String reason) {}
+    public record Result(boolean ok, int redefined, String reason) {
+    }
 
     /**
      * The JVM options that load the agent for a module, with {@code channel} as the folder jpm and the agent talk through.
@@ -68,7 +70,8 @@ public final class HotReload {
                 classes,
                 base.resolve("state.json"),
                 List.of("-nowarn"),
-                "reload-agent"));
+                "reload-agent"
+        ));
         Map<String, String> attrs = new LinkedHashMap<>();
         attrs.put("Premain-Class", ReloadAgent.CLASS);
         attrs.put("Can-Redefine-Classes", "true");
@@ -90,8 +93,10 @@ public final class HotReload {
             try {
                 out.put(
                         rel.substring(0, rel.length() - ".class".length()).replace('/', '.'),
-                        Hash.sha256(Files.readAllBytes(f)));
-            } catch (IOException ignored) {}
+                        Hash.sha256(Files.readAllBytes(f))
+                );
+            } catch (IOException ignored) {
+            }
         }
         return out;
     }
@@ -126,7 +131,8 @@ public final class HotReload {
                     tmp,
                     channel.resolve("request"),
                     StandardCopyOption.REPLACE_EXISTING,
-                    StandardCopyOption.ATOMIC_MOVE);
+                    StandardCopyOption.ATOMIC_MOVE
+            );
         } catch (IOException e) {
             return new Result(false, 0, "cannot reach the reload agent: " + e.getMessage());
         }
@@ -136,7 +142,8 @@ public final class HotReload {
                 String answer = Fs.read(result).strip();
                 try {
                     Files.deleteIfExists(result);
-                } catch (IOException ignored) {}
+                } catch (IOException ignored) {
+                }
                 if (answer.startsWith("ok "))
                     return new Result(true, Integer.parseInt(answer.substring(3).trim()), null);
                 return new Result(false, 0, answer.startsWith("fail ") ? answer.substring(5) : answer);

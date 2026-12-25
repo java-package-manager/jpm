@@ -31,7 +31,8 @@ public final class KotlinTargets {
     private final Map<String, List<Path>> compilers = new HashMap<>();
     private final KotlinMetadata metadata;
 
-    record Library(Path klib, Collection<Path> dependencies) {}
+    record Library(Path klib, Collection<Path> dependencies) {
+    }
 
     public KotlinTargets(Builder b) {
         this.b = b;
@@ -139,7 +140,8 @@ public final class KotlinTargets {
         if (klib(m, target, "compilation", module, kotlin, klib, libs.values(), null, sources, h))
             Log.step(
                     "Compiled",
-                    m.name() + " " + m.version() + " for " + target + Log.dim(" (Kotlin " + kotlin.version() + ")"));
+                    m.name() + " " + m.version() + " for " + target + Log.dim(" (Kotlin " + kotlin.version() + ")")
+            );
         return new Library(klib, libs.values());
     }
 
@@ -153,7 +155,8 @@ public final class KotlinTargets {
             Collection<Path> libs,
             Path friend,
             List<Path> sources,
-            Hash h) {
+            Hash h
+    ) {
         Path stamp = klib.getParent().resolveSibling(klib.getParent().getFileName() + ".key");
         Jdk jdk = b.jdk(m.manifest);
         h.add(kotlin.toString()).add(jdk.id()).add(module).add(klib.toString());
@@ -175,7 +178,12 @@ public final class KotlinTargets {
     }
 
     private static void refuseJava(
-            Project.Module m, String target, String kind, List<Path> roots, List<Path> resources) {
+            Project.Module m,
+            String target,
+            String kind,
+            List<Path> roots,
+            List<Path> resources
+    ) {
         for (Path root : roots) {
             for (Path java : Fs.files(root, ".java")) {
                 if (resources.stream().anyMatch(java::startsWith)) continue;
@@ -186,8 +194,10 @@ public final class KotlinTargets {
                                         ? "move it to "
                                                 + m.dir.relativize(
                                                         m.manifest.layout.ownSources(m.dir, KotlinTarget.JVM, kind)
-                                                                .getLast())
-                                        : "write it in Kotlin");
+                                                                .getLast()
+                                                )
+                                        : "write it in Kotlin"
+                        );
             }
         }
     }
@@ -211,7 +221,8 @@ public final class KotlinTargets {
                 out,
                 dir.resolve("resources.list"),
                 m.manifest.filter,
-                filterValues);
+                filterValues
+        );
         Path program = isLibrary
                 ? out.resolve(library.klib().getFileName())
                 : out.resolve(linked.relativize(program(m, target, linked)));
@@ -228,7 +239,8 @@ public final class KotlinTargets {
                 NpmPackages.needed(library.dependencies(), scripts(cache(m, target).resolve("linked"))),
                 dir,
                 false,
-                frozen);
+                frozen
+        );
         if (installed == null) {
             if (Files.isRegularFile(stamp)) {
                 Fs.deleteTree(into);
@@ -252,7 +264,8 @@ public final class KotlinTargets {
             Collection<Path> libs,
             Path linked,
             String main,
-            boolean tests) {
+            boolean tests
+    ) {
         Path stamp = linked.resolveSibling(linked.getFileName() + ".key");
         Manifest.Kotlin base = m.manifest.kotlin;
         List<String> own = new ArrayList<>(base.args());
@@ -342,7 +355,8 @@ public final class KotlinTargets {
             Jdk jdk,
             Path out,
             List<String> args,
-            List<Path> sources) {
+            List<Path> sources
+    ) {
         KotlinBackend backend = backend(target);
         run(m, target, step, kotlin, jdk, backend.command(kotlin.version()), backend.environment(), out, args, sources);
     }
@@ -357,7 +371,8 @@ public final class KotlinTargets {
             Map<String, String> environment,
             Path out,
             List<String> args,
-            List<Path> sources) {
+            List<Path> sources
+    ) {
         List<String> command = new ArrayList<>(List.of(jdk.java())), lines = new ArrayList<>();
         for (String a : kotlin.args()) {
             if (a.startsWith("-J")) command.add(a.substring(2));
@@ -386,8 +401,10 @@ public final class KotlinTargets {
                                         && !l.contains("ownloading dependency")
                                         && !l.contains("ownloading native dependencies")
                                         && !l.startsWith("Extracting dependency"))
-                                .toList())
-                        .strip());
+                                .toList()
+                )
+                        .strip()
+        );
         if (res.ok()) return;
         Fs.deleteTree(out);
         throw new JpmException(m.name() + ": Kotlin " + step + " for " + what + " failed");

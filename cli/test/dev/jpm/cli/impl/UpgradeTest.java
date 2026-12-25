@@ -38,12 +38,14 @@ class UpgradeTest {
         assertEquals(
                 "jpm 0.7.0-beta.1 is the newest prerelease. Run `jpm upgrade --canary`.",
                 Upgrade.updateNotice("0.7.0-beta.0", l, c),
-                "0.6.0 is older than 0.7.0-beta.0");
+                "0.6.0 is older than 0.7.0-beta.0"
+        );
         assertEquals(
                 "jpm 0.6.0 is available. Run `jpm upgrade`.\njpm 0.7.0-beta.1 is the newest prerelease. Run `jpm "
                         + "upgrade --canary`.",
                 Upgrade.updateNotice("0.6.0-beta.2", l, c),
-                "0.6.0 is newer than its own prerelease");
+                "0.6.0 is newer than its own prerelease"
+        );
         assertNull(Upgrade.updateNotice("0.7.0-beta.1", l, c));
         assertNull(Upgrade.updateNotice("0.5.0", c, c));
         assertNull(Upgrade.updateNotice("0.5.0", dir.resolve("missing").toUri().toString(), c));

@@ -77,7 +77,10 @@ public final class Lockfile {
         Object v = root.get("lockfileVersion");
         if (v instanceof BigDecimal bd && bd.intValue() > VERSION) {
             throw JpmException.at(
-                    file, 0, file.getFileName() + " has lockfileVersion " + bd.intValue() + ", which a newer jpm wrote")
+                    file,
+                    0,
+                    file.getFileName() + " has lockfileVersion " + bd.intValue() + ", which a newer jpm wrote"
+            )
                     .withHint("`jpm upgrade` installs the newest jpm; or delete the file and run `jpm install`");
         }
         if (!(v instanceof BigDecimal bd) || bd.intValue() != VERSION) {
@@ -93,7 +96,8 @@ public final class Lockfile {
     private static JpmException corrupt(Path file, int line, String why) {
         return JpmException.at(file, line, file.getFileName() + " is corrupt: " + why).withHint(
                 "restore it (`git checkout " + file.getFileName() + "`), or delete it and run `jpm install`,"
-                        + " which picks every version again");
+                        + " which picks every version again"
+        );
     }
 
     private static Lockfile read(Map<?, ?> root) {
@@ -139,13 +143,16 @@ public final class Lockfile {
         Lockfile ours = null, theirs = null;
         try {
             ours = parse(file, side(text, true));
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         try {
             theirs = parse(file, side(text, false));
-        } catch (JpmException ignored) {}
+        } catch (JpmException ignored) {
+        }
         if (ours == null && theirs == null) {
             throw new JpmException(file + " has merge conflicts that jpm cannot read").withHint(
-                    "take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`");
+                    "take either side (`git checkout --theirs " + file.getFileName() + "`) and run `jpm install`"
+            );
         }
         if (ours == null || theirs == null) {
             Lockfile one = ours != null ? ours : theirs;
@@ -157,28 +164,36 @@ public final class Lockfile {
                     name,
                     merge(
                             ours.graph.isolated.getOrDefault(name, new Graph()),
-                            theirs.graph.isolated.getOrDefault(name, new Graph())));
+                            theirs.graph.isolated.getOrDefault(name, new Graph())
+                    )
+            );
         }
         for (String name : union(ours.graph.ownDev.keySet(), theirs.graph.ownDev.keySet())) {
             g.ownDev.put(
                     name,
                     merge(
                             ours.graph.ownDev.getOrDefault(name, new Graph()),
-                            theirs.graph.ownDev.getOrDefault(name, new Graph())));
+                            theirs.graph.ownDev.getOrDefault(name, new Graph())
+                    )
+            );
         }
         for (String name : union(ours.graph.targets.keySet(), theirs.graph.targets.keySet())) {
             g.targets.put(
                     name,
                     merge(
                             ours.graph.targets.getOrDefault(name, new Graph()),
-                            theirs.graph.targets.getOrDefault(name, new Graph())));
+                            theirs.graph.targets.getOrDefault(name, new Graph())
+                    )
+            );
         }
         for (String name : union(ours.graph.extensions.keySet(), theirs.graph.extensions.keySet())) {
             g.extensions.put(
                     name,
                     merge(
                             ours.graph.extensions.getOrDefault(name, new Graph()),
-                            theirs.graph.extensions.getOrDefault(name, new Graph())));
+                            theirs.graph.extensions.getOrDefault(name, new Graph())
+                    )
+            );
         }
         String jpm = ours.jpm == null
                 || theirs.jpm != null && Version.of(theirs.jpm).compareTo(Version.of(ours.jpm)) > 0

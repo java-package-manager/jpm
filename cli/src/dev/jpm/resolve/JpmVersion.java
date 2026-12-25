@@ -31,7 +31,8 @@ public final class JpmVersion {
      */
     public static final String ID = "jpm";
 
-    private JpmVersion() {}
+    private JpmVersion() {
+    }
 
     /**
      * The version an exact {@code "jpm"} names, or null when it is a range.
@@ -105,7 +106,9 @@ public final class JpmVersion {
         return pick(all, range, age).map(Version::toString).orElseThrow(
                 () -> new JpmException("No released jpm is in \"" + ID + "\": \"" + spec + "\"").withHint(
                         "a range takes jpm " + Manifest.FIRST_WITH_RANGES
-                                + " or later, the first that reads one; name an earlier version exactly"));
+                                + " or later, the first that reads one; name an earlier version exactly"
+                )
+        );
     }
 
     /**

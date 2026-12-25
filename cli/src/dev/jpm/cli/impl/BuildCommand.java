@@ -29,7 +29,8 @@ final class BuildCommand extends Command {
                         "Compile and package into dist/ (--release, --profile <name>, --filter <pattern>)",
                         "Build into `dist/` (`--release`, `--profile <name>`); in a workspace, every module, the one "
                                 + "you are in, or the"
-                                + " modules named; " + WorkspaceFilter.USAGE),
+                                + " modules named; " + WorkspaceFilter.USAGE
+                ),
                 new Usage(
                         Group.TOOLCHAIN,
                         "build --bundle",
@@ -37,12 +38,15 @@ final class BuildCommand extends Command {
                         "Also build `dist/<name>-<version>-bundle.jar` with the runtime dependencies: a runnable "
                                 + "jar-in-jar with isolated modules for a module with a `main`, one flat jar (like a "
                                 + "shadow jar) for one without, such as a Paper or Velocity plugin; `--flat` makes it "
-                                + "flat either way. `\"package\": \"bundle\"` makes it the default"),
+                                + "flat either way. `\"package\": \"bundle\"` makes it the default"
+                ),
                 new Usage(
                         Group.TOOLCHAIN,
                         "build --native",
                         "Also build a native executable with GraalVM",
-                        "Also build a native executable of `main` with GraalVM into `dist/`"));
+                        "Also build a native executable of `main` with GraalVM into `dist/`"
+                )
+        );
     }
 
     @Override
@@ -108,7 +112,8 @@ final class BuildCommand extends Command {
                     "Unchanged",
                     mods.size() == 1
                             ? Fs.slash(mods.getFirst().dir.relativize(b.jarPath(mods.getFirst())))
-                            : mods.size() + " jars");
+                            : mods.size() + " jars"
+            );
         recommendCleaning(c.project(), c.graph());
         AfterRuns.run(cwd, c.project(), c.graph(), "build", profile);
         return 0;

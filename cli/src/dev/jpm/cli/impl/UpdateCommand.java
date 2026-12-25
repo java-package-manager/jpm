@@ -53,7 +53,8 @@ final class UpdateCommand extends Command {
                         + "range, and a newer one outside it with the `--latest` command that moves to it. "
                         + "`--extensions` limits it, `--latest` and `--check` to the project's extensions, and updates "
                         + "their own packages too. `update -g [name…]` updates global extensions, `update -g --check` "
-                        + "only reports what it would update"));
+                        + "only reports what it would update"
+        ));
     }
 
     @Override
@@ -76,15 +77,18 @@ final class UpdateCommand extends Command {
         if (extensionsOnly && global)
             throw new JpmException(
                     "`--extensions` is for a project's extensions; `jpm update -g` already updates only the global "
-                            + "ones.");
+                            + "ones."
+            );
         if (extensionsOnly && !args.isEmpty())
             throw new JpmException(
                     "`--extensions` updates every extension of the project; to update some, name them instead: `jpm "
-                            + "update " + String.join(" ", args) + "`.");
+                            + "update " + String.join(" ", args) + "`."
+            );
         if (check && latest)
             throw new JpmException(
                     "`--check` and `--latest` cannot be used together: `--check` reports newer releases outside the "
-                            + "ranges too.");
+                            + "ranges too."
+            );
         if (global) return check ? GlobalExtensions.check(args) : GlobalExtensions.update(cwd, args, latest);
         Project p = Project.find(cwd);
         Set<String> only = new LinkedHashSet<>();
@@ -108,7 +112,8 @@ final class UpdateCommand extends Command {
                     extensionsOnly,
                     jpm,
                     "jpm update" + (extensionsOnly ? " --extensions" : "")
-                            + (args.isEmpty() ? "" : " " + String.join(" ", args)));
+                            + (args.isEmpty() ? "" : " " + String.join(" ", args))
+            );
         MavenRepo repo = new MavenRepo(p.repositories());
         repo.setRefreshMetadata(true);
         List<String> ranges = new ArrayList<>();
@@ -155,7 +160,8 @@ final class UpdateCommand extends Command {
                         latest
                                 ? "Nothing changed: the project uses the newest jpm."
                                 : "Nothing changed: the project names jpm " + p.root.jpmVersion
-                                        + " exactly. `jpm update --latest jpm` moves it.");
+                                        + " exactly. `jpm update --latest jpm` moves it."
+                );
             else summarize(ranges, List.of());
             return 0;
         }
@@ -166,7 +172,8 @@ final class UpdateCommand extends Command {
             ExtensionSet.buildNative(
                     p,
                     Install.run(p, new MavenRepo(p.repositories()), Install.Options.normal()),
-                    NativeExtensions.standard());
+                    NativeExtensions.standard()
+            );
         }
         return 0;
     }
@@ -213,10 +220,12 @@ final class UpdateCommand extends Command {
                 String current = have == null ? "?" : have;
                 Log.step(
                         behind ? "Outdated" : "Up to date",
-                        "jpm " + current + (behind ? " -> " + within : "") + Log.dim(" (this project's jpm)"));
+                        "jpm " + current + (behind ? " -> " + within : "") + Log.dim(" (this project's jpm)")
+                );
                 if (outside)
-                    Log.info("  newer outside " + spec + ": " + newest
-                            + ". Run `jpm update --latest jpm` to move to it.");
+                    Log.info(
+                            "  newer outside " + spec + ": " + newest + ". Run `jpm update --latest jpm` to move to it."
+                    );
             }
             if (only.equals(Set.of(JpmVersion.ID)))
                 return checked(outdated, newer, "This project's jpm is up to date.", apply);
@@ -235,7 +244,8 @@ final class UpdateCommand extends Command {
                                 ? c.graph().get(key)
                                 : ResolveInputs.graphOf(c.graph(), m, d).get(key),
                         key,
-                        new ArrayList<>()));
+                        new ArrayList<>()
+                ));
                 k.usedBy().add(m.name() + " " + d.scopeName());
             }
         }
@@ -245,7 +255,8 @@ final class UpdateCommand extends Command {
             Graph ext = c.graph().extensions.get(d.name());
             found.put(
                     "extension " + key,
-                    new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension")));
+                    new Checked(d.key(), d.spec(), ext == null ? null : ext.get(key), d.name(), List.of("extension"))
+            );
         }
         Map<Checked, GlobalExtensions.Available> newest = new LinkedHashMap<>();
         try (Log.Progress progress = Log.progress("Checking", "dependencies", found.size())) {
@@ -265,7 +276,8 @@ final class UpdateCommand extends Command {
                 Log.step(
                         "Outdated",
                         k.key() + " " + current + " -> " + a.update()
-                                + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
+                                + Log.dim(" (" + String.join(", ", k.usedBy()) + ")")
+                );
             } else {
                 Log.step("Up to date", k.key() + " " + current + Log.dim(" (" + String.join(", ", k.usedBy()) + ")"));
             }
@@ -278,7 +290,8 @@ final class UpdateCommand extends Command {
                 outdated,
                 newer,
                 extensionsOnly ? "All extensions are up to date." : "All dependencies and extensions are up to date.",
-                apply);
+                apply
+        );
     }
 
     private static int checked(int outdated, int newer, String upToDate, String apply) {
@@ -288,7 +301,8 @@ final class UpdateCommand extends Command {
         return 0;
     }
 
-    private record Checked(DepKey key, String spec, Graph.Pkg locked, String name, List<String> usedBy) {}
+    private record Checked(DepKey key, String spec, Graph.Pkg locked, String name, List<String> usedBy) {
+    }
 
     private static boolean pinned(DepKey key, String spec) {
         return key.isGit() && (spec.startsWith("#") || spec.matches("[0-9a-f]{7,40}"));

@@ -59,7 +59,7 @@ public final class JpmClient implements AutoCloseable {
      * Starts the global jpm and initializes the connection.
      *
      * @return the connected client
-     * @throws JpmNotInstalled when no jpm is found
+     * @throws JpmNotInstalled  when no jpm is found
      * @throws ProtocolMismatch when the installed jpm speaks another major version of the protocol
      */
     public static JpmClient start() {
@@ -69,16 +69,21 @@ public final class JpmClient implements AutoCloseable {
     /**
      * Starts jpm with a given command line, for example a jpm build to test against.
      *
-     * @param command the command, such as {@code [/path/to/jpm, api]}
-     * @param workingDir the folder to start it in, or null for the current one
-     * @param env environment variables to set for it, besides this process's
-     * @param clientName this client's name, which jpm names in error messages
+     * @param command       the command, such as {@code [/path/to/jpm, api]}
+     * @param workingDir    the folder to start it in, or null for the current one
+     * @param env           environment variables to set for it, besides this process's
+     * @param clientName    this client's name, which jpm names in error messages
      * @param clientVersion this client's version
      * @return the connected client
      * @throws ProtocolMismatch when that jpm speaks another major version of the protocol
      */
     public static JpmClient start(
-            List<String> command, Path workingDir, Map<String, String> env, String clientName, String clientVersion) {
+            List<String> command,
+            Path workingDir,
+            Map<String, String> env,
+            String clientName,
+            String clientVersion
+    ) {
         ProcessBuilder pb = new ProcessBuilder(command).redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.environment().putAll(env);
         if (workingDir != null) pb.directory(workingDir.toFile());
@@ -131,7 +136,8 @@ public final class JpmClient implements AutoCloseable {
         for (Path c : candidates)
             if (Files.isRegularFile(c) && Files.isExecutable(c)) return c;
         throw new JpmNotInstalled(
-                "jpm is not installed: looked for " + exe + " in JPM_EXE, $JPM_HOME/bin, ~/.jpm/bin and on PATH");
+                "jpm is not installed: looked for " + exe + " in JPM_EXE, $JPM_HOME/bin, ~/.jpm/bin and on PATH"
+        );
     }
 
     /**
@@ -174,7 +180,7 @@ public final class JpmClient implements AutoCloseable {
     /**
      * {@code project/load}: the project at or above {@code dir}, with its dependencies resolved.
      *
-     * @param dir the project's folder, or a module's
+     * @param dir     the project's folder, or a module's
      * @param options frozen and sources
      * @return the project
      * @throws JpmError when jpm cannot load it; {@link JpmError#problem()} says where and why
@@ -190,7 +196,7 @@ public final class JpmClient implements AutoCloseable {
     /**
      * {@code project/classpaths}: every classpath of the named modules, or of all modules.
      *
-     * @param dir the project's folder
+     * @param dir     the project's folder
      * @param modules module names; empty for all
      * @return classpaths by module name
      * @throws JpmError when jpm cannot load the project
@@ -210,7 +216,7 @@ public final class JpmClient implements AutoCloseable {
      * compiles what is not up to date. Check {@link #supports(String)} first: a jpm with protocol 1.7 or older does not
      * have it.
      *
-     * @param dir the project's folder
+     * @param dir     the project's folder
      * @param modules module names; empty for all
      * @return the libraries by module name, without the modules that are built for the JVM alone
      * @throws JpmError when jpm cannot compile a module, or this machine cannot build one of its targets
@@ -249,9 +255,9 @@ public final class JpmClient implements AutoCloseable {
      * {@code check/run}: runs {@code jpm check} and returns its problems instead of printing them; every check runs even
      * when one fails. jpm's output while it runs comes as log messages ({@link #onLog}).
      *
-     * @param dir the project's folder
+     * @param dir    the project's folder
      * @param checks check ids to run, such as {@code paths} or {@code format:format}; empty for all
-     * @param tests whether to run the tests too
+     * @param tests  whether to run the tests too
      * @return the problems and the checks that ran
      * @throws JpmError when jpm cannot run the checks at all
      */
@@ -274,8 +280,8 @@ public final class JpmClient implements AutoCloseable {
      * {@code dependencies/versions} (protocol 1.1): the versions the Maven repositories have of each {@code group:artifact},
      * oldest first. Check {@link #supports(String)} first: a jpm with protocol 1.0 does not have it.
      *
-     * @param dir the project's folder, whose repositories are asked too; null for Maven Central only
-     * @param keys Maven dependency keys
+     * @param dir     the project's folder, whose repositories are asked too; null for Maven Central only
+     * @param keys    Maven dependency keys
      * @param refresh whether to ask the repositories again instead of reading the cached metadata
      * @return for each key, its versions and, under {@code latest}, the newest that is not a prerelease or snapshot
      * @throws JpmError when jpm cannot answer, for example for a key that is not a Maven key
@@ -299,7 +305,7 @@ public final class JpmClient implements AutoCloseable {
      * project's, downloads them and returns their jars, for tools that load a library at run time (a formatter, a code
      * generator). Check {@link #supports(String)} first: a jpm with protocol 1.1 or older does not have it.
      *
-     * @param dir the project's folder, whose repositories are asked too; null for Maven Central only
+     * @param dir          the project's folder, whose repositories are asked too; null for Maven Central only
      * @param dependencies Maven dependency keys ({@code group:artifact}) and their versions, in any syntax jpm reads
      * @return the jars of the dependencies and of everything they need at run time
      * @throws JpmError when jpm cannot resolve them, for example a version that does not exist

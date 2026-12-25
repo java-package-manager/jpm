@@ -130,8 +130,8 @@ public final class Jsonc {
          * A problem at a position.
          *
          * @param message what is wrong; " at line L, column C" is appended
-         * @param line the 1-based line
-         * @param column the 1-based column
+         * @param line    the 1-based line
+         * @param column  the 1-based column
          */
         public ParseException(String message, int line, int column) {
             super(message + " at line " + line + ", column " + column);
@@ -177,7 +177,7 @@ public final class Jsonc {
     /**
      * The line an offset is on.
      *
-     * @param src the text
+     * @param src    the text
      * @param offset an offset into it
      * @return the 1-based line number
      */

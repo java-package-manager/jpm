@@ -39,7 +39,8 @@ public final class BuildLock {
 
     private static final Map<Path, ReentrantLock> LOCKS = new ConcurrentHashMap<>();
 
-    private BuildLock() {}
+    private BuildLock() {
+    }
 
     /**
      * Runs {@code work} while holding {@code file}, waiting first for the jpm that holds it; {@code what} names what

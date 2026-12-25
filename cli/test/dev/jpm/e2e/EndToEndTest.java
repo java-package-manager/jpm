@@ -110,7 +110,8 @@ class EndToEndTest {
         s.repo.artifact("org.example:lib:1.0.0").dependsOn("org.example:money:1.2.0").publish();
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
-                "package app;\npublic class Main { public static void main(String[] a) {} }\n");
+                "package app;\npublic class Main { public static void main(String[] a) {} }\n"
+        );
         Fs.write(s.project.resolve("project.jsonc"), """
                 {
                   "name": "app",
@@ -177,7 +178,8 @@ class EndToEndTest {
         try {
             Files.write(
                     futureLib.resolve("org/example/future/Lib.class"),
-                    new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)});
+                    new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)}
+            );
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -225,7 +227,8 @@ class EndToEndTest {
         try {
             Files.write(
                     future.resolve("org/example/future/Proc.class"),
-                    new byte[] {(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)});
+                    new byte[]{(byte) 0xCA, (byte) 0xFE, (byte) 0xBA, (byte) 0xBE, 0, 0, 0, (byte) (99 + 44)}
+            );
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
@@ -287,7 +290,9 @@ class EndToEndTest {
         Fs.write(s.project.resolve("src/module-info.java"), "module app { }\n");
         Fs.write(s.project.resolve("src/app/User.java"), "package app;\n@Deprecated class User { int name; }\n");
         Fs.write(
-                s.project.resolve("src/app/Limits.java"), "package app;\nclass Limits { static final int MAX = 1; }\n");
+                s.project.resolve("src/app/Limits.java"),
+                "package app;\nclass Limits { static final int MAX = 1; }\n"
+        );
         Fs.write(s.project.resolve("src/app/Main.java"), """
                 package app;
                 public class Main {
@@ -311,10 +316,13 @@ class EndToEndTest {
         s.jpm("build");
         s.exec(java, "-jar", "dist/app-1.0.0.jar");
         Fs.write(
-                s.project.resolve("src/app/Limits.java"), "package app;\nclass Limits { static final int MAX = 2; }\n");
+                s.project.resolve("src/app/Limits.java"),
+                "package app;\nclass Limits { static final int MAX = 2; }\n"
+        );
         Fs.write(
                 s.project.resolve("src/app/User.java"),
-                "package app;\n@Deprecated class User { int name; int age; }\n");
+                "package app;\n@Deprecated class User { int name; int age; }\n"
+        );
         s.jpm("build");
         s.exec(java, "-jar", "dist/app-1.0.0.jar");
         Fs.write(s.project.resolve("src/app/User.java"), "package app;\nclass User { int name; int age; }\n");
@@ -478,14 +486,17 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"core\", "
-                        + "\"core/gifts\", \"app\"] }");
+                        + "\"core/gifts\", \"app\"] }"
+        );
         Fs.write(
                 s.project.resolve("core/gifts/project.jsonc"),
-                "{ \"name\": \"gifts\", \"main\": \"shop.gifts.Main\", \"runtime\": { \"workspace:core\": \"*\" } }");
+                "{ \"name\": \"gifts\", \"main\": \"shop.gifts.Main\", \"runtime\": { \"workspace:core\": \"*\" } }"
+        );
         Fs.write(
                 s.project.resolve("core/gifts/src/shop/gifts/Main.java"),
                 "package shop.gifts; public class Main { public static void main(String[] a) {"
-                        + " System.out.println(new shop.core.Cart().add(500).total()); } }");
+                        + " System.out.println(new shop.core.Cart().add(500).total()); } }"
+        );
         s.jpmUnrecorded("install");
         s.jpmIn("core/gifts", "install", "--frozen");
         s.jpmIn("core/gifts", "why", "workspace:core");
@@ -518,7 +529,8 @@ class EndToEndTest {
         s.exec(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
-                "app/dist/app-1.0.0-bundle.jar");
+                "app/dist/app-1.0.0-bundle.jar"
+        );
         s.verify("bundle");
     }
 
@@ -533,7 +545,8 @@ class EndToEndTest {
                 """);
         Fs.write(
                 s.project.resolve("core/src/shop/core/Core.java"),
-                "package shop.core;\npublic class Core { public static String name() { return \"core\"; } }\n");
+                "package shop.core;\npublic class Core { public static String name() { return \"core\"; } }\n"
+        );
         String app = """
                 {
                   "name": "app",
@@ -546,13 +559,15 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("app/src/shop/app/Main.java"),
                 "package shop.app;\npublic class Main { public static void main(String[] a) { "
-                        + "System.out.println(shop.core.Core.name()); } }\n");
+                        + "System.out.println(shop.core.Core.name()); } }\n"
+        );
         s.jpm("build", "--bundle");
         s.tree("core/dist").tree("app/dist");
         s.exec(
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
-                "app/dist/Shop-1.0.0-bundle.jar");
+                "app/dist/Shop-1.0.0-bundle.jar"
+        );
         s.jpmIn("app", "start");
         Fs.write(s.project.resolve("app/project.jsonc"), app.formatted("../Shop"));
         s.jpm("build");
@@ -583,7 +598,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app;\npublic class Main { public static void main(String[] a) { System.out.println(\"hi\"); } "
-                        + "}\n");
+                        + "}\n"
+        );
         s.jpm("build");
         s.jpm("build");
         Fs.write(s.project.resolve("project.jsonc"), "// a comment\n" + manifest.formatted(""));
@@ -606,7 +622,8 @@ class EndToEndTest {
         s.repo.artifact("org.example:lib:1.0.0")
                 .javaClass(
                         "org.example.lib.Used",
-                        "package org.example.lib; public class Used { public static String hi() { return \"hi\"; } }")
+                        "package org.example.lib; public class Used { public static String hi() { return \"hi\"; } }"
+                )
                 .javaClass("org.example.lib.Unused", "package org.example.lib; public class Unused {}")
                 .publish();
         s.repo.artifact("org.example:other:1.0.0")
@@ -647,7 +664,8 @@ class EndToEndTest {
         s.exec(jar, "tf", "dist/app-1.0.0-bundle.jar");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                manifest.formatted("{ \"include\": [\"org.example.lib\"], \"exclude\": [\"org.example.lib\"] }"));
+                manifest.formatted("{ \"include\": [\"org.example.lib\"], \"exclude\": [\"org.example.lib\"] }")
+        );
         s.jpm("build", "--flat");
         s.exec(jar, "tf", "dist/app-1.0.0-bundle.jar");
         s.jpm("check");
@@ -661,10 +679,12 @@ class EndToEndTest {
         Fs.write(src.resolve("org/example/api/Logger.java"), "package org.example.api; public class Logger {}");
         Fs.write(
                 src.resolve("org/example/wrapper/Wrapper.java"),
-                "package org.example.wrapper; public class Wrapper extends org.example.api.Logger {}");
+                "package org.example.wrapper; public class Wrapper extends org.example.api.Logger {}"
+        );
         Fs.write(
                 src.resolve("org/example/backend/Backend.java"),
-                "package org.example.backend; public class Backend {}");
+                "package org.example.backend; public class Backend {}"
+        );
         List<String> args = new ArrayList<>(List.of("--release", "11", "-d", classes.toString()));
         for (Path f : Fs.files(src, null)) args.add(f.toString());
         ToolProvider.getSystemJavaCompiler().run(null, null, null, args.toArray(String[]::new));
@@ -678,7 +698,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) { new "
-                        + "org.example.wrapper.Wrapper(); } }\n");
+                        + "org.example.wrapper.Wrapper(); } }\n"
+        );
         String manifest = """
                 {
                   "name": "app",
@@ -709,16 +730,19 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"api\", \"plugin\"] "
-                        + "}");
+                        + "}"
+        );
         Fs.write(s.project.resolve("api/project.jsonc"), "{ \"name\": \"api\" }");
         Fs.write(s.project.resolve("api/src/shop/api/Api.java"), "package shop.api; public class Api {}\n");
         Fs.write(
                 s.project.resolve("plugin/project.jsonc"),
                 "{ \"name\": \"plugin\", \"repositories\": [\"" + extra.uri()
-                        + "\"], \"runtime\": { \"workspace:api\": \"*\", \"com.acme:extra\": \"1.0.0\" } }");
+                        + "\"], \"runtime\": { \"workspace:api\": \"*\", \"com.acme:extra\": \"1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("plugin/src/shop/plugin/Plugin.java"),
-                "package shop.plugin; public class Plugin { shop.api.Api api; com.acme.extra.Extra extra; }\n");
+                "package shop.plugin; public class Plugin { shop.api.Api api; com.acme.extra.Extra extra; }\n"
+        );
         s.jpm("install");
         s.jpm("build");
         s.jpm("check", "--no-test");
@@ -738,13 +762,15 @@ class EndToEndTest {
                 .dependsOn("com.acme:shared:1.0.0")
                 .javaClass(
                         "com.acme.holo.Holo",
-                        "package com.acme.holo; public class Holo { public static String one() { return \"1\"; } }")
+                        "package com.acme.holo; public class Holo { public static String one() { return \"1\"; } }"
+                )
                 .publish();
         s.repo.artifact("com.acme:holo:2.0.0")
                 .dependsOn("com.acme:shared:2.0.0")
                 .javaClass(
                         "com.acme.holo.Holo",
-                        "package com.acme.holo; public class Holo { public static String two() { return \"2\"; } }")
+                        "package com.acme.holo; public class Holo { public static String two() { return \"2\"; } }"
+                )
                 .publish();
         s.repo.artifact("com.acme:platform:1.0.0")
                 .javaClass("com.acme.platform.Platform", "package com.acme.platform; public class Platform {}")
@@ -752,31 +778,38 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"service\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"workspace\": [\"holo-one\", \"holo-two\", \"plugin\"] }");
+                        + " \"workspace\": [\"holo-one\", \"holo-two\", \"plugin\"] }"
+        );
         Fs.write(
                 s.project.resolve("holo-one/project.jsonc"),
                 "{ \"name\": \"holo-one\","
-                        + " \"dev\": { \"com.acme:holo\": \"1.0.0\", \"com.acme:platform\": \"1.0.0\" } }");
+                        + " \"dev\": { \"com.acme:holo\": \"1.0.0\", \"com.acme:platform\": \"1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("holo-one/src/service/one/One.java"),
                 "package service.one; public class One { public static String v() { com.acme.platform.Platform p; "
-                        + "return com.acme.holo.Holo.one(); } }\n");
+                        + "return com.acme.holo.Holo.one(); } }\n"
+        );
         Fs.write(
                 s.project.resolve("holo-two/project.jsonc"),
                 "{ \"name\": \"holo-two\","
-                        + " \"dev\": { \"com.acme:holo\": \"2.0.0\", \"com.acme:platform\": \"1.0.0\" } }");
+                        + " \"dev\": { \"com.acme:holo\": \"2.0.0\", \"com.acme:platform\": \"1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("holo-two/src/service/two/Two.java"),
                 "package service.two; public class Two { public static String v() { com.acme.platform.Platform p; "
-                        + "return com.acme.holo.Holo.two(); } }\n");
+                        + "return com.acme.holo.Holo.two(); } }\n"
+        );
         Fs.write(
                 s.project.resolve("plugin/project.jsonc"),
                 "{ \"name\": \"plugin\","
-                        + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }");
+                        + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }"
+        );
         Fs.write(
                 s.project.resolve("plugin/src/service/plugin/Plugin.java"),
                 "package service.plugin; public class Plugin { String v = service.one.One.v() + service.two.Two.v(); "
-                        + "}\n");
+                        + "}\n"
+        );
         s.jpm("install");
         s.show("project.lock");
         s.jpm("why", "com.acme:holo");
@@ -788,17 +821,20 @@ class EndToEndTest {
                 s.project.resolve("plugin/project.jsonc"),
                 "{ \"name\": \"plugin\","
                         + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\", "
-                        + "\"com.acme:holo\": \"1.0.0\" } }");
+                        + "\"com.acme:holo\": \"1.0.0\" } }"
+        );
         s.jpm("install");
         Fs.write(
                 s.project.resolve("plugin/project.jsonc"),
                 "{ \"name\": \"plugin\","
-                        + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }");
+                        + " \"runtime\": { \"workspace:holo-one\": \"*\", \"workspace:holo-two\": \"*\" } }"
+        );
         Fs.write(
                 s.project.resolve("holo-two/project.jsonc"),
                 "{ \"name\": \"holo-two\","
                         + " \"runtime\": { \"com.acme:holo\": \"2.0.0\" }, \"dev\": { \"com.acme:platform\": \"1.0.0\" "
-                        + "} }");
+                        + "} }"
+        );
         s.jpm("install");
         s.verify("dev-versions-per-module");
     }
@@ -814,7 +850,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("other/project.jsonc"),
                 "{ \"name\": \"other\", \"version\": \"1.0.0\", \"repositories\": [\"" + extra.uri()
-                        + "\"], \"runtime\": { \"com.acme:extra\": \"1.0.0\", \"org.example:money\": \"1.0.0\" } }");
+                        + "\"], \"runtime\": { \"com.acme:extra\": \"1.0.0\", \"org.example:money\": \"1.0.0\" } }"
+        );
         String other = s.jpmIn("other", "install");
         Assertions.assertTrue(other.contains("Locked 2 packages"), other);
         try (Stream<Path> files = Files.walk(s.home.resolve("repository"))) {
@@ -822,12 +859,14 @@ class EndToEndTest {
         }
         Fs.write(
                 s.project.resolve("app/project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\"," + " \"runtime\": { \"com.acme:extra\": \"1.0.0\" } }");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\"," + " \"runtime\": { \"com.acme:extra\": \"1.0.0\" } }"
+        );
         s.jpmIn("app", "install");
         Fs.write(
                 s.project.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + extra.uri()
-                        + "\"], \"runtime\": { \"org.example:money\": \"1.0.0\" } }");
+                        + "\"], \"runtime\": { \"org.example:money\": \"1.0.0\" } }"
+        );
         s.jpmIn("app", "install");
         s.jpmIn("app", "check", "--frozen", "repositories");
         s.verify("cached-packages-need-own-repositories");
@@ -878,7 +917,7 @@ class EndToEndTest {
     void signaturesAreCheckedAgainstTrustedKeys(@TempDir Path tmp) throws IOException {
         Session s = new Session(tmp);
         Path assets = SignaturesTest.assets();
-        for (String[] a : new String[][] {{"com.example", "signed", "rsa"}, {"org.other", "lib", "other"}}) {
+        for (String[] a : new String[][]{{"com.example", "signed", "rsa"}, {"org.other", "lib", "other"}}) {
             s.repo.publish(a[0] + ":" + a[1] + ":1.0.0");
             Path v = s.repo.root().resolve(a[0].replace('.', '/')).resolve(a[1]).resolve("1.0.0");
             Files.copy(assets.resolve("data.txt"), v.resolve(a[1] + "-1.0.0.jar"), StandardCopyOption.REPLACE_EXISTING);
@@ -889,13 +928,15 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n" + deps
-                        + "  \"trustedKeys\": { \"" + SignaturesTest.RSA + "\": \"com.example\" }\n}\n");
+                        + "  \"trustedKeys\": { \"" + SignaturesTest.RSA + "\": \"com.example\" }\n}\n"
+        );
         s.jpm("install");
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n" + deps
                         + "  \"trustedKeys\": {\n    \"" + SignaturesTest.RSA
-                        + "\": \"com.example\",\n    \"" + SignaturesTest.OTHER + "\": \"org.other\"\n  }\n}\n");
+                        + "\": \"com.example\",\n    \"" + SignaturesTest.OTHER + "\": \"org.other\"\n  }\n}\n"
+        );
         s.jpm("install");
         s.verify("signatures");
     }
@@ -920,7 +961,8 @@ class EndToEndTest {
                 "-c",
                 "commit.gpgsign=false",
                 "-c",
-                "tag.gpgsign=false"));
+                "tag.gpgsign=false"
+        ));
         cmd.addAll(List.of(args));
         Exec.Result r = Exec.capture(dir, cmd);
         if (r.exit() != 0) throw new AssertionError(String.join(" ", cmd) + ": " + r.out() + r.err());
@@ -932,7 +974,8 @@ class EndToEndTest {
         Path lib = tmp.resolve("git/me/lib");
         Fs.write(
                 lib.resolve("src/lib/Lib.java"),
-                "package lib; public class Lib { public static String v() { return \"one\"; } }");
+                "package lib; public class Lib { public static String v() { return \"one\"; } }"
+        );
         Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"1.0.0\" }");
         git(lib, "init", "-q", "-b", "main");
         git(lib, "add", "-A");
@@ -940,7 +983,8 @@ class EndToEndTest {
         git(lib, "tag", "1.0.0");
         Fs.write(
                 lib.resolve("src/lib/Lib.java"),
-                "package lib; public class Lib { public static String v() { return \"two\"; } }");
+                "package lib; public class Lib { public static String v() { return \"two\"; } }"
+        );
         Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"1.1.0\" }");
         git(lib, "commit", "-qam", "1.1.0");
         git(lib, "tag", "1.1.0-canary1");
@@ -948,12 +992,14 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) { "
-                        + "System.out.println(lib.Lib.v()); } }");
+                        + "System.out.println(lib.Lib.v()); } }"
+        );
         for (String spec : List.of("1.0.0", "main", "#main")) {
             Fs.write(
                     s.project.resolve("project.jsonc"),
                     "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                            + " \"main\": \"app.Main\", \"runtime\": { \"github:me/lib\": \"" + spec + "\" } }");
+                            + " \"main\": \"app.Main\", \"runtime\": { \"github:me/lib\": \"" + spec + "\" } }"
+            );
             Fs.deleteTree(s.project.resolve("project.lock"));
             s.jpm("install");
             s.jpm("start");
@@ -973,8 +1019,9 @@ class EndToEndTest {
         jdks.sort(Comparator.comparingInt(JavaVersionsTest::major));
         Path newer = jdks.getLast();
         Path older = jdks.stream()
-                .filter(h -> JavaVersionsTest.major(h) >= 9
-                        && JavaVersionsTest.major(h) < JavaVersionsTest.major(newer))
+                .filter(
+                        h -> JavaVersionsTest.major(h) >= 9 && JavaVersionsTest.major(h) < JavaVersionsTest.major(newer)
+                )
                 .findFirst()
                 .orElse(null);
         Assumptions.assumeTrue(older != null, "needs a JDK 9+ older than " + newer + " in JPM_TEST_JDKS");
@@ -989,7 +1036,8 @@ class EndToEndTest {
                 "package hello; public class Main {"
                         + " static com.sun.tools.javac.tree.JCTree unused() { return null; }"
                         + " public static void main(String[] a) { System.out.println(\"hello on \" + "
-                        + "Runtime.version().feature()); } }");
+                        + "Runtime.version().feature()); } }"
+        );
         Fs.write(
                 ext.resolve("project.jsonc"),
                 "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\","
@@ -997,7 +1045,8 @@ class EndToEndTest {
                         + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": "
                         + "[\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } },"
                         + " \"javacArgs\": [\"--add-exports\", \"jdk.compiler/com.sun.tools.javac.tree=ALL-UNNAMED\"] "
-                        + "}");
+                        + "}"
+        );
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
         git(ext, "commit", "-qm", "1.0.0");
@@ -1006,14 +1055,16 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"" + JavaVersionsTest.major(newer)
-                        + "\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }");
+                        + "\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } }"
+        );
         s.jpm("install");
         String out = s.jpm("hello");
         assertTrue(
                 out.contains("Building github:me/jpm-hello 1.0.0")
                         && out.contains("hello on " + JavaVersionsTest.major(older) + "\n")
                         && !out.contains("error:"),
-                out);
+                out
+        );
     }
 
     @Test
@@ -1022,11 +1073,13 @@ class EndToEndTest {
         s.env("GITHUB_ACTIONS", "true").env("JPM_ANNOTATIONS", "1").env("GITHUB_WORKSPACE", s.project.toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"licence\": \"MIT\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"licence\": \"MIT\"\n}\n"
+        );
         s.jpm("build");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n"
+        );
         Fs.write(s.project.resolve("src/app/A.java"), "package app; public class A { }");
         s.jpm("check", "--no-test");
         s.env("JPM_ANNOTATIONS", "0");
@@ -1049,7 +1102,8 @@ class EndToEndTest {
         s.env("JPM_INSTALL_BASE", release.toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\"] }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.9\", \"workspace\": [\"core\"] }\n"
+        );
         Fs.write(s.project.resolve("core/project.jsonc"), "{ \"name\": \"core\" }\n");
         s.jpm("build", "--release");
         s.jpmIn("core", "-v", "test");
@@ -1062,21 +1116,25 @@ class EndToEndTest {
         }
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.10\", \"workspace\": [\"core\"] }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.10\", \"workspace\": [\"core\"] }\n"
+        );
         s.jpm("build");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.18.0\" }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.18.0\" }\n"
+        );
         s.jpm("build");
         s.env("JPM_NO_PIN", "1");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.20\" }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"0.20\" }\n"
+        );
         s.jpm("install");
         Fs.write(s.project.resolve("core/project.jsonc"), "{ \"name\": \"core\", \"jpm\": \"9.9.9\" }\n");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }\n");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"workspace\": [\"core\"] }\n"
+        );
         s.jpm("install");
         s.verify("pinned-jpm");
     }
@@ -1151,7 +1209,8 @@ class EndToEndTest {
                     "{ \"name\": \"jpm-hello\", \"version\": \"" + v
                             + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": "
                             + "[\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } "
-                            + "} } }");
+                            + "} } }"
+            );
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", v);
             git(ext, "tag", v);
@@ -1162,7 +1221,8 @@ class EndToEndTest {
                         s.project.resolve("project.jsonc"),
                         "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
                                 + "  \"runtime\": {\n    \"org.example:lib\": \"^1.0.0\"\n  },\n"
-                                + "  \"extensions\": {\n    \"github:me/jpm-hello\": \"^1.0.0\"\n  }\n}\n");
+                                + "  \"extensions\": {\n    \"github:me/jpm-hello\": \"^1.0.0\"\n  }\n}\n"
+                );
                 s.jpm("install");
             }
         }
@@ -1198,7 +1258,8 @@ class EndToEndTest {
                     "{ \"name\": \"jpm-hello\", \"version\": \"" + v
                             + "\", \"extension\": { \"id\": \"me/hello\", \"commands\": { \"hello\": { \"run\": "
                             + "[\"java:hello.Main\"], \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } "
-                            + "} } }");
+                            + "} } }"
+            );
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", v);
             git(ext, "tag", v);
@@ -1229,30 +1290,35 @@ class EndToEndTest {
                 + " && new java.io.File(String.valueOf(System.getenv(\"JPM_EXTENSION_JAVA\"))).canExecute())); } }";
         Fs.write(
                 ext.resolve("src/hello/Main.java"),
-                main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.0.0"));
+                main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.0.0")
+        );
         Fs.write(
                 ext.resolve("project.jsonc"),
                 "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/hello\", "
                         + "\"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": "
-                        + "\"words\", \"repeatable\": true }] } } } }");
+                        + "\"words\", \"repeatable\": true }] } } } }"
+        );
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
         git(ext, "commit", "-qm", "1.0.0");
         git(ext, "tag", "1.0.0");
         Fs.write(
                 ext.resolve("src/hello/Main.java"),
-                main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.1.0"));
+                main.replace("%s", "\" + String.join(\" \", a) + \"").replace("VERSION", "1.1.0")
+        );
         Fs.write(
                 ext.resolve("project.jsonc"),
                 "{ \"name\": \"jpm-hello\", \"version\": \"1.1.0\", \"extension\": { \"id\": \"me/hello\", "
                         + "\"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": "
-                        + "\"words\", \"repeatable\": true }] } } } }");
+                        + "\"words\", \"repeatable\": true }] } } } }"
+        );
         git(ext, "commit", "-qam", "1.1.0");
         git(ext, "tag", "1.1.0");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n"
+        );
         s.jpm("maven-publish");
         s.jpmIn("..", "maven-publish");
         s.jpm("install");
@@ -1272,7 +1338,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\",\n"
-                        + "  \"extensions\": { \"hello\": { \"loud\": true } }\n}\n");
+                        + "  \"extensions\": { \"hello\": { \"loud\": true } }\n}\n"
+        );
         s.jpm("install");
         s.verify("project-extensions");
     }
@@ -1290,11 +1357,13 @@ class EndToEndTest {
             Fs.write(
                     ext.resolve("src/twice/Main.java"),
                     "package twice; public class Main { public static void main(String[] a) {"
-                            + " System.out.println(\"twice " + v + " got [\" + String.join(\" \", a) + \"]\"); } }");
+                            + " System.out.println(\"twice " + v + " got [\" + String.join(\" \", a) + \"]\"); } }"
+            );
             Fs.write(
                     ext.resolve("src/twice/After.java"),
                     "package twice; public class After { public static void main(String[] a) {"
-                            + " System.out.println(\"twice " + v + " after the build\"); } }");
+                            + " System.out.println(\"twice " + v + " after the build\"); } }"
+            );
             Fs.write(
                     ext.resolve("project.jsonc"),
                     "{ \"name\": \"twice\", \"version\": \"" + v + "\", \"extension\": { \"id\": \"me/twice\","
@@ -1302,7 +1371,8 @@ class EndToEndTest {
                             + "[\"publish\"],"
                             + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }], \"options\": { "
                             + "\"--dry-run\": {} } } },"
-                            + " \"after\": { \"build\": [\"java:twice.After\"] } } }");
+                            + " \"after\": { \"build\": [\"java:twice.After\"] } } }"
+            );
             if (v.equals("1.0.0")) git(ext, "init", "-q", "-b", "main");
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", v);
@@ -1313,7 +1383,8 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n"
+        );
         Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
         s.jpm("add", "-g", "github:me/twice@1.0.0");
         s.jpm("add", "github:me/twice@1.1.0");
@@ -1404,14 +1475,17 @@ class EndToEndTest {
                 "package " + name + "; public class Main { public static void main(String[] a) {"
                         + " if (java.util.List.of(a).contains(\"--silent\")) return;"
                         + " System.out.println(\"" + name + " got [\" + String.join(\" \", a) + \"]\");"
-                        + " if (java.util.List.of(a).contains(\"--fail\")) System.exit(4); } }");
+                        + " if (java.util.List.of(a).contains(\"--fail\")) System.exit(4); } }"
+        );
         Fs.write(
                 dir.resolve("src/" + name + "/After.java"),
                 "package " + name + "; public class After { public static void main(String[] a) {"
-                        + " System.out.println(\"" + name + " after the build\"); } }");
+                        + " System.out.println(\"" + name + " after the build\"); } }"
+        );
         Fs.write(
                 dir.resolve("project.jsonc"),
-                "{ \"name\": \"" + name + "\", \"version\": \"" + version + "\", \"extension\": " + extension + " }");
+                "{ \"name\": \"" + name + "\", \"version\": \"" + version + "\", \"extension\": " + extension + " }"
+        );
         git(dir, "init", "-q", "-b", "main");
         git(dir, "add", "-A");
         git(dir, "commit", "-qm", version);
@@ -1448,7 +1522,8 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"java\": \"21\"\n}\n"
+        );
         Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
         s.jpm("add", "github:me/beta", "github:me/alpha");
         s.jpm("add", "github:me/gamma");
@@ -1495,7 +1570,8 @@ class EndToEndTest {
         Fs.write(
                 ext.resolve("src/hello/Main.java"),
                 "package hello; public class Main { public static void main(String[] a) {"
-                        + " System.out.println(\"hello from the JVM: \" + String.join(\" \", a)); } }");
+                        + " System.out.println(\"hello from the JVM: \" + String.join(\" \", a)); } }"
+        );
         git(ext, "init", "-q", "-b", "main");
         String asset = "jpm-hello-" + InstalledExtension.os() + "-" + InstalledExtension.arch();
         String binary = "#!/bin/sh\necho \"hello from the release binary: $*\"\necho \"JPM_JAVA_HOME=$JPM_JAVA_HOME\"\n"
@@ -1507,7 +1583,8 @@ class EndToEndTest {
                             + "\", \"nativeArgs\": [\"--jpm-e2e-no-native-build\"],"
                             + " \"extension\": { \"id\": \"me/jpm-hello\", \"native\": true, \"commands\": { "
                             + "\"hello\": { \"run\": [\"java:hello.Main\"],"
-                            + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }");
+                            + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }"
+            );
             git(ext, "add", "-A");
             git(ext, "commit", "-qm", tag);
             git(ext, "tag", tag);
@@ -1518,14 +1595,16 @@ class EndToEndTest {
                 Fs.write(release.resolve(asset), binary.replace("release binary", "tampered binary"));
             Fs.write(
                     release.resolve("SHA256SUMS"),
-                    (tag.equals("1.2.0") ? sha + "  jpm-hello-plan9-x64\n" : sha + "  " + asset + "\n"));
+                    (tag.equals("1.2.0") ? sha + "  jpm-hello-plan9-x64\n" : sha + "  " + asset + "\n")
+            );
         }
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         s.env("JPM_RELEASE_BASE_GITHUB", tmp.resolve("releases").toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.0.0\" } "
-                        + "}");
+                        + "}"
+        );
         s.jpm("install");
         s.jpm("hello", "world");
         s.jpm("x", "github:me/jpm-hello@1.0.0", "once");
@@ -1535,12 +1614,14 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.1.0\" } "
-                        + "}");
+                        + "}"
+        );
         s.jpm("install");
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/jpm-hello\": \"1.2.0\" } "
-                        + "}");
+                        + "}"
+        );
         s.jpmUnrecorded("install");
         s.jpm("hello", "world");
         s.jpm("x", "github:me/jpm-hello@1.2.0", "never built natively");
@@ -1562,7 +1643,8 @@ class EndToEndTest {
             Fs.write(
                     file,
                     "#!/bin/sh\n" + (tool.equals("java") ? "echo \"started by JDK 99\"\n" : "")
-                            + "exec \"" + Path.of(System.getProperty("java.home"), "bin", tool) + "\" \"$@\"\n");
+                            + "exec \"" + Path.of(System.getProperty("java.home"), "bin", tool) + "\" \"$@\"\n"
+            );
             assertTrue(file.toFile().setExecutable(true));
         }
         Fs.write(jdk.resolve("release"), "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"99.0.1\"\n");
@@ -1570,7 +1652,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"extensions\": { \"github:me/own\": \"1.0.0\" } }");
+                        + " \"extensions\": { \"github:me/own\": \"1.0.0\" } }"
+        );
         String out = s.jpm("own", "command");
         String home = "JPM_JAVA_HOME ends with temurin-99.0.1: true, has JPM_EXTENSION_JAVA: true";
         assertTrue(out.contains("started by JDK 99\nown got command, " + home), out);
@@ -1661,16 +1744,19 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"plugin\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"dev\": { \"ext:fakeserver/server\": \"latest\" } }");
+                        + " \"dev\": { \"ext:fakeserver/server\": \"latest\" } }"
+        );
         Fs.write(
                 s.project.resolve("src/plugin/P.java"),
-                "package plugin; public class P { org.example.money.Money m; }");
+                "package plugin; public class P { org.example.money.Money m; }"
+        );
         String build = s.jpm("build");
         assertTrue(
                 build.contains("resolving server latest")
                         && build.contains("Compiled plugin")
                         && !build.contains("error"),
-                build);
+                build
+        );
         String lock = Fs.read(s.project.resolve("project.lock"));
         assertTrue(lock.contains("\"ext:fakeserver/server\": { \"version\": \"2.0\""), lock);
     }
@@ -1682,12 +1768,14 @@ class EndToEndTest {
         Path ext = tmp.resolve("git/me/jpm-hello");
         Fs.write(
                 ext.resolve("src/hello/Main.java"),
-                "package hello; public class Main { public static void main(String[] a) {} }");
+                "package hello; public class Main { public static void main(String[] a) {} }"
+        );
         Fs.write(
                 ext.resolve("project.jsonc"),
                 "{ \"name\": \"jpm-hello\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/hello\", "
                         + "\"commands\": { \"hello\": { \"run\": [\"java:hello.Main\"], \"arguments\": [{ \"name\": "
-                        + "\"words\", \"repeatable\": true }] } } } }");
+                        + "\"words\", \"repeatable\": true }] } } } }"
+        );
         git(ext, "init", "-q", "-b", "main");
         git(ext, "add", "-A");
         git(ext, "commit", "-qm", "1.0.0");
@@ -1695,7 +1783,8 @@ class EndToEndTest {
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"ws\",\n  \"version\": \"1.0.0\",\n  \"workspace\": [\"a\", \"b\"]\n}\n");
+                "{\n  \"name\": \"ws\",\n  \"version\": \"1.0.0\",\n  \"workspace\": [\"a\", \"b\"]\n}\n"
+        );
         Fs.write(s.project.resolve("a/project.jsonc"), "{ \"name\": \"a\" }\n");
         Fs.write(s.project.resolve("b/project.jsonc"), "{ \"name\": \"b\" }\n");
         s.jpm("add", "github:me/jpm-hello");
@@ -1720,7 +1809,8 @@ class EndToEndTest {
                 out.append(first ? "" : ", ").append(
                         m.group(1).equals("org.example:money") && m.group(2).equals("1.0.0")
                                 ? "{\"vulns\": [{\"id\": \"GHSA-0000-1111-2222\"}, {\"id\": \"GHSA-3333-4444-5555\"}]}"
-                                : "{}");
+                                : "{}"
+                );
                 first = false;
             }
             byte[] b = out.append("]}").toString().getBytes(StandardCharsets.UTF_8);
@@ -1750,17 +1840,20 @@ class EndToEndTest {
             s.env("JPM_OSV_URL", "http://127.0.0.1:" + osv.getAddress().getPort()).env("COLUMNS", "80");
             Fs.write(
                     s.project.resolve("project.jsonc"),
-                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:shop\": \"1.0.0\" } }");
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:shop\": \"1.0.0\" } }"
+            );
             s.jpm("audit");
             s.jpm("audit", "--ignore", "CVE-2026-0001", "--ignore", "GHSA-3333-4444-5555");
             s.jpm("audit", "--json", "--ignore", "GHSA-3333-4444-5555");
             Fs.write(
                     s.project.resolve("project.jsonc"),
-                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"test\": { \"org.example:money\": \"1.0.0\" } }");
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"test\": { \"org.example:money\": \"1.0.0\" } }"
+            );
             s.jpm("audit", "--ignore", "GHSA-3333-4444-5555");
             Fs.write(
                     s.project.resolve("project.jsonc"),
-                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"2.0.0\" } }");
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"2.0.0\" } }"
+            );
             s.jpm("audit");
         } finally {
             osv.stop(0);
@@ -1777,28 +1870,34 @@ class EndToEndTest {
         for (int i = 0; i < versions.length; i++) {
             Files.setLastModifiedTime(
                     s.repo.root().resolve("org/example/money/" + versions[i] + "/money-" + versions[i] + ".pom"),
-                    FileTime.from(Instant.now().minus(Duration.ofDays(days[i]))));
+                    FileTime.from(Instant.now().minus(Duration.ofDays(days[i])))
+            );
         }
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"minimumReleaseAge\": \"7 days\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"minimumReleaseAge\": \"7 days\"\n}\n"
+        );
         s.jpm("add", "org.example:money");
         s.show("project.jsonc");
         s.jpm("check", "release-age");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                Fs.read(s.project.resolve("project.jsonc")).replace("\"1.2.0\"", "\"2.0.0\""));
+                Fs.read(s.project.resolve("project.jsonc")).replace("\"1.2.0\"", "\"2.0.0\"")
+        );
         s.jpm("install");
         s.jpm("check", "release-age");
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 Fs.read(s.project.resolve("project.jsonc")).replace(
                         "\"7 days\",",
-                        "\"7 days\",\n  \"releaseAgeExceptions\": { \"org.example:money\": \"2.0.0\" },"));
+                        "\"7 days\",\n  \"releaseAgeExceptions\": { \"org.example:money\": \"2.0.0\" },"
+                )
+        );
         s.jpm("check", "release-age");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                Fs.read(s.project.resolve("project.jsonc")).replace("\"2.0.0\" }", "\"1.0.0\" }"));
+                Fs.read(s.project.resolve("project.jsonc")).replace("\"2.0.0\" }", "\"1.0.0\" }")
+        );
         s.jpm("check", "release-age");
         s.verify("minimum-release-age");
     }
@@ -1809,15 +1908,23 @@ class EndToEndTest {
         Path lib = tmp.resolve("git/me/lib");
         Fs.mkdirs(lib);
         git(lib, "init", "-q", "-b", "main");
-        for (String[] release : new String[][] {{"1.0.0", "30"}, {"1.1.0", "1"}}) {
+        for (String[] release : new String[][]{{"1.0.0", "30"}, {"1.1.0", "1"}}) {
             Fs.write(
                     lib.resolve("src/lib/Lib.java"),
-                    "package lib; public class Lib { public static String v() { return \"" + release[0] + "\"; } }");
+                    "package lib; public class Lib { public static String v() { return \"" + release[0] + "\"; } }"
+            );
             Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"" + release[0] + "\" }");
             String date = Instant.now().minus(Duration.ofDays(Long.parseLong(release[1]))).getEpochSecond() + " +0000";
             Map<String, String> env = Map.of("GIT_COMMITTER_DATE", date, "GIT_AUTHOR_DATE", date);
             List<String> git = List.of(
-                    "git", "-c", "user.name=e2e", "-c", "user.email=e2e@example.com", "-c", "commit.gpgsign=false");
+                    "git",
+                    "-c",
+                    "user.name=e2e",
+                    "-c",
+                    "user.email=e2e@example.com",
+                    "-c",
+                    "commit.gpgsign=false"
+            );
             Exec.capture(lib, Stream.concat(git.stream(), Stream.of("add", "-A")).toList(), env);
             Exec.capture(lib, Stream.concat(git.stream(), Stream.of("commit", "-qm", release[0])).toList(), env);
             Exec.capture(lib, Stream.concat(git.stream(), Stream.of("tag", release[0])).toList(), env);
@@ -1826,12 +1933,14 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"minimumReleaseAge\": \"7 days\",\n"
-                        + "  \"runtime\": { \"github:me/lib\": \"^1.0.0\" }\n}\n");
+                        + "  \"runtime\": { \"github:me/lib\": \"^1.0.0\" }\n}\n"
+        );
         s.jpm("install");
         s.jpm("check", "release-age");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                Fs.read(s.project.resolve("project.jsonc")).replace("^1.0.0", "1.1.0"));
+                Fs.read(s.project.resolve("project.jsonc")).replace("^1.0.0", "1.1.0")
+        );
         s.jpm("install");
         s.jpm("check", "release-age");
         s.verify("minimum-release-age-git");
@@ -1846,12 +1955,14 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\","
-                        + " \"runtime\": { \"org.example:money\": \"^1.0.0\", \"org.example:tax\": \"^1.0.0\" } }");
+                        + " \"runtime\": { \"org.example:money\": \"^1.0.0\", \"org.example:tax\": \"^1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("project.lock"),
                 "{ \"lockfileVersion\": 1, \"inputs\": \"\", \"packages\": {"
                         + " \"org.example:money\": { \"version\": \"1.0.0\" }, \"org.example:tax\": { \"version\": "
-                        + "\"1.0.0\" } } }");
+                        + "\"1.0.0\" } } }"
+        );
         s.jpmUnrecorded("install");
         String base = Fs.read(s.project.resolve("project.lock"));
         s.jpmUnrecorded("update");
@@ -1863,7 +1974,9 @@ class EndToEndTest {
                 base.replace(
                         money + ",\n" + tax,
                         "<<<<<<< HEAD\n" + money + ",\n" + line(updated, "org.example:tax")
-                                + "\n=======\n" + theirsMoney + "\n>>>>>>> feature"));
+                                + "\n=======\n" + theirsMoney + "\n>>>>>>> feature"
+                )
+        );
         s.show("project.lock");
         s.jpm("install", "--frozen");
         s.jpm("install");
@@ -1890,7 +2003,8 @@ class EndToEndTest {
             ex.getResponseHeaders().add(
                     "Location",
                     "http://localhost:" + server.getAddress().getPort()
-                            + "/cdn/" + ex.getRequestURI().getPath().substring("/releases/".length()));
+                            + "/cdn/" + ex.getRequestURI().getPath().substring("/releases/".length())
+            );
             ex.sendResponseHeaders(302, -1);
             ex.close();
         });
@@ -1914,7 +2028,8 @@ class EndToEndTest {
             Fs.write(
                     s.project.resolve("project.jsonc"),
                     "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + url
-                            + "\"], \"runtime\": { \"com.acme:internal\": \"1.0.0\" } }");
+                            + "\"], \"runtime\": { \"com.acme:internal\": \"1.0.0\" } }"
+            );
             String out = s.jpmUnrecorded("install");
             Assertions.assertTrue(out.contains("set JPM_REPO_127_0_0_1_USERNAME and JPM_REPO_127_0_0_1_PASSWORD"), out);
             s.env("JPM_REPO_127_0_0_1_USERNAME", "me").env("JPM_REPO_127_0_0_1_PASSWORD", "secret");
@@ -1932,12 +2047,15 @@ class EndToEndTest {
         money(s.repo);
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"1.0.0\" } }");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"org.example:money\": \"1.0.0\" } }"
+        );
         s.jpm("install");
         Fs.write(s.home.resolve("global").resolve("keep.txt"), "an installed extension");
         String size = s.jpmUnrecorded("cache", "size").replace("\r\n", "\n");
         Assertions.assertTrue(
-                size.matches("(?s).*\\d+(\\.\\d)? (B|KB|MB)  repository +Maven packages\n.*total.*"), size);
+                size.matches("(?s).*\\d+(\\.\\d)? (B|KB|MB)  repository +Maven packages\n.*total.*"),
+                size
+        );
         String clean = s.jpmUnrecorded("cache", "clean", "repository");
         Assertions.assertTrue(clean.contains("Cleaned repository: "), clean);
         Assertions.assertTrue(Files.notExists(s.home.resolve("repository")));
@@ -1957,12 +2075,14 @@ class EndToEndTest {
                 s.project.resolve("core/project.jsonc"),
                 "{ \"name\": \"core\", \"runtime\": { \"org.example:money\": \"^1.0.0\" }, \"test\": { "
                         + "\"org.junit.jupiter:junit-jupiter\": \"*\" },"
-                        + " \"scripts\": { \"where\": \"echo core in $PWD\", \"fail\": \"exit 2\" } }");
+                        + " \"scripts\": { \"where\": \"echo core in $PWD\", \"fail\": \"exit 2\" } }"
+        );
         Fs.write(
                 s.project.resolve("app/project.jsonc"),
                 "{ \"name\": \"app\", \"main\": \"shop.app.Main\", \"define\": { \"GREETING\": \"Welcome\" },"
                         + " \"defineClass\": \"shop.app.Config\", \"runtime\": { \"workspace:core\": \"*\" },"
-                        + " \"scripts\": { \"where\": \"echo app in $PWD\", \"fail\": \"exit 3\" } }");
+                        + " \"scripts\": { \"where\": \"echo app in $PWD\", \"fail\": \"exit 3\" } }"
+        );
         s.jpmUnrecorded("install");
         s.jpm("run", "-r", "where");
         s.jpm("run", "--filter", "app", "where");
@@ -2008,7 +2128,8 @@ class EndToEndTest {
         Thread reader = new Thread(() -> {
             try (var in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String l; (l = in.readLine()) != null; ) out.append(l).append('\n');
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         });
         reader.start();
         try {
@@ -2030,13 +2151,15 @@ class EndToEndTest {
         Session s = new Session(tmp);
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"hr\", \"version\": \"1.0.0\", \"main\": \"hr.App\" }");
+                "{ \"name\": \"hr\", \"version\": \"1.0.0\", \"main\": \"hr.App\" }"
+        );
         Fs.write(
                 s.project.resolve("src/hr/App.java"),
                 "package hr;\n\npublic class App {\n    public static void main(String[] args) throws Exception {\n"
                         + "        Greeter g = new Greeter();\n        for (int i = 0; i < 2400; i++) {\n            "
                         + "System.out.println(\"tick \" + g.greet());\n"
-                        + "            Thread.sleep(50);\n        }\n    }\n}\n");
+                        + "            Thread.sleep(50);\n        }\n    }\n}\n"
+        );
         Path greeter = s.project.resolve("src/hr/Greeter.java");
         Fs.write(greeter, greeter("v1", ""));
         List<String> cmd = new ArrayList<>(Session.binary());
@@ -2051,7 +2174,8 @@ class EndToEndTest {
         Thread reader = new Thread(() -> {
             try (var in = new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String l; (l = in.readLine()) != null; ) out.append(l).append('\n');
-            } catch (IOException ignored) {}
+            } catch (IOException ignored) {
+            }
         });
         reader.start();
         try {
@@ -2112,7 +2236,8 @@ class EndToEndTest {
                 .env(
                         "PATH",
                         launcher.getParent() + File.pathSeparator + s.home.resolve("bin") + File.pathSeparator
-                                + "/usr/bin" + File.pathSeparator + "/bin");
+                                + "/usr/bin" + File.pathSeparator + "/bin"
+                );
         s.jpm("jvm", "setup", "--no-shims");
         s.show("../user/.zshrc").tree("../home/completions");
         Fs.write(s.project.resolve("project.jsonc"), """
@@ -2141,7 +2266,9 @@ class EndToEndTest {
         Session s = new Session(tmp);
         String healthy = s.jpmUnrecorded("doctor");
         Assertions.assertTrue(
-                healthy.contains("ok    " + s.repo.uri()) || healthy.contains("ok    " + s.repo.uri() + "/"), healthy);
+                healthy.contains("ok    " + s.repo.uri()) || healthy.contains("ok    " + s.repo.uri() + "/"),
+                healthy
+        );
         Assertions.assertFalse(healthy.contains("  error "), healthy);
         Fs.write(s.home.resolve("jdks/temurin-21-broken/release"), "not a JDK\n");
         Fs.write(s.home.resolve("repository/org/example/x/1.0/x-1.0.jar12345.part"), "half");
@@ -2150,7 +2277,9 @@ class EndToEndTest {
         Assertions.assertTrue(sick.contains("temurin-21-broken is not a working JDK"), sick);
         Assertions.assertTrue(sick.contains("1 unfinished downloads in"), sick);
         Assertions.assertTrue(
-                sick.contains("the default java \"zulu-11\" (from `jpm jvm use`) is not installed"), sick);
+                sick.contains("the default java \"zulu-11\" (from `jpm jvm use`) is not installed"),
+                sick
+        );
         Assertions.assertTrue(sick.contains("fix: run `jpm cache clean repository`"), sick);
         Assertions.assertTrue(sick.contains("problems to fix"), sick);
         s.verify("doctor");
@@ -2167,27 +2296,34 @@ class EndToEndTest {
                         "jdk-21.0.99+1/" + javac,
                         "",
                         "jdk-21.0.99+1/release",
-                        "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.99\"\n")));
+                        "IMPLEMENTOR=\"Eclipse Adoptium\"\nJAVA_VERSION=\"21.0.99\"\n"
+                ))
+        );
         files.put(
                 "/dl/OpenJDK21U-debugimage_x64_linux_hotspot_21.0.99_1.zip",
                 zip(Map.of(
                         "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/lib/server/libjvm.debuginfo",
                         "symbols",
                         "jdk-21.0.99+1-debug-image/jdk-21.0.99+1/bin/java.debuginfo",
-                        "symbols")));
+                        "symbols"
+                ))
+        );
         files.put(
                 "/dl/zulu21.99-ca-jdk21.0.99-linux_x64.zip",
                 zip(Map.of(
                         "zulu21/" + javac,
                         "",
                         "zulu21/release",
-                        "IMPLEMENTOR=\"Azul Systems, Inc.\"\nJAVA_VERSION=\"21.0.99\"\n")));
+                        "IMPLEMENTOR=\"Azul Systems, Inc.\"\nJAVA_VERSION=\"21.0.99\"\n"
+                ))
+        );
         for (String f : List.copyOf(files.keySet())) {
             files.put(
                     f + ".sha256.txt",
                     (HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(files.get(f)))
                             + "  " + f.substring(4) + "\n")
-                            .getBytes(StandardCharsets.UTF_8));
+                            .getBytes(StandardCharsets.UTF_8)
+            );
         }
         HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
         String base = "http://127.0.0.1:" + server.getAddress().getPort();
@@ -2264,12 +2400,14 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\", \"runtime\": { \"org.example:lib\": "
-                        + "\"1.0.0\" } }");
+                        + "\"1.0.0\" } }"
+        );
         s.jpm("install");
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"11\", \"runtime\": { \"org.example:lib\": "
-                        + "\"1.0.0\" } }");
+                        + "\"1.0.0\" } }"
+        );
         s.jpm("install");
         s.verify("pom-profiles");
     }
@@ -2290,7 +2428,8 @@ class EndToEndTest {
                 s.project.resolve("src/app/Main.java"),
                 "package app;\n\npublic class Main {\n    public static void main(String[] args) throws Exception {\n"
                         + "        System.out.println(Codename.NAME + \" / \" + new "
-                        + "String(Main.class.getResourceAsStream(\"/banner.txt\").readAllBytes()));\n    }\n}\n");
+                        + "String(Main.class.getResourceAsStream(\"/banner.txt\").readAllBytes()));\n    }\n}\n"
+        );
         s.jpm("start");
         s.jpm("start");
         Fs.write(s.project.resolve("codename.txt"), "osprey");
@@ -2324,7 +2463,8 @@ class EndToEndTest {
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"group\": \"org.example\","
                         + " \"license\": \"MIT\", \"main\": \"app.Main\", \"runtime\": { \"org.example:shop\": "
                         + "\"1.0.0\" },"
-                        + " \"test\": { \"org.example:checks\": \"1.0.0\" } }");
+                        + " \"test\": { \"org.example:checks\": \"1.0.0\" } }"
+        );
         s.jpm("sbom");
         s.jpm("sbom", "-o", "bom.json");
         String first = Fs.read(s.project.resolve("bom.json"));
@@ -2344,7 +2484,8 @@ class EndToEndTest {
                         + "Permission is hereby granted, free of charge, to any person obtaining a copy of this "
                         + "software.\\n\\n"
                         + "The above copyright notice and this permission notice shall be included in all copies.\\n\" "
-                        + "}");
+                        + "}"
+        );
         s.env("JPM_SPDX_BASE", spdx.toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
         s.jpm("license");
@@ -2356,14 +2497,16 @@ class EndToEndTest {
         s.jpm("check", "--no-test", "license");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"Apache-2.0\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"Apache-2.0\"\n}\n"
+        );
         s.jpm("check", "--no-test", "license");
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
         s.jpm("check", "--no-test", "license");
         Fs.deleteTree(s.project.resolve("LICENSE"));
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n"
+        );
         s.jpm("check", "--no-test", "license");
         Fs.write(s.project.resolve("new/.keep"), "");
         s.jpmIn("new", "init", "--license", "MIT", "--author", "Ann Smith");
@@ -2385,12 +2528,14 @@ class EndToEndTest {
         Fs.write(
                 spdx.resolve("Hippocratic-2.1.json"),
                 "{ \"licenseId\": \"Hippocratic-2.1\", \"licenseText\": \"[SOFTWARE NAME]\\n\\nCopyright <copyright "
-                        + "holder>\\n\" }");
+                        + "holder>\\n\" }"
+        );
         Fs.write(
                 spdx.resolve("Apache-2.0.json"),
                 "{ \"licenseId\": \"Apache-2.0\", \"licenseText\": \"Apache License\\nVersion 2.0, January 2004\\n\\n"
                         + "END OF TERMS AND CONDITIONS\\n\\nAPPENDIX: How to apply the Apache License to your "
-                        + "work.\\n\\nLicensed by [name of project]\\n\" }");
+                        + "work.\\n\\nLicensed by [name of project]\\n\" }"
+        );
         s.env("JPM_SPDX_BASE", spdx.toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\"\n}\n");
         s.jpm("license", "Hippocratic-2.1", "--author", "Ann Smith");
@@ -2399,7 +2544,8 @@ class EndToEndTest {
         s.jpm("check", "--no-test", "license");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n");
+                "{\n  \"name\": \"app\",\n  \"version\": \"1.0.0\",\n  \"license\": \"MIT\"\n}\n"
+        );
         Fs.write(s.project.resolve("LICENSE"), "MIT License\n\nCopyright (c) <year> <copyright holders>\n");
         s.jpm("check", "--no-test", "license");
         s.verify("license-placeholders");
@@ -2422,12 +2568,14 @@ class EndToEndTest {
                         + " java.nio.file.Files.writeString(java.nio.file.Path.of(System.getenv(\"JPM_CHECK_PROBLEMS\")),"
                         + " \"[{\\\"severity\\\": \\\"warning\\\", \\\"message\\\": \\\"Main is too long\\\", "
                         + "\\\"file\\\": \\\"src/app/Main.java\\\", \\\"line\\\": 1}]\");"
-                        + " System.out.println(\"jpm-lint ran with \" + String.join(\" \", a)); } }");
+                        + " System.out.println(\"jpm-lint ran with \" + String.join(\" \", a)); } }"
+        );
         Fs.write(
                 lint.resolve("project.jsonc"),
                 "{ \"name\": \"jpm-lint\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/lint\","
                         + " \"checks\": { \"style\": { \"description\": \"the code has style\", \"run\": "
-                        + "[\"java:lint.Main\", \"--style\"] } } } }");
+                        + "[\"java:lint.Main\", \"--style\"] } } } }"
+        );
         git(lint, "init", "-q", "-b", "main");
         git(lint, "add", "-A");
         git(lint, "commit", "-qm", "1.0.0");
@@ -2455,7 +2603,8 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) {"
-                        + " System.out.println(org.example.money.Money.format(1234)); } }");
+                        + " System.out.println(org.example.money.Money.format(1234)); } }"
+        );
         Fs.write(s.project.resolve("test/app/MainTest.java"), """
                 package app;
 
@@ -2477,11 +2626,13 @@ class EndToEndTest {
                 s.project.resolve("project.jsonc"),
                 Fs.read(s.project.resolve("project.jsonc"))
                         .replace("\"sources\": [\"src\", \"generated\"],", "")
-                        .replace("\"scripts\": { \"gen\": \"gen.java\" },", "\"license\": \"MIT\","));
+                        .replace("\"scripts\": { \"gen\": \"gen.java\" },", "\"license\": \"MIT\",")
+        );
         Fs.write(
                 s.project.resolve("test/app/MainTest.java"),
                 "package app; class MainTest { @org.junit.jupiter.api.Test void adds() {"
-                        + " org.junit.jupiter.api.Assertions.assertEquals(2, 1 + 1); } }");
+                        + " org.junit.jupiter.api.Assertions.assertEquals(2, 1 + 1); } }"
+        );
         s.jpm("check", "--fail-on-warning", "--no-test");
         s.jpm("check", "--no-test");
         s.verify("check");
@@ -2514,11 +2665,13 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; @org.example.marks.Mark public class Main { public static void main(String[] a) {"
-                        + " System.out.println(org.example.money.Money.format(1234)); } }");
+                        + " System.out.println(org.example.money.Money.format(1234)); } }"
+        );
         s.jpm("check", "--no-test", "compile", "module-requires");
         Fs.write(
                 s.project.resolve("src/module-info.java"),
-                "module app {\n    requires money;\n    requires static text.marks;\n}\n");
+                "module app {\n    requires money;\n    requires static text.marks;\n}\n"
+        );
         s.jpm("check", "--no-test", "compile", "module-requires");
         s.jpm("start");
         s.verify("module-requires");
@@ -2534,11 +2687,13 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"main\": \"app.Main\", \"runtime\": { \"org.example:money\": \"1.0.0\" } }");
+                        + " \"main\": \"app.Main\", \"runtime\": { \"org.example:money\": \"1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) {"
-                        + " System.out.println(org.example.money.Money.format(1234)); } }");
+                        + " System.out.println(org.example.money.Money.format(1234)); } }"
+        );
         s.jpm("start");
         s.jpm("patch", "org.example:money");
         Path source;
@@ -2593,7 +2748,8 @@ class EndToEndTest {
         git(moved, "tag", "1.1.0");
         Fs.write(
                 s.project.resolve("project.jsonc"),
-                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"github:me/lib\": \"^1.0.0\" } }");
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"runtime\": { \"github:me/lib\": \"^1.0.0\" } }"
+        );
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("old").toUri().toString());
         s.jpm("install");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("new").toUri().toString());
@@ -2608,13 +2764,14 @@ class EndToEndTest {
         for (String m : List.of("a", "b", "c")) {
             Fs.write(
                     s.project.resolve(m + "/project.jsonc"),
-                    "{ \"name\": \"" + m + "\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+                    "{ \"name\": \"" + m + "\", \"version\": \"1.0.0\", \"java\": \"21\" }"
+            );
             Fs.write(s.project.resolve(m + "/src/" + m + "/Lib.java"), "package " + m + "; public class Lib {}");
             Fs.write(
                     s.project.resolve(m + "/test/" + m + "/LibTest.java"),
                     "package " + m + "; import org.junit.jupiter.api.*;"
-                            + " class LibTest { @Test void works() { Assertions.assertEquals(\"a\", \"" + m
-                            + "\"); } }");
+                            + " class LibTest { @Test void works() { Assertions.assertEquals(\"a\", \"" + m + "\"); } }"
+            );
         }
         s.jpm("build");
         s.jpm("build");
@@ -2657,10 +2814,12 @@ class EndToEndTest {
         s.jpm("build");
         Fs.write(
                 s.project.resolve("a/project.jsonc"),
-                "{\n  \"name\": \"a\",\n  \"runtime\": { \"workspace:b\": \"*\" }\n}\n");
+                "{\n  \"name\": \"a\",\n  \"runtime\": { \"workspace:b\": \"*\" }\n}\n"
+        );
         Fs.write(
                 s.project.resolve("b/project.jsonc"),
-                "{\n  \"name\": \"b\",\n  \"runtime\": { \"workspace:a\": \"*\" }\n}\n");
+                "{\n  \"name\": \"b\",\n  \"runtime\": { \"workspace:a\": \"*\" }\n}\n"
+        );
         s.jpm("build");
         Fs.write(s.project.resolve("b/project.jsonc"), "{\n  \"name\": \"b\"\n}\n");
         s.jpm("test", "--module", "c");
@@ -2684,7 +2843,8 @@ class EndToEndTest {
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\", \"runtime\": {"
                         + " \"github:me/tagged\": \"^1.0.0\", \"github:me/branch\": \"#main\","
-                        + " \"github:me/moving\": \"^1.0.0\" } }");
+                        + " \"github:me/moving\": \"^1.0.0\" } }"
+        );
         s.jpm("install");
         for (String name : List.of("tagged", "moving")) {
             Path lib = tmp.resolve("git/me/" + name);
@@ -2718,7 +2878,8 @@ class EndToEndTest {
             Fs.write(
                     s.project.resolve("project.jsonc"),
                     "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                            + " \"runtime\": { \"github:me/lib\": \"" + spec + "\" } }");
+                            + " \"runtime\": { \"github:me/lib\": \"" + spec + "\" } }"
+            );
             s.jpm("install");
         }
         Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"lib\", \"version\": \"2.1.0\" }");
@@ -2738,11 +2899,13 @@ class EndToEndTest {
         Fs.write(
                 lib.resolve("src/shop/Price.java"),
                 "package shop; public class Price { public static String of(long c) {"
-                        + " return org.example.money.Money.format(c); } }");
+                        + " return org.example.money.Money.format(c); } }"
+        );
         Fs.write(
                 lib.resolve("project.jsonc"),
                 "{ \"name\": \"shop\", \"version\": \"1.0.0\", \"repositories\": [\"" + other.toUri()
-                        + "\"], \"runtime\": { \"org.example:money\": \"1.2.0\" } }");
+                        + "\"], \"runtime\": { \"org.example:money\": \"1.2.0\" } }"
+        );
         git(lib, "init", "-q", "-b", "main");
         git(lib, "add", "-A");
         git(lib, "commit", "-qm", "1.0.0");
@@ -2751,11 +2914,13 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"main\": \"app.Main\", \"runtime\": { \"github:me/shop\": \"1.0.0\" } }");
+                        + " \"main\": \"app.Main\", \"runtime\": { \"github:me/shop\": \"1.0.0\" } }"
+        );
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) { "
-                        + "System.out.println(shop.Price.of(1234)); } }");
+                        + "System.out.println(shop.Price.of(1234)); } }"
+        );
         s.jpm("install");
         Fs.deleteTree(s.home.resolve("repository"));
         s.jpm("install", "--frozen");
@@ -2778,7 +2943,8 @@ class EndToEndTest {
                 """);
         Fs.write(
                 lib.resolve("src/main/java/lib/Lib.java"),
-                "package lib; public class Lib { public static String v() { return \"from maven\"; } }");
+                "package lib; public class Lib { public static String v() { return \"from maven\"; } }"
+        );
         git(lib, "init", "-q", "-b", "main");
         git(lib, "add", "-A");
         git(lib, "commit", "-qm", "2.0.0");
@@ -2787,16 +2953,19 @@ class EndToEndTest {
         Fs.write(
                 s.project.resolve("src/app/Main.java"),
                 "package app; public class Main { public static void main(String[] a) { "
-                        + "System.out.println(lib.Lib.v()); } }");
+                        + "System.out.println(lib.Lib.v()); } }"
+        );
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
-                        + " \"main\": \"app.Main\", \"runtime\": { \"github:me/maven-lib\": \"2.0.0\" } }");
+                        + " \"main\": \"app.Main\", \"runtime\": { \"github:me/maven-lib\": \"2.0.0\" } }"
+        );
         s.jpm("install");
         try (Stream<Path> files = Files.walk(s.home.resolve("imported"))) {
             assertTrue(
                     files.anyMatch(f -> f.endsWith("jpm-" + BuildConfig.VERSION + "/modules.txt")),
-                    "an import made by an earlier jpm is not reused");
+                    "an import made by an earlier jpm is not reused"
+            );
         } catch (IOException e) {
             throw new UncheckedIOException(e);
         }
