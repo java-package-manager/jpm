@@ -110,7 +110,7 @@ class CompilerTest {
         assertFalse(Files.exists(dir.resolve("classes.tmp")));
     }
 
-    private static Path metaProcessor(Path dir) throws Exception {
+    private static Path metaProcessor(Path dir) {
         Path procSrc = dir.resolve("proc-src");
         Fs.write(procSrc.resolve("proc/Meta.java"), """
                 package proc;
