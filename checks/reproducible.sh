@@ -11,6 +11,7 @@
 #   - maven-metadata.xml, the repository's own list of versions, with the time of the last upload
 # The javadoc jar is compared as a file between the two builds, and by the files in it with the other platforms: it is
 # compressed by each JDK's zlib, and javadoc ends lines the way the system does, so those are compared with LF.
+# Its folder legal/ is left out there: javadoc copies it from the JDK it is part of, and Windows' has other files.
 # Untracked files that git ignores are not copied, so the copies start clean.
 # Usage: checks/reproducible.sh [<sha256 file>...]   checks/reproducible.sh --sums only builds once and prints the
 # checksums, in the format the check reads.
@@ -97,7 +98,7 @@ javadoc_contents() (
     tr -d '\r' <"$f" >"$tmp/lf"
     cat "$tmp/lf" >"$f"
   done
-  find . -type f | sums "$1/javadoc"
+  find . -type f ! -path './legal/*' | sums "$1/javadoc"
 )
 
 quietly bin/jpm build --frozen
