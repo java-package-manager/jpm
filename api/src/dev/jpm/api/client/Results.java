@@ -6,6 +6,7 @@ import dev.jpm.api.model.Dependency;
 import dev.jpm.api.model.Extension;
 import dev.jpm.api.model.Folders;
 import dev.jpm.api.model.Jdk;
+import dev.jpm.api.model.KotlinLibrary;
 import dev.jpm.api.model.Module;
 import dev.jpm.api.model.ModuleSplit;
 import dev.jpm.api.model.Package;
@@ -182,6 +183,29 @@ public final class Results {
                 list(m, "testCompile", Results::pkg),
                 list(m, "testRuntime", Results::pkg),
                 split(m.get("modulePath")));
+    }
+
+    /**
+     * One module's entry of a {@code project/kotlin} result.
+     *
+     * @param m the module's object
+     * @return the library it is published as
+     */
+    public static KotlinLibrary kotlin(Map<String, Object> m) {
+        return new KotlinLibrary(
+                list(m, "targets", t -> new KotlinLibrary.Target(
+                        str(t, "name"),
+                        str(t, "konan"),
+                        path(t, "klib"),
+                        list(t, "sources", s -> new KotlinLibrary.Sources(str(s, "name"), paths(s, "folders"))),
+                        list(t, "dependencies", Results::dependency))),
+                list(m, "fragments", f -> new KotlinLibrary.Fragment(
+                        str(f, "name"),
+                        strings(f, "refines"),
+                        strings(f, "targets"),
+                        path(f, "klib"),
+                        paths(f, "sources"),
+                        list(f, "dependencies", Results::dependency))));
     }
 
     static ModuleSplit split(Object o) {

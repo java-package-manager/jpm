@@ -38,5 +38,6 @@ API types.
 | [0030](0030-jpm-x.md) | `jpm x` runs extensions a project does not declare |
 | [0031](0031-build-locks.md) | One jpm at a time writes a build folder |
 | [0032](0032-kotlin-targets.md) | How Kotlin targets are built and tested |
+| [0033](0033-publishing-kotlin-libraries.md) | What a Kotlin Multiplatform library is published as |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

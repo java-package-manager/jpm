@@ -400,6 +400,16 @@ public final class Builder {
         return locked(() -> kotlinTargets().tests(m, target));
     }
 
+    /**
+     * Compiles what a Kotlin Multiplatform module is published as: a library for each target, and the declarations of
+     * the code they share.
+     *
+     * @throws JpmException when this machine cannot build one of its targets
+     */
+    public KotlinLibrary kotlinLibrary(Project.Module m) {
+        return locked(() -> kotlinTargets().publishable(m));
+    }
+
     private KotlinTargets kotlinTargets() {
         if (parent != null) return parent.kotlinTargets();
         if (kotlinTargets == null) kotlinTargets = new KotlinTargets(this);

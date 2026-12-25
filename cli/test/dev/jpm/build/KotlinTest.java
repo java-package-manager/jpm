@@ -332,6 +332,7 @@ class KotlinTest {
         Exec.Result jvm = Exec.capture(
                 p, List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt"));
         assertEquals("hello from Java", jvm.out().strip(), jvm.err());
+        assertPublishable(b, m);
         b.buildTargets(m, false);
         Path program = p.resolve("dist/both-js/both.mjs");
         assertTrue(Files.isRegularFile(program));
@@ -346,6 +347,27 @@ class KotlinTest {
             assertEquals("hello from WebAssembly", web.out().strip(), web.err());
         }
         for (String t : List.of("js", "wasmJs", "wasmWasi")) assertTestsRun(b, m, t);
+    }
+
+    /**
+     * The shared code compiles against what libraries declare for shared code, and only what targets have in common.
+     */
+    private static void assertPublishable(Builder b, Project.Module m) {
+        KotlinLibrary library = b.kotlinLibrary(m);
+        assertEquals(
+                List.of("jvm", "js", "wasmJs", "wasmWasi"),
+                library.targets().stream().map(KotlinLibrary.Target::name).toList());
+        assertNull(library.targets().getFirst().klib(), "the JVM has the module's jar");
+        assertTrue(library.targets().stream().skip(1).allMatch(t -> Files.isRegularFile(t.klib())));
+        assertEquals(
+                List.of("commonMain", "wasmMain"),
+                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList());
+        KotlinLibrary.Fragment common = library.fragments().getFirst(), wasm = library.fragments().getLast();
+        assertEquals(2, common.dependencies().size());
+        assertEquals(List.of("commonMain"), wasm.refines());
+        assertEquals(List.of(), wasm.dependencies(), "commonMain names them");
+        for (KotlinLibrary.Fragment f : library.fragments())
+            assertTrue(Files.isRegularFile(f.klib().resolve("default/linkdata/module")), f.name());
     }
 
     private static void assertTestsRun(Builder b, Project.Module m, String target) {
@@ -391,6 +413,12 @@ class KotlinTest {
                 .pkgs.containsKey("org.jetbrains.kotlinx:atomicfu-linuxx64:cinterop-interop"));
         Project.Module m = project.modules.getFirst();
         b.buildTargets(m, false);
+        KotlinLibrary library = b.kotlinLibrary(m);
+        assertEquals(
+                List.of("commonMain", "nativeMain"),
+                library.fragments().stream().map(KotlinLibrary.Fragment::name).toList());
+        assertNull(library.fragments().getFirst().klib(), "there is no code for every target");
+        assertTrue(Files.isRegularFile(library.fragments().getLast().klib().resolve("default/linkdata/module")));
         Exec.Result out = Exec.capture(p, List.of(p.resolve("dist/tool-linuxX64/tool").toString()));
         assertEquals("hello from x64", out.out().strip(), out.err());
         assertTrue(Files.isRegularFile(p.resolve("dist/tool-linuxArm64/tool.klib")));

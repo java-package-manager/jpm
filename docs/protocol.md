@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.7", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.7", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.8", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.8", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -57,6 +57,7 @@ The methods below; those marked with a version came with that minor. Each result
 | `exit` (notification) | none | |
 | `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
 | `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
+| `project/kotlin` (1.8) | `dir`, `modules?` | `{modules: {name: KotlinLibrary}}` |
 | `schema/manifest` | none | `{schema, version}` |
 | `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3; options' `short` since 1.4, `settings` since 1.5) |
 | `check/run` | `dir`, `checks?`, `tests?` | `{problems: [Problem], ran: [String]}` |
@@ -85,6 +86,13 @@ Every classpath of the named modules (all modules when `modules` is absent): `co
 `runtime`, `testCompile` and `testRuntime`, as packages in classpath order with their jars and edges, and
 the module path / class path split of a named module. Nothing is downloaded beyond what `project/load`
 needs.
+
+### `project/kotlin`
+
+Since protocol 1.8. What the Kotlin Multiplatform modules among the named ones (all modules when `modules` is absent) are
+published as ([ADR 0033](adr/0033-publishing-kotlin-libraries.md)). A module that is built for the JVM alone is not in the
+result. Unlike `project/load`, this compiles what is not up to date: a klib for each target, and the declarations of the
+code that targets share. It is a `ProjectError` when that fails, or when this machine cannot build one of the targets.
 
 ### `schema/manifest`
 
@@ -196,6 +204,21 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 
 `sources`, `resources`, `tests`, `testResources`, `generatedSources`, `exclude`: each a list of paths.
 `generatedSources` holds the folder of the defines class (Java or Kotlin, see ADR 0013 and the README).
+
+### KotlinLibrary
+
+Since 1.8, a module in the result of `project/kotlin`:
+
+| Field | Type | |
+|---|---|---|
+| `targets` | [Target] | what is compiled for each target |
+| `fragments` | [Fragment] | the code several targets share: `commonMain`, and `nativeMain` or `wasmMain` when two or more targets of that family have sources there |
+
+A Target has `name` (`jvm`, `linuxX64`), `konan?` (for a native target, its name in Kotlin/Native: `linux_x64`), `klib?`
+(absent for the JVM, whose library is the module's `jar`), `sources` (`[{name, folders}]`, the most shared first) and
+`dependencies` ([Dependency], the runtime ones). A Fragment has `name`, `refines` (names of the fragments it is built on),
+`targets`, `klib?` (a folder with its declarations; absent when it has no sources), `sources` (paths) and `dependencies`
+(those that the fragments it refines do not name).
 
 ### Jdk
 
