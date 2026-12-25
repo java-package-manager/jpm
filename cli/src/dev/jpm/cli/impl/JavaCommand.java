@@ -155,7 +155,7 @@ public final class JavaCommand extends Command {
                 case "list", "ls" -> List.of("--available");
                 case "use" -> List.of("--project", "--unset");
                 case "setup" -> List.of("--remove", "--no-shims");
-                default -> List.<String>of();
+                default -> List.of();
             });
         }
         return super.complete(rest, current);

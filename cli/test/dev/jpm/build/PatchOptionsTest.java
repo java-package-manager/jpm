@@ -48,7 +48,7 @@ class PatchOptionsTest {
             Map<String, String> sources,
             int release,
             List<Path> cp
-    ) throws Exception {
+    ) {
         Path src = work.resolve(name + "-src"), classes = work.resolve(name + "-classes");
         List<String> args = new ArrayList<>(List.of("--release", Integer.toString(release), "-d", classes.toString()));
         if (!cp.isEmpty()) {

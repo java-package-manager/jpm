@@ -302,7 +302,7 @@ class KotlinTest {
      * A module with expect and actual declarations and a library from Maven Central, built for every target that needs no
      * compiler of its own. The programs and the tests run when there is a Node.js.
      */
-    private static void buildsForSeveralTargets(Path dir, String version) throws Exception {
+    private static void buildsForSeveralTargets(Path dir, String version) {
         Path p = dir.resolve("p");
         Fs.write(
                 p.resolve("project.jsonc"),
@@ -413,7 +413,7 @@ class KotlinTest {
     /**
      * A program with a library that has bindings to C, compiled by Kotlin/Native on Linux.
      */
-    private static void buildsNativePrograms(Path p) throws Exception {
+    private static void buildsNativePrograms(Path p) {
         if (!System.getProperty("os.name").equals("Linux") || !System.getProperty("os.arch").equals("amd64")) return;
         Fs.write(p.resolve("project.jsonc"), """
                 { "name": "tool", "version": "1.0.0",
@@ -485,7 +485,7 @@ class KotlinTest {
         );
     }
 
-    private static void kotlinOnlyModuleWithDefines(Path dir) throws Exception {
+    private static void kotlinOnlyModuleWithDefines(Path dir) {
         Path p = dir.resolve("p");
         Fs.write(p.resolve("project.jsonc"), """
                 { "name": "kt", "version": "2.0.0", "java": "21", "kotlin": "2.2.20", "main": "app.MainKt",
