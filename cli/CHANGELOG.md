@@ -1,5 +1,11 @@
 # jpm
 
+## 0.39.0
+
+### Minor Changes
+
+- Extensions need not be written for the JVM: `"run": ["release:tool-{os}-{arch}"]` runs the program the GitHub release of the extension has for the platform, checked against its `SHA256SUMS`
+
 ## 0.38.1
 
 ### Patch Changes
