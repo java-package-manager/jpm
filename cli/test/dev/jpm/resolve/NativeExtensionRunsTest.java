@@ -576,14 +576,11 @@ class NativeExtensionRunsTest {
     @Test
     void aReleaseRunNamesAFileNotAPath(@TempDir Path dir) {
         for (String bad : List.of("release:", "release:bin/tool", "release:../tool", "release:{version}")) {
-            JpmException e = assertThrows(
-                    JpmException.class,
-                    () -> Manifest.parse(
-                            dir.resolve("project.jsonc"),
-                            "{ \"name\": \"tool\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/tool\","
-                                    + " \"commands\": { \"tool\": { \"run\": [\"" + bad + "\"] } } } }"
-                    )
-            );
+            JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
+                    dir.resolve("project.jsonc"),
+                    "{ \"name\": \"tool\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/tool\","
+                            + " \"commands\": { \"tool\": { \"run\": [\"" + bad + "\"] } } } }"
+            ));
             assertTrue(e.getMessage().contains("takes the name of a file in the extension's release"), e.getMessage());
         }
     }
