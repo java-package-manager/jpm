@@ -90,9 +90,10 @@ class KotlinMultiplatformTest {
     @Test
     void whatOnlyTheJvmHasIsRefused(@TempDir Path tmp) {
         Session s = session(tmp);
-        EndToEndTest.extension(tmp, "store", """
+        String publisher = """
                 { "id": "java-package-manager/maven-publish", "commands": { "maven-publish": { "run": ["java:store.Main"], "aliases": ["publish"],
-                  "options": { "--module": { "argument": "module", "repeatable": true, "short": "-m" } } } } }""");
+                  "options": { "--module": { "argument": "module", "repeatable": true, "short": "-m" } } } } }""";
+        EndToEndTest.extension(tmp, "store", "0.9.2", publisher);
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), """
                 { "name": "w", "version": "1.0.0", "java": "21", "group": "com.example", "workspace": ["web", "tool"], "kotlin": "2.5.0" }
@@ -120,10 +121,13 @@ class KotlinMultiplatformTest {
         Fs.write(
                 s.project.resolve("project.jsonc"),
                 Fs.read(s.project.resolve("project.jsonc"))
-                        .replace("\"2.5.0\"", "\"2.5.0\", \"extensions\": { \"github:me/store\": \"1.0.0\" }"));
+                        .replace("\"2.5.0\"", "\"2.5.0\", \"extensions\": { \"github:me/store\": \"0.9.2\" }"));
         s.jpm("publish");
         s.jpm("maven-publish", "--module", "web");
         s.jpm("publish", "-m", "tool");
+        EndToEndTest.extension(tmp, "store", "0.10.0", publisher);
+        s.jpm("update", "--latest", "github:me/store");
+        s.jpm("publish");
         Fs.write(s.project.resolve("web/project.jsonc"), """
                 { "name": "web",
                   "kotlin": { "targets": { "js": {}, "wasm": {} } } }

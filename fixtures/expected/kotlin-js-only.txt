@@ -86,23 +86,35 @@ $ jpm publish
   target js:
       Locked 4 packages
   extension store:
-  + github:me/store 1.0.0
+  + github:me/store 0.9.2
       Locked 1 package (1 added, 0 changed, 0 removed)
-error: jpm cannot publish web to a Maven repository yet: only a module's JVM jar can be published, and it is built for js
+error: maven-publish 0.9.2 cannot publish web: it publishes only a module's JVM jar, and this one is built for js
   --> <project>/web/project.jsonc:2
-  hint: publish the other modules by name, with --module <name>
+  hint: maven-publish 0.10 publishes every target: `jpm update --latest github:java-package-manager/maven-publish`
 [exit 1]
 
 $ jpm maven-publish --module web
-error: jpm cannot publish web to a Maven repository yet: only a module's JVM jar can be published, and it is built for js
+error: maven-publish 0.9.2 cannot publish web: it publishes only a module's JVM jar, and this one is built for js
   --> <project>/web/project.jsonc:2
-  hint: publish the other modules by name, with --module <name>
+  hint: maven-publish 0.10 publishes every target: `jpm update --latest github:java-package-manager/maven-publish`
 [exit 1]
 
 $ jpm publish -m tool
-    Building github:me/store 1.0.0 (<commit>)
+    Building github:me/store 0.9.2 (<commit>)
      Running jpm maven-publish (java-package-manager/maven-publish)
 store got [--module tool]
+
+$ jpm update --latest github:me/store
+    Fetching <tmp>/git/me/store
+    Updating github:me/store
+     Changed github:me/store 0.9.2 -> 0.10.0 (project.jsonc)
+     Updated github:me/store 0.9.2 -> 0.10.0 (extension store)
+      Locked project.lock: 1 updated
+
+$ jpm publish
+    Building github:me/store 0.10.0 (<commit>)
+     Running jpm maven-publish (java-package-manager/maven-publish)
+store got []
 
 $ jpm build
 error: unknown Kotlin target "wasm"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as linuxX64
