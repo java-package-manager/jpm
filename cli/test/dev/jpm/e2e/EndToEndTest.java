@@ -1629,6 +1629,56 @@ class EndToEndTest {
     }
 
     /**
+     * An extension in another language than Java has no sources: jpm runs the program its release has for the platform,
+     * and downloads it on the call when it is gone. A program that does not match SHA256SUMS fails the install; one the
+     * release does not have fails only the call.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the released program is a shell script")
+    void programsFromAnExtensionsRelease(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path ext = tmp.resolve("git/me/tool");
+        String asset = InstalledExtension.programAsset("tool-{os}-{arch}");
+        String program = "#!/bin/sh\necho \"tool: $*\"\n";
+        for (String tag : List.of("1.0.0", "1.1.0", "1.2.0")) {
+            Fs.write(
+                    ext.resolve("project.jsonc"),
+                    "{ \"name\": \"tool\", \"version\": \"" + tag + "\", \"extension\": { \"id\": \"me/tool\","
+                            + " \"commands\": { \"tool\": { \"run\": [\"release:tool-{os}-{arch}\", \"lint\"],"
+                            + " \"arguments\": [{ \"name\": \"words\", \"repeatable\": true }] } } } }"
+            );
+            if (tag.equals("1.0.0")) git(ext, "init", "-q", "-b", "main");
+            git(ext, "add", "-A");
+            git(ext, "commit", "-qm", tag);
+            git(ext, "tag", tag);
+            Path release = tmp.resolve("releases/me/tool/releases/download/" + tag);
+            Fs.write(release.resolve(asset), program);
+            String sha = Hash.sha256(release.resolve(asset));
+            if (tag.equals("1.1.0")) Fs.write(release.resolve(asset), program.replace("tool:", "tampered:"));
+            Fs.write(release.resolve("SHA256SUMS"), sha + "  " + (tag.equals("1.2.0") ? "tool-plan9" : asset) + "\n");
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        s.env("JPM_RELEASE_BASE_GITHUB", tmp.resolve("releases").toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\" }");
+        s.jpm("add", "github:me/tool@1.0.0");
+        s.jpm("tool", "a", "b");
+        Fs.deleteTree(s.home.resolve("native"));
+        s.jpm("tool", "again");
+        s.jpm("x", "github:me/tool@1.0.0", "once");
+        for (String tag : List.of("1.1.0", "1.2.0")) {
+            Fs.write(
+                    s.project.resolve("project.jsonc"),
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"extensions\": { \"github:me/tool\": \"" + tag
+                            + "\" } }"
+            );
+            if (tag.equals("1.1.0")) s.jpm("install");
+            else s.jpmUnrecorded("install");
+        }
+        s.jpmUnrecorded("tool", "nothing");
+        s.verify("programs-from-a-release");
+    }
+
+    /**
      * An extension runs on the JDK its "java" names, not on the machine's or the project's: here a "JDK 99" whose
      * programs say so before they start the real ones.
      */

@@ -90,7 +90,8 @@ jpm x github:owner/repo --help        # runs any extension once
 ```
 
 - **`run`** is a list of strings. `java:<class>` runs that class of the extension with its classpath and a JDK, as
-  extensions always ran. Otherwise the first element is a file of the extension (from its own source root, for a
+  extensions always ran. `release:<asset>` runs a program from the extension's GitHub release, whatever language it
+  is written in (see [Programs in other languages](#programs-in-other-languages)). Otherwise the first element is a file of the extension (from its own source root, for a
   script or a prebuilt binary; `{os}` becomes `linux`, `macos` or `windows`, `{arch}` `x64` or `arm64`, and `.exe`
   is added on Windows when the file without it does not exist), or else a program on `PATH`. The rest is passed as
   it is, then the call's own arguments and options. A binary needs no knowledge of jpm: `run` maps the jpm command
@@ -183,7 +184,7 @@ A `java:<class>` run, natively or on the JVM, also gets `JPM_EXTENSION_CLASSPATH
 (its jar and its dependencies, joined with the platform's path separator, `:` or `;`), exactly the one jpm starts the
 class with on the JVM, `JPM_EXTENSION_JAVA`, the `java` of the JDK jpm starts it with, and `JPM_JAVA_HOME`, the home
 of the extension's own JDK (the one its `"java"` names, when it is installed; else the JDK of `JPM_EXTENSION_JAVA`).
-A script or a binary of the extension that a `"run"` names gets none of them.
+A script, a binary of the extension or a `release:` program that a `"run"` names gets none of them.
 
 IDEs get the manifests through the protocol (`extensions/list`, see [protocol.md](protocol.md#extension)), so they
 show an extension's commands without running it. To write one, start from
@@ -256,6 +257,38 @@ To publish binaries, an extension's author attaches them to the GitHub release o
 A platform without an asset is built from source, so a release need not have every platform. Build each binary as
 jpm would, with `jpm build --native` and the extension's `"nativeArgs"`, on the platform it is for; the binary gets
 the same arguments, environment and folder as a binary jpm builds.
+
+## Programs in other languages
+
+An extension need not be written for the JVM. One in Rust, Go or another language that compiles to a program names the
+file of its GitHub release that jpm runs, and has no sources jpm needs to build
+([ADR 0035](adr/0035-programs-from-releases.md)):
+
+```jsonc
+{
+  "name": "tool",
+  "version": "1.2.0",
+  "extension": {
+    "id": "me/tool",
+    "commands": {
+      "tool": { "description": "Check the sources", "run": ["release:tool-{os}-{arch}", "check"] }
+    }
+  }
+}
+```
+
+`{os}` becomes `linux`, `macos` or `windows`, `{arch}` `x64` or `arm64`, and `.exe` is added on Windows. Attach the
+programs under those names (`tool-linux-x64`, `tool-windows-x64.exe`), not packed in an archive, to the GitHub release
+of the version's tag, with a `SHA256SUMS` file as [above](#binaries-from-releases). `"native"` is not needed.
+
+jpm downloads the program for its platform when it installs or updates the extension, or on the first call when it is
+not there, checks it against `SHA256SUMS`, and keeps it in `~/.jpm/native`. As there is nothing to run instead:
+
+- a program that does not match its `SHA256SUMS` line is deleted and never run, and the install or the call fails;
+- when the release has no program for the platform, cannot be reached or has no `SHA256SUMS`, the install warns and
+  goes on, and a call fails and says why;
+- the extension must be from `github:` and locked to a tag, not to a branch or a commit;
+- `JPM_EXTENSION_BINARIES=0` makes such a call fail; `JPM_NATIVE_EXTENSIONS=0` changes nothing for it.
 
 ## Known extensions
 

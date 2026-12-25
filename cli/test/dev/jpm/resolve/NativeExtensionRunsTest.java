@@ -512,4 +512,102 @@ class NativeExtensionRunsTest {
                 "with downloads on, a downloaded binary wins over one built"
         );
     }
+
+    private static InstalledExtension tool(Path dir) {
+        Manifest m = Manifest.parse(
+                dir.resolve("tool/project.jsonc"),
+                "{ \"name\": \"tool\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/tool\", \"commands\": { "
+                        + "\"tool\": { \"run\": [\"release:tool-{os}-{arch}\", \"run\"] } },"
+                        + " \"checks\": { \"ok\": { \"run\": [\"release:tool-{os}-{arch}\", \"check\"] } } } }"
+        );
+        DepKey key = DepKey.parse("github:me/tool");
+        Graph.Pkg pkg = new Graph.Pkg(key.toString(), Graph.Kind.GIT);
+        pkg.commit = COMMIT;
+        pkg.tag = "1.0.0";
+        GitModule module = new GitModule(key, COMMIT, m, m, "", Map.of());
+        return new InstalledExtension(m.extension, "project", key, "1.0.0", pkg, null, null, module, 0);
+    }
+
+    private static Function<String, NativeExtensions.Release> releases(Path dir, String content, String listed) {
+        Path release = dir.resolve("release");
+        String asset = InstalledExtension.programAsset("tool-{os}-{arch}");
+        Fs.write(release.resolve(asset), content);
+        String sum = Hash.sha256(release.resolve(asset));
+        Fs.write(release.resolve("SHA256SUMS"), sum + "  " + (listed == null ? asset : listed) + "\n");
+        return name -> new NativeExtensions.Release(release.toUri().toString().replaceAll("/$", ""), name);
+    }
+
+    private static InstalledExtension.Launch launch(InstalledExtension e, NativeExtensions natives) {
+        return e.launch(
+                e.descriptor().command("tool").run(),
+                List.of("a"),
+                natives,
+                () -> {
+                    throw new AssertionError("a program needs no classpath");
+                },
+                () -> {
+                    throw new AssertionError("a program needs no JDK");
+                }
+        );
+    }
+
+    @Test
+    void aProgramOfTheReleaseIsDownloadedOnceAndRunWithoutAJvm(@TempDir Path dir) {
+        InstalledExtension e = tool(dir);
+        assertEquals(List.of("tool-{os}-{arch}"), e.descriptor().releasePrograms());
+        assertEquals(List.of(), e.descriptor().javaMains());
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), false, new FakeImage());
+        var releases = releases(dir, "the program", null);
+        Logs.quietly(() -> e.downloadPrograms(natives, releases));
+        Fs.deleteTree(dir.resolve("release"));
+        Logs.quietly(() -> e.downloadPrograms(natives, releases));
+        InstalledExtension.Launch launch = launch(e, natives);
+        Path program = Path.of(launch.command().getFirst());
+        assertEquals(InstalledExtension.programAsset("tool-{os}-{arch}"), program.getFileName().toString());
+        assertEquals("the program", Fs.read(program));
+        assertEquals(List.of("run", "a"), launch.command().subList(1, 3));
+        assertEquals(Map.of(), launch.env());
+
+        NativeExtensions off = NativeExtensions.of(dir.resolve("native"), true, false, new FakeImage());
+        String refused = assertThrows(JpmException.class, () -> launch(e, off)).getMessage();
+        assertTrue(refused.contains("JPM_EXTENSION_BINARIES=0"), refused);
+    }
+
+    @Test
+    void aReleaseRunNamesAFileNotAPath(@TempDir Path dir) {
+        for (String bad : List.of("release:", "release:bin/tool", "release:../tool", "release:{version}")) {
+            JpmException e = assertThrows(JpmException.class, () -> Manifest.parse(
+                    dir.resolve("project.jsonc"),
+                    "{ \"name\": \"tool\", \"version\": \"1.0.0\", \"extension\": { \"id\": \"me/tool\","
+                            + " \"commands\": { \"tool\": { \"run\": [\"" + bad + "\"] } } } }"
+            ));
+            assertTrue(e.getMessage().contains("takes the name of a file in the extension's release"), e.getMessage());
+        }
+    }
+
+    @Test
+    void aProgramThatDoesNotMatchItsChecksumFailsTheInstall(@TempDir Path dir) {
+        InstalledExtension e = tool(dir);
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, new FakeImage());
+        var releases = releases(dir, "the program", null);
+        Fs.write(dir.resolve("release").resolve(InstalledExtension.programAsset("tool-{os}-{arch}")), "tampered");
+        JpmException failure =
+                assertThrows(JpmException.class, () -> Logs.quietly(() -> e.downloadPrograms(natives, releases)));
+        assertTrue(failure.getMessage().contains("does not match the release's SHA256SUMS"), failure.getMessage());
+        Fs.write(dir.resolve("release").resolve(InstalledExtension.programAsset("tool-{os}-{arch}")), "the program");
+        Logs.quietly(() -> e.downloadPrograms(natives, releases));
+        assertEquals("the program", Fs.read(Path.of(launch(e, natives).command().getFirst())), "nothing was kept");
+    }
+
+    @Test
+    void aProgramThatCannotBeHadOnlyWarnsOnInstallAndFailsTheCall(@TempDir Path dir) {
+        InstalledExtension e = tool(dir);
+        NativeExtensions natives = NativeExtensions.of(dir.resolve("native"), true, new FakeImage());
+        var otherPlatform = releases(dir, "the program", "tool-plan9-x64");
+        Logs.quietly(() -> e.downloadPrograms(natives, otherPlatform));
+        Logs.quietly(() -> e.downloadPrograms(natives, asset -> null));
+        e.pkg().tag = null;
+        String message = assertThrows(JpmException.class, () -> launch(e, natives)).getMessage();
+        assertTrue(message.contains("not locked to a tag"), message);
+    }
 }

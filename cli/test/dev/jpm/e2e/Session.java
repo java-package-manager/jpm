@@ -3,6 +3,7 @@ package dev.jpm.e2e;
 import dev.jpm.BuildConfig;
 import dev.jpm.Manifest;
 import dev.jpm.build.Scripts;
+import dev.jpm.resolve.InstalledExtension;
 import dev.jpm.testing.Checkout;
 import dev.jpm.testing.JpmHome;
 import dev.jpm.testing.TestRepo;
@@ -363,6 +364,7 @@ final class Session {
                 .replace("such as \"~" + Manifest.FIRST_WITH_RANGES + "\"", "such as \"~<first-with-ranges>\"")
                 .replace("takes jpm " + Manifest.FIRST_WITH_RANGES, "takes jpm <first-with-ranges>");
         s = s.replace(BuildConfig.VERSION, "<jpm-version>");
+        s = s.replace(InstalledExtension.os() + "-" + InstalledExtension.arch(), "<platform>");
         s = COMMIT.matcher(s).replaceAll("<commit>");
         s = MILLIS.matcher(s).replaceAll("after <n> ms");
         s = SHA256.matcher(s).replaceAll("\"sha256\": \"<sha256>\"");

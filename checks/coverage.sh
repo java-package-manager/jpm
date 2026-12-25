@@ -13,7 +13,7 @@ mkdir -p "$tools"
 for jar in org.jacoco.agent-$JACOCO-runtime.jar org.jacoco.cli-$JACOCO-nodeps.jar; do
   [ -f "$tools/$jar" ] && continue
   artifact=${jar%%-$JACOCO*}
-  curl -sSfL -o "$tools/$jar" "https://repo.maven.apache.org/maven2/org/jacoco/$artifact/$JACOCO/$jar"
+  curl -sSfL --retry 5 -o "$tools/$jar" "https://repo.maven.apache.org/maven2/org/jacoco/$artifact/$JACOCO/$jar"
 done
 
 rm -f "$out/jacoco.exec"

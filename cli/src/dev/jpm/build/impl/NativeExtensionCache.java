@@ -128,13 +128,9 @@ public final class NativeExtensionCache implements NativeExtensions {
                     + " is built from source");
             return Optional.empty();
         }
-        Path dir = base.resolve(RELEASE + expected.substring(0, 16) + "-" + platform());
-        Path binary = Jdk.windowsExe(dir.resolve(safe(mainClass)));
-        Path tmp = dir.resolve(".tmp-" + UUID.randomUUID());
+        Path binary;
         try {
-            Releases.downloadVerified(release.url(), release.asset(), expected, tmp, extension + " " + release.asset());
-            if (!tmp.toFile().setExecutable(true)) Log.debug("Could not make " + tmp + " executable");
-            Fs.replace(tmp, binary);
+            binary = fetch(base, extension, release, expected, Jdk.windowsExe(Path.of(safe(mainClass))));
         } catch (Releases.ChecksumMismatch e) {
             Log.debug(release.url() + "/" + release.asset() + " does not match " + Releases.SUMS);
             throw new JpmException("The binary of " + mainClass + " in the release of " + extension
@@ -147,14 +143,7 @@ public final class NativeExtensionCache implements NativeExtensions {
                     + " (" + (e instanceof IOException io ? Reasons.reason(io) : e.getMessage())
                     + "); it is built from source");
             return Optional.empty();
-        } finally {
-            try {
-                Files.deleteIfExists(tmp);
-            } catch (IOException e) {
-                Log.debug("Could not delete " + tmp + ": " + e.getMessage());
-            }
         }
-        Log.debug("Downloaded " + release.url() + "/" + release.asset() + " to " + binary);
         Log.step(
                 "Downloaded",
                 extension + " " + mainClass
@@ -164,20 +153,98 @@ public final class NativeExtensionCache implements NativeExtensions {
     }
 
     @Override
+    public Path program(String extension, String version, Release release) {
+        if (release == null)
+            throw new JpmException(extension
+                    + " runs a program from its GitHub release, but is not locked to a tag of a"
+                    + " GitHub repository")
+                    .withHint("use a released version of it, not a branch or a commit");
+        String what = release.asset() + " of " + extension;
+        if (!downloads)
+            throw new JpmException("Cannot run " + what + ": " + DOWNLOADS + "=0 turns off programs from releases")
+                    .withHint("unset " + DOWNLOADS + "; the extension has no other way to run");
+        Path base = base(extension, version);
+        Path name = Path.of(safe(release.asset()));
+        Optional<Path> cached = binaries(base, true, name);
+        if (cached.isPresent()) return cached.get();
+        if (Fs.offline())
+            throw new JpmException(what + " is not downloaded yet, and jpm is offline")
+                    .withHint("run `jpm install` once with a connection");
+        String sums;
+        try {
+            sums = Releases.readIfFound(release.url() + "/" + Releases.SUMS);
+        } catch (JpmException e) {
+            throw e.withMessage("Could not read the release of " + extension + ": " + e.getMessage());
+        }
+        if (sums == null)
+            throw new JpmException("The release of " + extension + " has no " + Releases.SUMS
+                    + ", so jpm cannot check " + release.asset())
+                    .withHint("tell the extension's author; jpm looked in " + release.url());
+        String expected = Releases.checksum(sums, release.asset());
+        if (expected == null || !expected.matches("[0-9a-f]{64}"))
+            throw new JpmException("The release of " + extension + " has no " + release.asset() + ", so it does not run"
+                    + " on this platform")
+                    .withHint(
+                            "tell the extension's author; " + release.url() + "/" + Releases.SUMS + " does not list it"
+                    );
+        Path program;
+        try {
+            program = fetch(base, extension, release, expected, name);
+        } catch (Releases.ChecksumMismatch e) {
+            throw new JpmException(
+                    what + " does not match the release's " + Releases.SUMS + " (expected " + e.expected()
+                            + ", got " + e.actual() + "); it was deleted",
+                    e
+            )
+                    .withHint("tell the extension's author");
+        } catch (JpmException e) {
+            throw e.withMessage("Could not download " + what + ": " + e.getMessage());
+        } catch (IOException e) {
+            throw JpmException.io("Could not download " + what, e);
+        }
+        Log.step(
+                "Downloaded",
+                extension + " " + release.asset()
+                        + Log.dim(" (from its release, checked against " + Releases.SUMS + ")")
+        );
+        return program;
+    }
+
+    private static Path fetch(Path base, String extension, Release release, String expected, Path name)
+            throws IOException {
+        Path dir = base.resolve(RELEASE + expected.substring(0, 16) + "-" + platform());
+        Path binary = dir.resolve(name);
+        Path tmp = dir.resolve(".tmp-" + UUID.randomUUID());
+        try {
+            Releases.downloadVerified(release.url(), release.asset(), expected, tmp, extension + " " + release.asset());
+            if (!tmp.toFile().setExecutable(true)) Log.debug("Could not make " + tmp + " executable");
+            Fs.replace(tmp, binary);
+        } finally {
+            try {
+                Files.deleteIfExists(tmp);
+            } catch (IOException e) {
+                Log.debug("Could not delete " + tmp + ": " + e.getMessage());
+            }
+        }
+        Log.debug("Downloaded " + release.url() + "/" + release.asset() + " to " + binary);
+        return binary;
+    }
+
+    @Override
     public Optional<Path> find(String extension, String version, String mainClass, List<String> options) {
         if (!enabled) return Optional.empty();
         Path base = base(extension, version);
         if (!Files.isDirectory(base)) return Optional.empty();
         Optional<Path> downloaded = downloads ? downloaded(base, mainClass) : Optional.empty();
         if (downloaded.isPresent()) return downloaded;
-        return binaries(base, false, name(mainClass, options));
+        return binaries(base, false, Jdk.windowsExe(Path.of(name(mainClass, options))));
     }
 
     private Optional<Path> downloaded(Path base, String mainClass) {
-        return binaries(base, true, safe(mainClass));
+        return binaries(base, true, Jdk.windowsExe(Path.of(safe(mainClass))));
     }
 
-    private static Optional<Path> binaries(Path base, boolean released, String name) {
+    private static Optional<Path> binaries(Path base, boolean released, Path name) {
         if (!Files.isDirectory(base)) return Optional.empty();
         String suffix = "-" + platform();
         try (Stream<Path> dirs = Files.list(base)) {
@@ -185,7 +252,7 @@ public final class NativeExtensionCache implements NativeExtensions {
                 String n = d.getFileName().toString();
                 return Files.isDirectory(d) && n.endsWith(suffix) && n.startsWith(RELEASE) == released;
             })
-                    .map(d -> Jdk.windowsExe(d.resolve(name)))
+                    .map(d -> d.resolve(name))
                     .filter(Files::isRegularFile)
                     .max(Comparator.comparing(NativeExtensionCache::modified));
         } catch (IOException e) {
