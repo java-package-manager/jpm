@@ -516,7 +516,6 @@ class EndToEndTest {
         s.jpm("build");
         s.tree("app/dist");
         s.exec(
-                ".",
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
                 "app/dist/app-1.0.0-bundle.jar");
@@ -551,7 +550,6 @@ class EndToEndTest {
         s.jpm("build", "--bundle");
         s.tree("core/dist").tree("app/dist");
         s.exec(
-                ".",
                 Path.of(System.getProperty("java.home"), "bin", "java").toString(),
                 "-jar",
                 "app/dist/Shop-1.0.0-bundle.jar");
