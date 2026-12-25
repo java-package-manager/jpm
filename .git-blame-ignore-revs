@@ -1,0 +1,4 @@
+# Commits that only format code: git blame --ignore-revs-file .git-blame-ignore-revs (GitHub reads it by itself)
+
+# jpm-format 0.22
+4a207485e246c590f7e75e3e73ef363ba072c8e6
