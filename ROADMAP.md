@@ -4,15 +4,8 @@ What is still to come for jpm, in this order. An item is removed in the commit t
 shipped is in [CHANGELOG.md](cli/CHANGELOG.md) and [docs/](docs). jpm-format and jpm-intellij have roadmaps of
 their own (*Other projects*).
 
-## Build
-
-- [ ] **Reproducible builds:** jpm-publish writes sources and javadoc jars with the JDK's zlib; it can use
-      `dev.jpm.api.archive.JarWriter` once a jpm-api with it is released, so those do not depend on the JDK either.
-
 ## Kotlin Multiplatform
 
-- [ ] Publishing multiplatform libraries: a publication for each target, the metadata of the shared code, and the
-      `.module` file that names them. It needs jpm-publish to take more than a module's jar.
 - [ ] Bindings to C libraries (cinterop) from `.def` files, for the native targets.
 
 ## Documentation
