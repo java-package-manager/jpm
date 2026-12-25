@@ -281,4 +281,53 @@ class LspTest {
         assertTrue(process.waitFor(30, TimeUnit.SECONDS));
         assertEquals(1, process.exitValue());
     }
+
+    @Test
+    void theProjectIsDescribedToJava(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path manifest = s.project.resolve("project.jsonc"),
+                app = s.project.resolve("app"),
+                lib = s.project.resolve("lib");
+        Fs.write(manifest, "{\n  \"name\": \"shop\",\n  \"java\": \"21\",\n  \"workspace\": [\"app\", \"lib\"]\n}\n");
+        Fs.write(app.resolve("project.jsonc"), "{\n  \"name\": \"app\"\n}\n");
+        Fs.write(lib.resolve("project.jsonc"), "{\n  \"name\": \"lib\"\n}\n");
+        Fs.write(app.resolve("src/app/Main.java"), "package app;\n\nclass Main {\n}\n");
+        Fs.write(lib.resolve("src/lib/Lib.java"), "package lib;\n\nclass Lib {\n}\n");
+        git(s.project, "init", "-q");
+
+        LspClient editor = start(s);
+        editor.call(
+                "initialize",
+                Map.of(
+                        "rootUri",
+                        s.project.toUri().toString(),
+                        "initializationOptions",
+                        Map.of("eclipseFiles", true),
+                        "capabilities",
+                        Map.of()
+                )
+        );
+        editor.notify("initialized", Map.of());
+        Path classpath = app.resolve(".classpath");
+        awaitText(classpath, "path=\"src\"");
+        awaitText(lib.resolve(".project"), "<name>lib</name>");
+        assertFalse(Fs.read(classpath).contains("path=\"/lib\""));
+
+        Fs.write(
+                app.resolve("project.jsonc"),
+                "{\n  \"name\": \"app\",\n  \"runtime\": { \"workspace:lib\": \"*\" }\n}\n"
+        );
+        editor.notify("workspace/didChangeWatchedFiles", Map.of("changes", List.of()));
+        awaitText(classpath, "path=\"/lib\"");
+        Exec.Result status = Exec.capture(s.project, List.of("git", "status", "--porcelain", "-uall"));
+        assertFalse(status.out().contains(".classpath") || status.out().contains(".settings"), status.out());
+    }
+
+    private static void awaitText(Path file, String text) throws InterruptedException {
+        long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+        while (!Files.exists(file) || !Fs.read(file).contains(text)) {
+            assertTrue(System.nanoTime() < end, file + " never said " + text);
+            Thread.sleep(50);
+        }
+    }
 }

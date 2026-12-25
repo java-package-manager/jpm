@@ -39,5 +39,6 @@ API types.
 | [0031](0031-build-locks.md) | One jpm at a time writes a build folder |
 | [0032](0032-kotlin-targets.md) | How Kotlin targets are built and tested |
 | [0033](0033-publishing-kotlin-libraries.md) | What a Kotlin Multiplatform library is published as |
+| [0034](0034-eclipse-files.md) | How editors with Eclipse's Java language server know a project |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

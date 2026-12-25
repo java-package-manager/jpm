@@ -18,7 +18,9 @@ import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.BlockingQueue;
 import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -39,6 +41,7 @@ class LanguageServerTest {
     Path dir;
 
     private final List<LanguageServer.Provider> providers = new ArrayList<>();
+    private final BlockingQueue<String> described = new LinkedBlockingQueue<>();
     private final AtomicInteger starts = new AtomicInteger();
     private LspClient client;
     private PipedOutputStream toServer;
@@ -77,7 +80,11 @@ class LanguageServerTest {
         LanguageServer.Host host = new LanguageServer.Host(
                 "1.2.3",
                 () -> Fs.read(Checkout.root().resolve("cli/src/assets/dev/jpm/project.schema.json")),
-                folder -> providers
+                folder -> providers,
+                (folder, sources) -> {
+                    described.add(root().relativize(folder) + (sources ? "with sources" : ""));
+                    return false;
+                }
         );
         exit = new CompletableFuture<>();
         Thread t = new Thread(
@@ -328,5 +335,39 @@ class LanguageServerTest {
         assertEquals(-32800, LspClient.code(client.response(id)));
         client.notify("$/cancelRequest", Map.of("id", 999));
         assertEquals(-32601, client.errorOf("textDocument/rename", Map.of()));
+    }
+
+    @Test
+    void theProjectIsDescribedToJavaOnlyForEditorsThatAsk() throws Exception {
+        start(PATIENT);
+        client.initialize(root().toUri().toString());
+        client.open(uri("project.jsonc"), "jsonc", "{}");
+        client.notify("textDocument/didSave", Map.of("textDocument", Map.of("uri", uri("project.jsonc"))));
+        assertNull(described.poll(500, TimeUnit.MILLISECONDS));
+    }
+
+    @Test
+    void theProjectIsDescribedToJavaAgainWhenItChanges() throws Exception {
+        start(PATIENT);
+        client.call(
+                "initialize",
+                Map.of(
+                        "rootUri",
+                        root().toUri().toString(),
+                        "initializationOptions",
+                        Map.of("eclipseFiles", true),
+                        "capabilities",
+                        Map.of("workspace", Map.of("didChangeWatchedFiles", Map.of("dynamicRegistration", true)))
+                )
+        );
+        assertEquals("", described.poll(30, TimeUnit.SECONDS), "first without waiting for sources");
+        assertEquals("with sources", described.poll(30, TimeUnit.SECONDS));
+        client.notify("initialized", Map.of());
+        client.await("the watchers", m -> "client/registerCapability".equals(m.get("method")));
+        client.notify("workspace/didChangeWatchedFiles", Map.of("changes", List.of()));
+        assertEquals("with sources", described.poll(30, TimeUnit.SECONDS));
+        client.open(uri("project.jsonc"), "jsonc", "{}");
+        client.notify("textDocument/didSave", Map.of("textDocument", Map.of("uri", uri("project.jsonc"))));
+        assertEquals("with sources", described.poll(30, TimeUnit.SECONDS));
     }
 }

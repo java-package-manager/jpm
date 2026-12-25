@@ -23,6 +23,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.TreeSet;
 
 final class ProjectModel {
@@ -275,6 +276,7 @@ final class ProjectModel {
             }
         }
         out.put("options", options);
+        out.put("automatic", split.getFirst().stream().map(Modules::automaticModule).filter(Objects::nonNull).toList());
         return out;
     }
 
