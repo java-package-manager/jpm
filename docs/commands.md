@@ -68,7 +68,7 @@ Every command jpm has, from its command registry (the same list `jpm help` print
 | `jpm help` | Show this list of commands (also -h, --help) |
 | `jpm completions <shell>` | Print shell completions. `jvm setup` (run by the installer and `jpm upgrade`) sets them up for bash, zsh and fish; elsewhere: `jpm completions powershell | Out-String | Invoke-Expression` in your profile |
 | `jpm api` | Serve the jpm protocol (JSON-RPC on stdin and stdout, see [protocol.md](protocol.md)) for IDEs, extensions and tools; the client `dev.jpm:jpm-api` starts it |
-| `jpm lsp` | Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`, and what the project's extensions that declare `"lsp"` add for their files, such as formatting and lint |
+| `jpm lsp` | Run the language server (LSP on stdin and stdout) for editors: problems, completion and documentation in `project.jsonc`, and what the project's extensions that declare `"lsp"` add for their files, such as formatting and lint. For editors that ask for it, it keeps the files up to date from which Eclipse's Java language server knows the project (see [Editor support](editor-support.md)) |
 | `jpm <anything else>` | Runs a command or alias that one of the project's `"extensions"` declares in its manifest (`jpm x` runs those of global ones); `jpm <name> --help` describes it, and an unknown command exits 127, and an alias call that had nothing to do exits 3 (see [Extensions](extensions.md)) |
 
 <!-- /commands -->

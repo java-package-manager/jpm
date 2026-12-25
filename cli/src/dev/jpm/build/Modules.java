@@ -295,6 +295,16 @@ public final class Modules {
     }
 
     /**
+     * The name of a jar on the module path that is an automatic module, or null when it declares its module or is a
+     * workspace module's folder.
+     */
+    public static String automaticModule(Path jar) {
+        if (!Files.isRegularFile(jar) || descriptor(jar) != null) return null;
+        String declared = declaredName(jar);
+        return declared != null ? declared : automaticName(jar);
+    }
+
+    /**
      * Splits dependencies into module path and class path for compiling the declared module.
      */
     public static List<List<Path>> split(Declaration module, List<Path> deps) {

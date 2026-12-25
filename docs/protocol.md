@@ -24,8 +24,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.8", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.8", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.9", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.9", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -266,7 +266,9 @@ in Module.
 
 `name` (the module's name, from javac's reading of `module-info.java`), `modulePath` ([path]),
 `classPath` ([path]), `options` ([string]: the javac options jpm compiles the module with, as maven-publish
-needs them for javadoc).
+needs them for javadoc), `automatic` ([string], since 1.9: the names of the jars on the module path without a
+`module-info.class`; javac lets them read the class path too, and a compiler that does not needs
+`--add-reads <name>=ALL-UNNAMED`).
 
 ### Define
 

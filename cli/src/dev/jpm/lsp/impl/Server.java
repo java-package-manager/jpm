@@ -1,9 +1,11 @@
 package dev.jpm.lsp.impl;
 
+import dev.jpm.Manifest;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.api.protocol.Frames;
 import dev.jpm.lsp.LanguageServer;
+import dev.jpm.util.JpmException;
 
 import java.io.IOException;
 import java.io.InputStream;
@@ -23,6 +25,7 @@ import java.util.concurrent.ScheduledExecutorService;
 import java.util.concurrent.ScheduledFuture;
 import java.util.concurrent.TimeUnit;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
 public final class Server {
     private enum State {
@@ -32,7 +35,7 @@ public final class Server {
     private record Pending(Object id, Map<Connection, Connection.Call> calls) {
     }
 
-    private static final long SETTLE_MILLIS = 150, STOP_MILLIS = 2000;
+    private static final long SETTLE_MILLIS = 150, STOP_MILLIS = 2000, JAVA_STARTS_MILLIS = 3000;
     private static final String FORMATTING = "formatting",
             RANGE_FORMATTING = "rangeFormatting",
             CODE_ACTIONS = "codeActions";
@@ -44,7 +47,9 @@ public final class Server {
     private final LanguageServer.Host host;
     private final LanguageServer.Limits limits;
     private final BlockingQueue<Runnable> inbox = new LinkedBlockingQueue<>();
-    private final ScheduledExecutorService timers = executor("jpm-lsp-timer"), checks = executor("jpm-lsp-check");
+    private final ScheduledExecutorService timers = executor("jpm-lsp-timer"),
+            checks = executor("jpm-lsp-check"),
+            java = executor("jpm-lsp-java");
     private final Map<String, Document> documents = new LinkedHashMap<>();
     private final Map<Object, Pending> pending = new HashMap<>();
     private final Diagnostics diagnostics = new Diagnostics((uri, list) -> send(
@@ -53,7 +58,10 @@ public final class Server {
     private volatile List<ExtensionServer> extensions = List.of();
     private ManifestAssist assist;
     private State state = State.NEW;
-    private ScheduledFuture<?> check;
+    private ScheduledFuture<?> check, describing;
+    private final long started = System.nanoTime();
+    private Path javaFolder;
+    private boolean watch;
     private Integer exit;
 
     public Server(InputStream in, OutputStream out, Path cwd, LanguageServer.Host host, LanguageServer.Limits limits) {
@@ -126,6 +134,7 @@ public final class Server {
         for (Connection c : running) c.stop(deadline);
         timers.shutdownNow();
         checks.shutdownNow();
+        java.shutdownNow();
     }
 
     private void read() {
@@ -241,6 +250,7 @@ public final class Server {
                 Document d = document(params);
                 extensions.forEach(e -> e.save(d));
                 checkManifests();
+                if (d.manifest()) describeSoon();
             }
             case "textDocument/didClose" -> {
                 Document d = document(params);
@@ -252,7 +262,9 @@ public final class Server {
             case "workspace/didChangeWatchedFiles" -> {
                 extensions.forEach(e -> e.send(method, params));
                 checkManifests();
+                describeSoon();
             }
+            case "initialized" -> watchProject();
             default -> Log.trace("ignored " + method);
         }
     }
@@ -274,6 +286,12 @@ public final class Server {
                 Boolean.TRUE.equals(Rpc.at(client, "textDocument", "completion", "completionItem", "snippetSupport"))
         );
         Path folder = folder(params);
+        if (Boolean.TRUE.equals(Rpc.at(params, "initializationOptions", "eclipseFiles"))) {
+            javaFolder = folder;
+            watch = Boolean.TRUE.equals(Rpc.at(client, "workspace", "didChangeWatchedFiles", "dynamicRegistration"));
+            java.execute(() -> describe(false));
+            java.execute(() -> describe(true));
+        }
         CompletableFuture<List<LanguageServer.Provider>> loading = new CompletableFuture<>();
         Thread loader = new Thread(() -> {
             try {
@@ -493,6 +511,42 @@ public final class Server {
         if (p == null) return;
         p.calls().forEach((connection, call) -> connection.cancel(call.id()));
         send(Rpc.error(p.id(), Rpc.CANCELLED, "cancelled"));
+    }
+
+    private void watchProject() {
+        if (!watch) return;
+        List<Object> watchers = Stream.of(Manifest.FILE, Manifest.LOCK)
+                .map(name -> (Object) Map.of("globPattern", "**/" + name))
+                .toList();
+        Map<String, Object> registration = Map.of(
+                "id",
+                "jpm-project",
+                "method",
+                "workspace/didChangeWatchedFiles",
+                "registerOptions",
+                Map.of("watchers", watchers)
+        );
+        send(Rpc.request("jpm-project", "client/registerCapability", Map.of("registrations", List.of(registration))));
+    }
+
+    private void describeSoon() {
+        if (javaFolder == null) return;
+        if (describing != null) describing.cancel(false);
+        describing = java.schedule(() -> describe(true), SETTLE_MILLIS, TimeUnit.MILLISECONDS);
+    }
+
+    private void describe(boolean sources) {
+        try {
+            boolean created = host.java().write(javaFolder, sources);
+            if (!created || System.nanoTime() - started < TimeUnit.MILLISECONDS.toNanos(JAVA_STARTS_MILLIS)) return;
+            String text = "jpm described new modules to the Java language server: restart it if it does not find them";
+            send(Rpc.notification("window/showMessage", Map.of("type", 3, "message", text)));
+        } catch (JpmException e) {
+            Log.warn("the Java language server keeps what it knew of this project: " + e.getMessage());
+        } catch (RuntimeException e) {
+            Log.warn("the project could not be described to the Java language server: " + e);
+            Log.debug(Log.stackTraceText(e));
+        }
     }
 
     private void checkManifests() {

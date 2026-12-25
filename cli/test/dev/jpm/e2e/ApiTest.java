@@ -110,7 +110,7 @@ class ApiTest {
 
     @Test
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
-        assertEquals("1.8", Protocol.VERSION, "project/kotlin came with 1.8");
+        assertEquals("1.9", Protocol.VERSION, "a module split's automatic names came with 1.9");
         start(workspace(tmp));
         Map<String, Object> ok = result(
                 call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1")))
@@ -138,7 +138,7 @@ class ApiTest {
                 mismatch.toString()
         );
         Map<String, Object> ok = result(
-                call("initialize", Map.of("protocolVersion", "1.8", "client", Map.of("name", "newer", "version", "1")))
+                call("initialize", Map.of("protocolVersion", "1.9", "client", Map.of("name", "newer", "version", "1")))
         );
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("project/load"));

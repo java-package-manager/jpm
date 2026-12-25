@@ -26,8 +26,30 @@ public final class LanguageServer {
      * @param version   jpm's version
      * @param schema    gives the JSON Schema of {@code project.jsonc}
      * @param providers gives the extensions' language servers for a folder, the project's extensions first
+     * @param java      describes the project around a folder to Eclipse's Java language server
      */
-    public record Host(String version, Supplier<String> schema, Function<Path, List<Provider>> providers) {
+    public record Host(
+            String version,
+            Supplier<String> schema,
+            Function<Path, List<Provider>> providers,
+            JavaProjects java
+    ) {
+    }
+
+    /**
+     * Writes the files Eclipse's Java language server reads, for editors that ask for it when they connect
+     * ({@code "eclipseFiles": true} in their {@code initializationOptions}).
+     */
+    @FunctionalInterface
+    public interface JavaProjects {
+        /**
+         * Brings the files up to date. It is called on one thread, and may wait and fail.
+         *
+         * @param folder  the editor's folder
+         * @param sources whether to download the dependencies' sources too
+         * @return true when there are modules that had no files before
+         */
+        boolean write(Path folder, boolean sources);
     }
 
     /**

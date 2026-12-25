@@ -225,7 +225,13 @@ public final class Results {
     static ModuleSplit split(Object o) {
         if (!(o instanceof Map<?, ?> raw)) return null;
         Map<String, Object> m = (Map<String, Object>) raw;
-        return new ModuleSplit(str(m, "name"), paths(m, "modulePath"), paths(m, "classPath"), strings(m, "options"));
+        return new ModuleSplit(
+                str(m, "name"),
+                paths(m, "modulePath"),
+                paths(m, "classPath"),
+                strings(m, "options"),
+                strings(m, "automatic")
+        );
     }
 
     /**
