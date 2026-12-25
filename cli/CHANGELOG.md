@@ -1,5 +1,13 @@
 # jpm
 
+## 0.38.1
+
+### Patch Changes
+
+- `jpm import --static` leaves out every dependency and repository of a Gradle `buildscript {}` block, however long the block is
+- `jpm upgrade` and `jvm setup` on Windows replace and remove only their own shims: jpm knows them by their content, not by their size
+- TestKit finds a Gradle plugin under test whose path has characters outside ASCII
+
 ## 0.38.0
 
 ### Minor Changes
