@@ -225,19 +225,19 @@ final class Checker {
     private List<Problem> tests(Project p, Builder b) {
         List<Problem> out = new ArrayList<>();
         for (Project.Module m : p.modules) {
-            if (!m.manifest.jvm()) {
-                try {
-                    TargetSupport.untestable(m, true);
-                } catch (JpmException e) {
-                    out.add(problem("tests", e));
-                }
-                continue;
-            }
-            String skippedTests = TargetSupport.skippedTests(m);
-            if (skippedTests != null) out.add(Problem.warning("tests", skippedTests, null, null));
             Path reports = p.dir.resolve(".cache").resolve("check").resolve("tests").resolve(m.name());
             Builder mb = b.forModule(m);
-            int code = TestRunner.run(mb, m, new TestRunner.Selection(List.of(), List.of(), o.excludedTags()), reports);
+            TestRunner.Selection all = new TestRunner.Selection(List.of(), List.of(), o.excludedTags());
+            List<String> notRun = new ArrayList<>();
+            int code = m.manifest.jvm() ? TestRunner.run(mb, m, all, reports) : TestRunner.NO_MATCH;
+            try {
+                code = TargetSupport.combine(code, TargetSupport.test(mb, m, all, reports, notRun));
+            } catch (JpmException e) {
+                out.add(problem("tests", e));
+            }
+            boolean none = code == TestRunner.NO_MATCH;
+            for (String why : notRun)
+                out.add(none ? Problem.error("tests", why, null, null) : Problem.warning("tests", why, null, null));
             if (code == 0 || code == TestRunner.NO_MATCH) continue;
             List<Problem> failed = ProjectChecks.testFailures(reports, m);
             out.addAll(

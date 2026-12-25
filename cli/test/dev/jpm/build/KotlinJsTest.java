@@ -7,6 +7,7 @@ import dev.jpm.resolve.Install;
 import dev.jpm.resolve.Lockfile;
 import dev.jpm.testing.KotlinStubs;
 import dev.jpm.testing.TestRepo;
+import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.BeforeEach;
@@ -15,12 +16,15 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Set;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Modules built for JavaScript, with a stub of Kotlin's compiler ({@link KotlinStubs}); {@link KotlinTest} runs the real
@@ -61,7 +65,7 @@ class KotlinJsTest {
 
     private void build() {
         Builder b = builder();
-        for (Project.Module m : b.project.buildOrder()) b.forModule(m).buildTargets(m);
+        for (Project.Module m : b.project.buildOrder()) b.forModule(m).buildTargets(m, false);
     }
 
     private String program() {
@@ -179,6 +183,66 @@ class KotlinJsTest {
         file("src/A.kt", "// a\n");
         build();
         assertFalse(program().contains("stdlib-common"), program());
+    }
+
+    @Test
+    void webAssemblyIsBuiltLikeJavaScript() {
+        KotlinStubs.library(repo, "g:lib:1.0").publish();
+        manifest("{ \"js\": {}, \"wasmJs\": {} }", ", \"runtime\": { " + STDLIB + ", \"g:lib\": \"1.0\" }");
+        file("src/Common.kt", "// shared\n");
+        file("src-wasm/Both.kt", "// both\n");
+        file("src-wasmJs/Main.kt", "// main\n");
+        build();
+        String js = Fs.read(dir.resolve("p/dist/hello-wasmJs/hello.mjs"));
+        for (String part : new String[] {
+            "// uses lib-wasm-js-1.0.klib",
+            "// common Common.kt\n// shared",
+            "// wasm Both.kt\n// both",
+            "// wasmJs Main.kt\n// main"})
+            assertTrue(js.contains(part), js);
+        assertTrue(Files.exists(dir.resolve("p/dist/hello-wasmJs/hello.wasm")));
+        assertFalse(program().contains("// both"));
+    }
+
+    @Test
+    void testsRunOnNode() {
+        assumeTrue(Exec.which("node") != null, "there is no Node.js");
+        KotlinStubs.library(repo, "g:only-tests:1.0").publish();
+        manifest("{ \"js\": { \"test\": { \"g:only-tests\": \"1.0\" } } }", ", \"runtime\": { " + STDLIB + " }");
+        file("src/Common.kt", "// shared\n");
+        file("test/Shared.kt", """
+                describe('app', () => { describe('GreetingTest', () => {
+                  it('greets', () => { console.log('printed'); });
+                  it('waits', () => new Promise((done) => setTimeout(done, 5)));
+                  it('fails', () => { throw new Error("it's [not] | right\\nat all"); });
+                  xit('later', () => { });
+                }); });
+                """);
+        Builder b = builder();
+        assertTrue(b.graph.targets.get("js").pkgs.containsKey("org.jetbrains.kotlin:kotlin-test-js"));
+        Project.Module m = b.project.modules.getFirst();
+        Path program = b.targetTests(m, "js"), reports = dir.resolve("reports");
+        String js = Fs.read(program);
+        for (String part : new String[] {
+            "// uses hello.klib", "// uses only-tests-js-1.0.klib", "// common Shared.kt"
+        })
+            assertTrue(js.contains(part), js);
+        assertEquals(1, TestRunner.run(m, "js", program, select(), reports));
+        String xml = Fs.read(reports.resolve("TEST-js.xml"));
+        assertTrue(xml.contains("tests=\"4\" skipped=\"1\" failures=\"1\""), xml);
+        assertTrue(xml.contains("<testcase name=\"greets\" classname=\"app.GreetingTest\""), xml);
+        assertTrue(xml.contains("message=\"it's [not] | right&#10;at all\""), xml);
+        assertEquals(0, TestRunner.run(m, "js", program, select("app.GreetingTest#waits"), reports));
+        assertTrue(Fs.read(reports.resolve("TEST-js.xml")).contains("tests=\"1\""));
+        assertEquals(1, TestRunner.run(m, "js", program, select("app.*"), null));
+        assertEquals(TestRunner.NO_MATCH, TestRunner.run(m, "js", program, select("app.Other"), null));
+        assertFalse(Files.exists(dir.resolve("p/dist")), "tests leave no program behind");
+        Fs.deleteTree(dir.resolve("p/test"));
+        assertNull(builder().targetTests(m, "js"));
+    }
+
+    private static TestRunner.Selection select(String... filters) {
+        return new TestRunner.Selection(List.of(filters), List.of(), List.of());
     }
 
     @Test

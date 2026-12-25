@@ -1,14 +1,10 @@
 $ jpm build --bundle
    Resolving dependencies
-     Cloning <tmp>/git/me/store
       Locked 0 packages
   target js:
   + org.jetbrains.kotlin:kotlin-stdlib 2.5.0
   + org.jetbrains.kotlin:kotlin-stdlib-js 2.5.0
       Locked 2 packages (2 added, 0 changed, 0 removed)
-  extension store:
-  + github:me/store 1.0.0
-      Locked 1 package (1 added, 0 changed, 0 removed)
     Compiled web 1.0.0 for js (Kotlin 2.5.0)
       Linked dist/web-js/web.mjs
     Compiled tool 1.0.0 (<jdk>, release 21)
@@ -51,12 +47,17 @@ $ (cd web) jpm test
 web: no tests
 
 $ (cd web) jpm test
-error: web has tests in test, but jpm cannot run tests on js yet
-  hint: with "jvm": {} in kotlin.targets, the tests in test run on the JVM
+   Resolving changed dependencies
+      Locked 0 packages
+  target js:
+  + org.jetbrains.kotlin:kotlin-test 2.5.0
+  + org.jetbrains.kotlin:kotlin-test-js 2.5.0
+      Locked 4 packages (2 added, 0 changed, 0 removed)
+error: web's tests were not run for js: there is no Node.js on PATH
 [exit 1]
 
 $ jpm test
-warning: web has tests in test, but jpm cannot run tests on js yet, so they were not run
+warning: web's tests were not run for js: there is no Node.js on PATH
 tool: no tests
 
 $ jpm check
@@ -74,12 +75,19 @@ warning: tool/project.jsonc: tool has a "group" but no "license"
     Checking no class is on a runtime classpath twice (duplicate-classes)
     Checking the tests pass (tests)
 tool: no tests
-error: web has tests in test, but jpm cannot run tests on js yet
-  hint: with "jvm": {} in kotlin.targets, the tests in test run on the JVM
+error: web's tests were not run for js: there is no Node.js on PATH
 error: jpm check found problems (9 checks: 1 error, 2 warnings)
 [exit 1]
 
 $ jpm publish
+   Resolving changed dependencies
+     Cloning <tmp>/git/me/store
+      Locked 0 packages
+  target js:
+      Locked 4 packages
+  extension store:
+  + github:me/store 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
 error: jpm cannot publish web to a Maven repository yet: only a module's JVM jar can be published, and it is built for js
   --> <project>/web/project.jsonc:2
   hint: publish the other modules by name, with --module <name>
@@ -97,7 +105,7 @@ $ jpm publish -m tool
 store got [--module tool]
 
 $ jpm build
-error: jpm cannot build for the Kotlin target wasmJs yet, only for jvm and js
+error: unknown Kotlin target "wasm"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as linuxX64
   --> <project>/web/project.jsonc:2
 [exit 1]
 

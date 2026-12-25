@@ -2,7 +2,9 @@ package dev.jpm.cli.impl;
 
 import dev.jpm.Manifest;
 import dev.jpm.Project;
-import dev.jpm.api.log.Log;
+import dev.jpm.build.Builder;
+import dev.jpm.build.TestRunner;
+import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
@@ -21,10 +23,19 @@ final class TargetSupport {
 
     static void requireJvm(Project.Module m, String command) {
         if (m.manifest.jvm()) return;
-        String program = "dist/" + m.manifest.artifactName + "-js/" + m.manifest.artifactName + ".mjs";
         throw new JpmException(
                 "`jpm " + command + "` runs programs on the JVM, but " + m.name() + " is only built for " + others(m))
-                .withHint("run `jpm build`, then `node " + program + "`, or load that file in a web page");
+                .withHint(hint(m));
+    }
+
+    private static String hint(Project.Module m) {
+        Manifest.KotlinTarget t = m.manifest.otherTargets().getFirst();
+        String program = "dist/" + m.manifest.artifactName + "-" + t.name() + "/" + m.manifest.artifactName;
+        if (!Manifest.KotlinTarget.isNative(t.name()))
+            return "run `jpm build`, then `node " + program + ".mjs`"
+                    + (t.name().equals(Manifest.KotlinTarget.WASM_WASI) ? "" : ", or load that file in a web page");
+        if (t.main() == null) return "it is a library there; kotlin.targets." + t.name() + ".main makes it a program";
+        return "run `jpm build`, then `" + program + "`";
     }
 
     static void requireJvmOutput(Project.Module m, String option) {
@@ -34,44 +45,26 @@ final class TargetSupport {
                 .withHint("`jpm build` alone builds it into dist/");
     }
 
-    static boolean untestable(Project.Module m, boolean alone) {
-        if (m.manifest.jvm()) return false;
-        String tests = tests(m);
-        if (tests == null) return false;
-        String message = m.name() + " has tests in " + tests + ", but jpm cannot run tests on " + others(m) + " yet";
-        if (!alone) {
-            Log.warn(message + ", so they were not run");
-            return true;
-        }
-        throw new JpmException(message).withHint("with \"jvm\": {} in kotlin.targets, the tests in "
-                + m.manifest.layout.shared("Test") + " run on the JVM");
-    }
-
-    static void warnAboutTests(Project.Module m) {
-        String skipped = skippedTests(m);
-        if (skipped != null) Log.warn(skipped);
-    }
-
-    static String skippedTests(Project.Module m) {
-        if (!m.manifest.jvm() || m.manifest.otherTargets().isEmpty()) return null;
+    static int test(Builder b, Project.Module m, TestRunner.Selection selection, Path reports, List<String> notRun) {
+        if (reports != null && !m.manifest.jvm()) Fs.deleteTree(reports);
+        int code = TestRunner.NO_MATCH;
+        if (!selection.tags().isEmpty() || selection.trace()) return code;
         for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
-            for (Path own : m.manifest.layout.ownSources(m.dir, t.name(), "Test")) {
-                if (!Fs.files(own, ".kt").isEmpty())
-                    return "the tests in " + Fs.slash(m.dir.relativize(own))
-                            + " were not run: jpm cannot run tests on " + t.name() + " yet";
+            if (!ResolveInputs.hasTests(m, t.name())) continue;
+            String reason = TestRunner.cannotRun(t.name());
+            if (reason != null) {
+                notRun.add(m.name() + "'s tests were not run for " + t.name() + ": " + reason);
+                continue;
             }
+            int now = TestRunner.run(m, t.name(), b.targetTests(m, t.name()), selection, reports);
+            if (now > 0 || code == TestRunner.NO_MATCH) code = now;
         }
-        return Fs.files(m.dir.resolve(m.manifest.layout.shared("Test")), ".kt").isEmpty()
-                ? null
-                : m.name() + "'s tests ran on the JVM only: jpm cannot run them on " + others(m) + " yet";
+        return code;
     }
 
-    private static String tests(Project.Module m) {
-        for (Manifest.KotlinTarget t : m.manifest.otherTargets()) {
-            for (Path dir : m.manifest.testSourceDirs(m.dir, t.name()))
-                if (!Fs.files(dir, ".kt").isEmpty()) return Fs.slash(m.dir.relativize(dir));
-        }
-        return null;
+    static int combine(int jvm, int others) {
+        if (jvm == TestRunner.NO_MATCH) return others;
+        return jvm != 0 || others == TestRunner.NO_MATCH ? jvm : others;
     }
 
     static void requirePublishable(Project project, List<ExtensionSet.Action> actions, List<String> args) {

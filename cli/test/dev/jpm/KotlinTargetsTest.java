@@ -106,17 +106,49 @@ class KotlinTargetsTest {
     }
 
     @Test
+    void familiesOfTargetsShareFolders(@TempDir Path dir) {
+        String targets =
+                "\"kotlin\": { \"version\": \"2.5.0\", \"targets\": { \"linuxX64\": { \"main\": \"app.main\" }, "
+                        + "\"wasmWasi\": {} } }";
+        Manifest m = parse(dir, "{ \"name\": \"a\", " + targets + " }");
+        assertEquals("app.main", m.targets.get("linuxX64").main());
+        assertEquals(
+                List.of(dir.resolve("src"), dir.resolve("src-native"), dir.resolve("src-linuxX64")),
+                m.sourceDirs(dir, "linuxX64"));
+        assertEquals(
+                List.of(dir.resolve("test"), dir.resolve("test-wasm"), dir.resolve("test-wasmWasi")),
+                m.testSourceDirs(dir, "wasmWasi"));
+        assertEquals(
+                List.of(
+                        dir.resolve("src-linuxX64/assets"),
+                        dir.resolve("src-native/assets"),
+                        dir.resolve("src/assets")),
+                m.resourceDirs(dir, "linuxX64"));
+        Manifest maven = parse(dir, "{ \"name\": \"a\", \"layout\": \"maven\", " + targets + " }");
+        assertEquals(
+                List.of(
+                        dir.resolve("src/commonMain/kotlin"),
+                        dir.resolve("src/nativeMain/kotlin"),
+                        dir.resolve("src/linuxX64Main/kotlin")),
+                maven.sourceDirs(dir, "linuxX64"));
+        assertEquals("macos_arm64", Manifest.KotlinTarget.konan("macosArm64"));
+        assertEquals("ios_simulator_arm64", Manifest.KotlinTarget.konan("iosSimulatorArm64"));
+        assertEquals("watchos_device_arm64", Manifest.KotlinTarget.konan("watchosDeviceArm64"));
+        assertEquals("android_arm32", Manifest.KotlinTarget.konan("androidNativeArm32"));
+    }
+
+    @Test
     void wrongTargetsSayWhereAndWhy(@TempDir Path dir) {
         String start = "{ \"name\": \"a\",\n  \"kotlin\": { \"version\": \"2.5.0\", \"targets\": ";
         JpmException e = fails(dir, start + "{\n    \"jsx\": {} } } }");
-        assertEquals("unknown Kotlin target \"jsx\"; jpm builds for jvm and js", e.getMessage());
+        assertEquals(
+                "unknown Kotlin target \"jsx\"; jpm builds for jvm, js, wasmJs, wasmWasi and Kotlin/Native's, such as "
+                        + "linuxX64",
+                e.getMessage());
         assertEquals("did you mean \"js\"?", e.hint());
         assertEquals(dir.resolve("project.jsonc") + ":3", e.location());
 
-        assertEquals(
-                "jpm cannot build for the Kotlin target wasmJs yet, only for jvm and js",
-                fails(dir, start + "{ \"wasmJs\": {} } } }").getMessage());
-        assertTrue(fails(dir, start + "{ \"linuxX64\": {} } } }").getMessage().contains("linuxX64 yet"));
+        assertEquals("did you mean \"linuxX64\"?", fails(dir, start + "{ \"linuxx64\": {} } } }").hint());
         assertEquals(
                 "kotlin.targets must be an object of target to its settings, such as {\"jvm\": {}, \"js\": {}}",
                 fails(dir, start + "[\"js\"] } }").getMessage());
@@ -127,12 +159,20 @@ class KotlinTargetsTest {
                 .getMessage()
                 .startsWith("kotlin.targets.js must be an object"));
 
-        e = fails(dir, start + "{ \"js\": { \"test\": {} } } } }");
-        assertEquals("unknown field \"test\" in kotlin.targets.js", e.getMessage());
-        assertEquals("jpm cannot run tests on js yet", e.hint());
         assertTrue(fails(dir, start + "{ \"js\": { \"dev\": {} } } } }").hint().contains("only the JVM"));
         assertEquals(
-                "it has \"runtime\" and \"args\"", fails(dir, start + "{ \"js\": { \"main\": \"x\" } } } }").hint());
+                "it has \"runtime\", \"test\" and \"args\"",
+                fails(dir, start + "{ \"js\": { \"main\": \"x\" } } } }").hint());
+
+        assertEquals(
+                "it has \"runtime\", \"test\", \"args\" and \"main\"",
+                fails(dir, start + "{ \"linuxX64\": { \"entry\": \"x\" } } } }").hint());
+        assertEquals(
+                "kotlin.targets.linuxX64.main must be the name of a function, such as \"com.example.main\"",
+                fails(dir, start + "{ \"linuxX64\": { \"main\": \"a b\" } } } }").getMessage());
+        assertTrue(fails(dir, start + "{ \"js\": { \"test\": { \"github:o/r\": \"1.0.0\" } } } } }")
+                .getMessage()
+                .startsWith("github:o/r is a Git dependency only the JVM can use"));
 
         e = fails(dir, start + "{ \"js\": {}, \"jvm\": {} } },\n  \"dev\": {\n \"g:a\": \"1\" } }");
         assertEquals("\"dev\" dependencies are for the JVM only, but the module is built for js too", e.getMessage());

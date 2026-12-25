@@ -113,7 +113,8 @@ class KotlinTest {
         kotlinOnlyModuleWithDefines(dir.resolve("kotlin-only"));
         compilesKotlinIncrementally(dir.resolve("incremental"));
         for (String version : List.of("2.0.0", "2.5.0"))
-            buildsForTheJvmAndJavaScript(dir.resolve("js-" + version), version);
+            buildsForSeveralTargets(dir.resolve("targets-" + version), version);
+        buildsNativePrograms(dir.resolve("native"));
         Path p = dir.resolve("p");
         Fs.write(p.resolve("project.jsonc"), """
                 { "name": "mixed", "version": "1.0.0", "java": "21", "layout": "maven",
@@ -278,18 +279,18 @@ class KotlinTest {
     }
 
     /**
-     * A module with expect and actual declarations and a library from Maven Central, built for both targets. The program
-     * for JavaScript runs when there is a Node.js.
+     * A module with expect and actual declarations and a library from Maven Central, built for every target that needs no
+     * compiler of its own. The programs and the tests run when there is a Node.js.
      */
-    private static void buildsForTheJvmAndJavaScript(Path dir, String version) throws Exception {
+    private static void buildsForSeveralTargets(Path dir, String version) throws Exception {
         Path p = dir.resolve("p");
         Fs.write(
                 p.resolve("project.jsonc"),
                 """
                         { "name": "both", "version": "1.0.0", "group": "com.example", "java": "21", "main": "app.MainKt",
-                          "kotlin": { "version": "VERSION", "targets": { "jvm": {}, "js": {} } },
+                          "kotlin": { "version": "VERSION", "targets": { "jvm": {}, "js": {}, "wasmJs": {}, "wasmWasi": {} } },
                           "define": { "GREETING": "hi" },
-                          "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "VERSION", "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.8.1" } }
+                          "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "VERSION", "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.9.0" } }
                         """.replace(
                         "VERSION", version));
         Fs.write(p.resolve("src/Greeting.kt"), """
@@ -310,6 +311,19 @@ class KotlinTest {
                 actual fun platform() = "JavaScript"
                 fun main() { MainScope().launch { println(greeting()) } }
                 """);
+        Fs.write(p.resolve("src-wasm/Main.kt"), """
+                package app
+                actual fun platform() = "WebAssembly"
+                fun main() { println("hello from " + platform()) }
+                """);
+        Fs.write(p.resolve("test/GreetingTest.kt"), """
+                package app
+                import kotlin.test.*
+                class GreetingTest {
+                    @Test fun hasAPlatform() { assertTrue(platform().isNotEmpty()) }
+                    @Test fun fails() { assertEquals("nothing", platform()) }
+                }
+                """);
         Project project = Project.load(p);
         MavenRepo r = new MavenRepo(List.of());
         Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
@@ -318,7 +332,7 @@ class KotlinTest {
         Exec.Result jvm = Exec.capture(
                 p, List.of(b.jdk(m.manifest).java(), "-cp", Compiler.join(b.runtimeClasspath(m)), "app.MainKt"));
         assertEquals("hello from Java", jvm.out().strip(), jvm.err());
-        b.buildTargets(m);
+        b.buildTargets(m, false);
         Path program = p.resolve("dist/both-js/both.mjs");
         assertTrue(Files.isRegularFile(program));
         assertTrue(Files.isRegularFile(p.resolve("dist/both-js/both.mjs.map")));
@@ -326,6 +340,61 @@ class KotlinTest {
         if (node == null) return;
         Exec.Result js = Exec.capture(p, List.of(node.toString(), program.toString()));
         assertEquals("hello from JavaScript", js.out().strip(), js.err());
+        for (String t : List.of("wasmJs", "wasmWasi")) {
+            Path wasm = p.resolve("dist/both-" + t + "/both.mjs");
+            Exec.Result web = Exec.capture(p, List.of(node.toString(), "--no-warnings", wasm.toString()));
+            assertEquals("hello from WebAssembly", web.out().strip(), web.err());
+        }
+        for (String t : List.of("js", "wasmJs", "wasmWasi")) assertTestsRun(b, m, t);
+    }
+
+    private static void assertTestsRun(Builder b, Project.Module m, String target) {
+        Path program = b.targetTests(m, target);
+        assertEquals(1, TestRunner.run(m, target, program, select("app.GreetingTest"), null), target);
+        assertEquals(0, TestRunner.run(m, target, program, select("app.GreetingTest#hasAPlatform"), null), target);
+        assertEquals(TestRunner.NO_MATCH, TestRunner.run(m, target, program, select("app.Other"), null), target);
+    }
+
+    private static TestRunner.Selection select(String filter) {
+        return new TestRunner.Selection(List.of(filter), List.of(), List.of());
+    }
+
+    /**
+     * A program with a library that has bindings to C, compiled by Kotlin/Native on Linux.
+     */
+    private static void buildsNativePrograms(Path p) throws Exception {
+        if (!System.getProperty("os.name").equals("Linux") || !System.getProperty("os.arch").equals("amd64")) return;
+        Fs.write(p.resolve("project.jsonc"), """
+                { "name": "tool", "version": "1.0.0",
+                  "kotlin": { "version": "2.4.20", "targets": { "linuxX64": { "main": "app.main" }, "linuxArm64": {} } },
+                  "runtime": { "org.jetbrains.kotlinx:atomicfu": "0.26.1" } }
+                """);
+        Fs.write(p.resolve("src-native/Main.kt"), """
+                package app
+                expect fun platform(): String
+                fun main() { println("hello from " + platform()) }
+                """);
+        Fs.write(p.resolve("src-linuxX64/P.kt"), "package app\nactual fun platform() = \"x64\"\n");
+        Fs.write(p.resolve("src-linuxArm64/P.kt"), "package app\nactual fun platform() = \"arm64\"\n");
+        Fs.write(p.resolve("test/GreetingTest.kt"), """
+                package app
+                import kotlin.test.*
+                class GreetingTest {
+                    @Test fun hasAPlatform() { assertTrue(platform().isNotEmpty()) }
+                    @Test fun fails() { assertEquals("nothing", platform()) }
+                }
+                """);
+        Project project = Project.load(p);
+        MavenRepo r = new MavenRepo(List.of());
+        Builder b = new Builder(project, Install.run(project, r, Install.Options.normal()), r, Env.Mode.PRODUCTION);
+        assertTrue(b.graph.targets.get("linuxX64")
+                .pkgs.containsKey("org.jetbrains.kotlinx:atomicfu-linuxx64:cinterop-interop"));
+        Project.Module m = project.modules.getFirst();
+        b.buildTargets(m, false);
+        Exec.Result out = Exec.capture(p, List.of(p.resolve("dist/tool-linuxX64/tool").toString()));
+        assertEquals("hello from x64", out.out().strip(), out.err());
+        assertTrue(Files.isRegularFile(p.resolve("dist/tool-linuxArm64/tool.klib")));
+        assertTestsRun(b, m, "linuxX64");
     }
 
     private static URL url(Path p) {

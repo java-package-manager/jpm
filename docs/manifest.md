@@ -270,15 +270,124 @@ Type: a string, or an object. Workspace modules inherit it from the root.
 - `version` (a string): The Kotlin version, exact, such as 2.2.20. A workspace module may leave it out when the root has one.
 - `plugins` (a list of strings): Compiler plugins: group:artifact (the Kotlin version) or group:artifact:version, or the short name of one of Kotlin's own (assignment, sam-with-receiver, allopen, noarg, serialization, lombok, power-assert, parcelize, atomicfu, js-plain-objects, compose). Their options go in args as -P plugin:<id>:<option>=<value>.
 - `args` (a list of strings): Extra arguments for kotlinc, e.g. -Xjsr305=strict; -J entries go to the JVM running it, e.g. -J-Xmx2g.
-- `targets` (an object): The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it: src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM.
+- `targets` (an object): The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it, such as src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The native targets share src-native, and wasmJs and wasmWasi share src-wasm. Tests are in test, test-js and so on, and run on every target this machine can run. The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM. The Kotlin/Native targets are linuxX64, linuxArm64, macosX64, macosArm64, mingwX64, iosArm64, iosSimulatorArm64, iosX64, and those of tvOS, watchOS and androidNative; Apple's are built on macOS only.
   - `jvm` (an object): The JVM: built, run, tested and packaged like a module without targets. Its tests are in test and test-jvm.
     - `runtime` (an object): Dependencies of the JVM code alone, like the module's runtime.
     - `dev` (an object): Compile-time-only dependencies of the JVM code, like the module's dev, which a module with another target cannot have.
     - `test` (an object): Dependencies for the tests on the JVM only, like the module's test.
     - `args` (a list of strings): Extra arguments for kotlinc when it compiles for the JVM, after the ones for every target.
-  - `js` (an object): JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. jpm does not run it, test it or install npm packages for it.
-    - `runtime` (an object): Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for js.
+  - `js` (an object): JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. npm installs the npm packages its libraries use next to it, locked in project.js.npm-lock.json. Tests run on Node.js.
+    - `runtime` (an object): Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
     - `args` (a list of strings): Extra arguments for kotlinc when it compiles and links for JavaScript, after the ones for every target, e.g. -Xes-generators.
+  - `wasmJs` (an object): WebAssembly for a browser or Node.js: jpm build links the module and its dependencies into dist/<artifactName>-wasmJs/, with <artifactName>.mjs to load it. Tests run on Node.js 22 or later.
+    - `runtime` (an object): Dependencies of the WebAssembly code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for kotlinc when it compiles and links for the target, after the ones for every target.
+  - `wasmWasi` (an object): WebAssembly for hosts with the WebAssembly System Interface: dist/<artifactName>-wasmWasi/<artifactName>.wasm. Tests run on Node.js 22 or later.
+    - `runtime` (an object): Dependencies of the WebAssembly code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for kotlinc when it compiles and links for the target, after the ones for every target.
+  - `linuxX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `linuxArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `macosX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `macosArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `mingwX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `iosArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `iosSimulatorArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `iosX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `tvosArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `tvosSimulatorArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `tvosX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `watchosArm32` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `watchosArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `watchosDeviceArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `watchosSimulatorArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `watchosX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `androidNativeArm32` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `androidNativeArm64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `androidNativeX64` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
+  - `androidNativeX86` (an object): A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.
+    - `runtime` (an object): Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.
+    - `test` (an object): Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.
+    - `args` (a list of strings): Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.
+    - `main` (a string): The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.
 
 ### `exclude`
 

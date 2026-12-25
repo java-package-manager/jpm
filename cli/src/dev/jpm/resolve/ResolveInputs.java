@@ -3,6 +3,7 @@ package dev.jpm.resolve;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
@@ -15,11 +16,14 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 
 /**
  * What resolution starts from: each module's root edges, the hash of everything that feeds resolution, and package ids.
  */
 public final class ResolveInputs {
+    private static final String KOTLIN_TEST = "org.jetbrains.kotlin:kotlin-test";
+
     private ResolveInputs() {}
 
     /**
@@ -94,6 +98,8 @@ public final class ResolveInputs {
                 h.add("target " + t.name());
                 for (Manifest.Dependency d : targetDeps(m, t.name()))
                     h.add(d.key() + " " + d.spec() + " " + d.exclusions());
+                for (Manifest.Dependency d : targetTestDeps(m, t.name()))
+                    h.add("test " + d.key() + " " + d.spec() + " " + d.exclusions());
             }
         }
         for (Manifest.ExtensionDecl d : project.root.declaredExtensions) h.add("extension " + d.key() + " " + d.spec());
@@ -128,6 +134,43 @@ public final class ResolveInputs {
         return m.manifest.dependencies(target)
                 .stream()
                 .filter(d -> d.scope() == Manifest.Scope.RUNTIME)
+                .toList();
+    }
+
+    /**
+     * What the tests of a module use in a Kotlin target other than the JVM, besides {@link #targetDeps}: the target's
+     * {@code "test"}, and kotlin-test when there are tests and neither names it.
+     */
+    public static List<Manifest.Dependency> targetTestDeps(Project.Module m, String target) {
+        if (!m.manifest.builds(target)) return List.of();
+        List<Manifest.Dependency> out = new ArrayList<>(m.manifest.targets.get(target)
+                .dependencies()
+                .stream()
+                .filter(d -> d.scope() == Manifest.Scope.TEST)
+                .toList());
+        DepKey library = DepKey.parse(KOTLIN_TEST);
+        if (hasTests(m, target)
+                && Stream.concat(out.stream(), targetDeps(m, target).stream())
+                        .noneMatch(d -> d.key().equals(library)))
+            out.add(new Manifest.Dependency(library, m.manifest.kotlin.version(), Manifest.Scope.TEST, 0));
+        return out;
+    }
+
+    /**
+     * Whether a module has Kotlin tests for a target other than the JVM.
+     */
+    public static boolean hasTests(Project.Module m, String target) {
+        return m.manifest.builds(target)
+                && m.manifest.testSourceDirs(m.dir, target).stream().anyMatch(d -> !Fs.files(d, ".kt").isEmpty());
+    }
+
+    /**
+     * The edges of {@link #targetTestDeps}.
+     */
+    public static List<Graph.Edge> targetTestEdges(Project.Module m, String target) {
+        return targetTestDeps(m, target)
+                .stream()
+                .map(d -> new Graph.Edge(idOf(d.key()), d.runtimeOnly(), d.exclusions()))
                 .toList();
     }
 

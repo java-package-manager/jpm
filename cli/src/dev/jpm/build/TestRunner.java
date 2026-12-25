@@ -4,6 +4,7 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.impl.KotlinTests;
 import dev.jpm.build.impl.TestProgress;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
@@ -155,6 +156,24 @@ public final class TestRunner {
             else out.add("--select-class=" + f);
         }
         return out;
+    }
+
+    /**
+     * Why this machine cannot run the tests of a Kotlin target other than the JVM, or null when it can.
+     */
+    public static String cannotRun(String target) {
+        return KotlinTests.cannotRun(target);
+    }
+
+    /**
+     * Runs the tests of a module for a Kotlin target other than the JVM, on Node.js or as a program of their own.
+     *
+     * @param program what {@link Builder#targetTests} built
+     * @param reports the folder for a JUnit XML report, or null
+     * @return 0 when they passed, {@link #NO_MATCH} when the filters select none
+     */
+    public static int run(Project.Module m, String target, Path program, Selection selection, Path reports) {
+        return KotlinTests.run(m, target, program, selection, reports);
     }
 
     /**

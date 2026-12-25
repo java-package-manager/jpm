@@ -31,6 +31,7 @@ import java.util.TreeSet;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.regex.PatternSyntaxException;
+import java.util.stream.Stream;
 
 /**
  * The parsed {@code project.jsonc}.
@@ -271,12 +272,14 @@ public final class Manifest {
     /**
      * A platform the module's Kotlin is built for ({@code "kotlin": {"targets": {...}}}).
      *
-     * @param name Kotlin's name for it: {@link #JVM} or {@link #JS}
+     * @param name Kotlin's name for it: one of {@link #KNOWN}
      * @param args arguments of the compiler for this target, after the module's
      * @param dependencies dependencies of this target alone
+     * @param main the main function of a Kotlin/Native program, such as {@code com.example.main}; null when the module is
+     *     a library there, and for the other targets
      * @param line its line in the manifest
      */
-    public record KotlinTarget(String name, List<String> args, List<Dependency> dependencies, int line) {
+    public record KotlinTarget(String name, List<String> args, List<Dependency> dependencies, String main, int line) {
         /**
          * The JVM: what a module without {@code "targets"} is built for.
          */
@@ -286,9 +289,74 @@ public final class Manifest {
          */
         public static final String JS = "js";
         /**
+         * WebAssembly with a JavaScript host: a browser or Node.js.
+         */
+        public static final String WASM_JS = "wasmJs";
+        /**
+         * WebAssembly for hosts with the WebAssembly System Interface.
+         */
+        public static final String WASM_WASI = "wasmWasi";
+        /**
+         * The targets of Kotlin/Native.
+         */
+        public static final List<String> NATIVE = List.of(
+                "linuxX64",
+                "linuxArm64",
+                "macosX64",
+                "macosArm64",
+                "mingwX64",
+                "iosArm64",
+                "iosSimulatorArm64",
+                "iosX64",
+                "tvosArm64",
+                "tvosSimulatorArm64",
+                "tvosX64",
+                "watchosArm32",
+                "watchosArm64",
+                "watchosDeviceArm64",
+                "watchosSimulatorArm64",
+                "watchosX64",
+                "androidNativeArm32",
+                "androidNativeArm64",
+                "androidNativeX64",
+                "androidNativeX86");
+        /**
          * The targets jpm builds.
          */
-        public static final List<String> KNOWN = List.of(JVM, JS);
+        public static final List<String> KNOWN =
+                Stream.concat(Stream.of(JVM, JS, WASM_JS, WASM_WASI), NATIVE.stream()).toList();
+
+        /**
+         * Whether Kotlin/Native builds the target.
+         */
+        public static boolean isNative(String target) {
+            return NATIVE.contains(target);
+        }
+
+        /**
+         * The name the Kotlin/Native compiler and published libraries have for one of its targets: {@code linux_x64}.
+         */
+        public static String konan(String target) {
+            return target.replace("androidNative", "android")
+                    .replaceAll("([a-z])([A-Z])", "$1_$2")
+                    .toLowerCase(Locale.ROOT);
+        }
+
+        /**
+         * The family a target shares code with, whose folders are between the module's and its own: {@code native} or
+         * {@code wasm}; null when there is none.
+         */
+        public static String family(String target) {
+            if (isNative(target)) return "native";
+            return target.equals(WASM_JS) || target.equals(WASM_WASI) ? "wasm" : null;
+        }
+
+        /**
+         * Its family, when it has one, and the target.
+         */
+        static List<String> andFamily(String target) {
+            return family(target) == null ? List.of(target) : List.of(family(target), target);
+        }
     }
 
     public final Path file;
@@ -1022,7 +1090,7 @@ public final class Manifest {
 
     /**
      * The targets a declared dependency is for: its own, or every target of the module (only the JVM for one of
-     * {@code dev} or {@code test}, which the others do not have).
+     * {@code dev} or {@code test}: the others name theirs in their own settings).
      */
     public List<String> targetsOf(Dependency d) {
         if (d.target() != null) return List.of(d.target());
@@ -1755,7 +1823,7 @@ public final class Manifest {
                 sources.isEmpty()
                         ? List.of(moduleDir.resolve(layout.shared("Main")))
                         : sources.stream().map(moduleDir::resolve).toList());
-        out.addAll(layout.ownSources(moduleDir, target, "Main"));
+        for (String t : KotlinTarget.andFamily(target)) out.addAll(layout.ownSources(moduleDir, t, "Main"));
         return out;
     }
 
@@ -1763,10 +1831,25 @@ public final class Manifest {
      * The resource folders of a target: its own, whose files win, then those every target shares.
      */
     public List<Path> resourceDirs(Path moduleDir, String target) {
-        List<Path> out = new ArrayList<>(List.of(layout.ownResources(moduleDir, target, "Main")));
+        List<Path> out = ownResources(moduleDir, target, "Main");
         if (resources.isEmpty()) out.add(layout.sharedResources(moduleDir, "Main"));
         else
             for (String r : resources) out.add(moduleDir.resolve(r));
+        return out;
+    }
+
+    private List<Path> ownResources(Path moduleDir, String target, String kind) {
+        List<Path> out = new ArrayList<>();
+        for (String t : KotlinTarget.andFamily(target).reversed()) out.add(layout.ownResources(moduleDir, t, kind));
+        return out;
+    }
+
+    /**
+     * The test resource folders of a target: its own, whose files win, then those every target shares.
+     */
+    public List<Path> testResourceDirs(Path moduleDir, String target) {
+        List<Path> out = ownResources(moduleDir, target, "Test");
+        out.add(layout.sharedResources(moduleDir, "Test"));
         return out;
     }
 
@@ -1775,7 +1858,7 @@ public final class Manifest {
      */
     public List<Path> testSourceDirs(Path moduleDir, String target) {
         List<Path> out = new ArrayList<>(List.of(moduleDir.resolve(layout.shared("Test"))));
-        out.addAll(layout.ownSources(moduleDir, target, "Test"));
+        for (String t : KotlinTarget.andFamily(target)) out.addAll(layout.ownSources(moduleDir, t, "Test"));
         return out;
     }
 
@@ -1784,7 +1867,7 @@ public final class Manifest {
      */
     public List<Path> testResourceDirs(Path moduleDir) {
         if (targets.isEmpty()) return List.of(layout.testResources(moduleDir));
-        return List.of(layout.ownResources(moduleDir, mainTarget(), "Test"), layout.sharedResources(moduleDir, "Test"));
+        return testResourceDirs(moduleDir, mainTarget());
     }
 
     /**

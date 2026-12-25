@@ -105,6 +105,52 @@ names of Kotlin's own: `assignment`, `sam-with-receiver`, `allopen`, `noarg`, `s
 `power-assert`, `parcelize`, `atomicfu`, `js-plain-objects`, `compose`. `-J` entries in `args` go to the JVM
 running kotlinc. Workspace modules inherit `kotlin` from the root.
 
+### Kotlin Multiplatform
+
+`"targets"` says which platforms a module is built for; without it, the JVM alone. The JVM's part of a module is
+built, run, tested and published like any other; `jpm build` puts the rest into `dist/<artifactName>-<target>/`:
+
+```jsonc
+"kotlin": {
+  "version": "2.4.20",
+  "targets": {
+    "jvm": { "test": { "org.jetbrains.kotlin:kotlin-test-junit5": "2.4.20" } },
+    "js": { "runtime": { "org.jetbrains.kotlinx:kotlinx-browser": "0.5.0" } },
+    "wasmJs": {},
+    "linuxX64": { "main": "com.example.main" }
+  }
+},
+"runtime": {                                                    // for every target, each in its variant for it
+  "org.jetbrains.kotlin:kotlin-stdlib": "2.4.20",
+  "org.jetbrains.kotlinx:kotlinx-coroutines-core": "1.10.2"
+}
+```
+
+| Target | What `jpm build` writes |
+| --- | --- |
+| `js` | `<artifactName>.mjs`, an ES module with everything it needs, which calls `main()` when Node.js or a browser loads it |
+| `wasmJs` | `<artifactName>.wasm` and `<artifactName>.mjs`, which loads it in a browser or Node.js |
+| `wasmWasi` | `<artifactName>.wasm` for hosts with the WebAssembly System Interface, and a loader for Node.js |
+| `linuxX64`, `linuxArm64`, `macosX64`, `macosArm64`, `mingwX64`, and those of iOS, tvOS, watchOS and `androidNative` | the program `<artifactName>` when the target names a `"main"` function, else the library `<artifactName>.klib` |
+
+Every target compiles `src/`, where the `expect` declarations go, and the folders of its own: `src-<target>`, and
+before it `src-native` for the Kotlin/Native targets and `src-wasm` for the two of WebAssembly (`src/commonMain/kotlin`,
+`src/nativeMain/kotlin`, `src/linuxX64Main/kotlin` in the `maven` layout). Resources are in `assets` in each. Tests
+are in the same folders of `test`; see [Running and testing](running-and-testing.md#kotlin-multiplatform).
+
+- **Kotlin/Native** has a compiler of its own for every Kotlin version, about 220 MB, which jpm downloads from the
+  project's repositories into `~/.jpm/kotlin-native` when a native target is first built. That compiler downloads
+  LLVM and system libraries (about 1 GB on Linux) from JetBrains into `~/.jpm/konan`, or into the folder that
+  `KONAN_DATA_DIR` names, such as the `~/.konan` that Gradle uses. It runs on Linux and Windows on x64 and on macOS, and builds
+  for other systems too, but for Apple's only on macOS: elsewhere jpm says that it left them out. Bindings to C that a
+  library brings (cinterop) are locked and linked with it; making them for a C library of your own is not supported.
+- **npm packages** that the libraries for `js` and `wasmJs` use are installed with `npm`, without running their install
+  scripts, into `node_modules` next to the program. Only those the linked program imports are. Their versions are
+  locked in `project.<target>.npm-lock.json`, which belongs in version control; `jpm build --frozen` installs exactly
+  that. Without npm on `PATH`, jpm says what to install.
+- `jpm start`, `jpm dev`, bundles and publishing are for the JVM; a module with other targets cannot be published to a
+  Maven repository yet.
+
 ## Groovy and Scala
 
 `"groovy": "4.0.24"` or `"scala": "3.5.2"` (Scala 2.13 works too) compiles the module's `.groovy` or `.scala`

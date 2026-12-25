@@ -14,7 +14,7 @@ $ jpm build
     Packaged dist/hello-1.0.0.jar
     Compiled hello 1.0.0 for js (Kotlin 2.5.0)
       Linked dist/hello-js/hello.mjs
-warning: hello uses npm packages for js, which jpm does not install: ws@8.18.0. Install them where it runs, such as with `npm install ws@8.18.0`
+warning: hello uses npm packages for js, but there is no npm on PATH to install them: ws@8.18.0
 
 --- files in dist
 hello-1.0.0.jar
@@ -56,7 +56,7 @@ $ jpm start
 on the JVM
 
 $ jpm build
-warning: hello uses npm packages for js, which jpm does not install: ws@8.18.0. Install them where it runs, such as with `npm install ws@8.18.0`
+warning: hello uses npm packages for js, but there is no npm on PATH to install them: ws@8.18.0
    Unchanged dist/hello-1.0.0.jar
 
 $ jpm info
@@ -278,7 +278,9 @@ $ jpm test
   + org.opentest4j:opentest4j <test-framework>
       Locked 11 packages (9 added, 0 changed, 0 removed)
   target js:
-      Locked 2 packages
+  + org.jetbrains.kotlin:kotlin-test 2.5.0
+  + org.jetbrains.kotlin:kotlin-test-js 2.5.0
+      Locked 4 packages (2 added, 0 changed, 0 removed)
     Compiled hello 1.0.0 (<jdk>, release 21)
     Compiled hello tests
      Testing hello
@@ -301,7 +303,7 @@ Test run finished after <n> ms
 [         1 tests successful      ]
 [         0 tests failed          ]
 
-warning: hello's tests ran on the JVM only: jpm cannot run them on js yet
+warning: hello's tests were not run for js: there is no Node.js on PATH
 hint: project.jsonc changed since the last build; if something in the output is not up to date, run `jpm clean` and build again
 
 $ jpm check --no-test

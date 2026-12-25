@@ -894,7 +894,10 @@
                 }
               },
               "generates": {
-                "enum": ["sources", "resources"],
+                "enum": [
+                  "sources",
+                  "resources"
+                ],
                 "description": "Makes the script a code generator: before compiling, jpm runs it into a folder of its own (JPM_GENERATED) when its inputs or its definition changed, and adds that folder to the module's sources or resources."
               },
               "inputs": {
@@ -1030,7 +1033,12 @@
       "type": "string",
       "description": "How old a version must be before jpm picks it, such as \"7 days\": `jpm add`, `jpm update` and ranges take the highest version that is old enough, and `jpm check` fails on a locked version that is younger, unless `releaseAgeExceptions` names it. Snapshots and Git branches are not checked. Only in the workspace root.",
       "pattern": "^\\s*\\d{1,6}\\s*(m|min|mins|minutes?|h|hours?|d|days?|w|weeks?)\\s*$",
-      "examples": ["7 days", "3d", "12 hours", "2 weeks"]
+      "examples": [
+        "7 days",
+        "3d",
+        "12 hours",
+        "2 weeks"
+      ]
     },
     "releaseAgeExceptions": {
       "type": "object",
@@ -1048,8 +1056,18 @@
       },
       "additionalProperties": {
         "oneOf": [
-          { "type": "string", "minLength": 1 },
-          { "type": "array", "minItems": 1, "items": { "type": "string", "minLength": 1 } }
+          {
+            "type": "string",
+            "minLength": 1
+          },
+          {
+            "type": "array",
+            "minItems": 1,
+            "items": {
+              "type": "string",
+              "minLength": 1
+            }
+          }
         ]
       }
     },
@@ -1126,7 +1144,7 @@
             },
             "targets": {
               "type": "object",
-              "description": "The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it: src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM.",
+              "description": "The platforms a Kotlin Multiplatform module is built for; without it, the JVM alone. Every target compiles the source folder, with the expect declarations, and its own one next to it, such as src-jvm and src-js, with resources in assets in each (src/commonMain/kotlin, src/jvmMain/kotlin and src/jsMain/kotlin in the maven layout). The native targets share src-native, and wasmJs and wasmWasi share src-wasm. Tests are in test, test-js and so on, and run on every target this machine can run. The module's runtime dependencies are for every target. Needs Kotlin 2.0 for a target other than the JVM. The Kotlin/Native targets are linuxX64, linuxArm64, macosX64, macosArm64, mingwX64, iosArm64, iosSimulatorArm64, iosX64, and those of tvOS, watchOS and androidNative; Apple's are built on macOS only.",
               "minProperties": 1,
               "additionalProperties": false,
               "properties": {
@@ -1158,12 +1176,16 @@
                 },
                 "js": {
                   "type": "object",
-                  "description": "JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. jpm does not run it, test it or install npm packages for it.",
+                  "description": "JavaScript: jpm build links the module and its dependencies into one ES module, dist/<artifactName>-js/<artifactName>.mjs, which calls main() when Node.js or a browser loads it. npm installs the npm packages its libraries use next to it, locked in project.js.npm-lock.json. Tests run on Node.js.",
                   "additionalProperties": false,
                   "properties": {
                     "runtime": {
-                      "description": "Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for js.",
+                      "description": "Dependencies of the JavaScript code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.",
                       "$ref": "#/definitions/dependencies"
+                    },
+                    "test": {
+                      "description": "Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.",
+                      "$ref": "#/definitions/testDependencies"
                     },
                     "args": {
                       "type": "array",
@@ -1173,6 +1195,110 @@
                       }
                     }
                   }
+                },
+                "wasmJs": {
+                  "type": "object",
+                  "description": "WebAssembly for a browser or Node.js: jpm build links the module and its dependencies into dist/<artifactName>-wasmJs/, with <artifactName>.mjs to load it. Tests run on Node.js 22 or later.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "runtime": {
+                      "description": "Dependencies of the WebAssembly code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.",
+                      "$ref": "#/definitions/dependencies"
+                    },
+                    "test": {
+                      "description": "Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.",
+                      "$ref": "#/definitions/testDependencies"
+                    },
+                    "args": {
+                      "type": "array",
+                      "description": "Extra arguments for kotlinc when it compiles and links for the target, after the ones for every target.",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "wasmWasi": {
+                  "type": "object",
+                  "description": "WebAssembly for hosts with the WebAssembly System Interface: dist/<artifactName>-wasmWasi/<artifactName>.wasm. Tests run on Node.js 22 or later.",
+                  "additionalProperties": false,
+                  "properties": {
+                    "runtime": {
+                      "description": "Dependencies of the WebAssembly code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.",
+                      "$ref": "#/definitions/dependencies"
+                    },
+                    "test": {
+                      "description": "Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.",
+                      "$ref": "#/definitions/testDependencies"
+                    },
+                    "args": {
+                      "type": "array",
+                      "description": "Extra arguments for kotlinc when it compiles and links for the target, after the ones for every target.",
+                      "items": {
+                        "type": "string"
+                      }
+                    }
+                  }
+                },
+                "linuxX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "linuxArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "macosX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "macosArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "mingwX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "iosArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "iosSimulatorArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "iosX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "tvosArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "tvosSimulatorArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "tvosX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "watchosArm32": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "watchosArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "watchosDeviceArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "watchosSimulatorArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "watchosX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "androidNativeArm32": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "androidNativeArm64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "androidNativeX64": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
+                },
+                "androidNativeX86": {
+                  "$ref": "#/definitions/kotlinNativeTarget"
                 }
               }
             }
@@ -1884,6 +2010,33 @@
           }
         }
       ]
+    },
+    "kotlinNativeTarget": {
+      "type": "object",
+      "description": "A Kotlin/Native target: jpm build writes a program or a library to dist/<artifactName>-<target>/.",
+      "additionalProperties": false,
+      "properties": {
+        "runtime": {
+          "description": "Dependencies of the native code alone, like the module's runtime: Kotlin Multiplatform libraries published for the target.",
+          "$ref": "#/definitions/dependencies"
+        },
+        "test": {
+          "description": "Dependencies for the tests on this target. org.jetbrains.kotlin:kotlin-test is added when it is not named.",
+          "$ref": "#/definitions/testDependencies"
+        },
+        "args": {
+          "type": "array",
+          "description": "Extra arguments for the Kotlin/Native compiler when it compiles and links for the target, after the ones for every target.",
+          "items": {
+            "type": "string"
+          }
+        },
+        "main": {
+          "type": "string",
+          "description": "The main function of the program, such as com.example.main. Without it, jpm build writes a library, dist/<artifactName>-<target>/<artifactName>.klib.",
+          "pattern": "^[\\w$]+(\\.[\\w$]+)*$"
+        }
+      }
     }
   }
 }

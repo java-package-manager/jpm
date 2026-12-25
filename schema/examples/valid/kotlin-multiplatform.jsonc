@@ -14,8 +14,13 @@
       },
       "js": {
         "runtime": { "org.jetbrains.kotlinx:kotlinx-browser": "0.5.0" },
+        "test": { "org.jetbrains.kotlinx:kotlinx-coroutines-test": "1.10.2" },
         "args": ["-Xes-generators"]
-      }
+      },
+      "wasmJs": {},
+      "wasmWasi": { "args": ["-Xwasm-debug-info"] },
+      "linuxX64": { "main": "com.example.main" },
+      "macosArm64": { "runtime": { "io.ktor:ktor-client-darwin": "3.0.3" } }
     }
   },
   "runtime": { "org.jetbrains.kotlin:kotlin-stdlib": "2.5.0" },

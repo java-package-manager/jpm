@@ -17,9 +17,14 @@ import java.nio.file.Path;
 @Tag("e2e")
 @Execution(ExecutionMode.CONCURRENT)
 class KotlinMultiplatformTest {
+    private static void withoutNode(Session s) {
+        s.env("PATH", s.project.resolve("no-such-folder").toString());
+    }
+
     private static Session session(Path tmp) {
         Session s = new Session(tmp);
         KotlinStubs.publish(s.repo);
+        withoutNode(s);
         KotlinStubs.library(s.repo, "org.example:sockets:1.0.0")
                 .entry("package.json", "{\"dependencies\": {\"ws\": \"8.18.0\", \"other\": \"1\"}}")
                 .publish();
@@ -90,8 +95,7 @@ class KotlinMultiplatformTest {
                   "options": { "--module": { "argument": "module", "repeatable": true, "short": "-m" } } } } }""");
         s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
         Fs.write(s.project.resolve("project.jsonc"), """
-                { "name": "w", "version": "1.0.0", "java": "21", "group": "com.example", "workspace": ["web", "tool"], "kotlin": "2.5.0",
-                  "extensions": { "github:me/store": "1.0.0" } }
+                { "name": "w", "version": "1.0.0", "java": "21", "group": "com.example", "workspace": ["web", "tool"], "kotlin": "2.5.0" }
                 """);
         Fs.write(s.project.resolve("web/project.jsonc"), """
                 { "name": "web",
@@ -112,12 +116,17 @@ class KotlinMultiplatformTest {
         s.jpmIn("web", "test");
         s.jpm("test");
         s.jpm("check");
+        s.env("PATH", Session.pathWithoutOuterJpm());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                Fs.read(s.project.resolve("project.jsonc"))
+                        .replace("\"2.5.0\"", "\"2.5.0\", \"extensions\": { \"github:me/store\": \"1.0.0\" }"));
         s.jpm("publish");
         s.jpm("maven-publish", "--module", "web");
         s.jpm("publish", "-m", "tool");
         Fs.write(s.project.resolve("web/project.jsonc"), """
                 { "name": "web",
-                  "kotlin": { "targets": { "js": {}, "wasmJs": {} } } }
+                  "kotlin": { "targets": { "js": {}, "wasm": {} } } }
                 """);
         s.jpm("build");
         s.verify("kotlin-js-only");
