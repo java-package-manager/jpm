@@ -80,7 +80,7 @@ class GradleApiTest {
         Path home = tmp.resolve("home");
         System.setProperty("jpm.home", home.toString());
         String sha = Hash.sha256(fakeDistribution(home, "9.9.0"));
-        Path p = tmp.resolve("plugin");
+        Path p = tmp.resolve("prüfung ✓");
         Fs.write(p.resolve("project.jsonc"), """
                 { "name": "my-plugin", "version": "1.0.0", "java": "21",
                   "dev": { "gradle:api": "9.9.0" }, "test": { "gradle:api": "9.9.0" } }
@@ -119,6 +119,7 @@ class GradleApiTest {
             props.load(in);
         }
         assertEquals(Builder.classesDir(m).toString(), props.getProperty("implementation-classpath"));
+        assertEquals(1, Files.readAllLines(meta.resolve("plugin-under-test-metadata.properties")).size());
         assertTrue(b.testRuntimeClasspath(m).contains(meta));
     }
 

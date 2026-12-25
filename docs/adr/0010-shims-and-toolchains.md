@@ -21,12 +21,8 @@ Shims (`Main`, `Shims`, `JavaCommand`):
 - Ctrl+C goes to the child from the terminal; the shim ignores it, so it does not die first and orphan
   the child.
 - On Windows shims are hard links (no extra disk space). A shim is jpm's when it is the same file as
-  `jpm.exe`, or larger than 10 MB (an older copy of it).
-
-## Known problem
-
-The 10 MB rule is a guess: any large file of a shim's name in jpm's bin folder counts as jpm's
-(`Shims.isOurs`).
+  `jpm.exe`, or an older copy of it: a binary that contains the name of jpm's main class, `dev.jpm.cli.Main`, as every
+  release since 0.1.0 does. So that class keeps its name. Nothing else in the bin folder is replaced or removed.
 
 Shell setup (`ShellSetup`): macOS terminals start login shells, which read `.bash_profile` rather than
 `.bashrc`, so both are set up there. Files that hold the old setup line are migrated, whatever the

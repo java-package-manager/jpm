@@ -30,16 +30,10 @@ public final class GradleScripts {
             StringBuilder sb = new StringBuilder();
             int last = 0;
             while (m.find(last)) {
-                int i = m.end(), depth = 1;
-                while (i < out.length() && depth > 0) {
-                    char c = out.charAt(i++);
-                    if (c == '{') depth++;
-                    else if (c == '}') depth--;
-                }
                 sb.append(out, last, m.start());
-                last = i;
+                last = Math.min(out.length(), closing(out, m.end() - 1, '{', '}') + 1);
             }
-            sb.append(out.substring(Math.min(last, out.length())));
+            sb.append(out.substring(last));
             out = sb.toString();
         }
         return out;
@@ -119,8 +113,8 @@ public final class GradleScripts {
             p.kotlin = noComments.contains("kotlin(\"jvm\")") || noComments.contains("org.jetbrains.kotlin.jvm");
             p.release = javaVersion(noComments);
             p.mainClass = mainClass(noComments);
-            readDependencies(noComments, p, catalog, accessors(projects), imp);
-            readRepositories(withoutBlocks(noComments, "publishing"), p, imp);
+            readDependencies(withoutBlocks(noComments, "buildscript"), p, catalog, accessors(projects), imp);
+            readRepositories(withoutBlocks(noComments, "buildscript", "publishing"), p, imp);
         }
         if (rootBuild != null) {
             String rb = stripComments(rootBuild);
@@ -384,8 +378,6 @@ public final class GradleScripts {
         Matcher blocks = Pattern.compile("dependencies\\s*\\{").matcher(build);
         while (blocks.find()) {
             int start = blocks.end(), end = closing(build, blocks.end() - 1, '{', '}');
-            String before = build.substring(Math.max(0, blocks.start() - 200), blocks.start());
-            if (before.matches("(?s).*buildscript\\s*\\{[^}]*$")) continue;
             String block = expandLoops(build.substring(start, Math.max(start, end)));
             Matcher m = CONF_CALL.matcher(block);
             int from = 0;

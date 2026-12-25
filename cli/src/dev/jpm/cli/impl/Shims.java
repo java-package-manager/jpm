@@ -13,11 +13,15 @@ import dev.jpm.util.Self;
 import sun.misc.Signal;
 
 import java.io.IOException;
+import java.io.InputStream;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.LinkOption;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -224,11 +228,12 @@ public final class Shims {
         Path target = dir.resolve(win ? "jpm.exe" : "jpm");
         if (!Files.exists(target)) target = self;
         List<String> done = new ArrayList<>();
+        Set<Path> ours = ours(TOOLS.stream().map(t -> dir.resolve(win ? t + ".exe" : t)).toList(), target);
         for (String t : TOOLS) {
             Path link = dir.resolve(win ? t + ".exe" : t);
             try {
                 if (Files.isSymbolicLink(link) || Files.exists(link)) {
-                    if (!isOurs(link, target)) {
+                    if (!ours.contains(link)) {
                         Log.warn("leaving " + link + " alone: it is not a jpm shim");
                         continue;
                     }
@@ -254,12 +259,14 @@ public final class Shims {
         String suffix = win ? ".exe" : "";
         Path target = bin().resolve("jpm" + suffix);
         if (!Files.isRegularFile(target)) return;
-        for (String name : new TreeSet<>(Self.PROGRAMS.keySet())) {
+        Set<String> names = new TreeSet<>(Self.PROGRAMS.keySet());
+        Set<Path> ours = ours(names.stream().map(n -> bin().resolve(n + suffix)).toList(), target);
+        for (String name : names) {
             Path link = bin().resolve(name + suffix);
             try {
                 if (Files.exists(link) && Files.isSameFile(link, target)) continue;
                 if (Files.isSymbolicLink(link) || Files.exists(link)) {
-                    if (!isOurs(link, target)) {
+                    if (!ours.contains(link)) {
                         Log.warn("leaving " + link + " alone: it is not a link to jpm");
                         continue;
                     }
@@ -274,16 +281,49 @@ public final class Shims {
         }
     }
 
-    private static boolean isOurs(Path link, Path target) throws IOException {
-        if (Files.isSymbolicLink(link)) {
-            Path to = link.getParent().resolve(Files.readSymbolicLink(link)).normalize();
-            return to.getFileName().toString().startsWith("jpm");
+    static final String MARKER = "dev.jpm.cli.Main";
+
+    static Set<Path> ours(List<Path> links, Path target) {
+        Set<Path> ours = new LinkedHashSet<>();
+        List<Path> binaries = new ArrayList<>(List.of(target));
+        for (Path link : links) {
+            try {
+                if (Files.isSymbolicLink(link)) {
+                    Path to = link.getParent().resolve(Files.readSymbolicLink(link)).normalize();
+                    if (to.getFileName().toString().startsWith("jpm")) ours.add(link);
+                } else if (Files.isRegularFile(link) && (sameAsOne(link, binaries) || isJpm(link))) {
+                    ours.add(link);
+                    binaries.add(link);
+                }
+            } catch (IOException e) {
+                Log.debug("could not tell whether " + link + " is jpm's: " + e.getMessage());
+            }
         }
-        try {
-            return Files.isSameFile(link, target) || Files.size(link) > 10_000_000;
-        } catch (IOException e) {
-            return false;
+        return ours;
+    }
+
+    private static boolean sameAsOne(Path file, List<Path> binaries) throws IOException {
+        for (Path binary : binaries)
+            if (Files.exists(binary) && Files.isSameFile(file, binary)) return true;
+        return false;
+    }
+
+    static boolean isJpm(Path binary) throws IOException {
+        byte[] marker = MARKER.getBytes(StandardCharsets.US_ASCII);
+        byte[] buffer = new byte[1 << 20];
+        int kept = 0;
+        try (InputStream in = Files.newInputStream(binary)) {
+            for (int read; (read = in.read(buffer, kept, buffer.length - kept)) >= 0; ) {
+                int end = kept + read;
+                for (int i = 0; i <= end - marker.length; i++)
+                    if (buffer[i] == marker[0]
+                            && Arrays.equals(buffer, i, i + marker.length, marker, 0, marker.length))
+                        return true;
+                kept = Math.min(end, marker.length - 1);
+                System.arraycopy(buffer, end - kept, buffer, 0, kept);
+            }
         }
+        return false;
     }
 
     static List<String> remove() {
@@ -291,10 +331,11 @@ public final class Shims {
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
         Path dir = bin();
         Path target = dir.resolve(win ? "jpm.exe" : "jpm");
+        Set<Path> ours = ours(TOOLS.stream().map(t -> dir.resolve(win ? t + ".exe" : t)).toList(), target);
         for (String t : TOOLS) {
             Path link = dir.resolve(win ? t + ".exe" : t);
             try {
-                if ((Files.isSymbolicLink(link) || Files.exists(link)) && isOurs(link, target)) {
+                if (ours.contains(link)) {
                     Files.delete(link);
                     removed.add(t);
                 }
