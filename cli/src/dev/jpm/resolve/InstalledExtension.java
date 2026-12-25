@@ -16,6 +16,7 @@ import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Releases;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -244,7 +245,8 @@ public record InstalledExtension(
      * downloaded from its release (ADR 0028) or built when it was installed (ADR 0024), otherwise the class with the
      * extension's own JDK ({@link #jdk}) and classpath, and either way with {@link #CLASSPATH_VARIABLE},
      * {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} set (a native run whose JDK or classpath cannot be had
-     * runs without them); a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and
+     * runs without them); {@code release:<asset>} runs that file of its release, downloaded first when it is not there
+     * yet (ADR 0035); a path is a file of the extension (with {@code {os}} and {@code {arch}} replaced, and
      * {@code .exe} on Windows), anything else a program on PATH.
      */
     public Launch launch(List<String> run, List<String> args) {
@@ -300,6 +302,9 @@ public record InstalledExtension(
                 out.add(cp);
                 out.add(main);
             }
+        } else if (first.startsWith(Manifest.RELEASE_RUN)) {
+            String asset = programAsset(first.substring(Manifest.RELEASE_RUN.length()));
+            out.add(natives.program(id(), nativeVersion(), releaseOf(asset)).toString());
         } else {
             out.add(program(first).toString());
         }
@@ -373,8 +378,43 @@ public record InstalledExtension(
      * GitHub, or locked to a branch or commit rather than a tag (ADR 0028).
      */
     public NativeExtensions.Release release(String mainClass) {
+        return releaseOf(releaseAsset(mainClass));
+    }
+
+    private NativeExtensions.Release releaseOf(String asset) {
         String url = key.releaseUrl(pkg.tag);
-        return url == null ? null : new NativeExtensions.Release(url, releaseAsset(mainClass));
+        return url == null ? null : new NativeExtensions.Release(url, asset);
+    }
+
+    /**
+     * The name of the asset a {@code release:<asset>} run means on this platform: {@code {os}} and {@code {arch}}
+     * replaced, and {@code .exe} added on Windows unless the name ends in it.
+     */
+    public static String programAsset(String asset) {
+        String name = asset.replace("{os}", os()).replace("{arch}", arch());
+        return os().equals("windows") && !name.endsWith(".exe") ? name + ".exe" : name;
+    }
+
+    /**
+     * Downloads the programs its {@code release:<asset>} runs name (ADR 0035), when the extension is installed or
+     * updated, so that no call waits for them. One that cannot be had is a warning, since the extension may have
+     * others and the project other extensions; a call that needs it tries again and fails.
+     *
+     * @throws JpmException when one does not match its release's {@code SHA256SUMS}
+     */
+    public void downloadPrograms(NativeExtensions natives) {
+        downloadPrograms(natives, this::releaseOf);
+    }
+
+    void downloadPrograms(NativeExtensions natives, Function<String, NativeExtensions.Release> releases) {
+        for (String program : descriptor.releasePrograms()) {
+            try {
+                natives.program(id(), nativeVersion(), releases.apply(programAsset(program)));
+            } catch (JpmException e) {
+                if (e.getCause() instanceof Releases.ChecksumMismatch) throw e;
+                Log.warn(e.summary());
+            }
+        }
     }
 
     /**
@@ -396,11 +436,13 @@ public record InstalledExtension(
      * on: the binary its release publishes for the platform, checked against the release's {@code SHA256SUMS}
      * (ADR 0028), else one built with its classpath and its own Java version (ADR 0024). Called when the extension is
      * installed or updated, never on a call; a binary that is already there is kept, and a build that fails leaves
-     * the class on the JVM with a warning. The extension's jar is built only for classes that are not downloaded.
+     * the class on the JVM with a warning. The extension's jar is built only for classes that are not downloaded. The
+     * programs of {@link #downloadPrograms} are downloaded first, whether or not it declares {@code "native"}.
      *
      * @throws JpmException when a downloaded binary does not match its release's {@code SHA256SUMS}
      */
     public void buildNative(NativeExtensions natives) {
+        downloadPrograms(natives);
         buildNative(natives, this::classpath, this::release);
     }
 

@@ -15,7 +15,7 @@
 | `JPM_ANNOTATIONS` | `0` turns off GitHub annotations: in GitHub Actions (`GITHUB_ACTIONS=true`) jpm prints errors and warnings as workflow commands (`::error file=…,line=…::…`, paths relative to `GITHUB_WORKSPACE`), so they show on the run and on the pull request's lines |
 | `JPM_NO_INSTALL` | Never install JDKs automatically |
 | `JPM_NATIVE_EXTENSIONS` | `0` turns off native binaries of extensions: none is downloaded or built, they run on the JVM, and no GraalVM is installed for them. The binaries are kept in `~/.jpm/native` (`jpm cache clean native` deletes them, and the memory of builds that failed) |
-| `JPM_EXTENSION_BINARIES` | `0` builds native extensions from source: jpm downloads no binary from an extension's release and does not run one downloaded before ([Binaries from releases](extensions.md#binaries-from-releases)) |
+| `JPM_EXTENSION_BINARIES` | `0` builds native extensions from source: jpm downloads no binary from an extension's release and does not run one downloaded before; a program an extension runs only from its release fails then ([Binaries from releases](extensions.md#binaries-from-releases)) |
 | `JPM_RELEASE_BASE_GITHUB` | Where extensions' release binaries are downloaded from instead of `https://github.com/` (then `<owner>/<repo>/releases/download/<tag>/`), e.g. a mirror or `file:///…` for tests |
 | `JPM_NO_UPDATE_CHECK` | `jpm version` does not look for a newer jpm |
 | `JPM_JAVA` | JDK for the `java` shims in this shell, e.g. `21` |

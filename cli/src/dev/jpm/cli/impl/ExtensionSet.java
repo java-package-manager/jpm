@@ -69,7 +69,7 @@ final class ExtensionSet {
     }
 
     static void buildNative(Project p, Graph g, NativeExtensions natives) {
-        if (p.root.declaredExtensions.isEmpty() || !natives.enabled()) return;
+        if (p.root.declaredExtensions.isEmpty()) return;
         for (InstalledExtension e : InstalledExtension.ofProject(p, g)) e.buildNative(natives);
     }
 

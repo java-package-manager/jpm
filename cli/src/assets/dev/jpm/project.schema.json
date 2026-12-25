@@ -1445,7 +1445,7 @@
                 "items": {
                   "type": "string"
                 },
-                "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
+                "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; [\"release:<asset>\", ...] runs a program from its GitHub release, picked with {os} and {arch}, whatever language it is written in (ADR 0035); a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
               },
               "requires": {
                 "type": "array",
@@ -1583,7 +1583,7 @@
             "items": {
               "type": "string"
             },
-            "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
+            "description": "What jpm runs, followed by the call's own arguments and options: [\"java:<class>\", ...] runs a class of the extension with its classpath; [\"release:<asset>\", ...] runs a program from its GitHub release, picked with {os} and {arch}, whatever language it is written in (ADR 0035); a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH."
           },
           "examples": [
             {

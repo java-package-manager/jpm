@@ -533,6 +533,11 @@ public final class Manifest {
     }
 
     /**
+     * What a {@code "run"} starts with that names a file of the extension's release (ADR 0035).
+     */
+    public static final String RELEASE_RUN = "release:";
+
+    /**
      * An extension's description of itself ({@code "extension"} in its own manifest): its id, its commands, what it
      * runs after built-in commands, what makes its {@code ext:} dependencies, and the checks it adds to {@code jpm check}.
      *
@@ -585,6 +590,19 @@ public final class Manifest {
          * {@code "native"}.
          */
         public List<String> javaMains() {
+            return named("java:");
+        }
+
+        /**
+         * The distinct assets its {@code release:<asset>} runs name, in the order of {@link #javaMains}, with
+         * {@code {os}} and {@code {arch}} as they are written: programs jpm downloads from the extension's release
+         * when it is installed (ADR 0035).
+         */
+        public List<String> releasePrograms() {
+            return named(RELEASE_RUN);
+        }
+
+        private List<String> named(String prefix) {
             List<List<String>> runs = new ArrayList<>();
             for (ExtensionCommand c : commands) runs.add(c.run());
             for (ExtensionCheck k : checks) runs.add(k.run());
@@ -593,7 +611,7 @@ public final class Manifest {
             if (lsp != null) runs.add(lsp.run());
             Set<String> out = new LinkedHashSet<>();
             for (List<String> r : runs) {
-                if (!r.isEmpty() && r.getFirst().startsWith("java:")) out.add(r.getFirst().substring(5));
+                if (!r.isEmpty() && r.getFirst().startsWith(prefix)) out.add(r.getFirst().substring(prefix.length()));
             }
             return List.copyOf(out);
         }
@@ -1654,7 +1672,7 @@ public final class Manifest {
             throw err(
                     r,
                     what + " must be a list of strings: what jpm runs, such as [\"java:com.example.Main\"] or "
-                            + "[\"bin/tool-{os}-{arch}\"]"
+                            + "[\"release:tool-{os}-{arch}\"]"
             );
         }
         String first = (String) l.getFirst();
@@ -1663,6 +1681,14 @@ public final class Manifest {
                     r,
                     what + " starts with \"" + first
                             + "\"; java: takes a fully qualified class name, such as java:com.example.Main"
+            );
+        if (first.startsWith(RELEASE_RUN)
+                && !first.substring(RELEASE_RUN.length())
+                        .matches("([A-Za-z0-9_-]|\\{os}|\\{arch})([A-Za-z0-9._+-]|\\{os}|\\{arch})*"))
+            throw err(
+                    r,
+                    what + " starts with \"" + first + "\"; release: takes the name of a file in the extension's "
+                            + "release, such as release:tool-{os}-{arch}"
             );
         return l.stream().map(String::valueOf).toList();
     }

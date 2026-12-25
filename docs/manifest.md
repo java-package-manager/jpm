@@ -451,7 +451,7 @@ Type: an object.
 - `commands` (an object): Its commands, by what follows `jpm` ("maven-publish", or "format check" for a subcommand). A command's name is unique among every installed extension and is never a built-in command or an alias.
   - each entry is an object; an object has:
     - `description` (a string): What the command does, shown in `jpm <command> --help` and in IDEs.
-    - `run` (a list of strings): What jpm runs, followed by the call's own arguments and options: ["java:<class>", ...] runs a class of the extension with its classpath; a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH.
+    - `run` (a list of strings): What jpm runs, followed by the call's own arguments and options: ["java:<class>", ...] runs a class of the extension with its classpath; ["release:<asset>", ...] runs a program from its GitHub release, picked with {os} and {arch}, whatever language it is written in (ADR 0035); a path is a file of the extension (a script, or a prebuilt binary picked with {os} and {arch}; .exe is added on Windows); anything else is a program on PATH.
     - `requires` (a list of strings): Built-in commands that run first, with options only, such as "build" or "build --bundle". jpm runs each once per call, with the options of every action combined.
     - `aliases` (a list of strings): Other names for the command, which other extensions may also take: `jpm publish` runs every extension's command that has the alias "publish". An alias takes options only.
     - `parallel` (`true` or `false`): Whether it may run at the same time as the other actions on an alias (`--parallel`).

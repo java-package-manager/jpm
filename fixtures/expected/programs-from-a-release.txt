@@ -1,0 +1,40 @@
+$ jpm add github:me/tool@1.0.0
+     Cloning <tmp>/git/me/tool
+      Adding extension me/tool (github:me/tool 1.0.0) (run it with `jpm tool`)
+   Resolving dependencies
+      Locked 0 packages
+  extension tool:
+  + github:me/tool 1.0.0
+      Locked 1 package (1 added, 0 changed, 0 removed)
+  Downloaded me/tool tool-<platform> (from its release, checked against SHA256SUMS)
+
+$ jpm tool a b
+tool: lint a b
+
+$ jpm tool again
+  Downloaded me/tool tool-<platform> (from its release, checked against SHA256SUMS)
+tool: lint again
+
+$ jpm x github:me/tool@1.0.0 once
+   Resolving dependencies
+    Fetching <tmp>/git/me/tool
+tool: lint once
+
+$ jpm install
+   Resolving changed dependencies
+    Fetching <tmp>/git/me/tool
+      Locked 0 packages
+  extension tool:
+  ~ github:me/tool 1.0.0 -> 1.1.0
+      Locked 1 package (0 added, 1 changed, 0 removed)
+error: tool-<platform> of me/tool does not match the release's SHA256SUMS (expected 13dc54d428d19da57d5f858019fc3a06ee472209f458a44e6455d927ee0c0942, got 1973239283345a382311806effba560b83a04fd8bc3971b5994659ab78e6633a); it was deleted
+  hint: tell the extension's author
+[exit 1]
+
+$ jpm install
+(output not recorded)
+
+$ jpm tool nothing
+(output not recorded)
+[exit 1]
+

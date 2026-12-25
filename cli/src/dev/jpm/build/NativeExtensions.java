@@ -30,7 +30,7 @@ public interface NativeExtensions {
 
     /**
      * The environment variable that turns downloads of extensions' binaries from their releases off with {@code 0}:
-     * they are built from source then, as without a release binary.
+     * they are built from source then, as without a release binary, and {@link #program} fails.
      */
     String DOWNLOADS = "JPM_EXTENSION_BINARIES";
 
@@ -59,6 +59,20 @@ public interface NativeExtensions {
      *                                   it is deleted, never run, and nothing is built in its place
      */
     Optional<Path> download(String extension, String version, String mainClass, Release release);
+
+    /**
+     * The program a {@code release:<asset>} run names (ADR 0035): the one downloaded before for this version, or one
+     * downloaded now and checked against the release's {@code SHA256SUMS}. Nothing can take its place, so it fails when
+     * there is none. {@link #SWITCH} does not apply, since there is no JVM to run it on instead.
+     *
+     * @param extension the extension's id
+     * @param version   the commit of the extension
+     * @param release   where the program is; null when the extension has no release
+     * @throws dev.jpm.util.JpmException when it cannot be had, saying why; its cause is a
+     *                                   {@link dev.jpm.util.Releases.ChecksumMismatch} when it did not match, and it
+     *                                   is deleted then
+     */
+    Path program(String extension, String version, Release release);
 
     /**
      * The binary for {@code mainClass} of an extension: the cached one, or one built now with a GraalVM of the
