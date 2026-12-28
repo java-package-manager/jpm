@@ -49,10 +49,25 @@ final class ProjectModel {
         out.put("repositories", project.repositories());
         out.put("scripts", scripts(project.root));
         List<Object> modules = new ArrayList<>();
+        compileForSplits(List.of());
         for (Project.Module m : project.buildOrder()) modules.add(module(m, sources));
         out.put("modules", modules);
         out.put("lockfileChanged", lockfileChanged);
         return out;
+    }
+
+    private void compileForSplits(List<String> names) {
+        List<Project.Module> needed = new ArrayList<>();
+        for (Project.Module m : project.buildOrder()) {
+            if (!names.isEmpty() && !names.contains(m.name()) || Modules.moduleInfo(m.srcDirs()) == null) continue;
+            Builder b = builder.forModule(m);
+            for (String id : b.classpathIds(m, Builder.Cp.COMPILE)) {
+                Graph.Pkg p = b.graph.get(id);
+                if (p != null && p.kind == Graph.Kind.LOCAL)
+                    needed.add(project.module(id.substring("workspace:".length())));
+            }
+        }
+        builder.compileMain(needed);
     }
 
     private Map<String, Object> module(Project.Module m, boolean sources) {
@@ -322,6 +337,10 @@ final class ProjectModel {
 
     Map<String, Object> classpaths(List<String> names) {
         Map<String, Object> out = new LinkedHashMap<>();
+        try {
+            compileForSplits(names);
+        } catch (JpmException ignored) {
+        }
         for (Project.Module m : project.buildOrder()) {
             if (!names.isEmpty() && !names.contains(m.name())) continue;
             Builder b = builder.forModule(m);
