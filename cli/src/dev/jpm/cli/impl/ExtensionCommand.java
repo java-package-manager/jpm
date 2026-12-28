@@ -30,6 +30,7 @@ import java.util.concurrent.Future;
 final class ExtensionCommand extends Command {
     static final int UNKNOWN = 127;
     static final int NOTHING_TO_DO = 3;
+    private static final String SKIP_REQUIRES = "JPM_SKIP_REQUIRES";
 
     private final String cmd;
 
@@ -176,6 +177,10 @@ final class ExtensionCommand extends Command {
     }
 
     private static int requires(Path cwd, List<ExtensionSet.Required> required) {
+        if ("1".equals(System.getenv(SKIP_REQUIRES))) {
+            Log.debug("the caller ran what is required already (" + SKIP_REQUIRES + ")");
+            return 0;
+        }
         for (ExtensionSet.Required r : required) {
             Log.debug("required: jpm " + r.line());
             List<String> line = new ArrayList<>(List.of(r.command()));
@@ -464,6 +469,7 @@ final class ExtensionCommand extends Command {
         env.put("JPM_EXE", Self.exe());
         env.put("JPM_VERSION_OF_JPM", Main.VERSION);
         env.putAll(Log.childEnv());
+        if (System.getenv(SKIP_REQUIRES) != null) env.put(SKIP_REQUIRES, "0");
         if (p == null) {
             env.put("JPM_PROJECT_DIR", cwd.toString());
             return env;

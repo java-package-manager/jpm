@@ -34,5 +34,6 @@
 | `JPM_NO_COMPLETIONS` | Install scripts and `jvm setup`: leave out the tab completion for bash, zsh and fish |
 | `JPM_REPO`, `JPM_INSTALL_BASE` | Install scripts, `jpm upgrade` and the pinned jpm (`"jpm"`): another GitHub repository, or another download location |
 | `JPM_NO_PIN` | `1` runs commands with the installed jpm even where `project.jsonc` pins another (`"jpm"`) |
+| `JPM_SKIP_REQUIRES` | `1` skips the built-in commands an extension [`requires`](extensions.md), such as `build`: for a program that calls the same extension command several times and ran them with the first call. The extension itself does not pass it on to a jpm it starts |
 | `JPM_PINNED` | Set by jpm for the pinned jpm it runs, so that one does not look for a pin again |
 | `JPM_EXTENSION_CLASSPATH`, `JPM_EXTENSION_JAVA`, `JPM_JAVA_HOME` | Set by jpm for an extension's `java:<class>` run, native or on the JVM: the extension's runtime classpath (joined with `:`, `;` on Windows), the `java` jpm starts it with on the JVM, and the home of the extension's own JDK (its `"java"`, else that `java`'s), so that a native extension can start a class on a JVM and find a JDK ([Native extensions](extensions.md#native-extensions)) |
