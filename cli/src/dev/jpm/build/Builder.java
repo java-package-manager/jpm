@@ -51,6 +51,10 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -73,6 +77,10 @@ public final class Builder {
     private final Map<String, Boolean> compiledModules = new HashMap<>();
     private final Env.Mode mode;
     private final Map<String, Builder> isolatedBuilders = new HashMap<>();
+    /**
+     * The most javacs that run at a time: each is a JVM of its own.
+     */
+    private static final int COMPILERS = 8;
     private final Builder parent;
     private KotlinTargets kotlinTargets;
 
@@ -446,109 +454,214 @@ public final class Builder {
         return locked(() -> compileMainNow(m));
     }
 
+    /**
+     * Compiles the main sources of {@code modules} and of the modules they need, as {@link #compileMain} does, with javac
+     * running for several at a time: for those that need none of the others first. Everything else a module needs is still done
+     * one module after another, as a builder is not for several threads.
+     */
+    public void compileMain(Collection<Project.Module> modules) {
+        locked(() -> {
+            for (List<Project.Module> layer : layers(modules)) compileLayer(layer);
+            return null;
+        });
+    }
+
+    private List<List<Project.Module>> layers(Collection<Project.Module> modules) {
+        Set<String> wanted = new HashSet<>();
+        for (Project.Module m : modules) {
+            wanted.add(m.name());
+            wanted.addAll(needs(m));
+        }
+        Map<String, Integer> depth = new HashMap<>();
+        List<List<Project.Module>> out = new ArrayList<>();
+        for (Project.Module m : project.buildOrder()) {
+            if (!wanted.contains(m.name()) || !m.manifest.jvm()) continue;
+            int d = needs(m).stream().mapToInt(n -> depth.getOrDefault(n, -1) + 1).max().orElse(0);
+            depth.put(m.name(), d);
+            while (out.size() <= d) out.add(new ArrayList<>());
+            out.get(d).add(m);
+        }
+        return out;
+    }
+
+    /**
+     * The names of the project's modules that {@code m} is compiled with.
+     */
+    private Set<String> needs(Project.Module m) {
+        Builder owner = forModule(m);
+        Set<String> out = new LinkedHashSet<>();
+        for (Cp kind : List.of(Cp.COMPILE, Cp.PROCESSOR))
+            for (String id : owner.classpathIds(m, kind)) {
+                Graph.Pkg p = owner.graph.get(id);
+                if (p != null && p.kind == Graph.Kind.LOCAL) out.add(id.substring("workspace:".length()));
+            }
+        return out;
+    }
+
+    private void compileLayer(List<Project.Module> layer) {
+        List<Prepared> prepared = new ArrayList<>();
+        for (Project.Module m : layer) {
+            Builder owner = forModule(m);
+            if (!owner.compiledModules.containsKey(m.name())) prepared.add(owner.prepare(m));
+        }
+        if (prepared.isEmpty()) return;
+        int threads = Math.min(prepared.size(), Math.min(COMPILERS, Runtime.getRuntime().availableProcessors()));
+        List<Future<Boolean>> ran = new ArrayList<>();
+        try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
+            for (Prepared p : prepared) ran.add(pool.submit(() -> Compiler.compile(p.javac())));
+        }
+        JpmException failure = null;
+        for (int i = 0; i < prepared.size(); i++) {
+            Prepared p = prepared.get(i);
+            try {
+                forModule(p.module()).finish(p, result(ran.get(i)));
+            } catch (JpmException e) {
+                if (failure == null) failure = e;
+            }
+        }
+        if (failure != null) throw failure;
+    }
+
+    private static boolean result(Future<Boolean> compiled) {
+        try {
+            return compiled.get();
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted while compiling");
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            throw new IllegalStateException(e.getCause());
+        }
+    }
+
     private boolean compileMainNow(Project.Module m) {
         if (!building.add(m.id())) throw new JpmException("Cycle between workspace modules at " + m.name());
         try {
-            List<Path> cp = classpath(m, Cp.COMPILE);
-            List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
-            Jdk jdk = jdk(m.manifest);
-            int release = release(m.manifest, jdk);
-            checkTargets(m, false, jdk, release);
-            List<Path> roots = new ArrayList<>();
-            roots.addAll(m.srcDirs());
-            Path gen = generateSources(m);
-            if (gen != null) roots.add(gen);
-            roots.addAll(Scripts.generate(this, m, "sources"));
-            List<Path> resourceDirs = new ArrayList<>(m.assetsDirs());
-            resourceDirs.addAll(Scripts.generate(this, m, "resources"));
-            Path processorFiles = m.cacheDir().resolve("processor-files");
-            resourceDirs.add(processorFiles);
-            Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
-            boolean kotlinRan = KotlinCompiler.compile(
+            Prepared p = prepare(m);
+            return finish(p, Compiler.compile(p.javac()));
+        } finally {
+            building.remove(m.id());
+        }
+    }
+
+    /**
+     * A module that is compiled but for its Java sources: what javac is run with, the folders of resources, those of classes
+     * from other languages, and whether these were compiled again.
+     */
+    private record Prepared(
+            Project.Module module,
+            Compiler.Request javac,
+            List<Path> resources,
+            List<Path> outs,
+            boolean ran
+    ) {
+    }
+
+    private Prepared prepare(Project.Module m) {
+        List<Path> cp = classpath(m, Cp.COMPILE);
+        List<Path> proc = m.manifest.deps(Manifest.Scope.DEV).isEmpty() ? List.of() : classpath(m, Cp.PROCESSOR);
+        Jdk jdk = jdk(m.manifest);
+        int release = release(m.manifest, jdk);
+        checkTargets(m, false, jdk, release);
+        List<Path> roots = new ArrayList<>();
+        roots.addAll(m.srcDirs());
+        Path gen = generateSources(m);
+        if (gen != null) roots.add(gen);
+        roots.addAll(Scripts.generate(this, m, "sources"));
+        List<Path> resourceDirs = new ArrayList<>(m.assetsDirs());
+        resourceDirs.addAll(Scripts.generate(this, m, "resources"));
+        Path processorFiles = m.cacheDir().resolve("processor-files");
+        resourceDirs.add(processorFiles);
+        Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
+        boolean kotlinRan = KotlinCompiler.compile(
+                this,
+                new KotlinCompiler.Request(
+                        m.name(),
+                        m.name(),
+                        Fragments.ofMain(m.manifest, m.dir, Manifest.KotlinTarget.JVM, roots),
+                        jdk,
+                        release,
+                        roots,
+                        m.assetsDirs(),
+                        cp,
+                        List.of(),
+                        kotlinOut,
+                        m.cacheDir().resolve("kotlin-classes.key"),
+                        m.cacheDir().resolve("classes.state.json")
+                )
+        );
+        List<Path> javaCp = cp;
+        String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
+        if (Files.isDirectory(kotlinOut)) {
+            javaCp = new ArrayList<>(cp);
+            javaCp.addFirst(kotlinOut);
+        }
+        List<Path> otherOut = new ArrayList<>();
+        for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
+            Path out = m.cacheDir().resolve(lang.key + "-classes");
+            kotlinRan |= JvmLanguages.compile(
                     this,
-                    new KotlinCompiler.Request(
+                    new JvmLanguages.Request(
+                            lang,
                             m.name(),
-                            m.name(),
-                            Fragments.ofMain(m.manifest, m.dir, Manifest.KotlinTarget.JVM, roots),
+                            version(m.manifest, lang),
                             jdk,
                             release,
                             roots,
                             m.assetsDirs(),
-                            cp,
-                            List.of(),
-                            kotlinOut,
-                            m.cacheDir().resolve("kotlin-classes.key"),
-                            m.cacheDir().resolve("classes.state.json")
+                            javaCp,
+                            out,
+                            m.cacheDir().resolve(lang.key + "-classes.key")
                     )
             );
-            List<Path> javaCp = cp;
-            String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
-            if (Files.isDirectory(kotlinOut)) {
-                javaCp = new ArrayList<>(cp);
-                javaCp.addFirst(kotlinOut);
-            }
-            List<Path> otherOut = new ArrayList<>();
-            for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
-                Path out = m.cacheDir().resolve(lang.key + "-classes");
-                kotlinRan |= JvmLanguages.compile(
-                        this,
-                        new JvmLanguages.Request(
-                                lang,
-                                m.name(),
-                                version(m.manifest, lang),
-                                jdk,
-                                release,
-                                roots,
-                                m.assetsDirs(),
-                                javaCp,
-                                out,
-                                m.cacheDir().resolve(lang.key + "-classes.key")
-                        )
-                );
-                if (Files.isDirectory(out)) otherOut.add(out);
-            }
-            if (!otherOut.isEmpty()) {
-                javaCp = new ArrayList<>(javaCp);
-                javaCp.addAll(0, otherOut);
-            }
-            List<Path> outs = new ArrayList<>();
-            if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
-            outs.addAll(otherOut);
-            Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
-            boolean ran = Compiler.compile(new Compiler.Request(
-                    m.name(),
-                    jdk,
-                    release,
-                    roots,
-                    javaCp,
-                    proc,
-                    classesDir(m),
-                    m.cacheDir().resolve("classes.state.json"),
-                    m.manifest.javacArgs,
-                    key,
-                    m.assetsDirs(),
-                    processorFiles,
-                    outs
-            ));
-            ran |= kotlinRan;
-            Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
-            Resources.sync(
-                    resourceDirs,
-                    classesDir(m),
-                    m.cacheDir().resolve("resources.list"),
-                    m.manifest.filter,
-                    filterValues(m)
-            );
-            if (ran)
-                Log.step(
-                        "Compiled",
-                        m.name() + " " + m.version() + Log.dim(" (" + jdk.id() + ", release " + release + ")")
-                );
-            compiledModules.put(m.name(), ran);
-            return ran;
-        } finally {
-            building.remove(m.id());
+            if (Files.isDirectory(out)) otherOut.add(out);
         }
+        if (!otherOut.isEmpty()) {
+            javaCp = new ArrayList<>(javaCp);
+            javaCp.addAll(0, otherOut);
+        }
+        List<Path> outs = new ArrayList<>();
+        if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
+        outs.addAll(otherOut);
+        Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
+        Compiler.Request javac = new Compiler.Request(
+                m.name(),
+                jdk,
+                release,
+                roots,
+                javaCp,
+                proc,
+                classesDir(m),
+                m.cacheDir().resolve("classes.state.json"),
+                m.manifest.javacArgs,
+                key,
+                m.assetsDirs(),
+                processorFiles,
+                outs
+        );
+        return new Prepared(m, javac, resourceDirs, outs, kotlinRan);
+    }
+
+    private boolean finish(Prepared p, boolean javacRan) {
+        Project.Module m = p.module();
+        List<Path> outs = p.outs(), resourceDirs = p.resources();
+        boolean ran = javacRan || p.ran();
+        Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
+        Resources.sync(
+                resourceDirs,
+                classesDir(m),
+                m.cacheDir().resolve("resources.list"),
+                m.manifest.filter,
+                filterValues(m)
+        );
+        if (ran)
+            Log.step(
+                    "Compiled",
+                    m.name() + " " + m.version()
+                            + Log.dim(" (" + p.javac().jdk().id() + ", release " + p.javac().release() + ")")
+            );
+        compiledModules.put(m.name(), ran);
+        return ran;
     }
 
     private static String version(Manifest man, JvmLanguages.Language lang) {

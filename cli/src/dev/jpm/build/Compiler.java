@@ -753,13 +753,27 @@ public final class Compiler {
         lines.addAll(sorted(keyOf));
         Fs.write(argFile, String.join("\n", lines) + "\n");
         List<String> command = new ArrayList<>(List.of(r.jdk.java()));
-        for (String a : r.extraArgs)
-            if (a.startsWith("-J")) command.add(a.substring(2));
+        command.addAll(jvmArgs(r.extraArgs));
         command.addAll(List.of("-cp", join(driver(r.jdk)), JavacDriver.CLASS, argFile.toString()));
         run(r, command);
         CompileState st = report(Fs.read(report), keyOf, tmp, gen);
         Fs.deleteTree(report);
         return st;
+    }
+
+    /**
+     * The options of the JVM that runs javac, those that {@code "javacArgs"} gives last. It ends after seconds, before the
+     * optimizing compiler and a parallel garbage collector pay off, whose threads only slow down the other compilers.
+     */
+    static List<String> jvmArgs(List<String> javacArgs) {
+        List<String> given = javacArgs.stream()
+                .filter(a -> a.startsWith("-J"))
+                .map(a -> a.substring(2))
+                .toList();
+        List<String> out = new ArrayList<>(List.of("-XX:TieredStopAtLevel=1"));
+        if (given.stream().noneMatch(a -> a.matches("-XX:[+-]Use\\w+GC"))) out.add("-XX:+UseSerialGC");
+        out.addAll(given);
+        return out;
     }
 
     /**
@@ -770,8 +784,7 @@ public final class Compiler {
         all.addAll(sorted(keyOf));
         Fs.write(argFile, String.join("\n", all.stream().map(Compiler::argQuote).toList()) + "\n");
         List<String> command = new ArrayList<>(List.of(r.jdk.javac()));
-        for (String a : r.extraArgs)
-            if (a.startsWith("-J")) command.add(a);
+        for (String a : jvmArgs(r.extraArgs)) command.add("-J" + a);
         command.add("@" + argFile);
         run(r, command);
         CompileState st = new CompileState();

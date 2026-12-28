@@ -209,6 +209,22 @@ class ApiTest {
     }
 
     @Test
+    void aNamedModulesPathHasTheModulesItIsCompiledWith(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("core/src/module-info.java"), "module shop.core { exports shop.core; }");
+        Fs.write(s.project.resolve("app/src/module-info.java"), "module shop.app { requires shop.core; }");
+        start(s);
+        initialize();
+        Map<String, Object> dir = Map.of("dir", s.project.toString());
+        List<Map<String, Object>> modules =
+                (List<Map<String, Object>>) result(call("project/load", dir)).get("modules");
+        Path classes = s.project.resolve(".cache/build/core/classes");
+        assertTrue(Files.exists(classes.resolve("module-info.class")));
+        assertFalse(Files.exists(s.project.resolve(".cache/build/app/classes/shop")), "nothing needs app's classes");
+        assertTrue(modules.get(1).get("modulePath").toString().contains(classes.toString()));
+    }
+
+    @Test
     void classpathsAndSchema(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         start(s);

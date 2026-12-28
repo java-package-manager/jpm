@@ -77,8 +77,9 @@ returns its model.
   the lock, so a client that watches files can tell its own reload from a user's edit.
 - `sources: true` downloads the sources jars of Maven dependencies and fills `Package.sources`; without it
   `sources` is set only where the jar is already cached. jpm-intellij asks for sources; maven-publish does not.
-- It does not build anything. Folders that a build fills (generated sources, classes) are reported even
-  when they do not exist yet.
+- It builds only what it needs to tell the module path of a named module from its class path: the classes of
+  the workspace's modules that one is compiled with. Folders that a build fills (generated sources, classes) are
+  reported even when they do not exist yet.
 
 ### `project/classpaths`
 

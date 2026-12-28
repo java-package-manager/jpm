@@ -76,6 +76,16 @@ class CompilerTest {
         assertFalse(Fs.read(dir.resolve("classes.args")).contains("-J"), "javac refuses -J in an argfile");
     }
 
+    @Test
+    void javacsJvmStartsFastAndTheManifestsOptionsWin() {
+        assertEquals(List.of("-XX:TieredStopAtLevel=1", "-XX:+UseSerialGC"), Compiler.jvmArgs(List.of("-Xlint:all")));
+        assertEquals(
+                List.of("-XX:TieredStopAtLevel=1", "-XX:+UseG1GC", "-Xmx1g"),
+                Compiler.jvmArgs(List.of("-J-XX:+UseG1GC", "-J-Xmx1g")),
+                "a JVM with two garbage collectors does not start"
+        );
+    }
+
     /**
      * Files that a processor writes to the class output (Velocity's velocity-plugin.json, AutoService's
      * META-INF/services) land in the classes folder; one it no longer writes is gone after the next build.
