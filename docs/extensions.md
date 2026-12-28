@@ -113,7 +113,8 @@ jpm x github:owner/repo --help        # runs any extension once
 - **`requires`**: built-in commands (with options only) that run once before the call, however many actions require
   them, with their options combined: `build` and `build --bundle` run as `build --bundle`. Options that cannot be
   combined (`build --profile a` and `build --profile b`) are an error in the manifests, which `jpm add` and
-  `jpm install` report.
+  `jpm install` report. A caller that runs the command several times in a row sets `JPM_SKIP_REQUIRES=1` for all calls
+  but the first.
 - **`after`**: what runs after a built-in command succeeded, by its name as [hooks](building.md) take it (`build`,
   `test`, `install`, `start`, or with a profile `build:release`), after the project's own post hooks. Its failure fails
   the command, as a hook's does.

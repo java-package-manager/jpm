@@ -50,6 +50,7 @@ import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -2938,6 +2939,77 @@ class EndToEndTest {
         s.jpm("add", "org.example:money@1.2.0");
         s.jpm("update");
         s.verify("git-another-branch");
+    }
+
+    /**
+     * What a Git dependency needs only to be built stays at the versions it was built with, although its open range
+     * now allows a newer one, until a kept version is gone.
+     */
+    @Test
+    void devDependenciesOfAGitDependencyAreKept(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:marks:1.0.0")
+                .javaClass("marks.Mark", "package marks; public @interface Mark { }")
+                .publish();
+        Path lib = tmp.resolve("git/me/lib");
+        Fs.write(lib.resolve("src/lib/Lib.java"), "package lib; @marks.Mark public class Lib { }");
+        Fs.write(
+                lib.resolve("project.jsonc"),
+                "{ \"name\": \"lib\", \"version\": \"1.0.0\", \"dev\": { \"org.example:marks\": \"[1.0,)\" } }"
+        );
+        git(lib, "init", "-q", "-b", "main");
+        git(lib, "add", "-A");
+        git(lib, "commit", "-qm", "1.0.0");
+        git(lib, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                        + " \"runtime\": { \"github:me/lib\": \"1.0.0\" } }"
+        );
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { lib.Lib l; }");
+        assertTrue(s.jpm("build").contains("Building github:me/lib"));
+
+        s.repo.artifact("org.example:marks:1.1.0")
+                .javaClass("marks.Mark", "package marks; public @interface Mark { }")
+                .publish();
+        for (Path listed : Fs.files(s.home.resolve("repository/org/example/marks"), ".xml")) Fs.deleteTree(listed);
+        String again = s.jpm("-vv", "build");
+        assertTrue(again.contains("Unchanged"), again);
+        assertFalse(again.contains("maven-metadata.xml"), again);
+        assertFalse(Files.exists(s.home.resolve("repository/org/example/marks/1.1.0")), again);
+
+        Fs.deleteTree(s.home.resolve("repository/org/example/marks"));
+        Fs.deleteTree(s.repo.root().resolve("org/example/marks/1.0.0"));
+        String gone = s.jpm("build");
+        assertTrue(gone.contains("Building github:me/lib") && !gone.contains("error:"), gone);
+        assertTrue(Files.exists(s.home.resolve("repository/org/example/marks/1.1.0")), gone);
+    }
+
+    /**
+     * A caller that runs an extension's command several times has what it requires run only once.
+     */
+    @Test
+    void skipsWhatACommandRequires(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        extension(tmp, "shop", """
+                { "id": "me/shop", "commands": { "shop": { "run": ["java:shop.Main"], "requires": ["build"], "aliases": ["publish"] } } }""");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                        + " \"extensions\": { \"github:me/shop\": \"1.0.0\" } }"
+        );
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { }");
+        s.jpm("install");
+        s.env("JPM_SKIP_REQUIRES", "1");
+        for (String command : List.of("shop", "publish")) {
+            s.jpm(command);
+            assertFalse(Files.exists(s.project.resolve("dist")), command);
+        }
+        s.unsetEnv("JPM_SKIP_REQUIRES");
+        s.jpm("publish");
+        assertTrue(Files.exists(s.project.resolve("dist/app-1.0.0.jar")));
     }
 
     @Test

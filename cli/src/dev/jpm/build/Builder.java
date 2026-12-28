@@ -14,6 +14,7 @@ import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.maven.Profiles;
 import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.GradleDist;
@@ -1726,11 +1727,42 @@ public final class Builder {
 
     /**
      * Build-only dependencies of a Git dependency (its {@code dev} scope). They never reach this project's
-     * classpath, so they are resolved on their own, preferring the versions in that repository's lockfile.
+     * classpath, so they are resolved on their own, preferring the versions in that repository's lockfile. The result
+     * is kept for the commit (ADR 0007), since {@code project.lock} does not have it.
      */
     private List<Path> buildToolClasspath(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
         List<Resolver.Root> roots = new ArrayList<>();
         for (Manifest.Dependency d : devDeps) roots.add(new Resolver.Root(p.id, d.key(), d.spec(), d.exclusions()));
+        String key = devKey(p, roots);
+        Path kept = Fs.home()
+                .resolve("builds")
+                .resolve(Patches.safeName(p.id))
+                .resolve("dev-" + key.substring(0, 24) + ".jsonc");
+        try {
+            Lockfile before = Lockfile.read(kept);
+            if (before != null && key.equals(before.inputs)) return toolJars(before.graph, roots, Graph.Walk.ALL);
+        } catch (JpmException e) {
+            Log.debug("resolving the dev dependencies of " + p.id + " again: " + e.getMessage());
+        }
+        Graph g = new Resolver(roots, repo, lockedIn(p)).resolve();
+        String text = new Lockfile(key, g).render();
+        List<Path> jars = toolJars(g, roots, Graph.Walk.ALL);
+        Fs.write(kept, text);
+        return jars;
+    }
+
+    /**
+     * Everything the versions of a Git dependency's dev dependencies follow from, besides what is published.
+     */
+    private String devKey(Graph.Pkg p, List<Resolver.Root> roots) {
+        Hash h = new Hash().add("dev-v1").add(p.id).add(p.commit).add(Profiles.Context.current().jdk());
+        for (String r : repo.repositories()) h.add(r);
+        for (Resolver.Root r : roots)
+            h.add(r.key().toString()).add(String.valueOf(r.spec())).add(new TreeSet<>(r.exclusions()).toString());
+        return h.hex();
+    }
+
+    private static Graph lockedIn(Graph.Pkg p) {
         Graph prev = null;
         String lockText = GitRepo.of(DepKey.parse(p.id)).show(p.commit, Manifest.LOCK);
         if (lockText != null) {
@@ -1744,14 +1776,17 @@ public final class Builder {
                 Log.debug("ignoring lockfile of " + p.id + ": " + e.getMessage());
             }
         }
-        return resolveTool(roots, prev, Graph.Walk.ALL);
+        return prev;
     }
 
     /**
      * Resolves and fetches a standalone set of dependencies, returning their jars as {@code walk} reaches them.
      */
     public List<Path> resolveTool(List<Resolver.Root> roots, Graph prev, Graph.Walk walk) {
-        Graph g = new Resolver(roots, repo, prev).resolve();
+        return toolJars(new Resolver(roots, repo, prev).resolve(), roots, walk);
+    }
+
+    private List<Path> toolJars(Graph g, List<Resolver.Root> roots, Graph.Walk walk) {
         Install.fetch(g, repo);
         List<Graph.Edge> edges = new ArrayList<>();
         for (Resolver.Root r : roots) edges.add(new Graph.Edge(ResolveInputs.idOf(r.key()), false, Set.of()));

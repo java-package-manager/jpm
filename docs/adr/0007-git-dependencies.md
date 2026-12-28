@@ -15,3 +15,9 @@ Status: accepted
 - A Git package's manifests come from the repository, or from importing its Maven or Gradle build. Its
   compile classpath comes from this project's graph, so its versions agree with ours (`GitModule`,
   `Builder`).
+- Its `dev` dependencies are only for building it, so `project.lock` does not have them. Their versions are
+  resolved once per commit, repositories and JDK, and kept in `~/.jpm/builds/<package>/dev-<key>.jsonc`. Without
+  that, every jpm process would resolve them again, and an open range in a repository without a `project.lock` (as in
+  an imported Gradle or Maven build) would ask every repository for its versions and could rebuild the dependency when
+  a new one is published. They are resolved again when a kept version cannot be downloaded any more;
+  `jpm cache clean builds` forgets them.

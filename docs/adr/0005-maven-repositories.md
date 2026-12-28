@@ -17,6 +17,9 @@ Status: accepted
   that serves it, which makes `project.lock`'s `"repository"` and the `repositories` check the same on
   every machine. Listed versions (`maven-metadata.xml`) are cached per repository URL, not per position
   in the list, for the same reason.
+- Listed versions are used for 24 hours, and so is the answer that a repository does not have the module: a range
+  asks every repository, and most of a long list do not have it. Repositories are asked eight at a time. When none
+  has the module, those that said so before are asked again, so a module just published for the first time is found.
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
   reported, never retried and never cached as missing. The next run asks again (`MavenRepo`).

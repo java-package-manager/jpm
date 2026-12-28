@@ -34,6 +34,10 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -43,6 +47,7 @@ import java.util.regex.Pattern;
 public final class MavenRepo {
     public static final String CENTRAL = "https://repo.maven.apache.org/maven2/";
     private static final Duration METADATA_TTL = Duration.ofHours(24);
+    private static final int LISTERS = 8;
 
     private final List<String> repos;
     private final Path cache;
@@ -749,29 +754,14 @@ public final class MavenRepo {
     }
 
     private List<Version> loadVersions(String group, String artifact) {
-        List<Version> out = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
-        for (String repo : repos) {
-            Path local = metadata(repo, group, artifact);
-            boolean fresh = false;
-            try {
-                fresh = Files.exists(local)
-                        && !refreshMetadata
-                        && Files.getLastModifiedTime(local).toInstant().plus(METADATA_TTL).isAfter(Instant.now());
-            } catch (IOException ignored) {
-            }
-            if (!fresh && !offline) {
-                Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
-                if (r.problem() != null) problems.add(r.problem());
-            }
-            listed(local, out);
-        }
+        Listing l = list(group, artifact, false);
+        if (l.versions().isEmpty() && l.skipped()) l = list(group, artifact, true);
+        List<Version> out = l.versions();
         if (out.isEmpty()) {
-            if (!problems.isEmpty()) {
-                throw new JpmException(
-                        "Could not list the versions of " + group + ":" + artifact + ": " + String.join("; ", problems)
-                )
-                        .withHint(networkHint(String.join("; ", problems)));
+            if (!l.problems().isEmpty()) {
+                String problems = String.join("; ", l.problems());
+                throw new JpmException("Could not list the versions of " + group + ":" + artifact + ": " + problems)
+                        .withHint(networkHint(problems));
             }
             JpmException e = new JpmException("Could not find " + group + ":" + artifact
                     + " in " + String.join(", ", repos) + (offline ? " (offline)" : ""));
@@ -779,6 +769,75 @@ public final class MavenRepo {
         }
         out.sort(null);
         return out;
+    }
+
+    /**
+     * What the repositories list for a module; {@code skipped} when one was not asked because it had no such module
+     * less than {@link #METADATA_TTL} ago.
+     */
+    private record Listing(List<Version> versions, List<String> problems, boolean skipped) {
+    }
+
+    /**
+     * Asks every repository whose answer is too old, or, with {@code absentToo}, was that it does not have the module,
+     * several at a time.
+     */
+    private Listing list(String group, String artifact, boolean absentToo) {
+        List<String> searched = List.copyOf(repos);
+        boolean skipped = false;
+        List<String> ask = new ArrayList<>();
+        for (String repo : searched) {
+            Path local = metadata(repo, group, artifact);
+            if (offline || !refreshMetadata && fresh(local)) continue;
+            if (!refreshMetadata && !absentToo && fresh(absent(local))) skipped = true;
+            else ask.add(repo);
+        }
+        List<Version> out = new ArrayList<>();
+        List<String> problems = new ArrayList<>();
+        for (Result r : askForVersions(ask, group, artifact))
+            if (r.problem() != null) problems.add(r.problem());
+        for (String repo : searched) listed(metadata(repo, group, artifact), out);
+        return new Listing(out, problems, skipped);
+    }
+
+    private List<Result> askForVersions(List<String> ask, String group, String artifact) {
+        if (ask.isEmpty()) return List.of();
+        if (ask.size() == 1) return List.of(askForVersions(ask.getFirst(), group, artifact));
+        List<Result> out = new ArrayList<>();
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(LISTERS, ask.size()));
+        try {
+            List<Future<Result>> answers = new ArrayList<>();
+            for (String repo : ask) answers.add(pool.submit(() -> askForVersions(repo, group, artifact)));
+            for (Future<Result> f : answers) out.add(f.get());
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException re ? re : new JpmException(String.valueOf(e.getCause()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        } finally {
+            pool.shutdownNow();
+        }
+        return out;
+    }
+
+    private Result askForVersions(String repo, String group, String artifact) {
+        Path local = metadata(repo, group, artifact);
+        Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
+        if (!r.found() && r.problem() == null && !repo.startsWith("file:")) Fs.write(absent(local), "");
+        return r;
+    }
+
+    private static Path absent(Path local) {
+        return local.resolveSibling(local.getFileName() + ".missing");
+    }
+
+    private static boolean fresh(Path file) {
+        try {
+            return Files.exists(file)
+                    && Files.getLastModifiedTime(file).toInstant().plus(METADATA_TTL).isAfter(Instant.now());
+        } catch (IOException e) {
+            return false;
+        }
     }
 
     /**
