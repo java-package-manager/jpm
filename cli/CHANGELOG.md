@@ -1,5 +1,15 @@
 # jpm
 
+## 0.40.0
+
+### Minor Changes
+
+- `JPM_SKIP_REQUIRES=1` skips the commands an extension requires, for callers that run its command several times
+
+### Patch Changes
+
+- Resolve what a Git dependency needs only to be built once per commit, ask repositories for a module's versions in parallel, and remember for a day which do not have it
+
 ## 0.39.0
 
 ### Minor Changes
