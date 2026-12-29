@@ -1,5 +1,11 @@
 # jpm-api
 
+## 0.41.0
+
+### Patch Changes
+
+- `JpmClient.close()` ends jpm at once when a request is still running, and never waits longer than a few seconds
+
 ## 0.40.1
 
 ## 0.40.0

@@ -1,5 +1,21 @@
 # jpm
 
+## 0.41.0
+
+### Minor Changes
+
+- `jpm update` asks for the versions of all dependencies at once, over up to 10 connections, instead of one after another
+- `jpm update --check` names the `project.jsonc` each outdated dependency is in, and no longer calls a dependency up to date that has a newer version outside its range
+- Git dependencies on any host: `bitbucket:`, `gitea:` and `sourcehut:` next to `github:`, `gitlab:` and `codeberg:`, `git:git.example.com/user/repo` for any other server, over SSH too, and `jpm add https://gitlab.com/user/repo` takes a repository's address
+- npm ranges take versions with any number of parts, such as `^0.103.3.1`
+
+### Patch Changes
+
+- Cloning and fetching Git repositories prints no lines of its own: the progress line names the repository
+- What Git repositories and `jpm add` learn about versions is reused for 10 minutes, so that resolving over and over neither runs into rate limits nor fetches again; `jpm update` still asks every time
+- An IDE can load a project whose code does not compile, for example after a library update with breaking changes, with its new dependencies
+- A pinned jpm, an extension or a JDK tool no longer keeps running when the jpm that started it is ended, and `jpm api` ends when its client is gone
+
 ## 0.40.1
 
 ### Patch Changes
