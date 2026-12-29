@@ -81,6 +81,7 @@ public final class GitVersions {
             } else {
                 Map<String, String> tags = tags(key);
                 String commit = tags.get(s);
+                if (commit == null && !git.hasBranch(s) && fetchedAgain(key)) return choose(id, reqs);
                 if (commit != null) {
                     pins.add(tagSelection(key, s, commit));
                 } else if (git.hasBranch(s)) {
@@ -151,6 +152,7 @@ public final class GitVersions {
                 age.warnTooYoung(id, best);
             }
         }
+        if (best == null && fetchedAgain(key)) return choose(id, reqs);
         if (best == null) {
             StringBuilder sb =
                     new StringBuilder("No tag of " + key.repoKey() + " matches every requirement for " + id + ":");
@@ -208,6 +210,12 @@ public final class GitVersions {
 
     Map<String, String> tags(DepKey key) {
         return tagMemo.computeIfAbsent(key.repoKey().toString(), k -> GitRepo.of(key).tags());
+    }
+
+    private boolean fetchedAgain(DepKey key) {
+        if (!GitRepo.of(key).fetchAgain()) return false;
+        tagMemo.remove(key.repoKey().toString());
+        return true;
     }
 
     Selected tagSelection(DepKey key, String tag, String commit) {

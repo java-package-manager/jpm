@@ -58,7 +58,7 @@ class UpdateCommandTest {
             assertTrue(
                     out.stream().anyMatch(l -> l.contains("Outdated")
                             && l.contains("g:lib 1.0.0 -> 1.1.0")
-                            && l.contains("app runtime")),
+                            && l.contains("(project.jsonc runtime)")),
                     out.toString()
             );
             assertTrue(
@@ -67,6 +67,7 @@ class UpdateCommandTest {
                     ),
                     out.toString()
             );
+            assertTrue(out.stream().noneMatch(l -> l.contains("up to date")), out.toString());
             assertEquals(lock, Fs.read(p.resolve("project.lock")), "--check changes nothing");
             assertEquals(manifest, Fs.read(p.resolve("project.jsonc")));
         } finally {
@@ -127,5 +128,38 @@ class UpdateCommandTest {
                 out.toString()
         );
         assertEquals(updated, Fs.read(file));
+    }
+
+    @Test
+    void checkNamesEveryManifestWithAnOutdatedDependency(@TempDir Path dir) {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        TestRepo repo = new TestRepo(dir.resolve("repo"));
+        repo.publish("g:lib:1.0.0").publish("g:same:1.0.0");
+        Path p = dir.resolve("p");
+        Fs.write(
+                p.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"workspace\": [\"a\", \"libs/b\"], \"repositories\": [\"" + repo.uri() + "\"] }"
+        );
+        for (String m : List.of("a", "libs/b"))
+            Fs.write(
+                    p.resolve(m + "/project.jsonc"),
+                    "{ \"name\": \"" + Path.of(m).getFileName() + "\", \"version\": \"1.0.0\","
+                            + " \"runtime\": { \"g:lib\": \"^1.0.0\", \"g:same\": \"^1.0.0\" } }"
+            );
+        assertEquals(0, new InstallCommand(p).run(new ArrayList<>()));
+        repo.publish("g:lib:1.1.0");
+        List<String> out = new ArrayList<>();
+        Log.sink((level, message) -> out.add(message));
+        try {
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("--check"))));
+            String all = String.join("\n", out);
+            assertTrue(all.contains("a/project.jsonc runtime") && all.contains("libs/b/project.jsonc runtime"), all);
+            assertTrue(!all.contains("g:same") && !all.contains("p to date"), all);
+            out.clear();
+            assertEquals(0, new UpdateCommand(p.resolve("libs/b")).run(new ArrayList<>(List.of("--check"))));
+            assertTrue(String.join("\n", out).contains("project.jsonc runtime"), out.toString());
+        } finally {
+            Log.sink(null);
+        }
     }
 }

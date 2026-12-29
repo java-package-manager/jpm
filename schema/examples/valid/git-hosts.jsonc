@@ -1,0 +1,15 @@
+{
+  "name": "demo",
+  "version": "1.0.0",
+  "runtime": {
+    "github:me/shop": "^1.0.0",
+    "gitlab:me/shop/api": "^0.103.3.1",
+    "codeberg:me/shop": "#main",
+    "bitbucket:me/shop": "1.2.3",
+    "gitea:me/shop": "~1.2",
+    "sourcehut:~me/shop": "*",
+    "git:git.example.com/me/shop": "^1.0.0",
+    "git:git.example.com:8443/team/tools/shop.git/api": "^1.0.0",
+    "git:ssh://git@git.example.com/me/shop": "^1.0.0"
+  }
+}

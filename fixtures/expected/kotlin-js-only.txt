@@ -81,7 +81,6 @@ error: jpm check found problems (9 checks: 1 error, 2 warnings)
 
 $ jpm publish
    Resolving changed dependencies
-     Cloning <tmp>/git/me/store
       Locked 0 packages
   target js:
       Locked 4 packages
@@ -105,7 +104,6 @@ $ jpm publish -m tool
 store got [--module tool]
 
 $ jpm update --latest github:me/store
-    Fetching <tmp>/git/me/store
     Updating github:me/store
      Changed github:me/store 0.9.2 -> 0.10.0 (project.jsonc)
      Updated github:me/store 0.9.2 -> 0.10.0 (extension store)

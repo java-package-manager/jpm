@@ -25,9 +25,7 @@ public final class ImportedRepo {
         DepKey rk = key.repoKey();
         Path cache = Fs.home()
                 .resolve("imported")
-                .resolve(rk.host())
-                .resolve(rk.group())
-                .resolve(rk.artifact())
+                .resolve(rk.gitFolder())
                 .resolve(commit)
                 .resolve("jpm-" + BuildConfig.VERSION);
         Path index = cache.resolve("modules.txt");

@@ -729,6 +729,17 @@ public final class Log {
     }
 
     /**
+     * Whether a progress line is open, so that work that is a part of what it shows needs none of its own.
+     *
+     * @return true when there is one, drawn or about to be
+     */
+    public static boolean progressing() {
+        synchronized (LOCK) {
+            return !BARS.isEmpty();
+        }
+    }
+
+    /**
      * Whether progress lines are drawn: on a terminal that is not {@code dumb}, when info messages are shown and no
      * {@link #sink} takes them.
      *

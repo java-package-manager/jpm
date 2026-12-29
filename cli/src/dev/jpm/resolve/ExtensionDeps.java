@@ -5,6 +5,7 @@ import dev.jpm.DepKey;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.util.BuildLock;
+import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
@@ -65,12 +66,14 @@ public final class ExtensionDeps {
      */
     public static Result resolve(DepKey key, String spec) {
         String memoKey = key + "@" + spec;
-        Result cached = MEMO.get(memoKey);
-        if (cached != null) return cached;
-        Result r = run(key, spec);
-        MEMO.put(memoKey, r);
-        MEMO.putIfAbsent(key + "@" + r.version(), r);
-        return r;
+        synchronized (MEMO) {
+            Result cached = MEMO.get(memoKey);
+            if (cached != null) return cached;
+            Result r = run(key, spec);
+            MEMO.put(memoKey, r);
+            MEMO.putIfAbsent(key + "@" + r.version(), r);
+            return r;
+        }
     }
 
     private static Result run(DepKey key, String spec) {
@@ -102,7 +105,7 @@ public final class ExtensionDeps {
         String out;
         int code;
         try {
-            Process p = pb.start();
+            Process p = Exec.startOwned(pb);
             p.getOutputStream().close();
             try (InputStream in = p.getInputStream()) {
                 out = new String(in.readAllBytes(), StandardCharsets.UTF_8);

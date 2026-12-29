@@ -10,6 +10,7 @@ No program bundles its own jpm.
 ## 1. Transport
 
 - `jpm api` serves the protocol on stdin and stdout until its client says `exit` or closes stdin.
+  When the client's process is gone or stops reading, jpm ends at once, also in the middle of a request.
 - Messages are [JSON-RPC 2.0](https://www.jsonrpc.org/specification), framed as in LSP: a header
   `Content-Length: <bytes>\r\n\r\n`, then that many bytes of UTF-8 JSON. No other header is used.
 - stdout carries protocol messages only. jpm's own messages go to the client as `log` notifications
@@ -80,6 +81,9 @@ returns its model.
 - It builds only what it needs to tell the module path of a named module from its class path: the classes of
   the workspace's modules that one is compiled with. Folders that a build fills (generated sources, classes) are
   reported even when they do not exist yet.
+- Code that does not compile does not make it fail, nor does a Git dependency that cannot be built: a `log` warning says what
+  is missing, the module path is told from what was compiled before, and the Git dependency is left out of `packages`. An
+  update to a library with breaking changes thus still reaches an IDE, which can then show the errors.
 
 ### `project/classpaths`
 

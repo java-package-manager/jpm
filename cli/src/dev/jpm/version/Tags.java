@@ -29,6 +29,6 @@ public final class Tags {
             v = tag;
         }
         if (v.startsWith("v")) v = v.substring(1);
-        return v.matches("\\d+(\\.\\d+){0,2}(-[0-9A-Za-z.-]+)?") ? v : null;
+        return v.matches("\\d+(\\.\\d+)*(-[0-9A-Za-z.-]+)?") ? v : null;
     }
 }

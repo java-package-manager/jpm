@@ -3,6 +3,7 @@ package dev.jpm.cli.impl;
 import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
+import dev.jpm.api.log.Log;
 import dev.jpm.build.Builder;
 import dev.jpm.build.Compiler;
 import dev.jpm.build.Defines;
@@ -19,11 +20,13 @@ import dev.jpm.util.JpmException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 import java.util.TreeSet;
 
 final class ProjectModel {
@@ -31,6 +34,7 @@ final class ProjectModel {
     private final MavenRepo repo;
     private final Graph graph;
     private final Builder builder;
+    private final Set<String> unbuilt = new HashSet<>();
 
     ProjectModel(Project project, MavenRepo repo, Graph graph) {
         this.project = project;
@@ -67,7 +71,35 @@ final class ProjectModel {
                     needed.add(project.module(id.substring("workspace:".length())));
             }
         }
-        builder.compileMain(needed);
+        try {
+            builder.compileMain(needed);
+        } catch (JpmException e) {
+            Log.warn(e.getMessage() + "; the project is loaded without what it could not compile");
+        }
+    }
+
+    private List<Path> jars(Builder b, Project.Module m, Graph.Pkg p) {
+        if (p.kind != Graph.Kind.GIT) return b.paths(p.id, m);
+        if (unbuilt.contains(p.id)) return List.of();
+        try {
+            return b.paths(p.id, m);
+        } catch (JpmException e) {
+            unbuilt.add(p.id);
+            Log.warn(e.getMessage() + "; the project is loaded without " + p.id);
+            return List.of();
+        }
+    }
+
+    private List<Path> compileClasspath(Builder b, Project.Module m) {
+        List<Path> out = new ArrayList<>();
+        for (String id : b.classpathIds(m, Builder.Cp.COMPILE)) {
+            Graph.Pkg p = b.graph.get(id);
+            if (p == null) continue;
+            if (p.kind == Graph.Kind.LOCAL)
+                out.add(Builder.classesDir(project.module(id.substring("workspace:".length()))));
+            else out.addAll(jars(b, m, p));
+        }
+        return Compiler.distinct(out);
     }
 
     private Map<String, Object> module(Project.Module m, boolean sources) {
@@ -119,7 +151,7 @@ final class ProjectModel {
         out.put("scripts", scripts(mf));
         out.put("javacArgs", List.copyOf(mf.javacArgs));
         if (found != null && Modules.moduleInfo(m.srcDirs()) != null) {
-            Map<String, Object> split = moduleSplit(m, found, b.classpath(m, Builder.Cp.COMPILE));
+            Map<String, Object> split = moduleSplit(m, found, compileClasspath(b, m));
             if (split != null) out.put("modulePath", split);
         }
         return out;
@@ -218,7 +250,7 @@ final class ProjectModel {
             d.put("kind", b.isPatched(p.id) ? "patched" : p.kind.name().toLowerCase(Locale.ROOT));
             d.put("version", p.version);
             if (p.commit != null) d.put("commit", p.commit);
-            d.put("jars", b.paths(p.id, m).stream().map(Path::toString).toList());
+            d.put("jars", jars(b, m, p).stream().map(Path::toString).toList());
         }
         d.put("dependencies", new ArrayList<>(p.deps.keySet()));
         return d;
@@ -337,10 +369,7 @@ final class ProjectModel {
 
     Map<String, Object> classpaths(List<String> names) {
         Map<String, Object> out = new LinkedHashMap<>();
-        try {
-            compileForSplits(names);
-        } catch (JpmException ignored) {
-        }
+        compileForSplits(names);
         for (Project.Module m : project.buildOrder()) {
             if (!names.isEmpty() && !names.contains(m.name())) continue;
             Builder b = builder.forModule(m);
@@ -363,7 +392,7 @@ final class ProjectModel {
             try {
                 Map<String, Object> split = Modules.moduleInfo(m.srcDirs()) == null
                         ? null
-                        : moduleSplit(m, b.jdk(m.manifest), b.classpath(m, Builder.Cp.COMPILE));
+                        : moduleSplit(m, b.jdk(m.manifest), compileClasspath(b, m));
                 if (split != null) cps.put("modulePath", split);
             } catch (JpmException ignored) {
             }

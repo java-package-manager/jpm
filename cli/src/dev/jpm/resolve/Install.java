@@ -139,7 +139,6 @@ public final class Install {
             if (lock != null && lock.conflicted)
                 Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
             else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) announce(lock, o);
-            if (o.updateAll()) repo.setRefreshMetadata(true);
             Graph prev = lock == null ? null : lock.graph;
             graph = resolveShared(project, repo, prev, o);
             for (Project.Module m : project.isolatedModules()) {

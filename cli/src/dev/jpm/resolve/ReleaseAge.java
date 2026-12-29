@@ -11,12 +11,11 @@ import dev.jpm.version.Version;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Function;
 
 /**
@@ -37,8 +36,8 @@ public final class ReleaseAge {
 
     private final MavenRepo repo;
     private final Instant now;
-    private final Map<String, Map<String, Instant>> tagDates = new HashMap<>();
-    private final Set<String> warned = new HashSet<>();
+    private final Map<String, Map<String, Instant>> tagDates = new ConcurrentHashMap<>();
+    private final Set<String> warned = ConcurrentHashMap.newKeySet();
 
     private ReleaseAge(Duration minimum, Map<String, String> exceptions, MavenRepo repo, Instant now) {
         this.minimum = minimum;

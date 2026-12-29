@@ -1,7 +1,5 @@
 $ jpm add github:me/beta github:me/alpha
-     Cloning <tmp>/git/me/beta
       Adding extension me/beta (github:me/beta ^1.0.0) (run it with `jpm beta`, `jpm publish`)
-     Cloning <tmp>/git/me/alpha
       Adding extension me/alpha (github:me/alpha ^1.0.0) (run it with `jpm alpha`, `jpm publish`)
    Resolving dependencies
       Locked 0 packages
@@ -13,7 +11,6 @@ $ jpm add github:me/beta github:me/alpha
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm add github:me/gamma
-     Cloning <tmp>/git/me/gamma
       Adding extension me/gamma (github:me/gamma ^1.0.0) (run it with `jpm gamma`, `jpm publish`)
    Resolving changed dependencies
       Locked 0 packages
@@ -26,7 +23,6 @@ $ jpm add github:me/gamma
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm add github:me/delta
-     Cloning <tmp>/git/me/delta
       Adding extension me/delta (github:me/delta ^1.0.0) (run it with `jpm delta`, `jpm publish`)
    Resolving changed dependencies
       Locked 0 packages
@@ -41,7 +37,6 @@ $ jpm add github:me/delta
       Locked 1 package
 
 $ jpm add github:me/copy
-     Cloning <tmp>/git/me/copy
       Adding extension you/alpha (github:me/copy ^1.0.0) (run it with `jpm alpha`)
    Resolving changed dependencies
       Locked 0 packages

@@ -2,13 +2,16 @@ package dev.jpm.git;
 
 import dev.jpm.DepKey;
 import dev.jpm.api.log.Log;
+import dev.jpm.util.Connections;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.time.Instant;
+import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -23,16 +26,24 @@ public final class GitRepo {
     private final DepKey key;
     private final String url;
     private final Path mirror;
-    private boolean fetched;
+    private Instant fetched = Instant.MIN;
 
     private GitRepo(DepKey repoKey) {
         this.key = repoKey;
         this.url = repoKey.gitUrl();
-        this.mirror = Fs.home()
-                .resolve("git")
-                .resolve(repoKey.host())
-                .resolve(repoKey.group())
-                .resolve(repoKey.artifact() + ".git");
+        this.mirror = Fs.home().resolve("git").resolve(repoKey.gitFolder() + ".git");
+    }
+
+    private static final Duration RECENTLY = Duration.ofMinutes(10);
+    private static final String STAMP = "jpm-fetched";
+    private static volatile Instant staleBefore = Instant.MIN;
+
+    /**
+     * Makes every repository be fetched once more, however recently it was: for {@code jpm update}, which is asked for
+     * what is new now.
+     */
+    public static void refresh() {
+        staleBefore = Instant.now();
     }
 
     /**
@@ -61,20 +72,56 @@ public final class GitRepo {
     }
 
     /**
-     * Clones or updates the mirror. Called at most once per process. The mirror always fetches from the URL the key
-     * names now, so a repository that moved (or another {@code JPM_GIT_BASE_<HOST>}) is followed.
+     * Clones or updates the mirror, unless any run of jpm did in the last ten minutes. The mirror always fetches from
+     * the URL the key names now, so a repository that moved (or another {@code JPM_GIT_BASE_<HOST>}) is followed.
      */
     public synchronized void fetch() {
-        if (fetched) return;
+        if (current(fetched)) return;
+        if (!Fs.offline() && current(stamped())) {
+            Log.debug("using " + url + " as fetched at " + stamped());
+            return;
+        }
+        load();
+    }
+
+    /**
+     * Fetches again when what the mirror has comes from another run of jpm, for something that is not in it.
+     *
+     * @return whether it did, so that looking again can find more
+     */
+    public synchronized boolean fetchAgain() {
+        if (Fs.offline() || current(fetched)) return false;
+        load();
+        return true;
+    }
+
+    private static boolean current(Instant at) {
+        Instant now = Instant.now();
+        return at.isAfter(now.minus(RECENTLY)) && !at.isBefore(staleBefore) && !at.isAfter(now);
+    }
+
+    private Instant stamped() {
+        Path stamp = mirror.resolve(STAMP);
+        try {
+            if (!Files.isRegularFile(stamp)) return Instant.MIN;
+            String[] lines = Fs.read(stamp).split("\n");
+            return lines.length == 2 && lines[1].equals(url) ? Instant.parse(lines[0]) : Instant.MIN;
+        } catch (JpmException | DateTimeParseException e) {
+            Log.debug("ignoring " + stamp + ": " + e.getMessage());
+            return Instant.MIN;
+        }
+    }
+
+    private void load() {
         requireGit();
         if (Fs.offline()) {
             if (!Files.isDirectory(mirror))
                 throw new JpmException("Offline and " + key + " is not cached").withHint(Fs.offlineHint());
-            fetched = true;
+            fetched = Instant.now();
             return;
         }
         if (!Files.isDirectory(mirror)) {
-            Log.step("Cloning", url);
+            Log.debug("cloning " + url);
             Fs.mkdirs(mirror.getParent());
             Exec.Result r = remotely(
                     "Cloning",
@@ -86,7 +133,7 @@ public final class GitRepo {
                 throw remote("Could not clone " + url, r);
             }
         } else {
-            Log.step("Fetching", url);
+            Log.debug("fetching " + url);
             Exec.Result set = Exec.capture(mirror, Exec.cmd("git", "remote", "set-url", "origin", url));
             if (!set.ok())
                 throw new JpmException("Could not point " + mirror + " at " + url + ":\n" + set.err().strip());
@@ -97,11 +144,13 @@ public final class GitRepo {
             );
             if (!r.ok()) throw remote("Could not fetch " + url, r);
         }
-        fetched = true;
+        fetched = Instant.now();
+        Fs.write(mirror.resolve(STAMP), fetched + "\n" + url);
     }
 
     private Exec.Result remotely(String verb, Path dir, List<String> cmd) {
-        try (Log.Progress ignored = Log.working(verb, url)) {
+        try (Connections.Slot ignored = Connections.open();
+                Log.Progress line = Log.progressing() ? null : Log.working(verb, key.toString())) {
             return Exec.capture(dir, cmd, Map.of("GIT_TERMINAL_PROMPT", "0"));
         }
     }
@@ -132,7 +181,7 @@ public final class GitRepo {
     public void ensureCommit(String commit) {
         if (Files.isDirectory(mirror) && hasCommit(commit)) return;
         fetch();
-        if (!hasCommit(commit)) {
+        if (!hasCommit(commit) && (!fetchAgain() || !hasCommit(commit))) {
             throw new JpmException(key + ": commit " + commit + " not found in " + url).withHint(
                     "its branch may have been rewritten; `jpm update " + key + "` locks a commit that is there"
             );
@@ -183,8 +232,8 @@ public final class GitRepo {
      */
     public String branchHead(String branch) {
         fetch();
-        Exec.Result r =
-                Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", "refs/heads/" + branch + "^{commit}"));
+        Exec.Result r = head(branch);
+        if (!r.ok() && fetchAgain()) r = head(branch);
         if (!r.ok()) throw new JpmException(key + ": branch \"" + branch + "\" not found");
         return r.out().trim();
     }
@@ -194,11 +243,11 @@ public final class GitRepo {
      */
     public boolean hasBranch(String branch) {
         fetch();
-        return Exec.capture(
-                mirror,
-                Exec.cmd("git", "rev-parse", "--verify", "--quiet", "refs/heads/" + branch + "^{commit}")
-        )
-                .ok();
+        return head(branch).ok() || fetchAgain() && head(branch).ok();
+    }
+
+    private Exec.Result head(String branch) {
+        return Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", "refs/heads/" + branch + "^{commit}"));
     }
 
     /**
@@ -215,6 +264,7 @@ public final class GitRepo {
      */
     public String resolveCommit(String rev) {
         if (!Files.isDirectory(mirror) || !hasCommit(rev)) fetch();
+        if (!hasCommit(rev)) fetchAgain();
         Exec.Result r = Exec.capture(mirror, Exec.cmd("git", "rev-parse", "--verify", rev + "^{commit}"));
         return r.ok() ? r.out().trim() : null;
     }
@@ -232,12 +282,7 @@ public final class GitRepo {
      */
     public Path checkout(String commit) {
         ensureCommit(commit);
-        Path dir = Fs.home()
-                .resolve("git-src")
-                .resolve(key.host())
-                .resolve(key.group())
-                .resolve(key.artifact())
-                .resolve(commit);
+        Path dir = Fs.home().resolve("git-src").resolve(key.gitFolder()).resolve(commit);
         if (Files.isDirectory(dir.resolve(".jpm-complete"))) return dir;
         Fs.deleteTree(dir);
         Fs.mkdirs(dir.getParent());

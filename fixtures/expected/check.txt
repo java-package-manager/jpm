@@ -2,7 +2,6 @@ $ jpm check --sarif check.sarif --junit check.xml
     Checking project.jsonc loads (manifest)
     Checking dependencies resolve (dependencies)
    Resolving dependencies
-     Cloning <tmp>/git/me/jpm-lint
   + org.apiguardian:apiguardian-api <test-framework>
   + org.example:money 1.0.0
   + org.example:money-copy 1.0.0

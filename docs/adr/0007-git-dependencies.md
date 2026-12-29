@@ -4,8 +4,19 @@ Status: accepted
 
 ## Decision
 
-- `github:`, `gitlab:` and `codeberg:` keys are cloned from their host. `JPM_GIT_BASE_<HOST>` (for example
-  `JPM_GIT_BASE_GITHUB=file:///path/`) redirects a host, for tests and mirrors (`DepKey`).
+- `github:`, `gitlab:`, `codeberg:`, `bitbucket:`, `gitea:` and `sourcehut:` keys are cloned from their host, and
+  `git:<host>/<path>` ones from any other. `JPM_GIT_BASE_<HOST>` (for example `JPM_GIT_BASE_GITHUB=file:///path/`)
+  redirects a host, for tests and mirrors (`DepKey`). `bitbucket`, `gitea`, `sourcehut` and `git` without a `/` after them
+  stay Maven groups, as they were before they became hosts.
+- `git:host/a/b/c` is the module `c` of `a/b`, as with the shorthands. jpm cannot tell a deeper repository path from a
+  module without asking the server, so `.git` marks where such a path ends.
+- A repository has one key: a URL of a host with a shorthand becomes the shorthand (`jpm add`), and a manifest that spells
+  it another way is an error. Two keys of one repository would be two packages in the graph. A login in an HTTPS URL is
+  refused, since manifests are shared.
+- A mirror is fetched again when the last fetch, by any run, is over 10 minutes old (`jpm-fetched` in the mirror says when
+  and from which URL), or when what is looked for is not in it. `jpm update` always fetches. Cloning and fetching print
+  no line of their own, as downloads from Maven repositories print none: the progress line names the repository
+  (`GitRepo`).
 - A spec is an exact tag name, else a branch name: `main` is `#main` when there is no tag `main`.
 - A commit that carries a version tag for the module is that version. Other commits are
   `<version>+<commit>`.

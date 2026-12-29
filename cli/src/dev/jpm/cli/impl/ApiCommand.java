@@ -32,6 +32,6 @@ final class ApiCommand extends Command {
     int run(List<String> args) {
         noMoreFlags(args);
         if (!args.isEmpty()) throw new JpmException("Usage: jpm api", 2);
-        return new ApiServer(System.in, Log.claimStdout(), cwd).run();
+        return new ApiServer(System.in, Log.claimStdout(), cwd, () -> System.exit(1)).run();
     }
 }

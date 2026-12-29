@@ -2781,6 +2781,77 @@ class EndToEndTest {
         s.verify("output");
     }
 
+    /**
+     * Git repositories on other hosts than GitHub, by shorthand, by address and on a server of one's own, with tags of four
+     * numbers.
+     */
+    @Test
+    void gitDependenciesOnOtherHosts(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        for (String host : List.of("gitlab", "own")) {
+            Path lib = tmp.resolve(host + "/me/" + host + "lib");
+            Fs.write(lib.resolve("src/" + host + "/Lib.java"), "package " + host + "; public class Lib {}");
+            git(tmp.resolve(host), "init", "-q", "-b", "main", "me/" + host + "lib");
+            for (String version : List.of("0.103.3", "0.103.3.1", "0.103.3.2", "0.104.0")) {
+                Fs.write(
+                        lib.resolve("project.jsonc"),
+                        "{ \"name\": \"" + host + "lib\", \"version\": \"" + version + "\" }"
+                );
+                git(lib, "add", "-A");
+                git(lib, "commit", "-qm", version);
+                git(lib, "tag", "v" + version);
+            }
+        }
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { gitlab.Lib a; own.Lib b; }");
+        s.env("JPM_GIT_BASE_GITLAB", tmp.resolve("gitlab").toUri().toString());
+        s.env("JPM_GIT_BASE_GIT_EXAMPLE_COM", tmp.resolve("own").toUri().toString());
+        s.jpm("add", "https://gitlab.com/me/gitlablib.git@^0.103.3.1");
+        s.jpm("add", "git:git.example.com/me/ownlib@0.103.3.1");
+        s.show("project.jsonc");
+        s.jpm("build");
+        s.jpm("update", "--check");
+        s.jpm("update", "--latest");
+        s.jpm("update", "--check");
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                Fs.read(s.project.resolve("project.jsonc"))
+                        .replace("gitlab:me/gitlablib", "git:gitlab.com/me/gitlablib")
+        );
+        s.jpm("install");
+        s.verify("git-hosts");
+    }
+
+    /**
+     * An IDE that ends jpm must not leave the jpm behind it running that the project pins.
+     */
+    @Test
+    @DisabledOnOs(value = OS.WINDOWS, disabledReason = "the pinned jpm of this test is a shell script")
+    void thePinnedJpmEndsWithTheOneThatStartedIt(@TempDir Path tmp) throws Exception {
+        Session s = new Session(tmp);
+        Path pid = tmp.resolve("pid");
+        executable(s.home.resolve("versions/9.9.9/jpm"), "#!/bin/sh\necho $$ > " + pid + "\nexec sleep 120\n");
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"jpm\": \"9.9.9\" }\n"
+        );
+        List<String> cmd = new ArrayList<>(Session.binary());
+        cmd.add("api");
+        ProcessBuilder pb = new ProcessBuilder(cmd).directory(s.project.toFile()).redirectErrorStream(true);
+        pb.environment().putAll(s.env());
+        Process jpm = pb.start();
+        try {
+            for (int i = 0; i < 300 && (!Files.exists(pid) || Files.size(pid) == 0); i++) Thread.sleep(100);
+            ProcessHandle pinned = ProcessHandle.of(Long.parseLong(Fs.read(pid).strip())).orElseThrow();
+            jpm.destroy();
+            pinned.onExit().get(10, TimeUnit.SECONDS);
+            assertTrue(jpm.waitFor(10, TimeUnit.SECONDS));
+        } finally {
+            jpm.descendants().forEach(ProcessHandle::destroyForcibly);
+            jpm.destroyForcibly();
+        }
+    }
+
     @Test
     void gitMirrorsFollowTheirUrl(@TempDir Path tmp) {
         Session s = new Session(tmp);

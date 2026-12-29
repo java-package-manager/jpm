@@ -4,6 +4,9 @@ Status: accepted
 
 ## Decision
 
+- A program that jpm runs in its place (the JDK tool behind a shim, a project's pinned jpm, an extension) ends with it: when
+  jpm is told to end, it tells the program (`Exec.startOwned`). Otherwise an IDE that ends `jpm api` or `jpm format` would leave
+  the pinned jpm or the extension running.
 Shims (`Main`, `Shims`, `JavaCommand`):
 
 - Started as `java`, `javac` and so on, the native binary is a shim that runs the right JDK's tool with

@@ -1,6 +1,5 @@
 $ jpm build
    Resolving dependencies
-     Cloning <tmp>/git/me/gen
       Locked 0 packages
   extension gen:
   + github:me/gen 1.0.0

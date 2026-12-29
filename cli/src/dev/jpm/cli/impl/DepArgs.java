@@ -30,18 +30,17 @@ final class DepArgs {
 
     static DepArg parse(String s) {
         String keyPart = s, spec = null;
+        boolean git = DepKey.isGitAddress(s) || DepKey.looksLikeGit(s);
         int hash = s.indexOf('#');
-        int at = s.indexOf('@');
+        int scheme = s.indexOf("://");
+        int at = s.indexOf('@', git ? s.indexOf('/', scheme < 0 ? 0 : scheme + 3) : 0);
         if (hash > 0 && (at < 0 || hash < at)) {
             keyPart = s.substring(0, hash);
             spec = s.substring(hash);
         } else if (at > 0) {
             keyPart = s.substring(0, at);
             spec = s.substring(at + 1);
-        } else if (!s.startsWith("github:")
-                && !s.startsWith("gitlab:")
-                && !s.startsWith("codeberg:")
-                && !s.startsWith("workspace:")) {
+        } else if (!git && !s.startsWith("workspace:")) {
             String[] parts = s.split(":");
             if ((parts.length == 3 && !parts[2].isEmpty() && Character.isDigit(parts[2].charAt(0)))
                     || parts.length == 4) {

@@ -1,6 +1,5 @@
 $ jpm install
    Resolving dependencies
-     Cloning <tmp>/git/me/jpm-hello
   + org.example:lib 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
   extension hello:
@@ -8,21 +7,18 @@ $ jpm install
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm update --check
-    Fetching <tmp>/git/me/jpm-hello
-    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
-    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (project.jsonc runtime)
+    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (project.jsonc extension)
   newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
 Run `jpm update` to install the updates.
 
 $ jpm update --extensions --check
-    Fetching <tmp>/git/me/jpm-hello
-    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (extension)
+    Outdated github:me/jpm-hello 1.0.0 (<commit>) -> 1.1.0 (project.jsonc extension)
   newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
 Run `jpm update --extensions` to install the update.
 
 $ jpm update --extensions
     Updating extensions
-    Fetching <tmp>/git/me/jpm-hello
      Updated github:me/jpm-hello 1.0.0 -> 1.1.0 (extension hello)
       Locked project.lock: 1 updated
 
@@ -31,12 +27,10 @@ $ jpm hello
 hello 1.1.0
 
 $ jpm update --check hello
-    Fetching <tmp>/git/me/jpm-hello
-  Up to date github:me/jpm-hello 1.1.0 (<commit>) (extension)
+    Outdated github:me/jpm-hello 1.1.0 (<commit>) (project.jsonc extension)
   newer outside ^1.0.0: 2.0.0. Run `jpm update --latest hello` to move to it.
 
 $ jpm update --latest jpm-hello
-    Fetching <tmp>/git/me/jpm-hello
     Updating github:me/jpm-hello
      Changed github:me/jpm-hello ^1.0.0 -> ^2.0.0 (project.jsonc)
      Updated github:me/jpm-hello 1.1.0 -> 2.0.0 (extension hello)
@@ -60,16 +54,13 @@ $ jpm hello
 hello 2.0.0
 
 $ jpm update --check
-    Fetching <tmp>/git/me/jpm-hello
-    Outdated org.example:lib 1.0.0 -> 1.1.0 (app runtime)
+    Outdated org.example:lib 1.0.0 -> 1.1.0 (project.jsonc runtime)
 Run `jpm update` to install the update.
 
 $ jpm update --extensions --check
-    Fetching <tmp>/git/me/jpm-hello
 All extensions are up to date.
 
 $ jpm update --extensions --latest
-    Fetching <tmp>/git/me/jpm-hello
     Updating extensions
 Nothing changed: every package is already the newest its range allows.
 

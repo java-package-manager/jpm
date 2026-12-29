@@ -18,6 +18,7 @@ import dev.jpm.resolve.ReleaseAge;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Parallel;
 import dev.jpm.version.Tags;
 import dev.jpm.version.Version;
 import dev.jpm.version.VersionSpecs;
@@ -26,8 +27,10 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 
@@ -77,7 +80,11 @@ final class GlobalExtensions {
 
     static InstalledExtension install(Path cwd, DepKey key, String spec) {
         MavenRepo repo = new MavenRepo(List.of());
-        repo.setRefreshMetadata(true);
+        repo.useRecentMetadata();
+        return install(cwd, key, spec, repo);
+    }
+
+    private static InstalledExtension install(Path cwd, DepKey key, String spec, MavenRepo repo) {
         Path staging = InstalledExtension.globalRoot().resolve(".staging").resolve(key.mavenArtifact());
         Fs.deleteTree(staging);
         String id, lock;
@@ -140,7 +147,7 @@ final class GlobalExtensions {
         String spec = wanted;
         if (keep) spec = Manifest.load(dir).dependencies.getFirst().spec();
         else if (wanted == null) spec = DepArgs.latestSpec(repo, key);
-        if (!keep) repo.setRefreshMetadata(true);
+        if (!keep) repo.useRecentMetadata();
         Project p = Project.load(Extensions.write(dir, key.toString(), spec, List.of()));
         if (!keep) Install.update(p, repo, new Install.Options(false, true, Set.of(), true));
         InstalledExtension e = InstalledExtension.load(
@@ -191,8 +198,8 @@ final class GlobalExtensions {
     static int update(Path cwd, List<String> names, boolean latest) {
         List<Path> dirs = selected(names);
         if (dirs.isEmpty()) return 0;
-        MavenRepo repo = new MavenRepo(List.of());
-        repo.setRefreshMetadata(true);
+        MavenRepo repo = refreshing(List.of());
+        available(repo, dirs, false);
         for (Path dir : dirs) {
             String name = label(dir);
             Manifest m = Manifest.load(dir);
@@ -207,7 +214,7 @@ final class GlobalExtensions {
             boolean pinned = d.key().isGit() && spec.matches("[0-9a-f]{7,40}");
             String newest = pinned ? spec : DepArgs.latestSpec(repo, d.key(), ReleaseAge.none(), spec);
             if (latest && !pinned) spec = newest;
-            Graph.Pkg after = install(cwd, d.key(), spec).pkg();
+            Graph.Pkg after = install(cwd, d.key(), spec, repo).pkg();
             boolean changed = before == null
                     || !Objects.equals(before.version, after.version)
                     || !Objects.equals(before.commit, after.commit);
@@ -243,9 +250,9 @@ final class GlobalExtensions {
     static int check(List<String> names) {
         List<Path> dirs = selected(names);
         if (dirs.isEmpty()) return 0;
-        MavenRepo repo = new MavenRepo(List.of());
-        repo.setRefreshMetadata(true);
-        int outdated = 0;
+        MavenRepo repo = refreshing(List.of());
+        Map<Path, Available> found = available(repo, dirs, true);
+        int outdated = 0, newer = 0;
         for (Path dir : dirs) {
             String name = label(dir);
             Manifest m = Manifest.load(dir);
@@ -256,25 +263,55 @@ final class GlobalExtensions {
             Manifest.Dependency d = m.dependencies.getFirst();
             Lockfile lock = Lockfile.read(dir.resolve(Manifest.LOCK));
             Graph.Pkg before = lock == null ? null : lock.graph.get(d.key().toString());
-            Available a = available(repo, d.key(), d.spec(), before);
+            Available a = found.get(dir);
             String current = before == null ? "?" : describe(before);
-            if (a.update() != null) {
-                outdated++;
-                Log.step("Outdated", name + " " + current + " -> " + a.update());
-            } else {
-                Log.step("Up to date", name + " " + current);
-            }
+            if (a.update() == null && a.outside() == null) continue;
+            newer++;
+            if (a.update() != null) outdated++;
+            Log.step("Outdated", name + " " + current + (a.update() == null ? "" : " -> " + a.update()));
             if (a.outside() != null) {
                 Log.info("  newer outside " + d.spec() + ": " + a.outside() + ". Run `jpm update -g --latest " + name
                         + "` to move to it.");
             }
         }
+        if (newer == 0)
+            Log.info(
+                    names.isEmpty()
+                            ? "All global extensions are up to date."
+                            : String.join(", ", names) + (names.size() == 1 ? " is" : " are") + " up to date."
+            );
         if (outdated > 0)
             Log.info("Run `jpm update -g` to install " + (outdated == 1 ? "the update." : "the updates."));
         return 0;
     }
 
     record Available(String update, String outside) {
+    }
+
+    static MavenRepo refreshing(List<String> repositories) {
+        MavenRepo repo = new MavenRepo(repositories);
+        repo.setRefreshMetadata(true);
+        GitRepo.refresh();
+        return repo;
+    }
+
+    private static Map<Path, Available> available(MavenRepo repo, List<Path> dirs, boolean required) {
+        Map<Path, Manifest.Dependency> single = new LinkedHashMap<>();
+        for (Path dir : dirs) {
+            Manifest m = Manifest.load(dir);
+            if (m.dependencies.size() == 1) single.put(dir, m.dependencies.getFirst());
+        }
+        return Parallel.ask("Checking", "extensions", single.keySet(), dir -> single.get(dir).key().toString(), dir -> {
+            Manifest.Dependency d = single.get(dir);
+            Lockfile lock = Lockfile.read(dir.resolve(Manifest.LOCK));
+            try {
+                return available(repo, d.key(), d.spec(), lock == null ? null : lock.graph.get(d.key().toString()));
+            } catch (JpmException e) {
+                if (required) throw e;
+                Log.debug(e.getMessage());
+                return null;
+            }
+        });
     }
 
     static Available available(MavenRepo repo, DepKey key, String spec, Graph.Pkg before) {

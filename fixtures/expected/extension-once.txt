@@ -1,23 +1,19 @@
 $ jpm x github:me/hello big world --loud
-     Cloning <tmp>/git/me/hello
    Resolving dependencies
     Building github:me/hello 1.0.0 (<commit>)
 hello got [big world --loud]
 
 $ jpm x github:me/hello@1.0.0 twice
    Resolving dependencies
-    Fetching <tmp>/git/me/hello
 hello got [twice]
 
 $ (cd ..) jpm x github:me/hello bye
-    Fetching <tmp>/git/me/hello
 hello got [bye]
 
 $ jpm --offline x github:me/hello again
 hello got [again]
 
 $ jpm x github:me/hello --help
-    Fetching <tmp>/git/me/hello
 Usage: jpm x github:me/hello hello [options] [<words>...]
 
 Say hello
@@ -31,38 +27,32 @@ Options:
   --loud
 
 $ jpm x github:me/hello --nope
-    Fetching <tmp>/git/me/hello
 error: Unknown option --nope for jpm x github:me/hello hello
   hint: `jpm x github:me/hello hello --help` lists its options
 [exit 2]
 
 $ jpm x github:me/pair
-     Cloning <tmp>/git/me/pair
    Resolving dependencies
 error: me/pair has several commands: `jpm x github:me/pair left`, `jpm x github:me/pair right`
   hint: name the one to run
 [exit 2]
 
 $ jpm x github:me/pair right
-    Fetching <tmp>/git/me/pair
     Building github:me/pair 1.0.0 (<commit>)
 pair got []
 
 $ jpm x github:me/silent
-     Cloning <tmp>/git/me/silent
    Resolving dependencies
 error: me/silent adds no commands, so there is nothing to run
 [exit 2]
 
 $ jpm x github:me/shop
-     Cloning <tmp>/git/me/shop
    Resolving dependencies
 error: me/shop only works in a project that declares it (its scope is "project"), not globally or with `jpm x`
   hint: add it to the project with `jpm add github:me/shop`
 [exit 1]
 
 $ jpm add -g github:me/shop
-    Fetching <tmp>/git/me/shop
    Resolving dependencies
   + github:me/shop 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
@@ -71,7 +61,6 @@ error: me/shop only works in a project that declares it (its scope is "project")
 [exit 1]
 
 $ jpm add github:me/shop
-    Fetching <tmp>/git/me/shop
       Adding extension me/shop (github:me/shop ^1.0.0) (run it with `jpm shop`)
    Resolving dependencies
       Locked 0 packages
@@ -86,13 +75,11 @@ $ jpm shop
 shop got []
 
 $ jpm x github:me/machine
-     Cloning <tmp>/git/me/machine
    Resolving dependencies
     Building github:me/machine 1.0.0 (<commit>)
 machine got []
 
 $ jpm add github:me/machine
-    Fetching <tmp>/git/me/machine
       Adding extension me/machine (github:me/machine ^1.0.0) (run it with `jpm machine`)
    Resolving changed dependencies
       Locked 0 packages

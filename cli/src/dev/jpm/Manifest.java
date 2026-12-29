@@ -858,7 +858,7 @@ public final class Manifest {
             for (Jsonc.Member e : n.members.values()) {
                 DepKey key;
                 try {
-                    key = DepKey.parse(e.key);
+                    key = DepKey.declared(e.key);
                 } catch (JpmException ex) {
                     throw ex.in(file, line(e.keyStart));
                 }
@@ -880,7 +880,7 @@ public final class Manifest {
                         throw err(e.value, "define values for " + e.key + " must be an object of name to value");
                     Map<String, Object> vals = new LinkedHashMap<>();
                     for (Jsonc.Member v : e.value.members.values()) vals.put(v.key, v.value.value);
-                    libDefs.put(DepKey.parse(e.key).toString(), vals);
+                    libDefs.put(DepKey.declared(e.key).toString(), vals);
                     continue;
                 }
                 if (!e.key.matches("[A-Za-z_][A-Za-z0-9_]*"))
@@ -929,7 +929,7 @@ public final class Manifest {
                     for (Jsonc.Member d : dn2.members.values()) {
                         DepKey key;
                         try {
-                            key = DepKey.parse(d.key);
+                            key = DepKey.declared(d.key);
                         } catch (JpmException ex) {
                             throw ex.in(file, line(d.keyStart));
                         }
@@ -1010,7 +1010,7 @@ public final class Manifest {
                     );
                 DepKey key;
                 try {
-                    key = DepKey.parse(e.key);
+                    key = DepKey.declared(e.key);
                 } catch (JpmException ex) {
                     throw ex.in(file, line(e.keyStart));
                 }
@@ -1889,7 +1889,7 @@ public final class Manifest {
         for (Jsonc.Member e : n.members.values()) {
             DepKey key;
             try {
-                key = DepKey.parse(e.key);
+                key = DepKey.declared(e.key);
             } catch (JpmException ex) {
                 throw ex.in(file, line(e.keyStart));
             }

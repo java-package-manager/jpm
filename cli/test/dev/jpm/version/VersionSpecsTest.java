@@ -230,4 +230,24 @@ class VersionSpecsTest {
         assertFalse(m("^1.2", "1.3.0-beta"));
         assertTrue(m("^1.3.0-beta", "1.3.0-beta.2"));
     }
+
+    @Test
+    void rangesOfVersionsWithMoreThanThreeNumbers() {
+        assertTrue(m("^0.103.3.1", "0.103.3.1") && m("^0.103.3.1", "0.103.3.2") && m("^0.103.3.1", "0.103.4"));
+        assertFalse(m("^0.103.3.1", "0.103.3") || m("^0.103.3.1", "0.104.0"));
+        assertTrue(m("^1.2.3.4", "1.9") && !m("^1.2.3.4", "2.0") && !m("^1.2.3.4", "1.2.3.3"));
+        assertTrue(m("~1.2.3.4", "1.2.9") && !m("~1.2.3.4", "1.3.0"));
+        assertTrue(m("1.2.3.x", "1.2.3.7") && !m("1.2.3.x", "1.2.4"));
+        assertTrue(m(">=1.2.3.4 <1.2.3.9", "1.2.3.5") && !m(">=1.2.3.4 <1.2.3.9", "1.2.3.9"));
+        assertTrue(m("1.2.3.4 - 1.2.3.6", "1.2.3.6") && !m("1.2.3.4 - 1.2.3.6", "1.2.3.7"));
+        assertTrue(m("[0.103.3.1,0.104)", "0.103.3.2"));
+        assertTrue(m("^5.3.0.Final", "5.4.1.Final") && !m("^5.3.0.Final", "6.0.0.Final"));
+        assertTrue(VersionSpecs.looksLikeSpec("^0.103.3.1"));
+    }
+
+    @Test
+    void movesVersionsWithMoreThanThreeNumbers() {
+        assertEquals("^0.104.0.2", moved("^0.103.3.1", "0.104.0.2", false));
+        assertEquals("^2.3.1", moved("^1.2.3.4"));
+    }
 }

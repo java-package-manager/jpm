@@ -176,8 +176,9 @@ public final class MovedSpec {
         Matcher from = NUMBERS.matcher(written);
         Matcher m = NUMBERS.matcher(to.toString());
         if (!from.matches() || !m.matches()) return null;
-        int parts = from.group(1).split("\\.").length;
         long[] n = numbers(to.toString());
+        if (n == null) return null;
+        int parts = Math.min(from.group(1).split("\\.").length, Math.max(3, n.length));
         List<String> out = new ArrayList<>();
         for (int i = 0; i < parts; i++) out.add(String.valueOf(at(n, i)));
         return v(written) + String.join(".", out) + (from.group(2).isEmpty() ? "" : m.group(2));

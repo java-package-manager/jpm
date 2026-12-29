@@ -12,7 +12,7 @@ error: --color takes auto, always or never, not "sometimes"
 [exit 2]
 
 $ jpm --color never update --check
-  Up to date org.example:money 1.2.0 (core runtime)
+    Outdated org.example:money 1.2.0 (core/project.jsonc runtime)
   newer outside ^1.0.0: 2.0.0. Run `jpm update --latest org.example:money` to move to it.
 
 $ jpm install -v

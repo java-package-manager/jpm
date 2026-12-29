@@ -1,0 +1,5 @@
+{
+  "name": "demo",
+  "version": "1.0.0",
+  "runtime": { "git:https://git.example.com": "^1.0.0" }
+}

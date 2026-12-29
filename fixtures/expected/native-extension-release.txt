@@ -1,6 +1,5 @@
 $ jpm install
    Resolving dependencies
-     Cloning <tmp>/git/me/jpm-hello
       Locked 0 packages
   extension hello:
   + github:me/jpm-hello 1.0.0
@@ -15,7 +14,6 @@ with the extension's classpath
 
 $ jpm x github:me/jpm-hello@1.0.0 once
    Resolving dependencies
-    Fetching <tmp>/git/me/jpm-hello
 hello from the release binary: once
 JPM_JAVA_HOME=<java-home>
 with the extension's classpath
@@ -25,7 +23,6 @@ hello from the JVM: world
 
 $ jpm install
    Resolving changed dependencies
-    Fetching <tmp>/git/me/jpm-hello
       Locked 0 packages
   extension hello:
   ~ github:me/jpm-hello 1.0.0 -> 1.1.0
@@ -42,6 +39,5 @@ hello from the JVM: world
 
 $ jpm x github:me/jpm-hello@1.2.0 never built natively
    Resolving dependencies
-    Fetching <tmp>/git/me/jpm-hello
 hello from the JVM: never built natively
 

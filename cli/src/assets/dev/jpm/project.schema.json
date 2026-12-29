@@ -1765,13 +1765,16 @@
     },
     "dependencyKey": {
       "type": "string",
-      "description": "group:artifact (Maven), group:artifact:classifier, github:user/repo[/module] (also gitlab: and codeberg:), workspace:<module>, ext:<extension>/<name> (provided by the global extension whose id ends in /<extension>, e.g. ext:paperweight/server), or gradle:api (the Gradle API of a Gradle distribution; the version is the Gradle version, e.g. 9.8.0).",
+      "description": "group:artifact (Maven), group:artifact:classifier, github:user/repo[/module] (also gitlab:, codeberg:, bitbucket:, gitea: and sourcehut:), git:host/user/repo[/module] (Git on any other server; .git ends a repository path of another depth), workspace:<module>, ext:<extension>/<name> (provided by the global extension whose id ends in /<extension>, e.g. ext:paperweight/server), or gradle:api (the Gradle API of a Gradle distribution; the version is the Gradle version, e.g. 9.8.0).",
       "anyOf": [
         {
           "pattern": "^[^:/\\s]+:[^:/\\s]+(:[^:/\\s]+)?$"
         },
         {
-          "pattern": "^(github|gitlab|codeberg):[^/:\\s]+/[^/:\\s]+(/[^:\\s]+)?$"
+          "pattern": "^(github|gitlab|codeberg|bitbucket|gitea|sourcehut):[^/:\\s]+/[^/:\\s]+(/[^:\\s]+)?$"
+        },
+        {
+          "pattern": "^git:((ssh|http)://)?([^/:@\\s]+@)?[^/:@\\s]+(:[0-9]+)?(/[^/:\\s]+)+$"
         },
         {
           "pattern": "^workspace:[^:/\\s]+$"

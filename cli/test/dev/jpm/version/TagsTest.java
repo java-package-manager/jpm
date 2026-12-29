@@ -21,4 +21,11 @@ class TagsTest {
         assertNull(Tags.version(api.module(), "v9.0.0", prefixed));
         assertNull(Tags.version(api.module(), "impl/v0.3.0", prefixed));
     }
+
+    @Test
+    void tagsWithMoreThanThreeNumbers() {
+        DepKey lib = DepKey.parse("github:u/r");
+        List<String> tags = List.of("v0.103.3", "v0.103.3.1");
+        assertEquals("0.103.3.1", Tags.version(lib.module(), "v0.103.3.1", tags));
+    }
 }

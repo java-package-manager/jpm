@@ -1,5 +1,4 @@
 $ jpm build
-     Cloning <tmp>/git/java-package-manager/jpm
 jpm 97.0.1 runs: build
 
 $ jpm version
@@ -11,7 +10,6 @@ error: project.lock pins no version for "jpm": "~97.0.0" in project.jsonc and --
 [exit 1]
 
 $ jpm install
-    Fetching <tmp>/git/java-package-manager/jpm
    Resolving dependencies
       Locked jpm 97.0.1 ("jpm": "~97.0.0")
       Locked 0 packages
@@ -29,18 +27,15 @@ $ jpm install --frozen
   Up to date 0 packages in project.lock
 
 $ jpm update --check
-    Fetching <tmp>/git/java-package-manager/jpm
-    Outdated jpm 97.0.1 -> 97.0.2 (this project's jpm)
+    Outdated jpm 97.0.1 -> 97.0.2 (project.jsonc)
   newer outside ~97.0.0: 98.1.0. Run `jpm update --latest jpm` to move to it.
 Run `jpm update` to install the update.
 
 $ jpm update jpm
-    Fetching <tmp>/git/java-package-manager/jpm
      Updated jpm 97.0.1 -> 97.0.2
       Locked project.lock: 1 updated
 
 $ jpm update --latest
-    Fetching <tmp>/git/java-package-manager/jpm
    Resolving dependencies
      Changed jpm ~97.0.0 -> ~98.1.0 (project.jsonc)
      Updated jpm 97.0.2 -> 98.1.0
@@ -50,7 +45,6 @@ $ jpm update --latest
 { "name": "app", "version": "1.0.0", "jpm": "~98.1.0" }
 
 $ jpm update --check jpm
-    Fetching <tmp>/git/java-package-manager/jpm
 This project's jpm is up to date.
 
 $ jpm build
@@ -64,15 +58,13 @@ jpm <jpm-version> (this project uses 0.36.0)
 This project uses jpm 0.36.0. Run `jpm update --latest jpm` to move it to a newer one.
 
 $ jpm update --check jpm
-    Fetching <tmp>/git/java-package-manager/jpm
-  Up to date jpm 0.36.0 (this project's jpm)
+    Outdated jpm 0.36.0 (project.jsonc)
   newer outside 0.36.0: 98.1.0. Run `jpm update --latest jpm` to move to it.
 
 $ jpm update jpm
 Nothing changed: the project names jpm 0.36.0 exactly. `jpm update --latest jpm` moves it.
 
 $ jpm update --latest jpm
-    Fetching <tmp>/git/java-package-manager/jpm
      Changed jpm 0.36.0 -> 98.1.0 (project.jsonc)
 
 --- project.jsonc
@@ -82,7 +74,6 @@ $ jpm --offline build
 jpm 98.1.0 runs: --offline build
 
 $ jpm build
-    Fetching <tmp>/git/java-package-manager/jpm
 error: No released jpm is in "jpm": "~0.36.0"
   hint: a range takes jpm <first-with-ranges> or later, the first that reads one; name an earlier version exactly
 [exit 1]
