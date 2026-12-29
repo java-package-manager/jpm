@@ -14,7 +14,6 @@ $ jpm install
 
 $ jpm add -g github:me/jpm-hello@1.0.0
    Resolving dependencies
-     Cloning <tmp>/git/me/jpm-hello
   + github:me/jpm-hello 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/jpm-hello 1.0.0 (<commit>)
@@ -29,7 +28,6 @@ $ jpm x hello world
 hello world from 1.0.0, manifest: true, own classpath and java: true
 
 $ jpm add github:me/jpm-hello
-    Fetching <tmp>/git/me/jpm-hello
       Adding extension me/hello (github:me/jpm-hello ^1.1.0) (run it with `jpm hello`)
    Resolving changed dependencies
       Locked 0 packages

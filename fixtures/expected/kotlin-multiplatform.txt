@@ -214,7 +214,7 @@ $ jpm add --dev org.example:markers@1.0.0
       Locked 6 packages
 
 $ jpm update --check
-  Up to date org.example:client 1.0.0 (hello js runtime)
+    Outdated org.example:client 1.0.0 (project.jsonc js runtime)
   newer outside 1.0.0: 1.1.0. Run `jpm update --latest org.example:client` to move to it.
 
 $ jpm update --latest

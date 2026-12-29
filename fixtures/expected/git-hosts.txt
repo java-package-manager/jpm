@@ -1,0 +1,46 @@
+$ jpm add https://gitlab.com/me/gitlablib.git@^0.103.3.1
+      Adding gitlab:me/gitlablib ^0.103.3.1
+   Resolving dependencies
+  + gitlab:me/gitlablib 0.103.3.2
+      Locked 1 package (1 added, 0 changed, 0 removed)
+
+$ jpm add git:git.example.com/me/ownlib@0.103.3.1
+      Adding git:git.example.com/me/ownlib 0.103.3.1
+   Resolving changed dependencies
+  + git:git.example.com/me/ownlib 0.103.3.1
+      Locked 2 packages (1 added, 0 changed, 0 removed)
+
+--- project.jsonc
+{ "name": "app", "version": "1.0.0", "java": "21", "runtime": {
+  "gitlab:me/gitlablib": "^0.103.3.1",
+  "git:git.example.com/me/ownlib": "0.103.3.1"
+} }
+
+$ jpm build
+    Building gitlab:me/gitlablib 0.103.3.2 (<commit>)
+    Building git:git.example.com/me/ownlib 0.103.3.1 (<commit>)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ jpm update --check
+    Outdated gitlab:me/gitlablib 0.103.3.2 (<commit>) (project.jsonc runtime)
+  newer outside ^0.103.3.1: 0.104.0. Run `jpm update --latest gitlab:me/gitlablib` to move to it.
+    Outdated git:git.example.com/me/ownlib 0.103.3.1 (<commit>) (project.jsonc runtime)
+  newer outside 0.103.3.1: 0.104.0. Run `jpm update --latest git:git.example.com/me/ownlib` to move to it.
+
+$ jpm update --latest
+   Resolving dependencies
+     Changed gitlab:me/gitlablib ^0.103.3.1 -> ^0.104.0 (project.jsonc)
+     Changed git:git.example.com/me/ownlib 0.103.3.1 -> 0.104.0 (project.jsonc)
+     Updated git:git.example.com/me/ownlib 0.103.3.1 -> 0.104.0
+     Updated gitlab:me/gitlablib 0.103.3.2 -> 0.104.0
+      Locked project.lock: 2 updated
+
+$ jpm update --check
+All dependencies and extensions are up to date.
+
+$ jpm install
+error: Invalid Git dependency "git:gitlab.com/me/gitlablib": write it as "gitlab:me/gitlablib"
+  --> <project>/project.jsonc:2
+[exit 1]
+

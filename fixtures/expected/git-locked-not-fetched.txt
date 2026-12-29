@@ -1,8 +1,5 @@
 $ jpm install
    Resolving dependencies
-     Cloning <tmp>/git/me/tagged
-     Cloning <tmp>/git/me/branch
-     Cloning <tmp>/git/me/moving
   + github:me/branch 1.0.0+<commit>
   + github:me/moving 1.0.0
   + github:me/tagged 1.0.0
@@ -26,15 +23,11 @@ $ jpm remove org.example:money
 
 $ jpm update github:me/moving
     Updating github:me/moving
-    Fetching <tmp>/git/me/moving
      Updated github:me/moving 1.0.0 -> 1.1.0
       Locked project.lock: 1 updated
 
 $ jpm update
    Resolving dependencies
-    Fetching <tmp>/git/me/tagged
-    Fetching <tmp>/git/me/branch
-    Fetching <tmp>/git/me/moving
      Updated github:me/tagged 1.0.0 -> 1.1.0
       Locked project.lock: 1 updated
 

@@ -25,6 +25,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.BiConsumer;
 
@@ -39,6 +40,8 @@ import java.util.function.BiConsumer;
  * }</pre>
  */
 public final class JpmClient implements AutoCloseable {
+    private static final long CLOSE_SECONDS = 5;
+
     private final Process process;
     private final OutputStream out;
     private final AtomicInteger ids = new AtomicInteger();
@@ -108,7 +111,7 @@ public final class JpmClient implements AutoCloseable {
             c.methods = List.copyOf(ms);
             return c;
         } catch (RuntimeException e) {
-            p.destroyForcibly();
+            c.kill();
             throw e;
         }
     }
@@ -361,11 +364,16 @@ public final class JpmClient implements AutoCloseable {
      * @return the result object (an empty map for a null result)
      * @throws JpmError when jpm answers with an error
      */
-    @SuppressWarnings("unchecked")
     public Map<String, Object> call(String method, Map<String, Object> params) {
+        return call(method, params, 0);
+    }
+
+    @SuppressWarnings("unchecked")
+    private Map<String, Object> call(String method, Map<String, Object> params, long seconds) {
         int id = ids.incrementAndGet();
         CompletableFuture<Map<String, Object>> f = new CompletableFuture<>();
         pending.put(id, f);
+        if (seconds > 0) f.orTimeout(seconds, TimeUnit.SECONDS);
         Map<String, Object> msg = new LinkedHashMap<>();
         msg.put("jsonrpc", "2.0");
         msg.put("id", id);
@@ -387,6 +395,8 @@ public final class JpmClient implements AutoCloseable {
             Thread.currentThread().interrupt();
             throw new JpmError(Protocol.CANCELLED, "interrupted", null);
         } catch (ExecutionException e) {
+            if (e.getCause() instanceof TimeoutException)
+                throw new JpmError(-32603, "jpm api did not answer " + method + " in " + seconds + " s", null);
             throw new JpmError(-32603, "jpm api stopped: " + e.getCause().getMessage(), null);
         } finally {
             pending.remove(id);
@@ -416,23 +426,40 @@ public final class JpmClient implements AutoCloseable {
     }
 
     /**
-     * Shuts jpm down ({@code shutdown}, then {@code exit}) and waits for it to end.
+     * Shuts jpm down ({@code shutdown}, then {@code exit}) and waits for it to end. When a request of another thread is
+     * still running, when this thread is interrupted, or when jpm does not end in time, jpm and every process it started
+     * are killed: closing never waits for work nobody reads the result of.
      */
     @Override
     public void close() {
+        if (!process.isAlive()) return;
+        if (!pending.isEmpty()) {
+            kill();
+            return;
+        }
+        List<ProcessHandle> children = process.descendants().toList();
         try {
-            call("shutdown", Map.of());
+            call("shutdown", Map.of(), CLOSE_SECONDS);
             Map<String, Object> exit = new LinkedHashMap<>();
             exit.put("jsonrpc", "2.0");
             exit.put("method", "exit");
             Frames.write(out, Jsonc.write(exit));
             out.close();
-            if (!process.waitFor(10, TimeUnit.SECONDS)) process.destroyForcibly();
+            if (!process.waitFor(CLOSE_SECONDS, TimeUnit.SECONDS)) kill();
         } catch (IOException | RuntimeException e) {
-            process.destroyForcibly();
+            kill();
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
-            process.destroyForcibly();
+            kill();
+        } finally {
+            children.forEach(ProcessHandle::destroyForcibly);
         }
+    }
+
+    private void kill() {
+        List<ProcessHandle> tree = new ArrayList<>(process.descendants().toList());
+        tree.add(process.toHandle());
+        tree.forEach(ProcessHandle::destroyForcibly);
+        process.destroyForcibly();
     }
 }

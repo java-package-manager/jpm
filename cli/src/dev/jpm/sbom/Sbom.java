@@ -296,20 +296,9 @@ public final class Sbom {
                 c.put("name", k.module() != null ? k.artifact() + "/" + k.module() : k.artifact());
                 c.put("version", p.version != null ? p.version : p.commit);
                 c.put("purl", purl);
-                String host = switch (k.host()) {
-                    case "gitlab" -> "gitlab.com";
-                    case "codeberg" -> "codeberg.org";
-                    default -> "github.com";
-                };
                 c.put(
                         "externalReferences",
-                        List.of(obj(
-                                "type",
-                                "vcs",
-                                "url",
-                                "https://" + host + "/" + k.group() + "/" + k.artifact()
-                                        + ".git" + (p.commit != null ? "#" + p.commit : "")
-                        ))
+                        List.of(obj("type", "vcs", "url", k.publicGitUrl() + (p.commit != null ? "#" + p.commit : "")))
                 );
             }
             default -> {
@@ -332,11 +321,12 @@ public final class Sbom {
     private static String gitPurl(DepKey k, Graph.Pkg p) {
         String version = p.commit != null ? p.commit : p.version;
         String sub = k.module() == null ? "" : "#" + enc(k.module());
-        if (k.host().equals("github") || k.host().equals("gitlab")) {
+        if (Set.of("github", "gitlab", "bitbucket").contains(k.host())) {
             return "pkg:" + k.host() + "/" + enc(k.group()) + "/" + enc(k.artifact()) + "@" + enc(version) + sub;
         }
-        return "pkg:generic/" + enc(k.artifact()) + "@" + enc(version)
-                + "?vcs_url=" + enc("git+https://codeberg.org/" + k.group() + "/" + k.artifact() + ".git") + sub;
+        String name =
+                k.artifact().endsWith(".git") ? k.artifact().substring(0, k.artifact().length() - 4) : k.artifact();
+        return "pkg:generic/" + enc(name) + "@" + enc(version) + "?vcs_url=" + enc("git+" + k.publicGitUrl()) + sub;
     }
 
     private static String enc(String s) {

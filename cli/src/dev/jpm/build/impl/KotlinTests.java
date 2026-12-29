@@ -123,8 +123,7 @@ public final class KotlinTests {
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try {
-            Process p = pb.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            Process p = Exec.startOwned(pb);
             try (BufferedReader in =
                     new BufferedReader(new InputStreamReader(p.getInputStream(), StandardCharsets.UTF_8))) {
                 for (String line; (line = in.readLine()) != null; ) read(line);

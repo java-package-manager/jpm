@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.LinkedBlockingQueue;
@@ -63,14 +64,22 @@ final class ApiServer {
     private final InputStream in;
     private final OutputStream out;
     private final Path cwd;
+    private final Runnable abandoned;
+    private final Optional<ProcessHandle> parent = ProcessHandle.current().parent();
     private final LinkedBlockingQueue<Object> queue = new LinkedBlockingQueue<>();
     private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
     private boolean initialized, shutdown;
 
     ApiServer(InputStream in, OutputStream out, Path cwd) {
+        this(in, out, cwd, () -> {
+        });
+    }
+
+    ApiServer(InputStream in, OutputStream out, Path cwd, Runnable abandoned) {
         this.in = in;
         this.out = out;
         this.cwd = cwd;
+        this.abandoned = abandoned;
     }
 
     int run() {
@@ -119,6 +128,7 @@ final class ApiServer {
             Log.debug("jpm api: " + e.getMessage());
         }
         queue.add(EOF);
+        parent.ifPresent(p -> p.onExit().thenRun(abandoned));
     }
 
     private static Object key(Object id) {
@@ -460,6 +470,7 @@ final class ApiServer {
         try {
             Frames.write(out, Jsonc.write(msg));
         } catch (IOException e) {
+            abandoned.run();
             throw new JpmException("jpm api could not write to its client: " + e.getMessage());
         }
     }

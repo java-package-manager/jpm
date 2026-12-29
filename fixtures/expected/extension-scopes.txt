@@ -1,13 +1,11 @@
 $ jpm add -g github:me/twice@1.0.0
    Resolving dependencies
-     Cloning <tmp>/git/me/twice
   + github:me/twice 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
     Building github:me/twice 1.0.0 (<commit>)
    Installed me/twice (github:me/twice 1.0.0 (<commit>)); run it with `jpm x twice`, `jpm x publish`
 
 $ jpm add github:me/twice@1.1.0
-    Fetching <tmp>/git/me/twice
       Adding extension me/twice (github:me/twice 1.1.0) (run it with `jpm twice`, `jpm publish`)
    Resolving dependencies
       Locked 0 packages
@@ -16,7 +14,6 @@ $ jpm add github:me/twice@1.1.0
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm add -g github:me/other
-     Cloning <tmp>/git/me/other
    Resolving dependencies
   + github:me/other 1.0.0
       Locked 1 package (1 added, 0 changed, 0 removed)
@@ -24,7 +21,6 @@ $ jpm add -g github:me/other
    Installed me/other (github:me/other 1.0.0 (<commit>)); run it with `jpm x other`, `jpm x publish`
 
 $ jpm update -g other
-    Fetching <tmp>/git/me/other
       Locked 1 package
   Up to date me/other 1.0.0 (<commit>)
 

@@ -308,7 +308,7 @@ final class ExtensionCommand extends Command {
             pb.environment().remove("JPM_AS");
             pb.environment().putAll(env);
             try {
-                Process p = pb.start();
+                Process p = Exec.startOwned(pb);
                 Thread err = new Thread(() -> pump(p.getErrorStream(), true, header));
                 err.start();
                 pump(p.getInputStream(), false, header);

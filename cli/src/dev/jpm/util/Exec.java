@@ -1,6 +1,7 @@
 package dev.jpm.util;
 
 import dev.jpm.api.log.Log;
+import sun.misc.Signal;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -12,13 +13,42 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Predicate;
 
 /**
  * Runs external processes.
  */
 public final class Exec {
+    private static final Set<Process> OWNED = ConcurrentHashMap.newKeySet();
+    private static final ReentrantReadWriteLock STARTING = new ReentrantReadWriteLock();
+
+    static {
+        hooksOnSignals();
+        Runtime.getRuntime().addShutdownHook(new Thread(() -> {
+            STARTING.writeLock().lock();
+            OWNED.forEach(Process::destroy);
+        }));
+    }
+
     private Exec() {
+    }
+
+    /**
+     * Has the shutdown hooks run when this process is told to end with a signal (SIGTERM or SIGHUP). A JVM does so by itself;
+     * the native binary would end without them, and leave what they are to end running.
+     */
+    @SuppressWarnings("restriction")
+    public static void hooksOnSignals() {
+        for (String name : List.of("HUP", "TERM")) {
+            try {
+                Signal.handle(new Signal(name), signal -> System.exit(128 + signal.getNumber()));
+            } catch (IllegalArgumentException e) {
+                Log.debug("SIG" + name + " is not handled: " + e.getMessage());
+            }
+        }
     }
 
     /**
@@ -50,7 +80,7 @@ public final class Exec {
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try {
-            Process p = pb.start();
+            Process p = startOwned(pb);
             p.getOutputStream().close();
             ByteArrayOutputStream err = new ByteArrayOutputStream();
             Thread t = new Thread(() -> copy(p.getErrorStream(), err));
@@ -79,8 +109,7 @@ public final class Exec {
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try (Log.Paused ignored = Log.pause()) {
-            Process p = pb.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            Process p = startOwned(pb);
             if (Log.sunk()) p.getOutputStream().close();
             if (Log.sunk()) p.getInputStream().transferTo(Log.stderr());
             return p.waitFor();
@@ -103,8 +132,7 @@ public final class Exec {
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try {
-            Process p = pb.start();
-            Runtime.getRuntime().addShutdownHook(new Thread(p::destroy));
+            Process p = startOwned(pb);
             Thread out = Thread.ofPlatform().daemon().start(() -> pass(p.getInputStream(), false));
             Thread err = Thread.ofPlatform().daemon().start(() -> pass(p.getErrorStream(), true));
             int code = p.waitFor();
@@ -125,6 +153,23 @@ public final class Exec {
             for (int n; (n = in.read(buffer)) >= 0; ) Log.child(buffer, n, stderr);
         } catch (IOException e) {
             Log.trace("output ended: " + e.getMessage());
+        }
+    }
+
+    /**
+     * Starts a process that ends with this jpm: when this process is told to end while the started one still runs, that one
+     * is told to end too. What it started is its own to end. Once this process ends, this method starts nothing and does
+     * not return.
+     */
+    public static Process startOwned(ProcessBuilder pb) throws IOException {
+        STARTING.readLock().lock();
+        try {
+            Process p = pb.start();
+            OWNED.add(p);
+            p.onExit().thenRun(() -> OWNED.remove(p));
+            return p;
+        } finally {
+            STARTING.readLock().unlock();
         }
     }
 

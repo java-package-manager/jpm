@@ -183,8 +183,7 @@ public final class Shims {
         pb.environment().remove("JPM_AS");
         pb.environment().putAll(env);
         try {
-            Process p = pb.start();
-            return p.waitFor();
+            return Exec.startOwned(pb).waitFor();
         } catch (IOException e) {
             throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {

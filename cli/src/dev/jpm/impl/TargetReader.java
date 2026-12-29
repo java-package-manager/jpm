@@ -104,7 +104,7 @@ public final class TargetReader {
             for (Jsonc.Member d : section.members.values()) {
                 DepKey key;
                 try {
-                    key = DepKey.parse(d.key);
+                    key = DepKey.declared(d.key);
                 } catch (JpmException e) {
                     throw JpmException.at(reader.file(), reader.line(d.keyStart), e.getMessage());
                 }

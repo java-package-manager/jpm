@@ -11,6 +11,11 @@ import java.io.OutputStream;
 import java.net.InetAddress;
 import java.net.InetSocketAddress;
 import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
+import java.time.Duration;
+import java.time.Instant;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
@@ -19,6 +24,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertThrows;
@@ -119,5 +125,40 @@ class VersionListingTest {
         together = new CountDownLatch(3);
         assertEquals(List.of("1.0"), versions("parallel", false));
         assertTrue(metTogether, "each request waits for the others to arrive");
+    }
+
+    @Test
+    void recentMetadataIsAskedForAgainAfterTenMinutes() throws IOException {
+        answers.put("a", "1.0");
+        MavenRepo first = new MavenRepo(List.of(base + "a/"));
+        first.useRecentMetadata();
+        first.versions("g", "recent");
+        int asked = requests.get();
+        MavenRepo second = new MavenRepo(List.of(base + "a/"));
+        second.useRecentMetadata();
+        second.versions("g", "recent");
+        assertEquals(asked, requests.get(), "a run right after reuses what the first one asked for");
+        try (Stream<Path> files = Files.walk(second.cacheDir().resolve("g/recent"))) {
+            for (Path f : files.filter(Files::isRegularFile).toList())
+                Files.setLastModifiedTime(f, FileTime.from(Instant.now().minus(Duration.ofMinutes(11))));
+        }
+        MavenRepo third = new MavenRepo(List.of(base + "a/"));
+        third.useRecentMetadata();
+        third.versions("g", "recent");
+        assertTrue(requests.get() > asked);
+    }
+
+    @Test
+    void refreshingAsksNowButOnce() {
+        answers.put("a", "1.0");
+        new MavenRepo(List.of(base + "a/")).versions("g", "now");
+        int asked = requests.get();
+        MavenRepo update = new MavenRepo(List.of(base + "a/"));
+        update.setRefreshMetadata(true);
+        update.versions("g", "now");
+        int refreshed = requests.get();
+        assertTrue(refreshed > asked);
+        update.versions("g", "now");
+        assertEquals(refreshed, requests.get());
     }
 }

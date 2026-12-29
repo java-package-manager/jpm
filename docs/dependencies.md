@@ -3,7 +3,8 @@
 Dependencies go in `"runtime"`, `"dev"` and `"test"`, keyed by what they are:
 
 - `group:artifact`, or `group:artifact:classifier`: a Maven package
-- `github:user/repo`, `gitlab:…`, `codeberg:…`, with `/module` for a module of a workspace: a Git repository
+- `github:user/repo`, `gitlab:…`, `codeberg:…`, `bitbucket:…`, `gitea:…`, `sourcehut:~user/repo` or `git:host/user/repo`,
+  with `/module` for a module of a workspace: a Git repository (see [below](#git-dependencies))
 - `workspace:module`: another module of the same workspace
 - `gradle:api`: the Gradle API (see [Gradle plugins](building.md#gradle-plugins))
 - `ext:extension/name`: made by an extension (see [below](#dependencies-from-extensions))
@@ -25,7 +26,9 @@ Versions can be written in Maven's, Gradle's or npm's syntax, for Maven and Git 
 | newest | `latest.release`, `RELEASE`, `latest.milestone`, `latest.integration`, `LATEST` | the newest release; with milestones; with snapshots too |
 | strict, preferring | `[1.0,2.0)!!1.5` | that range, 1.5 when it is published |
 
-Ranges compare versions the way Maven orders them, so qualifiers work: `^33` matches `33.4.8-jre`.
+Ranges compare versions the way Maven orders them, so qualifiers work: `^33` matches `33.4.8-jre`. A version can have
+any number of parts, in every syntax: `^0.103.3.1` takes 0.103.3.1 and later below 0.104, `~1.2.3.4` stays below 1.3, and
+`1.2.3.x` takes what starts with 1.2.3.
 Pre-releases (alpha, beta, milestone, rc) and snapshots are only chosen when the range names one, as in
 `^1.3.0-beta`, or asks for them (`latest.milestone`, `latest.integration`, Gradle's `+` versions).
 
@@ -97,6 +100,12 @@ A repository that fails (a server error, a rate limit, a timeout, no connection)
 minutes: jpm warns once and goes on with the others, so a repository that is down costs one wait, not one
 per file, also when one command resolves the project and its extensions. The next run asks it again.
 
+**How often jpm asks.** jpm has at most 10 connections open at a time, to Maven repositories and Git servers together.
+What a repository answered is reused, by later runs too, so that resolving again and again costs no requests: the versions
+that a range in a manifest can take for a day, those that `jpm add` and `jpm x` pick the newest from for 10 minutes, and a
+Git repository's tags and branches for 10 minutes. What is not in a Git repository as it was fetched is looked for again
+at once. `jpm update`, with `--check` too, always asks.
+
 The download cache (`~/.jpm/repository`) is shared by every project, but a project uses a cached file only
 if one of its own repositories serves it, so a project that resolves on your machine resolves on a fresh one
 too. Next to each file, a `.from` file remembers which repositories serve it and which do not; a repository
@@ -136,6 +145,24 @@ library's JVM classes are: `io.mockk:mockk` resolves to `io.mockk:mockk-jvm`, as
 variant for it, and has its own section in `project.lock`.
 
 ## Git dependencies
+
+A repository is named by its host's shorthand, or by the server and path:
+
+| Key | Repository |
+|---|---|
+| `github:user/repo` | `https://github.com/user/repo.git` |
+| `gitlab:user/repo` | `https://gitlab.com/user/repo.git` |
+| `codeberg:user/repo` | `https://codeberg.org/user/repo.git` |
+| `bitbucket:user/repo` | `https://bitbucket.org/user/repo.git` |
+| `gitea:user/repo` | `https://gitea.com/user/repo.git` |
+| `sourcehut:~user/repo` | `https://git.sr.ht/~user/repo` |
+| `git:git.example.com/user/repo` | `https://git.example.com/user/repo` |
+| `git:git.example.com/group/team/repo.git` | a path of another depth ends in `.git` |
+| `git:ssh://git@git.example.com/user/repo` | over SSH |
+
+Each can be followed by `/module`. `jpm add` takes a repository's address too, such as
+`jpm add https://gitlab.com/user/repo` or `jpm add git@git.example.com:user/repo.git`, with `@<version>` or `#<branch>` after
+it, and writes the key.
 
 Git dependencies go through the system `git` (so SSH keys and credential helpers work), into bare
 mirrors under `~/.jpm/git`. Versions are ranges in any of the syntaxes above matched against tags,

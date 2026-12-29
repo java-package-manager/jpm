@@ -20,6 +20,9 @@ Status: accepted
 - Listed versions are used for 24 hours, and so is the answer that a repository does not have the module: a range
   asks every repository, and most of a long list do not have it. Repositories are asked eight at a time. When none
   has the module, those that said so before are asked again, so a module just published for the first time is found.
+- Commands that pick the newest version (`jpm add`, `jpm x`) take listed versions that are up to 10 minutes old, and
+  snapshot metadata is reused for as long: resolving over and over otherwise runs into rate limits. `jpm update` and
+  `jpm update --check` always ask, but each repository once per run (`MavenRepo.setRefreshMetadata`).
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
   reported, never retried and never cached as missing. The next run asks again (`MavenRepo`).

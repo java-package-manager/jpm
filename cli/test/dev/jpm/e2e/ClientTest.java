@@ -25,13 +25,19 @@ import java.net.URLDecoder;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.TimeUnit;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTimeoutPreemptively;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
@@ -383,6 +389,90 @@ class ClientTest {
             assertEquals(1, e.problem().line());
             assertEquals("did you mean \"version\"?", e.problem().hint());
             assertFalse(jpm.supports("no/such"));
+        }
+    }
+
+    /**
+     * What a library update with breaking changes leaves: the project must still load, with the new library, so that an
+     * editor can show the errors.
+     */
+    @Test
+    void aProjectThatDoesNotCompileIsLoaded(@TempDir Path tmp) {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("core/src/module-info.java"), "module shop.core { }");
+        Fs.write(s.project.resolve("app/src/module-info.java"), "module shop.app { requires shop.core; }");
+        Fs.write(s.project.resolve("core/src/shop/core/Broken.java"), "package shop.core; class Broken { Gone gone; }");
+        List<String> logs = new ArrayList<>();
+        try (JpmClient jpm = connect(s)) {
+            jpm.onLog((level, message) -> logs.add(level + " " + message));
+            Project p = jpm.load(s.project, LoadOptions.defaults());
+            assertEquals(2, p.modules().size());
+            assertTrue(
+                    logs.stream().anyMatch(l -> l.startsWith("warn") && l.contains("is loaded without")),
+                    logs.toString()
+            );
+            Map<String, Classpaths> cps = jpm.classpaths(s.project, List.of());
+            assertEquals(
+                    List.of("workspace:core", "org.example:money"),
+                    cps.get("app").compile().stream().map(x -> x.id()).toList()
+            );
+        }
+    }
+
+    @Test
+    void aGitDependencyThatDoesNotBuildLeavesTheOthers(@TempDir Path tmp) {
+        Session s = workspace(tmp);
+        Path lib = tmp.resolve("git/me/broken");
+        Fs.write(lib.resolve("src/x/Broken.java"), "package x; class Broken { Gone gone; }");
+        Fs.write(lib.resolve("project.jsonc"), "{ \"name\": \"broken\", \"version\": \"1.0.0\" }");
+        git(lib, "init", "-q", "-b", "main");
+        git(lib, "add", "-A");
+        git(lib, "commit", "-qm", "1.0.0");
+        git(lib, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Path core = s.project.resolve("core/project.jsonc");
+        Fs.write(core, Fs.read(core).replace("\"runtime\": {", "\"runtime\": { \"github:me/broken\": \"1.0.0\","));
+        try (JpmClient jpm = connect(s)) {
+            Module module = jpm.load(s.project, LoadOptions.defaults()).module("core");
+            List<String> ids = module.packages().stream().map(x -> x.id()).toList();
+            assertTrue(ids.contains("org.example:money") && !ids.contains("github:me/broken"), ids.toString());
+            assertEquals(
+                    1,
+                    jpm.classpaths(s.project, List.of("core"))
+                            .get("core")
+                            .compile()
+                            .stream()
+                            .filter(x -> !x.jars().isEmpty())
+                            .count()
+            );
+        }
+    }
+
+    @Test
+    void closingDoesNotWaitForARequestThatHangs(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        CountDownLatch asked = new CountDownLatch(1), done = new CountDownLatch(1);
+        HttpServer search = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
+        search.createContext("/", ex -> {
+            asked.countDown();
+            try {
+                done.await(60, TimeUnit.SECONDS);
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            }
+            ex.close();
+        });
+        search.start();
+        s.env("JPM_MAVEN_SEARCH_URL", "http://127.0.0.1:" + search.getAddress().getPort());
+        JpmClient jpm = connect(s);
+        try {
+            CompletableFuture<Object> request = CompletableFuture.supplyAsync(() -> jpm.search("money", 5));
+            assertTrue(asked.await(30, TimeUnit.SECONDS));
+            assertTimeoutPreemptively(Duration.ofSeconds(4), jpm::close);
+            assertThrows(ExecutionException.class, () -> request.get(10, TimeUnit.SECONDS));
+        } finally {
+            done.countDown();
+            search.stop(0);
         }
     }
 }

@@ -1,18 +1,15 @@
 $ jpm install
    Resolving dependencies
-     Cloning <tmp>/git/me/lib
   + github:me/lib 1.0.0+<commit>
       Locked 1 package (1 added, 0 changed, 0 removed)
 
 $ jpm install
    Resolving changed dependencies
-    Fetching <tmp>/git/me/lib
   ~ github:me/lib 1.0.0+<commit> -> 2.0.0+<commit>
       Locked 1 package (0 added, 1 changed, 0 removed)
 
 $ jpm install
    Resolving changed dependencies
-    Fetching <tmp>/git/me/lib
   ~ github:me/lib 2.0.0+<commit> -> 1.0.0+<commit>
       Locked 1 package (0 added, 1 changed, 0 removed)
 
@@ -22,7 +19,6 @@ $ jpm install
 
 $ jpm install
    Resolving changed dependencies
-    Fetching <tmp>/git/me/lib
   ~ github:me/lib 1.0.0+<commit> -> 2.0.0+<commit>
       Locked 1 package (0 added, 1 changed, 0 removed)
 
@@ -34,7 +30,6 @@ $ jpm add org.example:money@1.2.0
 
 $ jpm update
    Resolving dependencies
-    Fetching <tmp>/git/me/lib
      Updated github:me/lib 2.0.0+<commit> -> 2.1.0+<commit>
       Locked project.lock: 1 updated
 

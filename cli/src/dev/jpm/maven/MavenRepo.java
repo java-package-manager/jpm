@@ -1,6 +1,7 @@
 package dev.jpm.maven;
 
 import dev.jpm.api.log.Log;
+import dev.jpm.util.Connections;
 import dev.jpm.util.Fs;
 import dev.jpm.util.Hash;
 import dev.jpm.util.Http;
@@ -38,6 +39,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -47,13 +49,15 @@ import java.util.regex.Pattern;
 public final class MavenRepo {
     public static final String CENTRAL = "https://repo.maven.apache.org/maven2/";
     private static final Duration METADATA_TTL = Duration.ofHours(24);
+    private static final Duration RECENTLY = Duration.ofMinutes(10);
     private static final int LISTERS = 8;
 
     private final List<String> repos;
     private final Path cache;
     private final boolean offline;
-    private boolean refreshMetadata;
-    private final ConcurrentHashMap<String, List<Version>> versionsMemo = new ConcurrentHashMap<>();
+    private Duration metadataAge = METADATA_TTL;
+    private final Set<Path> asked = ConcurrentHashMap.newKeySet();
+    private final ConcurrentHashMap<String, FutureTask<List<Version>>> versionsMemo = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> preferred = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<Path, String> pinned = new ConcurrentHashMap<>();
 
@@ -209,10 +213,23 @@ public final class MavenRepo {
     }
 
     /**
-     * Whether to fetch {@code maven-metadata.xml} again even when the cached copy is fresh.
+     * Whether to fetch {@code maven-metadata.xml} again even when the cached copy is fresh: once, whatever this
+     * instance has asked for itself is not asked for again.
      */
     public void setRefreshMetadata(boolean b) {
-        this.refreshMetadata = b;
+        this.metadataAge = b ? Duration.ZERO : METADATA_TTL;
+    }
+
+    /**
+     * Fetches {@code maven-metadata.xml} again when the cached copy is older than ten minutes, for commands that look
+     * for the newest version but may run many times in a row.
+     */
+    public void useRecentMetadata() {
+        this.metadataAge = RECENTLY;
+    }
+
+    private boolean refreshing() {
+        return metadataAge.isZero();
     }
 
     /**
@@ -324,7 +341,7 @@ public final class MavenRepo {
         if (Files.exists(local)) return cached(local, group, artifact, version, classifier, ext);
         Path missing = local.resolveSibling(local.getFileName() + ".missing");
         String searched = String.join("\n", repos);
-        if (Files.exists(missing) && !refreshMetadata && Fs.read(missing).equals(searched)) return null;
+        if (Files.exists(missing) && !refreshing() && Fs.read(missing).equals(searched)) return null;
         List<String> problems = new ArrayList<>();
         List<String> absent = new ArrayList<>();
         for (String repo : order(group, artifact, version)) {
@@ -571,9 +588,11 @@ public final class MavenRepo {
         String rel = group.replace('.', '/') + "/" + artifact + "/" + version + "/maven-metadata.xml";
         Path meta =
                 cache.resolve(rel).resolveSibling("maven-metadata-" + Integer.toHexString(repo.hashCode()) + ".xml");
-        Result r = download(repo + rel, meta);
-        if (r.problem() != null) problems.add(r.problem());
-        if (!r.found()) return null;
+        if (refreshing() || !recent(meta, RECENTLY)) {
+            Result r = download(repo + rel, meta);
+            if (r.problem() != null) problems.add(r.problem());
+            if (!r.found()) return null;
+        }
         return snapshotVersion(Fs.read(meta), version, classifier, ext);
     }
 
@@ -686,7 +705,7 @@ public final class MavenRepo {
         String skip = skipped(url);
         if (skip != null) return new Released(false, null, skip);
         Log.debug("HEAD " + url);
-        try {
+        try (Connections.Slot ignored = Connections.open()) {
             HttpRequest.Builder b = HttpRequest.newBuilder(URI.create(url))
                     .timeout(Duration.ofMinutes(2))
                     .header("User-Agent", "jpm")
@@ -725,7 +744,22 @@ public final class MavenRepo {
      * All published versions of a module, from maven-metadata.xml.
      */
     public List<Version> versions(String group, String artifact) {
-        return versionsMemo.computeIfAbsent(group + ":" + artifact, k -> loadVersions(group, artifact));
+        String id = group + ":" + artifact;
+        FutureTask<List<Version>> mine = new FutureTask<>(() -> loadVersions(group, artifact));
+        FutureTask<List<Version>> loading = versionsMemo.putIfAbsent(id, mine);
+        if (loading == null) {
+            loading = mine;
+            mine.run();
+        }
+        try {
+            return loading.get();
+        } catch (ExecutionException e) {
+            versionsMemo.remove(id, loading);
+            throw e.getCause() instanceof RuntimeException r ? r : new JpmException(String.valueOf(e.getCause()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        }
     }
 
     /**
@@ -788,8 +822,8 @@ public final class MavenRepo {
         List<String> ask = new ArrayList<>();
         for (String repo : searched) {
             Path local = metadata(repo, group, artifact);
-            if (offline || !refreshMetadata && fresh(local)) continue;
-            if (!refreshMetadata && !absentToo && fresh(absent(local))) skipped = true;
+            if (offline || fresh(local) || refreshing() && asked.contains(local)) continue;
+            if (!absentToo && fresh(absent(local))) skipped = true;
             else ask.add(repo);
         }
         List<Version> out = new ArrayList<>();
@@ -823,6 +857,7 @@ public final class MavenRepo {
     private Result askForVersions(String repo, String group, String artifact) {
         Path local = metadata(repo, group, artifact);
         Result r = download(repo + group.replace('.', '/') + "/" + artifact + "/maven-metadata.xml", local);
+        if (r.problem() == null) asked.add(local);
         if (!r.found() && r.problem() == null && !repo.startsWith("file:")) Fs.write(absent(local), "");
         return r;
     }
@@ -831,10 +866,13 @@ public final class MavenRepo {
         return local.resolveSibling(local.getFileName() + ".missing");
     }
 
-    private static boolean fresh(Path file) {
+    private boolean fresh(Path file) {
+        return !refreshing() && recent(file, metadataAge);
+    }
+
+    private static boolean recent(Path file, Duration age) {
         try {
-            return Files.exists(file)
-                    && Files.getLastModifiedTime(file).toInstant().plus(METADATA_TTL).isAfter(Instant.now());
+            return Files.exists(file) && Files.getLastModifiedTime(file).toInstant().plus(age).isAfter(Instant.now());
         } catch (IOException e) {
             return false;
         }
@@ -911,7 +949,7 @@ public final class MavenRepo {
         String skip = skipped(url);
         if (skip != null) return new Result(false, skip);
         Log.debug("GET " + url);
-        try {
+        try (Connections.Slot ignored = Connections.open()) {
             String auth = Credentials.authorization(url);
             HttpResponse<InputStream> resp = send(url, auth);
             int status = resp.statusCode();

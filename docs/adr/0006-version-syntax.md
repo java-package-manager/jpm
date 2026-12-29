@@ -17,6 +17,9 @@ Ranges are written in Maven, Gradle or npm syntax (`VersionSpecs`, `NpmRange`):
   `^0.0.3` <0.0.4). `~1.2.3` and `~1.2` allow patch changes, `~1` minor changes. `>1.2` means `>=1.3.0`
   and `>1` means `>=2.0.0`; nothing is `>*`. A pre-release matches only a comparator that names a
   pre-release of the same version.
+- npm's ranges take versions with any number of parts, which semver does not have but Maven packages do (`0.103.3.1`).
+  Parts after the third are below the patch: `^` and `~` bound the same part as without them (`^0.103.3.1` <0.104,
+  `~1.2.3.4` <1.3), and a wildcard can be in any position (`1.2.3.x`).
 - Gradle: `1.2!!` is exactly 1.2, `[1.0,2.0)!!1.5` is the range preferring 1.5, and `+` is the newest
   version of any kind, like `latest.integration`.
 - `jpm update --latest` keeps the syntax a version is written in (`MovedSpec`; the table is in

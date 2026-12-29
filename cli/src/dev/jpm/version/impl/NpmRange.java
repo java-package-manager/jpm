@@ -4,7 +4,10 @@ import dev.jpm.version.Version;
 import dev.jpm.version.VersionSpec;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 public final class NpmRange implements VersionSpec {
     private record Cmp(String op, Version v, String pre) {
@@ -34,6 +37,7 @@ public final class NpmRange implements VersionSpec {
         s = s.trim();
         if (s.isEmpty()) return false;
         if (s.equals("*") || s.equals("latest")) return true;
+        if (s.matches("(\\^|~>?|[<>]=?|=)\\s*[vV]?\\d.*")) return true;
         return s.matches("[\\^~<>=v\\d*xX|. -]+") && s.matches(".*[\\d*xX].*");
     }
 
@@ -47,78 +51,80 @@ public final class NpmRange implements VersionSpec {
             String[] hy = alt.split("\\s+-\\s+");
             if (hy.length == 2) {
                 Part lo = Part.of(hy[0]);
-                set.add(new Cmp(">=", lo.filled(), lo.pre));
-                set.add(upperFromPartial(Part.of(hy[1])));
+                set.add(lo.atLeast());
+                set.add(upTo(Part.of(hy[1])));
             } else {
                 for (String tok : alt.replaceAll("([<>=^~]+)\\s+", "$1").split("\\s+")) {
                     if (tok.isEmpty()) continue;
                     set.addAll(comparators(tok, text));
                 }
             }
-            if (set.isEmpty()) set.add(new Cmp(">=", Version.of("0"), null));
+            if (set.isEmpty()) set.add(ANY);
             alts.add(set);
         }
         boolean exact = alts.size() == 1 && alts.getFirst().size() == 1 && alts.getFirst().getFirst().op.equals("=");
         return new NpmRange(text, alts, exact);
     }
 
-    private record Part(int[] n, String pre) {
-        static Part of(String s) {
-            s = s.trim();
+    private static final Pattern VERSION =
+            Pattern.compile("(?:(\\d+(?:\\.\\d+)*)(\\.[xX*](?:\\.[xX*0-9]+)*)?|[xX*](?:\\.[xX*0-9]+)*)?(.*)");
+
+    private record Part(long[] n, boolean open, String qualifier) {
+        static Part of(String text) {
+            String s = text.trim();
             if (s.startsWith("v") || s.startsWith("V")) s = s.substring(1);
-            String pre = null;
-            int dash = s.indexOf('-');
-            if (dash >= 0) {
-                pre = s.substring(dash + 1);
-                s = s.substring(0, dash);
-            }
             int plus = s.indexOf('+');
             if (plus >= 0) s = s.substring(0, plus);
-            int[] out = {-1, -1, -1};
-            if (s.isEmpty() || s.equals("*") || s.equalsIgnoreCase("x")) return new Part(out, pre);
-            String[] parts = s.split("\\.");
-            if (parts.length > 3)
-                throw new IllegalArgumentException(
-                        "Invalid version \"" + s + "\" in a range: at most major.minor.patch"
-                );
-            for (int i = 0; i < parts.length; i++) {
-                String p = parts[i];
-                if (p.equalsIgnoreCase("x") || p.equals("*")) break;
-                try {
-                    out[i] = Integer.parseInt(p);
-                } catch (NumberFormatException e) {
-                    throw new IllegalArgumentException("Invalid version \"" + s + "\" in a range");
-                }
+            Matcher m = VERSION.matcher(s);
+            if (!m.matches() || m.group(1) == null && !m.group(3).isEmpty())
+                throw new IllegalArgumentException("Invalid version \"" + text.trim() + "\" in a range");
+            String qualifier = m.group(3).isEmpty() ? null : m.group(3);
+            if (m.group(1) == null) return new Part(new long[0], true, null);
+            String[] parts = m.group(1).split("\\.");
+            long[] n = new long[parts.length];
+            try {
+                for (int i = 0; i < n.length; i++) n[i] = Long.parseLong(parts[i]);
+            } catch (NumberFormatException e) {
+                throw new IllegalArgumentException("Invalid version \"" + text.trim() + "\" in a range");
             }
-            return new Part(out, pre);
+            return new Part(n, qualifier == null && (n.length < 3 || m.group(2) != null), qualifier);
         }
 
-        int major() {
-            return n[0];
-        }
-
-        int minor() {
-            return n[1];
-        }
-
-        int patch() {
-            return n[2];
+        boolean any() {
+            return n.length == 0;
         }
 
         Version filled() {
-            return version(Math.max(n[0], 0), Math.max(n[1], 0), Math.max(n[2], 0), pre);
+            return version(n, qualifier);
+        }
+
+        Cmp atLeast() {
+            return new Cmp(">=", filled(), qualifier);
+        }
+
+        Version after(int part) {
+            long[] next = Arrays.copyOf(n, part + 1);
+            next[part]++;
+            return version(next, null);
+        }
+
+        Version after() {
+            return after(n.length - 1);
         }
     }
 
-    private static Version version(int major, int minor, int patch, String pre) {
-        return Version.of(major + "." + minor + "." + patch + (pre == null ? "" : "-" + pre));
+    private static Version version(long[] parts, String qualifier) {
+        StringBuilder b = new StringBuilder();
+        for (int i = 0; i < Math.max(3, parts.length); i++)
+            b.append(i == 0 ? "" : ".").append(i < parts.length ? parts[i] : 0);
+        return Version.of(b.append(qualifier == null ? "" : qualifier).toString());
     }
 
-    private static Cmp upperFromPartial(Part p) {
-        if (p.patch() >= 0) return new Cmp("<=", p.filled(), p.pre);
-        if (p.minor() >= 0) return new Cmp("<", version(p.major(), p.minor() + 1, 0, null), null);
-        if (p.major() >= 0) return new Cmp("<", version(p.major() + 1, 0, 0, null), null);
-        return new Cmp(">=", Version.of("0"), null);
+    private static final Cmp ANY = new Cmp(">=", Version.of("0"), null);
+
+    private static Cmp upTo(Part p) {
+        if (p.any()) return ANY;
+        return p.open() ? new Cmp("<", p.after(), null) : new Cmp("<=", p.filled(), p.qualifier());
     }
 
     private static List<Cmp> comparators(String tok, String text) {
@@ -126,56 +132,26 @@ public final class NpmRange implements VersionSpec {
         while (i < tok.length() && "<>=^~".indexOf(tok.charAt(i)) >= 0) i++;
         String op = tok.substring(0, i);
         Part p = Part.of(tok.substring(i));
-        List<Cmp> out = new ArrayList<>();
-        switch (op) {
+        if (p.any() && !op.startsWith("<") && !op.equals(">")) return List.of(ANY);
+        return switch (op) {
             case "^" -> {
-                Version hi;
-                if (p.major() < 0) {
-                    out.add(new Cmp(">=", Version.of("0"), null));
-                    return out;
-                } else if (p.major() > 0 || p.minor() < 0) hi = version(p.major() + 1, 0, 0, null);
-                else if (p.minor() > 0 || p.patch() < 0) hi = version(0, p.minor() + 1, 0, null);
-                else hi = version(0, 0, p.patch() + 1, null);
-                out.add(new Cmp(">=", p.filled(), p.pre));
-                out.add(new Cmp("<", hi, null));
+                int kept = 0;
+                while (kept < p.n().length - 1 && p.n()[kept] == 0) kept++;
+                yield List.of(p.atLeast(), new Cmp("<", p.after(kept), null));
             }
-            case "~", "~>" -> {
-                if (p.major() < 0) {
-                    out.add(new Cmp(">=", Version.of("0"), null));
-                    return out;
-                }
-                out.add(new Cmp(">=", p.filled(), p.pre));
-                if (p.minor() < 0) out.add(new Cmp("<", version(p.major() + 1, 0, 0, null), null));
-                else out.add(new Cmp("<", version(p.major(), p.minor() + 1, 0, null), null));
-            }
-            case "", "=" -> {
-                if (p.major() < 0) {
-                    out.add(new Cmp(">=", Version.of("0"), null));
-                } else if (p.minor() < 0) {
-                    out.add(new Cmp(">=", version(p.major(), 0, 0, null), null));
-                    out.add(new Cmp("<", version(p.major() + 1, 0, 0, null), null));
-                } else if (p.patch() < 0) {
-                    out.add(new Cmp(">=", version(p.major(), p.minor(), 0, null), null));
-                    out.add(new Cmp("<", version(p.major(), p.minor() + 1, 0, null), null));
-                } else {
-                    out.add(new Cmp("=", p.filled(), p.pre));
-                }
-            }
+            case "~", "~>" -> List.of(p.atLeast(), new Cmp("<", p.after(Math.min(1, p.n().length - 1)), null));
+            case "", "=" -> p.open()
+                    ? List.of(p.atLeast(), new Cmp("<", p.after(), null))
+                    : List.of(new Cmp("=", p.filled(), p.qualifier()));
             case ">" -> {
-                if (p.major() < 0) out.add(new Cmp("<", Version.of("0"), null));
-                else if (p.minor() < 0) out.add(new Cmp(">=", version(p.major() + 1, 0, 0, null), null));
-                else if (p.patch() < 0) out.add(new Cmp(">=", version(p.major(), p.minor() + 1, 0, null), null));
-                else out.add(new Cmp(">", p.filled(), p.pre));
+                if (p.any()) yield List.of(new Cmp("<", Version.of("0"), null));
+                yield List.of(p.open() ? new Cmp(">=", p.after(), null) : new Cmp(">", p.filled(), p.qualifier()));
             }
-            case ">=" -> out.add(new Cmp(">=", p.filled(), p.pre));
-            case "<" -> out.add(new Cmp("<", p.filled(), p.pre));
-            case "<=" -> {
-                if (p.patch() < 0) out.add(upperFromPartial(p));
-                else out.add(new Cmp("<=", p.filled(), p.pre));
-            }
+            case ">=" -> List.of(p.atLeast());
+            case "<" -> List.of(new Cmp("<", p.filled(), p.qualifier()));
+            case "<=" -> List.of(upTo(p));
             default -> throw new IllegalArgumentException("Invalid range operator \"" + op + "\" in \"" + text + "\"");
-        }
-        return out;
+        };
     }
 
     @Override

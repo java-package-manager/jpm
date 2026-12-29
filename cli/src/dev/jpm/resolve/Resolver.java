@@ -4,6 +4,7 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.git.GitRepo;
 import dev.jpm.maven.GradleMetadata;
 import dev.jpm.maven.KotlinVariant;
 import dev.jpm.maven.MavenRepo;
@@ -599,7 +600,7 @@ public final class Resolver {
     }
 
     /**
-     * Loads the POMs of the packages the resolver looks at next in several threads, in the versions it would choose with
+     * Fetches the Git repositories and loads the POMs of the packages the resolver looks at next in several threads, in the versions it would choose with
      * the requests known so far. It only fills caches: what fails here fails again, and is reported, when the resolver
      * gets to the package.
      */
@@ -611,23 +612,33 @@ public final class Resolver {
         Set<String> ids = new LinkedHashSet<>();
         for (Object[] item : queue) {
             String id = (String) item[0];
-            if (kinds.get(id) == Graph.Kind.MAVEN) ids.add(id);
+            Graph.Kind kind = kinds.get(id);
+            if (kind == Graph.Kind.MAVEN || kind == Graph.Kind.GIT && !locked(id)) ids.add(id);
         }
         if (ids.size() < 2) return;
         for (String id : ids) {
             Selected sel = provisional.get(id);
             List<Request> reqs = List.copyOf(requests.get(id));
+            if (kinds.get(id) == Graph.Kind.GIT) {
+                if (sel != null || ahead.containsKey(id)) continue;
+                if (reqs.stream().allMatch(r -> r.spec().trim().startsWith("@"))) continue;
+                ahead.put(id, loader().submit(() -> GitRepo.of(DepKey.parse(id)).fetch()));
+                continue;
+            }
             if (sel == null && age.active() && reqs.stream().anyMatch(r -> !VersionSpecs.isBareVersion(r.spec)))
                 continue;
             if (sel != null && expandMemo.containsKey(memoKey(id, sel)) || ahead.containsKey(id)) continue;
-            if (pool == null) pool = Executors.newFixedThreadPool(LOADERS, Resolver::daemon);
-            ahead.put(id, pool.submit(() -> {
-                String version = sel == null ? chooseMaven(id, reqs).version : sel.version;
-                String[] ga = id.split(":");
-                Pom pom = poms.load(ga[0], ga[1], version);
-                if (pom.gradleMetadata && pom.relocation == null) repo.fetch(ga[0], ga[1], version, null, "module");
-                return null;
-            }));
+            ahead.put(
+                    id,
+                    loader().submit(() -> {
+                        String version = sel == null ? chooseMaven(id, reqs).version : sel.version;
+                        String[] ga = id.split(":");
+                        Pom pom = poms.load(ga[0], ga[1], version);
+                        if (pom.gradleMetadata && pom.relocation == null)
+                            repo.fetch(ga[0], ga[1], version, null, "module");
+                        return null;
+                    })
+            );
         }
     }
 
@@ -645,6 +656,11 @@ public final class Resolver {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
         }
+    }
+
+    private ExecutorService loader() {
+        if (pool == null) pool = Executors.newFixedThreadPool(LOADERS, Resolver::daemon);
+        return pool;
     }
 
     private static final int LOADERS = 16;

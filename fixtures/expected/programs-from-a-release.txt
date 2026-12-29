@@ -1,5 +1,4 @@
 $ jpm add github:me/tool@1.0.0
-     Cloning <tmp>/git/me/tool
       Adding extension me/tool (github:me/tool 1.0.0) (run it with `jpm tool`)
    Resolving dependencies
       Locked 0 packages
@@ -17,12 +16,10 @@ tool: lint again
 
 $ jpm x github:me/tool@1.0.0 once
    Resolving dependencies
-    Fetching <tmp>/git/me/tool
 tool: lint once
 
 $ jpm install
    Resolving changed dependencies
-    Fetching <tmp>/git/me/tool
       Locked 0 packages
   extension tool:
   ~ github:me/tool 1.0.0 -> 1.1.0
