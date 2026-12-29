@@ -5,6 +5,7 @@ import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.api.protocol.Frames;
 import dev.jpm.lsp.LanguageServer;
+import dev.jpm.util.Exec;
 import dev.jpm.util.JpmException;
 
 import java.io.IOException;
@@ -97,6 +98,7 @@ public final class Server {
                 )
         ));
         Thread killer = new Thread(() -> extensions.forEach(ExtensionServer::kill));
+        Exec.hooksOnSignals();
         Runtime.getRuntime().addShutdownHook(killer);
         try {
             while (exit == null) {

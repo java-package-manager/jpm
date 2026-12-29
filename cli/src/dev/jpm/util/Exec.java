@@ -1,6 +1,7 @@
 package dev.jpm.util;
 
 import dev.jpm.api.log.Log;
+import sun.misc.Signal;
 
 import java.io.ByteArrayOutputStream;
 import java.io.File;
@@ -25,6 +26,7 @@ public final class Exec {
     private static final ReentrantReadWriteLock STARTING = new ReentrantReadWriteLock();
 
     static {
+        hooksOnSignals();
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {
             STARTING.writeLock().lock();
             OWNED.forEach(Process::destroy);
@@ -32,6 +34,21 @@ public final class Exec {
     }
 
     private Exec() {
+    }
+
+    /**
+     * Has the shutdown hooks run when this process is told to end with a signal (SIGTERM or SIGHUP). A JVM does so by itself;
+     * the native binary would end without them, and leave what they are to end running.
+     */
+    @SuppressWarnings("restriction")
+    public static void hooksOnSignals() {
+        for (String name : List.of("HUP", "TERM")) {
+            try {
+                Signal.handle(new Signal(name), signal -> System.exit(128 + signal.getNumber()));
+            } catch (IllegalArgumentException e) {
+                Log.debug("SIG" + name + " is not handled: " + e.getMessage());
+            }
+        }
     }
 
     /**
