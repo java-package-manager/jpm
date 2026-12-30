@@ -1,5 +1,22 @@
 # jpm
 
+## 0.42.0
+
+### Minor Changes
+
+- `jpm lsp` compiles a module's Kotlin, Groovy and Scala when it starts and when one of their files is saved, and Eclipse's files name their classes, so the Java language server sees them
+- Bindings to C libraries: a `.def` file in `src-native` or a native target's own source folder is bound with `cinterop`, and the bindings are linked into the module's programs, its tests and the modules that use it
+
+### Patch Changes
+
+- `jpm api` loads projects faster after a change: sources jars are downloaded eight at a time, a repository that refuses no longer makes jpm ask every other one again for what it does not have, and `"compile": false` leaves out compiling the workspace for clients that need no classes
+  ---
+  "jpm-api": minor
+  ---
+  
+  `LoadOptions.compile`, `LoadOptions.forEditor()` and `JpmClient.classpaths(dir, modules, compile)`: load a project without compiling its modules, for IDEs (protocol 1.10)
+- `jpm api` answers `project/classpaths` and `project/kotlin` from the last `project/load` as long as no `project.jsonc` or `project.lock` changed, instead of resolving again
+
 ## 0.41.0
 
 ### Minor Changes
