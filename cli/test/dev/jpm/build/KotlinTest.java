@@ -425,7 +425,13 @@ class KotlinTest {
                 expect fun platform(): String
                 fun main() { println("hello from " + platform()) }
                 """);
-        Fs.write(p.resolve("src-linuxX64/P.kt"), "package app\nactual fun platform() = \"x64\"\n");
+        Fs.write(p.resolve("src-native/adder.def"), "headers = adder.h\npackage = adder\n");
+        Fs.write(p.resolve("src-native/adder.h"), "static inline int add_it(int a, int b) { return a + b; }\n");
+        Fs.write(p.resolve("src-linuxX64/P.kt"), """
+                package app
+                @OptIn(kotlinx.cinterop.ExperimentalForeignApi::class)
+                actual fun platform() = "x" + adder.add_it(60, 4)
+                """);
         Fs.write(p.resolve("src-linuxArm64/P.kt"), "package app\nactual fun platform() = \"arm64\"\n");
         Fs.write(p.resolve("test/GreetingTest.kt"), """
                 package app
@@ -448,10 +454,13 @@ class KotlinTest {
                 library.fragments().stream().map(KotlinLibrary.Fragment::name).toList()
         );
         assertNull(library.fragments().getFirst().klib(), "there is no code for every target");
+        for (KotlinLibrary.Target t : library.targets())
+            assertTrue(Files.isRegularFile(t.bindings().get("adder")), t.name() + ": " + t.bindings());
         assertTrue(Files.isRegularFile(library.fragments().getLast().klib().resolve("default/linkdata/module")));
         Exec.Result out = Exec.capture(p, List.of(p.resolve("dist/tool-linuxX64/tool").toString()));
         assertEquals("hello from x64", out.out().strip(), out.err());
         assertTrue(Files.isRegularFile(p.resolve("dist/tool-linuxArm64/tool.klib")));
+        assertTrue(Files.isRegularFile(p.resolve("dist/tool-linuxArm64/tool-cinterop-adder.klib")));
         assertTestsRun(b, m, "linuxX64");
     }
 

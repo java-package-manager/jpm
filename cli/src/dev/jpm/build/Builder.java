@@ -358,6 +358,30 @@ public final class Builder {
     }
 
     /**
+     * Where the classes of a module's Kotlin, Groovy and Scala sources go before they join those of its Java sources: one
+     * folder for each of these languages it has sources in.
+     */
+    public static List<Path> otherClassesDirs(Project.Module m, boolean tests) {
+        List<Path> roots = tests ? m.testDirs() : m.srcDirs();
+        List<Path> excludes = tests ? m.testResourcesDirs() : m.assetsDirs(), out = new ArrayList<>();
+        if (!m.manifest.jvm()) return out;
+        if (!KotlinCompiler.sources(roots, excludes).isEmpty()) out.add(languageDir(m, "kotlin", tests));
+        for (JvmLanguages.Language lang : JvmLanguages.Language.values())
+            if (hasSources(roots, excludes, lang)) out.add(languageDir(m, lang.key, tests));
+        return out;
+    }
+
+    private static Path languageDir(Project.Module m, String language, boolean tests) {
+        return m.cacheDir().resolve((tests ? "test-" : "") + language + "-classes");
+    }
+
+    private static boolean hasSources(List<Path> roots, List<Path> excludes, JvmLanguages.Language lang) {
+        return roots.stream()
+                .flatMap(d -> Fs.files(d, lang.ext).stream())
+                .anyMatch(f -> excludes.stream().noneMatch(f::startsWith));
+    }
+
+    /**
      * The module's jar in {@code dist/}: {@code <artifactName>-<version>.jar}, where the artifact name is the
      * module's name unless the manifest sets {@code "artifactName"}.
      */
@@ -572,7 +596,7 @@ public final class Builder {
         resourceDirs.addAll(Scripts.generate(this, m, "resources"));
         Path processorFiles = m.cacheDir().resolve("processor-files");
         resourceDirs.add(processorFiles);
-        Path kotlinOut = m.cacheDir().resolve("kotlin-classes");
+        Path kotlinOut = languageDir(m, "kotlin", false);
         boolean kotlinRan = KotlinCompiler.compile(
                 this,
                 new KotlinCompiler.Request(
@@ -598,7 +622,7 @@ public final class Builder {
         }
         List<Path> otherOut = new ArrayList<>();
         for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
-            Path out = m.cacheDir().resolve(lang.key + "-classes");
+            Path out = languageDir(m, lang.key, false);
             kotlinRan |= JvmLanguages.compile(
                     this,
                     new JvmLanguages.Request(
@@ -802,7 +826,7 @@ public final class Builder {
         Jdk jdk = jdk(m.manifest);
         int release = release(m.manifest, jdk);
         checkTargets(m, true, jdk, release);
-        Path kotlinOut = m.cacheDir().resolve("test-kotlin-classes");
+        Path kotlinOut = languageDir(m, "kotlin", true);
         boolean kotlinRan = KotlinCompiler.compile(
                 this,
                 new KotlinCompiler.Request(
@@ -828,7 +852,7 @@ public final class Builder {
         }
         List<Path> otherOut = new ArrayList<>();
         for (JvmLanguages.Language lang : JvmLanguages.Language.values()) {
-            Path out = m.cacheDir().resolve("test-" + lang.key + "-classes");
+            Path out = languageDir(m, lang.key, true);
             kotlinRan |= JvmLanguages.compile(
                     this,
                     new JvmLanguages.Request(

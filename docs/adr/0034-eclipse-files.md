@@ -24,6 +24,10 @@ drive that server; extensions of the other editors cannot, and all they can do i
   only a difference to that is written.
 - **Automatic modules read the class path.** javac lets them; Eclipse's compiler only when `add-reads` says so. Without
   it, a named module that uses paper-api (automatic) sees errors about bungeecord-chat (on the class path).
+- **Classes of other languages are libraries.** jdt.ls compiles Java alone, so a module's Kotlin, Groovy and Scala are in
+  its class path as the folders jpm compiles them into. jpm compiles them when it starts and when one of their
+  files is saved, and tells an editor that asked for it (`"otherClasses": true`) with the notification
+  `jpm/classesChanged`, since jdt.ls does not watch such folders and only the editor can make it read them again.
 - **The editor warns about what the build warns about.** Eclipse reports exported types that need `requires transitive`
   and automatic names by itself; javac only with `-Xlint`, so the files follow the project's `-Xlint`.
 - **Not in Git.** The paths are this machine's, so the files are listed in the clone's `.git/info/exclude`, unless the

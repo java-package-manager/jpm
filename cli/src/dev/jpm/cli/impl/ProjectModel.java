@@ -131,6 +131,8 @@ final class ProjectModel {
         }
         folders.put("generatedSources", generated);
         folders.put("exclude", List.of(m.dir.resolve(".cache").toString(), m.dir.resolve("dist").toString()));
+        folders.put("otherClasses", paths(Builder.otherClassesDirs(m, false)));
+        folders.put("otherTestClasses", paths(Builder.otherClassesDirs(m, true)));
         out.put("folders", folders);
         out.put("jar", b.jarPath(m).toString());
         Map<String, Object> jdk = new LinkedHashMap<>();
@@ -327,7 +329,7 @@ final class ProjectModel {
         return out;
     }
 
-    Map<String, Object> kotlin(List<String> names) {
+    Map<String, Object> kotlin(List<String> names, boolean bindings) {
         Map<String, Object> out = new LinkedHashMap<>();
         for (Project.Module m : project.buildOrder()) {
             if (m.manifest.otherTargets().isEmpty() || !names.isEmpty() && !names.contains(m.name())) continue;
@@ -344,6 +346,14 @@ final class ProjectModel {
                     sources.add(Map.of("name", s.name(), "folders", paths(s.folders())));
                 target.put("sources", sources);
                 target.put("dependencies", dependencies(graphOf(m, t.name()), t.dependencies()));
+                if (!bindings && !t.bindings().isEmpty())
+                    throw new JpmException(m.name() + " has bindings to C (" + String.join(", ", t.bindings().keySet())
+                            + ") for " + t.name()
+                            + ", which the client of jpm api does not know: a library published by it would lack them")
+                            .withHint("upgrade it to a version with protocol 1.10");
+                Map<String, Object> klibs = new LinkedHashMap<>();
+                t.bindings().forEach((name, klib) -> klibs.put(name, klib.toString()));
+                target.put("bindings", klibs);
                 targets.add(target);
             }
             for (KotlinLibrary.Fragment f : library.fragments()) {

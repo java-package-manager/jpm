@@ -151,6 +151,12 @@ final class KotlinMetadata {
             libs.add(lib);
             h.add(lib.toString()).add(keys.getOrDefault(lib, ""));
         }
+        if (konan) {
+            for (Path binding : targets.library(m, its.getFirst()).bindings().values()) {
+                libs.add(binding);
+                h.add(binding.toString()).add(Hash.sha256(binding));
+            }
+        }
         for (Path p : sources) h.add(p.toString()).add(Hash.sha256(p));
         String key = h.hex();
         keys.put(out, key);

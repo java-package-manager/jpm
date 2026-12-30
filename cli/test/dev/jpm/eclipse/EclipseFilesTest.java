@@ -38,6 +38,10 @@ class EclipseFilesTest {
                 List.of(),
                 List.of()
         );
+        return module(folders, release, packages, split, args);
+    }
+
+    private Module module(Folders folders, int release, List<Package> packages, ModuleSplit split, String... args) {
         return new Module(
                 "a<pp",
                 null,
@@ -98,6 +102,28 @@ class EclipseFilesTest {
                 EclipseFiles.describe(module(core), List.of()).get(".classpath"),
                 "kind=\"src\" path=\"/core\" combineaccessrules=\"false\"><attributes><attribute "
                         + "name=\"without_test_code\""
+        );
+    }
+
+    @Test
+    void classesOfOtherLanguagesAreLibraries() {
+        Folders f = module().folders();
+        Folders folders = new Folders(
+                f.sources(),
+                f.resources(),
+                f.tests(),
+                f.testResources(),
+                f.generatedSources(),
+                f.exclude(),
+                List.of(dir().resolve(".cache/build/app/kotlin-classes")),
+                List.of(tmp.toAbsolutePath().normalize().resolve("elsewhere/test-scala-classes"))
+        );
+        contains(
+                EclipseFiles.describe(module(folders, 21, List.of(), null), List.of()).get(".classpath"),
+                "kind=\"lib\" exported=\"true\" path=\".cache/build/app/kotlin-classes\"><attributes><attribute "
+                        + "name=\"optional\" value=\"true\"/></attributes>",
+                "test-scala-classes\"><attributes><attribute name=\"optional\" value=\"true\"/><attribute "
+                        + "name=\"test\" value=\"true\"/>"
         );
     }
 

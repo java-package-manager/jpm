@@ -21,6 +21,7 @@ import dev.jpm.toolchain.JavaSpec;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.toolchain.Toolchain;
 import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Version;
 
@@ -59,6 +60,7 @@ final class ApiServer {
             "$/cancelRequest"
     );
 
+    private static final int BINDINGS = 10;
     private static final Object EOF = new Object();
 
     private final InputStream in;
@@ -69,6 +71,11 @@ final class ApiServer {
     private final LinkedBlockingQueue<Object> queue = new LinkedBlockingQueue<>();
     private final Set<Object> cancelled = ConcurrentHashMap.newKeySet();
     private boolean initialized, shutdown;
+    private int clientMinor;
+    private Loaded last;
+
+    private record Loaded(Path dir, String inputs, Project project, MavenRepo repo, Graph graph) {
+    }
 
     ApiServer(InputStream in, OutputStream out, Path cwd) {
         this(in, out, cwd, () -> {
@@ -174,7 +181,7 @@ final class ApiServer {
             }
             case "project/load" -> load(params);
             case "project/classpaths" -> Map.of("modules", model(params).classpaths(modules(params)));
-            case "project/kotlin" -> Map.of("modules", model(params).kotlin(modules(params)));
+            case "project/kotlin" -> Map.of("modules", model(params).kotlin(modules(params), clientMinor >= BINDINGS));
             case "schema/manifest" -> Map.of("schema", Jsonc.parse(ManifestSchema.text()), "version", Main.VERSION);
             case "check/run" -> check(params);
             case "dependencies/versions" -> versions(params);
@@ -225,6 +232,7 @@ final class ApiServer {
                 );
             }
         }
+        clientMinor = Protocol.minor(theirs);
         initialized = true;
         Map<String, Object> out = new LinkedHashMap<>();
         out.put("protocolVersion", Protocol.VERSION);
@@ -372,13 +380,23 @@ final class ApiServer {
                 new Install.Options(Boolean.TRUE.equals(params.get("frozen")), false, Set.of(), true)
         );
         boolean changed = !Objects.equals(before, lock(p));
+        last = new Loaded(p.dir, inputs(p), p, repo, g);
         return new ProjectModel(p, repo, g).project(Boolean.TRUE.equals(params.get("sources")), changed);
     }
 
     private ProjectModel model(Map<?, ?> params) {
         Project p = Project.find(dir(params));
+        Loaded known = last;
+        if (known != null && known.dir().equals(p.dir) && known.inputs().equals(inputs(p)))
+            return new ProjectModel(known.project(), known.repo(), known.graph());
         MavenRepo repo = new MavenRepo(p.repositories());
         return new ProjectModel(p, repo, Install.run(p, repo, new Install.Options(false, false, Set.of(), true)));
+    }
+
+    private static String inputs(Project p) {
+        Hash h = new Hash().add(String.valueOf(lock(p))).add(p.root.file.toString()).add(Hash.sha256(p.root.file));
+        for (Project.Module m : p.modules) h.add(m.manifest.file.toString()).add(Hash.sha256(m.manifest.file));
+        return h.hex();
     }
 
     private static List<String> modules(Map<?, ?> params) {

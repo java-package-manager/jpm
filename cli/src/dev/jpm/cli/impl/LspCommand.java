@@ -4,6 +4,8 @@ import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.client.Results;
 import dev.jpm.api.log.Log;
+import dev.jpm.build.Builder;
+import dev.jpm.build.Env;
 import dev.jpm.cli.Main;
 import dev.jpm.eclipse.EclipseFiles;
 import dev.jpm.lsp.LanguageServer;
@@ -58,12 +60,7 @@ final class LspCommand extends Command {
                 System.in,
                 Log.claimStdout(),
                 cwd,
-                new LanguageServer.Host(
-                        Main.VERSION,
-                        ManifestSchema::text,
-                        LspCommand::providers,
-                        LspCommand::describe
-                ),
+                new LanguageServer.Host(Main.VERSION, ManifestSchema::text, LspCommand::providers, new JavaProjects()),
                 LanguageServer.Limits.standard()
         );
     }
@@ -78,11 +75,62 @@ final class LspCommand extends Command {
         }
     }
 
+    private record JavaProjects() implements LanguageServer.JavaProjects {
+        @Override
+        public boolean write(Path folder, boolean sources) {
+            return describe(folder, sources);
+        }
+
+        @Override
+        public List<Path> compile(Path folder) {
+            return compileOthers(folder);
+        }
+    }
+
+    private static boolean outside(Path folder) {
+        return Stream.iterate(folder, Objects::nonNull, Path::getParent)
+                .noneMatch(d -> Files.exists(d.resolve(Manifest.FILE)));
+    }
+
+    private static List<Path> compileOthers(Path folder) {
+        if (outside(folder)) return List.of();
+        Project p = Project.find(folder);
+        List<Project.Module> modules = p.buildOrder().stream()
+                .filter(m -> !otherClasses(m).isEmpty())
+                .toList();
+        if (modules.isEmpty()) return List.of();
+        MavenRepo repo = new MavenRepo(p.repositories());
+        Graph g = Install.run(p, repo, new Install.Options(false, false, Set.of(), true));
+        Builder b = new Builder(p, g, repo, Env.Mode.DEVELOPMENT);
+        List<Path> changed = new ArrayList<>();
+        JpmException failure = null;
+        for (Project.Module m : modules) {
+            Map<Path, String> before = new HashMap<>();
+            for (Path dir : otherClasses(m)) before.put(dir, Builder.treeKey(List.of(dir)));
+            try {
+                b.forModule(m).compileMain(m);
+                b.forModule(m).compileTests(m);
+            } catch (JpmException e) {
+                if (failure == null) failure = e;
+                Log.debug(m.name() + ": " + e.getMessage());
+            }
+            before.forEach((dir, key) -> {
+                if (!Builder.treeKey(List.of(dir)).equals(key)) changed.add(dir);
+            });
+        }
+        if (failure != null && changed.isEmpty()) throw failure;
+        return changed;
+    }
+
+    private static List<Path> otherClasses(Project.Module m) {
+        List<Path> out = new ArrayList<>(Builder.otherClassesDirs(m, false));
+        out.addAll(Builder.otherClassesDirs(m, true));
+        return out;
+    }
+
     @SuppressWarnings("unchecked")
     private static boolean describe(Path folder, boolean sources) {
-        if (Stream.iterate(folder, Objects::nonNull, Path::getParent)
-                .noneMatch(d -> Files.exists(d.resolve(Manifest.FILE))))
-            return false;
+        if (outside(folder)) return false;
         Project p = Project.find(folder);
         MavenRepo repo = new MavenRepo(p.repositories());
         Graph g = Install.run(p, repo, new Install.Options(false, false, Set.of(), true));

@@ -81,9 +81,17 @@ class LanguageServerTest {
                 "1.2.3",
                 () -> Fs.read(Checkout.root().resolve("cli/src/assets/dev/jpm/project.schema.json")),
                 folder -> providers,
-                (folder, sources) -> {
-                    described.add(root().relativize(folder) + (sources ? "with sources" : ""));
-                    return false;
+                new LanguageServer.JavaProjects() {
+                    @Override
+                    public boolean write(Path folder, boolean sources) {
+                        described.add(root().relativize(folder) + (sources ? "with sources" : ""));
+                        return false;
+                    }
+
+                    @Override
+                    public List<Path> compile(Path folder) {
+                        return List.of(folder.resolve("kotlin-classes"));
+                    }
                 }
         );
         exit = new CompletableFuture<>();
@@ -369,5 +377,30 @@ class LanguageServerTest {
         client.open(uri("project.jsonc"), "jsonc", "{}");
         client.notify("textDocument/didSave", Map.of("textDocument", Map.of("uri", uri("project.jsonc"))));
         assertEquals("with sources", described.poll(30, TimeUnit.SECONDS));
+    }
+
+    @Test
+    void theClassesOfOtherLanguagesAreCompiledWhenTheirSourcesAreSaved() throws Exception {
+        start(PATIENT);
+        client.call(
+                "initialize",
+                Map.of(
+                        "rootUri",
+                        root().toUri().toString(),
+                        "initializationOptions",
+                        Map.of("otherClasses", true),
+                        "capabilities",
+                        Map.of()
+                )
+        );
+        Object folders = List.of(root().resolve("kotlin-classes").toString());
+        for (boolean saved : List.of(false, true)) {
+            if (saved) {
+                client.open(uri("A.kt"), "kotlin", "class A");
+                client.notify("textDocument/didSave", Map.of("textDocument", Map.of("uri", uri("A.kt"))));
+            }
+            Map<String, Object> told = client.await("the classes", m -> "jpm/classesChanged".equals(m.get("method")));
+            assertEquals(folders, ((Map<?, ?>) told.get("params")).get("folders"));
+        }
     }
 }
