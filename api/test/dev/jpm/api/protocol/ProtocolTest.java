@@ -25,6 +25,9 @@ class ProtocolTest {
         assertTrue(Protocol.compatible("1.0", "1.9"));
         assertFalse(Protocol.compatible("1.9", "2.0"));
         assertEquals(12, Protocol.major("12.3"));
+        assertEquals(3, Protocol.minor("12.3"));
+        assertEquals(0, Protocol.minor("1"));
+        assertThrows(IllegalArgumentException.class, () -> Protocol.minor("one"));
         assertThrows(IllegalArgumentException.class, () -> Protocol.major("1.0.0"));
         assertThrows(IllegalArgumentException.class, () -> Protocol.major(null));
     }

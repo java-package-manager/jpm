@@ -2,6 +2,7 @@ package dev.jpm.api.model;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What a Kotlin Multiplatform module is published as.
@@ -18,8 +19,29 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
      * @param klib         the compiled library; null for the JVM, whose library is the module's jar, and for a target without sources
      * @param sources      the source sets it is compiled from, the most shared first
      * @param dependencies what consumers need with it: the runtime dependencies of the module and of the target
+     * @param bindings     for a target of Kotlin/Native, the module's bindings to C libraries, which consumers need with
+     *                     {@code klib}, by the names of their {@code .def} files (since protocol 1.10; empty from an older jpm)
      */
-    public record Target(String name, String konan, Path klib, List<Sources> sources, List<Dependency> dependencies) {
+    public record Target(
+            String name,
+            String konan,
+            Path klib,
+            List<Sources> sources,
+            List<Dependency> dependencies,
+            Map<String, Path> bindings
+    ) {
+        /**
+         * A target without bindings.
+         *
+         * @param name         the target
+         * @param konan        its name in Kotlin/Native, or null
+         * @param klib         the compiled library, or null
+         * @param sources      the source sets it is compiled from
+         * @param dependencies what consumers need with it
+         */
+        public Target(String name, String konan, Path klib, List<Sources> sources, List<Dependency> dependencies) {
+            this(name, konan, klib, sources, dependencies, Map.of());
+        }
     }
 
     /**

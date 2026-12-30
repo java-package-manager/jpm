@@ -25,7 +25,9 @@ Status: accepted
   `jpm update --check` always ask, but each repository once per run (`MavenRepo.setRefreshMetadata`).
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
-  reported, never retried and never cached as missing. The next run asks again (`MavenRepo`).
+  reported, never retried and never cached as missing. The next run asks that repository again, and only that one:
+  what the others answered is kept for each repository, as one that refuses would otherwise make every load of a project
+  ask all of them for every sources jar that nobody has (`MavenRepo`).
   A 429, a 5xx or a network error also takes that repository out for 10 minutes, for every resolution in the
   process (one command resolves the project and each extension apart): a repository behind a proxy that times
   out after 20 seconds would otherwise cost 20 seconds for every file. Long-running commands (`jpm api`,

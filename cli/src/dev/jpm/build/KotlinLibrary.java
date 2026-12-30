@@ -4,6 +4,7 @@ import dev.jpm.Manifest;
 
 import java.nio.file.Path;
 import java.util.List;
+import java.util.Map;
 
 /**
  * What a Kotlin Multiplatform module is made of when it is published as a library.
@@ -17,10 +18,17 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
      *
      * @param name         the target, such as {@code linuxX64}
      * @param klib         its compiled library; null for the JVM, whose library is the module's jar, and for a target without sources
+     * @param bindings     its bindings to C libraries, which consumers need too, by the name of their definition
      * @param sources      the source sets it is compiled from, the most shared first
      * @param dependencies what consumers need with it
      */
-    public record Target(String name, Path klib, List<Sources> sources, List<Manifest.Dependency> dependencies) {
+    public record Target(
+            String name,
+            Path klib,
+            Map<String, Path> bindings,
+            List<Sources> sources,
+            List<Manifest.Dependency> dependencies
+    ) {
     }
 
     /**

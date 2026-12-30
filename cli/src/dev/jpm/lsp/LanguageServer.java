@@ -50,6 +50,17 @@ public final class LanguageServer {
          * @return true when there are modules that had no files before
          */
         boolean write(Path folder, boolean sources);
+
+        /**
+         * Compiles the modules with Kotlin, Groovy or Scala sources, whose classes Eclipse's Java language server cannot
+         * compile itself. It is called on the same thread as {@link #write}.
+         *
+         * @param folder the editor's folder
+         * @return the folders whose classes changed
+         */
+        default List<Path> compile(Path folder) {
+            return List.of();
+        }
     }
 
     /**

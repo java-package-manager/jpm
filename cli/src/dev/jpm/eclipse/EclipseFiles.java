@@ -198,8 +198,19 @@ public final class EclipseFiles {
         ));
         Set<Path> modular = named ? new HashSet<>(module.modulePath().modulePath()) : Set.of();
         for (Package p : module.packages()) dependency(p, named, modular, out);
+        for (Path folder : f.otherClasses()) out.add(compiled(module.dir(), folder, false));
+        for (Path folder : f.otherTestClasses()) out.add(compiled(module.dir(), folder, true));
         out.add(entry("output", Map.of("path", OUTPUT + "/classes"), Map.of()));
         return out;
+    }
+
+    private static String compiled(Path module, Path folder, boolean test) {
+        Map<String, String> own = new LinkedHashMap<>(), more = new LinkedHashMap<>();
+        own.put("exported", "true");
+        own.put("path", inside(module, folder) ? relative(module, folder) : folder.toString());
+        more.put("optional", "true");
+        if (test) more.put("test", "true");
+        return entry("lib", own, more);
     }
 
     private static void dependency(Package p, boolean named, Set<Path> modular, List<String> out) {

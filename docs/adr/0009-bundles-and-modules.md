@@ -22,3 +22,5 @@ Status: accepted
   `module-info.java` with `com.sun.source` (cached by content, `Modules.declaration`). It runs on the
   project's JDK, not jpm's, because jpm's own runtime cannot read class files of newer Java versions.
   jpm reads no Java source itself.
+- `jpm api` tells the module path of a named module from those names too, not from compiled classes, so an IDE can load a
+  project without compiling it (`ProjectModel`).

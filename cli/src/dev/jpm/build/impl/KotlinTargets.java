@@ -30,13 +30,15 @@ public final class KotlinTargets {
     private final Map<String, Library> libraries = new HashMap<>();
     private final Map<String, List<Path>> compilers = new HashMap<>();
     private final KotlinMetadata metadata;
+    private final CInterop interop;
 
-    record Library(Path klib, Collection<Path> dependencies) {
+    record Library(Path klib, Map<String, Path> bindings, Collection<Path> dependencies) {
     }
 
     public KotlinTargets(Builder b) {
         this.b = b;
         this.metadata = new KotlinMetadata(b, this);
+        this.interop = new CInterop(b);
     }
 
     public static Path output(Project.Module m, String target) {
@@ -72,8 +74,14 @@ public final class KotlinTargets {
             boolean jvm = target.equals(KotlinTarget.JVM);
             if (!jvm && unbuildable(target))
                 throw new JpmException(m.name() + " cannot be published from here: only macOS builds it for " + target);
-            Path klib = jvm ? null : library(m, target).klib();
-            out.add(new KotlinLibrary.Target(target, klib, KotlinMetadata.sources(m, target), consumed(m, target)));
+            Library library = jvm ? new Library(null, Map.of(), List.of()) : library(m, target);
+            out.add(new KotlinLibrary.Target(
+                    target,
+                    library.klib(),
+                    library.bindings(),
+                    KotlinMetadata.sources(m, target),
+                    consumed(m, target)
+            ));
         }
         return new KotlinLibrary(out, metadata.fragments(m));
     }
@@ -103,9 +111,11 @@ public final class KotlinTargets {
         for (String id : graph.closure(roots, Graph.Walk.RUNTIME)) {
             Graph.Pkg p = graph.get(id);
             Path klib = null;
-            if (p.kind == Graph.Kind.LOCAL)
-                klib = library(b.project.module(id.substring("workspace:".length())), target).klib();
-            else if (p.hasJar) klib = p.artifact;
+            if (p.kind == Graph.Kind.LOCAL) {
+                Library other = library(b.project.module(id.substring("workspace:".length())), target);
+                klib = other.klib();
+                add(other.bindings(), id, libs, h);
+            } else if (p.hasJar) klib = p.artifact;
             if (klib == null) continue;
             libs.put(id, klib);
             h.add(id).add(p.kind == Graph.Kind.LOCAL ? Hash.sha256(klib) : p.sha256);
@@ -113,9 +123,18 @@ public final class KotlinTargets {
         return libs;
     }
 
+    private static void add(Map<String, Path> bindings, String owner, Map<String, Path> libs, Hash h) {
+        bindings.forEach((name, klib) -> {
+            libs.put(owner + ":cinterop-" + name, klib);
+            h.add(owner + ":cinterop-" + name).add(Hash.sha256(klib));
+        });
+    }
+
     private Library compileKlib(Project.Module m, String target) {
         Hash h = new Hash().add("kotlin-klib-v2").add(target);
         Map<String, Path> libs = libraries(ResolveInputs.targetEdges(m, target), target, h);
+        Map<String, Path> bindings = interop.klibs(m, target);
+        add(bindings, "", libs, h);
         List<Path> roots = new ArrayList<>(m.manifest.sourceDirs(m.dir, target));
         List<Path> resources = m.manifest.resourceDirs(m.dir, target);
         refuseJava(m, target, "Main", roots, resources);
@@ -125,8 +144,8 @@ public final class KotlinTargets {
         List<Path> sources = KotlinCompiler.sources(roots, resources);
         Path dir = cache(m, target), klib = dir.resolve("klib").resolve(m.manifest.artifactName + ".klib");
         if (sources.isEmpty()) {
-            Fs.deleteTree(dir);
-            return new Library(null, libs.values());
+            if (bindings.isEmpty()) Fs.deleteTree(dir);
+            return new Library(null, bindings, libs.values());
         }
         if (!KotlinTarget.isNative(target)
                 && libs.keySet().stream().noneMatch(id -> id.startsWith("org.jetbrains.kotlin:kotlin-stdlib"))) {
@@ -142,7 +161,7 @@ public final class KotlinTargets {
                     "Compiled",
                     m.name() + " " + m.version() + " for " + target + Log.dim(" (Kotlin " + kotlin.version() + ")")
             );
-        return new Library(klib, libs.values());
+        return new Library(klib, bindings, libs.values());
     }
 
     private boolean klib(
@@ -206,16 +225,22 @@ public final class KotlinTargets {
         if (skipped(m, target)) return;
         Library library = library(m, target);
         Path out = output(m, target), dir = cache(m, target), linked = dir.resolve("linked");
-        if (library.klib() == null) {
+        if (library.klib() == null && library.bindings().isEmpty()) {
             Fs.deleteTree(out);
             Log.warn(m.name() + " has no Kotlin sources for " + target + ", so nothing is built for it");
             return;
         }
         String main = m.manifest.targets.get(target).main();
-        boolean isLibrary = KotlinTarget.isNative(target) && main == null;
-        if (isLibrary) linked = library.klib().getParent();
-        else program(m, target, "linking", library.klib(), library.dependencies(), linked, main, false);
-        boolean changed = Resources.sync(List.of(linked), out, dir.resolve("dist.list"));
+        boolean isLibrary = KotlinTarget.isNative(target) && (main == null || library.klib() == null);
+        List<Path> built = new ArrayList<>();
+        if (isLibrary) {
+            if (library.klib() != null) built.add(library.klib().getParent());
+            if (!library.bindings().isEmpty()) built.add(CInterop.folder(m, target));
+        } else {
+            built.add(linked);
+            program(m, target, "linking", library.klib(), library.dependencies(), linked, main, false);
+        }
+        boolean changed = Resources.sync(built, out, dir.resolve("dist.list"));
         changed |= Resources.sync(
                 m.manifest.resourceDirs(m.dir, target),
                 out,
@@ -224,7 +249,7 @@ public final class KotlinTargets {
                 filterValues
         );
         Path program = isLibrary
-                ? out.resolve(library.klib().getFileName())
+                ? library.klib() == null ? out : out.resolve(library.klib().getFileName())
                 : out.resolve(linked.relativize(program(m, target, linked)));
         if (changed) Log.step(isLibrary ? "Packaged" : "Linked", Fs.slash(m.dir.relativize(program)));
         if (target.equals(KotlinTarget.JS) || target.equals(KotlinTarget.WASM_JS)) npm(m, target, library, out, frozen);
@@ -328,6 +353,10 @@ public final class KotlinTargets {
         List<Path> resources = m.manifest.testResourceDirs(m.dir, target);
         refuseJava(m, target, "Test", roots, resources);
         List<Path> sources = KotlinCompiler.sources(roots, resources), all = new ArrayList<>(libs.values());
+        main.bindings().forEach((name, binding) -> {
+            all.add(binding);
+            h.add(name).add(Hash.sha256(binding));
+        });
         if (main.klib() != null) {
             all.addFirst(main.klib());
             h.add(Hash.sha256(main.klib()));
@@ -392,21 +421,23 @@ public final class KotlinTargets {
         try (Log.Progress ignored = Log.working("Compiling", m.name() + " for " + what)) {
             res = Exec.capture(null, command, environment);
         }
-        Log.tool(
-                String.join(
-                        "\n",
-                        (res.out() + res.err())
-                                .lines()
-                                .filter(l -> !l.startsWith("info: ")
-                                        && !l.contains("ownloading dependency")
-                                        && !l.contains("ownloading native dependencies")
-                                        && !l.startsWith("Extracting dependency"))
-                                .toList()
-                )
-                        .strip()
-        );
+        Log.tool(messages(res));
         if (res.ok()) return;
         Fs.deleteTree(out);
         throw new JpmException(m.name() + ": Kotlin " + step + " for " + what + " failed");
+    }
+
+    static String messages(Exec.Result res) {
+        return String.join(
+                "\n",
+                (res.out() + res.err())
+                        .lines()
+                        .filter(l -> !l.startsWith("info: ")
+                                && !l.contains("ownloading dependency")
+                                && !l.contains("ownloading native dependencies")
+                                && !l.startsWith("Extracting dependency"))
+                        .toList()
+        )
+                .strip();
     }
 }

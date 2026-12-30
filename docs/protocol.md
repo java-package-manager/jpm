@@ -25,8 +25,8 @@ No program bundles its own jpm.
 
 ```
 client                                  jpm api
-  ── initialize {protocolVersion: "1.9", client: {name, version}, logLevel?} ──▶
-  ◀── {protocolVersion: "1.9", jpmVersion, methods: [...]} ─────────
+  ── initialize {protocolVersion: "1.10", client: {name, version}, logLevel?} ──▶
+  ◀── {protocolVersion: "1.10", jpmVersion, methods: [...]} ─────────
   ── project/load {dir} ──▶ … any requests …
   ── shutdown ──▶   ◀── null
   ── exit (notification) ──▶   (process ends, exit code 0)
@@ -56,8 +56,8 @@ The methods below; those marked with a version came with that minor. Each result
 | `initialize` | `protocolVersion` (string), `client`, `logLevel?` | `protocolVersion` (string), `jpmVersion`, `methods` |
 | `shutdown` | none | `null` |
 | `exit` (notification) | none | |
-| `project/load` | `dir`, `frozen?`, `sources?` | `Project` |
-| `project/classpaths` | `dir`, `modules?` | `{modules: {name: Classpaths}}` |
+| `project/load` | `dir`, `frozen?`, `sources?`, `compile?` (1.10) | `Project` |
+| `project/classpaths` | `dir`, `modules?`, `compile?` (1.10) | `{modules: {name: Classpaths}}` |
 | `project/kotlin` (1.8) | `dir`, `modules?` | `{modules: {name: KotlinLibrary}}` |
 | `schema/manifest` | none | `{schema, version}` |
 | `extensions/list` | `dir?` | `{extensions: [Extension]}` (1.3; options' `short` since 1.4, `settings` since 1.5) |
@@ -78,11 +78,12 @@ returns its model.
   the lock, so a client that watches files can tell its own reload from a user's edit.
 - `sources: true` downloads the sources jars of Maven dependencies and fills `Package.sources`; without it
   `sources` is set only where the jar is already cached. jpm-intellij asks for sources; maven-publish does not.
-- It builds only what it needs to tell the module path of a named module from its class path: the classes of
-  the workspace's modules that one is compiled with. Folders that a build fills (generated sources, classes) are
+- It compiles the workspace's modules that a named module is compiled with, so that a client can compile against the
+  module path it is told. With `compile: false` (1.10) it compiles nothing: an IDE compiles the modules itself, and after
+  a changed dependency jpm would compile most of the workspace first. The model is the same either way. Folders that a build fills (generated sources, classes) are
   reported even when they do not exist yet.
 - Code that does not compile does not make it fail, nor does a Git dependency that cannot be built: a `log` warning says what
-  is missing, the module path is told from what was compiled before, and the Git dependency is left out of `packages`. An
+  is missing, and the Git dependency is left out of `packages`. An
   update to a library with breaking changes thus still reaches an IDE, which can then show the errors.
 
 ### `project/classpaths`
@@ -90,14 +91,17 @@ returns its model.
 Every classpath of the named modules (all modules when `modules` is absent): `compile`, `processor`,
 `runtime`, `testCompile` and `testRuntime`, as packages in classpath order with their jars and edges, and
 the module path / class path split of a named module. Nothing is downloaded beyond what `project/load`
-needs.
+needs. After a `project/load` of the same project, nothing is resolved again unless a `project.jsonc` or `project.lock`
+changed since. `compile: false` is as in `project/load`.
 
 ### `project/kotlin`
 
 Since protocol 1.8. What the Kotlin Multiplatform modules among the named ones (all modules when `modules` is absent) are
 published as ([ADR 0033](adr/0033-publishing-kotlin-libraries.md)). A module that is built for the JVM alone is not in the
 result. Unlike `project/load`, this compiles what is not up to date: a klib for each target, and the declarations of the
-code that targets share. It is a `ProjectError` when that fails, or when this machine cannot build one of the targets.
+code that targets share. It is a `ProjectError` when that fails, or when this machine cannot build one of the targets, and
+since 1.10 also when a module has bindings to C and the client said a protocol version before 1.10 in `initialize`: it
+would publish a library without them.
 
 ### `schema/manifest`
 
@@ -209,6 +213,8 @@ transport. A field marked `?` may be absent; a list is never absent, only empty.
 
 `sources`, `resources`, `tests`, `testResources`, `generatedSources`, `exclude`: each a list of paths.
 `generatedSources` holds the folder of the defines class (Java or Kotlin, see ADR 0013 and the README).
+Since 1.10, `otherClasses` and `otherTestClasses`: the folders jpm compiles the module's Kotlin, Groovy and Scala into, for
+editors that compile only the Java themselves. A folder may not exist before the first build.
 
 ### KotlinLibrary
 
@@ -221,7 +227,8 @@ Since 1.8, a module in the result of `project/kotlin`:
 
 A Target has `name` (`jvm`, `linuxX64`), `konan?` (for a native target, its name in Kotlin/Native: `linux_x64`), `klib?`
 (absent for the JVM, whose library is the module's `jar`), `sources` (`[{name, folders}]`, the most shared first) and
-`dependencies` ([Dependency], the runtime ones). A Fragment has `name`, `refines` (names of the fragments it is built on),
+`dependencies` ([Dependency], the runtime ones). Since 1.10 it has `bindings`: the module's own bindings to C
+([ADR 0036](adr/0036-bindings-to-c.md)), each `.def` file's name with the path of its klib. A Fragment has `name`, `refines` (names of the fragments it is built on),
 `targets`, `klib?` (a folder with its declarations; absent when it has no sources), `sources` (paths) and `dependencies`
 (those that the fragments it refines do not name).
 

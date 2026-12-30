@@ -184,7 +184,7 @@ public final class JpmClient implements AutoCloseable {
      * {@code project/load}: the project at or above {@code dir}, with its dependencies resolved.
      *
      * @param dir     the project's folder, or a module's
-     * @param options frozen and sources
+     * @param options frozen, sources and compile
      * @return the project
      * @throws JpmError when jpm cannot load it; {@link JpmError#problem()} says where and why
      */
@@ -193,6 +193,7 @@ public final class JpmClient implements AutoCloseable {
         params.put("dir", dir.toAbsolutePath().toString());
         params.put("frozen", options.frozen());
         params.put("sources", options.sources());
+        params.put("compile", options.compile());
         return Results.project(call("project/load", params));
     }
 
@@ -204,10 +205,25 @@ public final class JpmClient implements AutoCloseable {
      * @return classpaths by module name
      * @throws JpmError when jpm cannot load the project
      */
-    @SuppressWarnings("unchecked")
     public Map<String, Classpaths> classpaths(Path dir, List<String> modules) {
-        Map<String, Object> r =
-                call("project/classpaths", Map.of("dir", dir.toAbsolutePath().toString(), "modules", modules));
+        return classpaths(dir, modules, true);
+    }
+
+    /**
+     * {@code project/classpaths}, with or without compiling the modules that a named module is compiled with.
+     *
+     * @param dir     the project's folder
+     * @param modules module names; empty for all
+     * @param compile whether their classes are needed; a jpm with protocol 1.9 or older always compiles them
+     * @return classpaths by module name
+     * @throws JpmError when jpm cannot load the project
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Classpaths> classpaths(Path dir, List<String> modules, boolean compile) {
+        Map<String, Object> r = call(
+                "project/classpaths",
+                Map.of("dir", dir.toAbsolutePath().toString(), "modules", modules, "compile", compile)
+        );
         Map<String, Classpaths> out = new LinkedHashMap<>();
         if (r.get("modules") instanceof Map<?, ?> m)
             m.forEach((k, v) -> out.put(k.toString(), Results.classpaths((Map<String, Object>) v)));

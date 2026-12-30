@@ -143,7 +143,19 @@ are in the same folders of `test`; see [Running and testing](running-and-testing
   LLVM and system libraries (about 1 GB on Linux) from JetBrains into `~/.jpm/konan`, or into the folder that
   `KONAN_DATA_DIR` names, such as the `~/.konan` that Gradle uses. It runs on Linux and Windows on x64 and on macOS, and builds
   for other systems too, but for Apple's only on macOS: elsewhere jpm says that it left them out. Bindings to C that a
-  library brings (cinterop) are locked and linked with it; making them for a C library of your own is not supported.
+  library brings (cinterop) are locked and linked with it.
+- **Bindings to a C library** of your own come from a [`.def` file](https://kotlinlang.org/docs/native-definition-file.html)
+  in a source folder: `src-native/curl.def` for all native targets, `src-linuxX64/curl.def` for one (in the `maven` layout
+  also `src/nativeInterop/cinterop`). There is nothing to add to `project.jsonc`. Paths in the file start in the
+  module's folder, and its own folder is searched for headers and static libraries. The bindings are in the module's
+  programs and tests, in those of the workspace modules that use it, and next to the library in `dist/`
+  ([ADR 0036](adr/0036-bindings-to-c.md)).
+
+  ```
+  headers = curl/curl.h
+  linkerOpts.linux = -L/usr/lib/x86_64-linux-gnu -lcurl
+  package = curl
+  ```
 - **npm packages** that the libraries for `js` and `wasmJs` use are installed with `npm`, without running their install
   scripts, into `node_modules` next to the program. Only those the linked program imports are. Their versions are
   locked in `project.<target>.npm-lock.json`, which belongs in version control; `jpm build --frozen` installs exactly

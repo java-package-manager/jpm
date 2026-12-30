@@ -40,6 +40,8 @@ public final class Server {
     private static final String FORMATTING = "formatting",
             RANGE_FORMATTING = "rangeFormatting",
             CODE_ACTIONS = "codeActions";
+    private static final String CLASSES_CHANGED = "jpm/classesChanged";
+    private static final List<String> OTHER_LANGUAGES = List.of(".kt", ".groovy", ".scala");
     private static final String OWNER = "jpmExtension", DATA = "data";
 
     private final InputStream in;
@@ -59,10 +61,10 @@ public final class Server {
     private volatile List<ExtensionServer> extensions = List.of();
     private ManifestAssist assist;
     private State state = State.NEW;
-    private ScheduledFuture<?> check, describing;
+    private ScheduledFuture<?> check, describing, compiling;
     private final long started = System.nanoTime();
-    private Path javaFolder;
-    private boolean watch;
+    private Path javaFolder, compiledFolder;
+    private boolean watch, tellClasses;
     private Integer exit;
 
     public Server(InputStream in, OutputStream out, Path cwd, LanguageServer.Host host, LanguageServer.Limits limits) {
@@ -253,6 +255,7 @@ public final class Server {
                 extensions.forEach(e -> e.save(d));
                 checkManifests();
                 if (d.manifest()) describeSoon();
+                if (OTHER_LANGUAGES.stream().anyMatch(d.uri::endsWith)) compileSoon();
             }
             case "textDocument/didClose" -> {
                 Document d = document(params);
@@ -293,6 +296,11 @@ public final class Server {
             watch = Boolean.TRUE.equals(Rpc.at(client, "workspace", "didChangeWatchedFiles", "dynamicRegistration"));
             java.execute(() -> describe(false));
             java.execute(() -> describe(true));
+        }
+        tellClasses = Boolean.TRUE.equals(Rpc.at(params, "initializationOptions", "otherClasses"));
+        if (tellClasses || javaFolder != null) {
+            compiledFolder = folder;
+            java.execute(this::compile);
         }
         CompletableFuture<List<LanguageServer.Provider>> loading = new CompletableFuture<>();
         Thread loader = new Thread(() -> {
@@ -547,6 +555,28 @@ public final class Server {
             Log.warn("the Java language server keeps what it knew of this project: " + e.getMessage());
         } catch (RuntimeException e) {
             Log.warn("the project could not be described to the Java language server: " + e);
+            Log.debug(Log.stackTraceText(e));
+        }
+    }
+
+    private void compileSoon() {
+        if (compiledFolder == null) return;
+        if (compiling != null) compiling.cancel(false);
+        compiling = java.schedule(this::compile, SETTLE_MILLIS, TimeUnit.MILLISECONDS);
+    }
+
+    private void compile() {
+        try {
+            List<Path> changed = host.java().compile(compiledFolder);
+            if (tellClasses && !changed.isEmpty())
+                send(Rpc.notification(
+                        CLASSES_CHANGED,
+                        Map.of("folders", changed.stream().map(Path::toString).toList())
+                ));
+        } catch (JpmException e) {
+            Log.info("Java sees the Kotlin, Groovy and Scala classes of the last build that worked: " + e.getMessage());
+        } catch (RuntimeException e) {
+            Log.warn("the Kotlin, Groovy and Scala sources could not be compiled for Java: " + e);
             Log.debug(Log.stackTraceText(e));
         }
     }

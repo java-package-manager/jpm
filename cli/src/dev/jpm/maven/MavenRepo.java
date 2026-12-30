@@ -326,9 +326,9 @@ public final class MavenRepo {
     private static final ConcurrentHashMap<Path, Object> FETCHING = new ConcurrentHashMap<>();
 
     /**
-     * Fetches a file into the cache, returning null if no repository has it. "Not found" is only remembered
-     * (in a {@code .missing} file) when every repository answered 404 or 410: a rate limit, a server error,
-     * a refusal or a network error is not proof the file does not exist, so the next run asks again.
+     * Fetches a file into the cache, returning null if no repository has it. "Not found" is remembered
+     * (in a {@code .missing} file) for each repository that answered 404 or 410: a rate limit, a server error,
+     * a refusal or a network error is not proof the file does not exist, so the next run asks that repository again.
      */
     public Path fetch(String group, String artifact, String version, String classifier, String ext) {
         Path local = local(group, artifact, version, classifier, ext);
@@ -340,11 +340,15 @@ public final class MavenRepo {
     private Path fetch(Path local, String group, String artifact, String version, String classifier, String ext) {
         if (Files.exists(local)) return cached(local, group, artifact, version, classifier, ext);
         Path missing = local.resolveSibling(local.getFileName() + ".missing");
-        String searched = String.join("\n", repos);
-        if (Files.exists(missing) && !refreshing() && Fs.read(missing).equals(searched)) return null;
+        Set<String> known = Files.exists(missing) ? Set.copyOf(Fs.read(missing).lines().toList()) : Set.of();
+        if (!refreshing() && known.containsAll(repos)) return null;
         List<String> problems = new ArrayList<>();
-        List<String> absent = new ArrayList<>();
+        Set<String> absent = new LinkedHashSet<>();
         for (String repo : order(group, artifact, version)) {
+            if (!refreshing() && known.contains(repo)) {
+                absent.add(repo);
+                continue;
+            }
             int before = problems.size();
             if (locate(repo, local, group, artifact, version, classifier, ext, true, problems)) {
                 Origins o = Origins.read(local);
@@ -354,12 +358,17 @@ public final class MavenRepo {
             }
             if (problems.size() == before && answers(repo)) absent.add(repo);
         }
+        if (!offline && !absent.isEmpty()) {
+            Set<String> all = new LinkedHashSet<>(known);
+            if (refreshing()) all.removeAll(repos);
+            all.addAll(absent);
+            if (!all.equals(known)) Fs.write(missing, String.join("\n", all));
+        }
         if (problems.isEmpty()) {
             failures.remove(local);
-            if (!offline) Fs.write(missing, searched);
         } else {
             failures.put(local, String.join("; ", problems));
-            Log.debug("not caching a miss for " + path(group, artifact, version, classifier, ext)
+            Log.debug("not caching a miss of every repository for " + path(group, artifact, version, classifier, ext)
                     + ": " + String.join("; ", problems));
         }
         return null;

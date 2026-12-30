@@ -60,7 +60,9 @@ public final class Results {
                 paths(f, "tests"),
                 paths(f, "testResources"),
                 paths(f, "generatedSources"),
-                paths(f, "exclude")
+                paths(f, "exclude"),
+                paths(f, "otherClasses"),
+                paths(f, "otherTestClasses")
         );
         Jdk jdk = new Jdk(str(j, "spec"), path(j, "home"), integer(j, "release"), str(j, "error"));
         return new Module(
@@ -209,7 +211,8 @@ public final class Results {
                         str(t, "konan"),
                         path(t, "klib"),
                         list(t, "sources", s -> new KotlinLibrary.Sources(str(s, "name"), paths(s, "folders"))),
-                        list(t, "dependencies", Results::dependency)
+                        list(t, "dependencies", Results::dependency),
+                        pathsByName(t, "bindings")
                 )),
                 list(m, "fragments", f -> new KotlinLibrary.Fragment(
                         str(f, "name"),
@@ -286,6 +289,12 @@ public final class Results {
 
     private static List<Path> paths(Map<String, Object> m, String k) {
         return strings(m, k).stream().map(Path::of).toList();
+    }
+
+    private static Map<String, Path> pathsByName(Map<String, Object> m, String k) {
+        Map<String, Path> out = new LinkedHashMap<>();
+        map(m, k).forEach((name, path) -> out.put(name, Path.of((String) path)));
+        return out;
     }
 
     private static <T> List<T> list(Map<String, Object> m, String k, Function<Map<String, Object>, T> f) {

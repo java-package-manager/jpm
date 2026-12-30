@@ -110,7 +110,7 @@ class ApiTest {
 
     @Test
     void aClientOfAnOlderMinorIsServed(@TempDir Path tmp) throws Exception {
-        assertEquals("1.9", Protocol.VERSION, "a module split's automatic names came with 1.9");
+        assertEquals("1.10", Protocol.VERSION, "the classes of other languages came with 1.10");
         start(workspace(tmp));
         Map<String, Object> ok = result(
                 call("initialize", Map.of("protocolVersion", "1.4", "client", Map.of("name", "older", "version", "1")))
@@ -138,7 +138,7 @@ class ApiTest {
                 mismatch.toString()
         );
         Map<String, Object> ok = result(
-                call("initialize", Map.of("protocolVersion", "1.9", "client", Map.of("name", "newer", "version", "1")))
+                call("initialize", Map.of("protocolVersion", "1.10", "client", Map.of("name", "newer", "version", "1")))
         );
         assertEquals(Protocol.VERSION, ok.get("protocolVersion"));
         assertTrue(((List<?>) ok.get("methods")).contains("project/load"));
@@ -209,6 +209,38 @@ class ApiTest {
     }
 
     @Test
+    void otherLanguagesHaveClassesOfTheirOwn(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("core/src/shop/core/K.kt"), "package shop.core\n");
+        Fs.write(s.project.resolve("core/test/shop/core/G.groovy"), "package shop.core\n");
+        start(s);
+        initialize();
+        List<Map<String, Object>> modules =
+                (List<Map<String, Object>>) result(call("project/load", Map.of("dir", s.project.toString())))
+                        .get("modules");
+        Map<String, Object> core = (Map<String, Object>) modules.getFirst().get("folders");
+        Path build = s.project.resolve(".cache/build/core");
+        assertEquals(List.of(build.resolve("kotlin-classes").toString()), core.get("otherClasses"));
+        assertEquals(List.of(build.resolve("test-groovy-classes").toString()), core.get("otherTestClasses"));
+        assertEquals(List.of(), ((Map<String, Object>) modules.get(1).get("folders")).get("otherClasses"));
+    }
+
+    @Test
+    void classpathsFollowAChangeSinceTheLoad(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        start(s);
+        initialize();
+        Map<String, Object> dir = Map.of("dir", s.project.toString());
+        result(call("project/load", dir));
+        Path lock = s.project.resolve("project.lock");
+        Fs.write(lock, Fs.read(lock));
+        assertTrue(result(call("project/classpaths", dir)).toString().contains("org.example:money"));
+        Path core = s.project.resolve("core/project.jsonc");
+        Fs.write(core, "{ \"name\": \"core\" }\n");
+        assertFalse(result(call("project/classpaths", dir)).toString().contains("org.example:money"));
+    }
+
+    @Test
     void aNamedModulesPathHasTheModulesItIsCompiledWith(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         Fs.write(s.project.resolve("core/src/module-info.java"), "module shop.core { exports shop.core; }");
@@ -222,6 +254,23 @@ class ApiTest {
         assertTrue(Files.exists(classes.resolve("module-info.class")));
         assertFalse(Files.exists(s.project.resolve(".cache/build/app/classes/shop")), "nothing needs app's classes");
         assertTrue(modules.get(1).get("modulePath").toString().contains(classes.toString()));
+    }
+
+    @Test
+    void anEditorsLoadCompilesNothingAndTellsTheSameModulePath(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("core/src/module-info.java"), "module shop.core { exports shop.core; }");
+        Fs.write(s.project.resolve("app/src/module-info.java"), "module shop.app { requires shop.core; }");
+        start(s);
+        initialize();
+        Map<String, Object> editor = Map.of("dir", s.project.toString(), "compile", false);
+        Object loaded = result(call("project/load", editor)).get("modules");
+        Object classpaths = result(call("project/classpaths", editor));
+        assertFalse(Files.exists(s.project.resolve(".cache/build/core/classes")), "nothing is compiled");
+        Map<String, Object> dir = Map.of("dir", s.project.toString());
+        assertEquals(result(call("project/load", dir)).get("modules"), loaded);
+        assertEquals(result(call("project/classpaths", dir)), classpaths);
+        assertTrue(Files.exists(s.project.resolve(".cache/build/core/classes/module-info.class")));
     }
 
     @Test
