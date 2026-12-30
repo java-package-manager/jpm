@@ -16,6 +16,7 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Set;
+import java.util.function.Function;
 import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.regex.Matcher;
@@ -308,10 +309,18 @@ public final class Modules {
      * Splits dependencies into module path and class path for compiling the declared module.
      */
     public static List<List<Path>> split(Declaration module, List<Path> deps) {
+        return split(module, deps, Modules::declaredName);
+    }
+
+    /**
+     * Like {@link #split(Declaration, List)}, with the module name of each dependency from {@code names}, null for one that
+     * is no module: for dependencies that need not be compiled yet.
+     */
+    public static List<List<Path>> split(Declaration module, List<Path> deps, Function<Path, String> names) {
         List<Path> modulePath = new ArrayList<>(), classPath = new ArrayList<>();
         Set<String> placed = new LinkedHashSet<>();
         for (Path p : deps) {
-            String name = declaredName(p);
+            String name = names.apply(p);
             if (name == null && module.requires().contains(automaticName(p))) name = automaticName(p);
             if (name != null && placed.add(name)) modulePath.add(p);
             else classPath.add(p);

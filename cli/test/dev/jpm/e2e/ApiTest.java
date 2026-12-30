@@ -257,6 +257,23 @@ class ApiTest {
     }
 
     @Test
+    void anEditorsLoadCompilesNothingAndTellsTheSameModulePath(@TempDir Path tmp) throws Exception {
+        Session s = workspace(tmp);
+        Fs.write(s.project.resolve("core/src/module-info.java"), "module shop.core { exports shop.core; }");
+        Fs.write(s.project.resolve("app/src/module-info.java"), "module shop.app { requires shop.core; }");
+        start(s);
+        initialize();
+        Map<String, Object> editor = Map.of("dir", s.project.toString(), "compile", false);
+        Object loaded = result(call("project/load", editor)).get("modules");
+        Object classpaths = result(call("project/classpaths", editor));
+        assertFalse(Files.exists(s.project.resolve(".cache/build/core/classes")), "nothing is compiled");
+        Map<String, Object> dir = Map.of("dir", s.project.toString());
+        assertEquals(result(call("project/load", dir)).get("modules"), loaded);
+        assertEquals(result(call("project/classpaths", dir)), classpaths);
+        assertTrue(Files.exists(s.project.resolve(".cache/build/core/classes/module-info.class")));
+    }
+
+    @Test
     void classpathsAndSchema(@TempDir Path tmp) throws Exception {
         Session s = workspace(tmp);
         start(s);

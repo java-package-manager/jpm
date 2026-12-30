@@ -163,6 +163,32 @@ class TransientFailureTest {
     }
 
     @Test
+    void whatTheOtherRepositoriesDoNotHaveIsRememberedNextToARefusal() throws IOException {
+        HttpServer empty = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        AtomicInteger asked = new AtomicInteger();
+        empty.createContext("/", ex -> {
+            asked.incrementAndGet();
+            ex.sendResponseHeaders(404, -1);
+            ex.close();
+        });
+        empty.start();
+        try {
+            statuses.add(403);
+            String other =
+                    "http://" + empty.getAddress().getHostString() + ":" + empty.getAddress().getPort() + "/repo/";
+            for (int run = 1; run <= 3; run++) {
+                assertNull(new MavenRepo(List.of(base, other), true).fetch("g", "a", "1.0", "sources", "jar"));
+                assertEquals(run, requests.get(), "the one that refused is asked again");
+                assertEquals(1, asked.get(), "the one that said no is not");
+            }
+            statuses.set(0, 200);
+            assertNotNull(new MavenRepo(List.of(base, other), true).fetch("g", "a", "1.0", "sources", "jar"));
+        } finally {
+            empty.stop(0);
+        }
+    }
+
+    @Test
     void notFoundIsCachedAsMissing() {
         statuses.add(404);
         MavenRepo r = repo();

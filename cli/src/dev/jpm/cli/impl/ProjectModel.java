@@ -20,27 +20,42 @@ import dev.jpm.util.JpmException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
 
 final class ProjectModel {
+    private static final int SOURCES_AT_ONCE = 8;
+
     private final Project project;
     private final MavenRepo repo;
     private final Graph graph;
     private final Builder builder;
+    private boolean compile = true;
     private final Set<String> unbuilt = new HashSet<>();
+    private final Map<String, Optional<Path>> sources = new HashMap<>();
 
     ProjectModel(Project project, MavenRepo repo, Graph graph) {
         this.project = project;
         this.repo = repo;
         this.graph = graph;
         this.builder = new Builder(project, graph, repo, Env.Mode.PRODUCTION);
+    }
+
+    ProjectModel compiling(boolean compile) {
+        this.compile = compile;
+        return this;
     }
 
     Map<String, Object> project(boolean sources, boolean lockfileChanged) {
@@ -54,6 +69,7 @@ final class ProjectModel {
         out.put("scripts", scripts(project.root));
         List<Object> modules = new ArrayList<>();
         compileForSplits(List.of());
+        if (sources) downloadSources();
         for (Project.Module m : project.buildOrder()) modules.add(module(m, sources));
         out.put("modules", modules);
         out.put("lockfileChanged", lockfileChanged);
@@ -61,6 +77,7 @@ final class ProjectModel {
     }
 
     private void compileForSplits(List<String> names) {
+        if (!compile) return;
         List<Project.Module> needed = new ArrayList<>();
         for (Project.Module m : project.buildOrder()) {
             if (!names.isEmpty() && !names.contains(m.name()) || Modules.moduleInfo(m.srcDirs()) == null) continue;
@@ -211,12 +228,45 @@ final class ProjectModel {
         return out;
     }
 
-    private List<Object> packages(Builder b, Project.Module m, boolean download) {
+    private void downloadSources() {
+        Map<String, Graph.Pkg> wanted = new LinkedHashMap<>();
+        for (Project.Module m : project.buildOrder()) {
+            Graph g = builder.forModule(m).graph;
+            for (String id : scopes(g, m).keySet()) {
+                Graph.Pkg p = g.get(id);
+                if (p != null && p.kind == Graph.Kind.MAVEN && p.hasJar && DepKey.parse(p.id).classifier() == null)
+                    wanted.putIfAbsent(sourcesKey(p), p);
+            }
+        }
+        if (wanted.isEmpty()) return;
+        ExecutorService pool = Executors.newFixedThreadPool(Math.min(SOURCES_AT_ONCE, wanted.size()));
+        try {
+            Map<String, Future<Path>> fetching = new LinkedHashMap<>();
+            wanted.forEach((key, p) -> fetching.put(
+                    key,
+                    pool.submit(() -> repo.fetch(p.group(), p.name(), p.version, "sources", "jar"))
+            ));
+            for (Map.Entry<String, Future<Path>> f : fetching.entrySet())
+                sources.put(f.getKey(), Optional.ofNullable(f.getValue().get()));
+        } catch (ExecutionException e) {
+            throw e.getCause() instanceof RuntimeException r ? r : new JpmException(String.valueOf(e.getCause()));
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
+        } finally {
+            pool.shutdownNow();
+        }
+    }
+
+    private static String sourcesKey(Graph.Pkg p) {
+        return p.id + " " + p.version;
+    }
+
+    private static Map<String, String> scopes(Graph graph, Project.Module m) {
         List<Graph.Edge> runtime = ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME);
         List<Graph.Edge> devOnly = ResolveInputs.rootEdges(m, Manifest.Scope.DEV);
         List<Graph.Edge> test = ResolveInputs.rootEdges(m, Manifest.Scope.TEST);
         Map<String, String> scopes = new LinkedHashMap<>();
-        Graph graph = b.graph;
         for (String id : graph.closure(runtime, Graph.Walk.COMPILE)) scopes.putIfAbsent(id, "compile");
         for (String id : graph.closure(runtime, Graph.Walk.RUNTIME)) scopes.putIfAbsent(id, "runtime");
         for (String id : graph.closure(devOnly, Graph.Walk.ALL)) {
@@ -224,6 +274,12 @@ final class ProjectModel {
             else scopes.putIfAbsent(id, "provided");
         }
         for (String id : graph.closure(test, Graph.Walk.ALL)) scopes.putIfAbsent(id, "test");
+        return scopes;
+    }
+
+    private List<Object> packages(Builder b, Project.Module m, boolean download) {
+        Graph graph = b.graph;
+        Map<String, String> scopes = scopes(graph, m);
         List<Object> out = new ArrayList<>();
         for (Map.Entry<String, String> e : scopes.entrySet()) {
             Graph.Pkg p = graph.get(e.getKey());
@@ -262,6 +318,8 @@ final class ProjectModel {
         if (p.kind == Graph.Kind.MAVEN) {
             DepKey k = DepKey.parse(p.id);
             if (k.classifier() != null) return null;
+            Optional<Path> downloaded = download ? sources.get(sourcesKey(p)) : null;
+            if (downloaded != null) return downloaded.orElse(null);
             if (download) return repo.fetch(k.group(), k.artifact(), p.version, "sources", "jar");
             Path local = repo.local(k.group(), k.artifact(), p.version, "sources", "jar");
             return Files.exists(local) ? local : null;
@@ -302,11 +360,27 @@ final class ProjectModel {
         return out;
     }
 
-    static Map<String, Object> moduleSplit(Project.Module m, Jdk jdk, List<Path> compileClasspath) {
+    private String moduleName(Path dependency, Jdk jdk) {
+        Project.Module local = project.buildOrder().stream()
+                .filter(m -> Builder.classesDir(m).equals(dependency))
+                .findFirst()
+                .orElse(null);
+        if (local == null) return Modules.declaredName(dependency);
+        Path moduleInfo = Modules.moduleInfo(local.srcDirs());
+        if (moduleInfo == null) return null;
+        try {
+            return Modules.declaration(jdk, moduleInfo).name();
+        } catch (JpmException e) {
+            Log.warn(e.getMessage() + "; the project is loaded with what was compiled of it before");
+            return Modules.declaredName(dependency);
+        }
+    }
+
+    private Map<String, Object> moduleSplit(Project.Module m, Jdk jdk, List<Path> compileClasspath) {
         Path moduleInfo = Modules.moduleInfo(m.srcDirs());
         if (moduleInfo == null) return null;
         Modules.Declaration decl = Modules.declaration(jdk, moduleInfo);
-        List<List<Path>> split = Modules.split(decl, compileClasspath);
+        List<List<Path>> split = Modules.split(decl, compileClasspath, d -> moduleName(d, jdk));
         Map<String, Object> out = new LinkedHashMap<>();
         if (decl.name() != null) out.put("name", decl.name());
         out.put("modulePath", paths(split.getFirst()));

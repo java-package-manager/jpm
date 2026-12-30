@@ -180,7 +180,10 @@ final class ApiServer {
                 yield null;
             }
             case "project/load" -> load(params);
-            case "project/classpaths" -> Map.of("modules", model(params).classpaths(modules(params)));
+            case "project/classpaths" -> Map.of(
+                    "modules",
+                    model(params).compiling(compile(params)).classpaths(modules(params))
+            );
             case "project/kotlin" -> Map.of("modules", model(params).kotlin(modules(params), clientMinor >= BINDINGS));
             case "schema/manifest" -> Map.of("schema", Jsonc.parse(ManifestSchema.text()), "version", Main.VERSION);
             case "check/run" -> check(params);
@@ -381,7 +384,13 @@ final class ApiServer {
         );
         boolean changed = !Objects.equals(before, lock(p));
         last = new Loaded(p.dir, inputs(p), p, repo, g);
-        return new ProjectModel(p, repo, g).project(Boolean.TRUE.equals(params.get("sources")), changed);
+        return new ProjectModel(p, repo, g)
+                .compiling(compile(params))
+                .project(Boolean.TRUE.equals(params.get("sources")), changed);
+    }
+
+    private static boolean compile(Map<?, ?> params) {
+        return !Boolean.FALSE.equals(params.get("compile"));
     }
 
     private ProjectModel model(Map<?, ?> params) {
