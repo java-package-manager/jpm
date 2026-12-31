@@ -14,6 +14,7 @@ import dev.jpm.build.impl.KotlinTargets;
 import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
+import dev.jpm.build.impl.ToolsAhead;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Profiles;
@@ -94,6 +95,10 @@ public final class Builder {
      * {@link #stamp} of the jars on the classpaths, for as long as {@link #visible}: they do not change meanwhile.
      */
     private Map<Path, String> stamps;
+    /**
+     * The dev dependencies of Git dependencies that are being resolved, for as long as {@link #visible}.
+     */
+    private ToolsAhead toolsAhead;
     private final Builder parent;
     private KotlinTargets kotlinTargets;
 
@@ -500,14 +505,41 @@ public final class Builder {
         locked(() -> {
             visible = new ConcurrentHashMap<>();
             stamps = new HashMap<>();
-            try (Javacs javacs = new Javacs()) {
-                for (List<Project.Module> layer : layers(modules)) compileLayer(layer, javacs);
+            List<List<Project.Module>> layers = layers(modules);
+            try (Javacs javacs = new Javacs(); ToolsAhead ahead = new ToolsAhead()) {
+                toolsAhead = ahead;
+                for (List<Project.Module> layer : layers) layer.forEach(this::loadTools);
+                for (List<Project.Module> layer : layers) compileLayer(layer, javacs);
             } finally {
                 visible = null;
                 stamps = null;
+                toolsAhead = null;
             }
             return null;
         });
+    }
+
+    /**
+     * Has the dev dependencies of the Git dependencies of a module resolved and downloaded while others are compiled, for
+     * those built for the first time. Those with a Git dependency among them wait for their turn, as it can add
+     * repositories, whose order must not depend on which is resolved first.
+     */
+    private void loadTools(Project.Module m) {
+        Builder owner = forModule(m);
+        if (owner.compiledModules.containsKey(m.name())) return;
+        List<Graph.Edge> edges = new ArrayList<>(ResolveInputs.rootEdges(m, Manifest.Scope.RUNTIME));
+        edges.addAll(ResolveInputs.rootEdges(m, Manifest.Scope.DEV));
+        for (String id : owner.graph.closure(edges, Graph.Walk.COMPILE)) {
+            Graph.Pkg p = owner.graph.get(id);
+            if (p == null || p.kind != Graph.Kind.GIT || p.commit == null) continue;
+            List<Manifest.Dependency> devDeps =
+                    GitModule.locate(DepKey.parse(p.id), p.commit).manifest().deps(Manifest.Scope.DEV);
+            if (devDeps.isEmpty() || devDeps.stream().anyMatch(d -> d.key().isGit())) continue;
+            List<Resolver.Root> roots = toolRoots(p, devDeps);
+            String key = devKey(p, roots);
+            if (Files.exists(keptTools(p, key))) continue;
+            toolsAhead.start(key, () -> owner.resolveTools(p, roots, key));
+        }
     }
 
     private List<List<Project.Module>> layers(Collection<Project.Module> modules) {
@@ -1935,18 +1967,23 @@ public final class Builder {
     private List<Path> buildToolClasspath(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
         List<Resolver.Root> roots = toolRoots(p, devDeps);
         String key = devKey(p, roots);
-        Path kept = keptTools(p, key);
+        ToolsAhead ahead = parent == null ? toolsAhead : parent.toolsAhead;
+        if (ahead != null) ahead.await(key);
         try {
-            Lockfile before = Lockfile.read(kept);
+            Lockfile before = Lockfile.read(keptTools(p, key));
             if (before != null && key.equals(before.inputs)) return toolJars(before.graph, roots, Graph.Walk.ALL);
         } catch (JpmException e) {
             Log.debug("resolving the dev dependencies of " + p.id + " again: " + e.getMessage());
         }
+        return jarsOf(resolveTools(p, roots, key), roots, Graph.Walk.ALL);
+    }
+
+    private Graph resolveTools(Graph.Pkg p, List<Resolver.Root> roots, String key) {
         Graph g = new Resolver(roots, repo, lockedIn(p)).resolve();
         String text = new Lockfile(key, g).render();
-        List<Path> jars = toolJars(g, roots, Graph.Walk.ALL);
-        Fs.write(kept, text);
-        return jars;
+        Install.fetch(g, repo);
+        Fs.write(keptTools(p, key), text);
+        return g;
     }
 
     /**

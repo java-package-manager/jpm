@@ -3104,6 +3104,53 @@ class EndToEndTest {
     }
 
     /**
+     * Several Git dependencies are cloned and get their dev dependencies at the same time, from an empty cache.
+     */
+    @Test
+    void theFirstBuildOfSeveralGitDependencies(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        s.repo.artifact("org.example:marks:1.0.0")
+                .javaClass("marks.Mark", "package marks; public @interface Mark { }")
+                .publish();
+        for (String name : List.of("one", "two")) {
+            Path lib = tmp.resolve("git/me/" + name);
+            Fs.write(
+                    lib.resolve("src/" + name + "/Lib.java"),
+                    "package " + name + "; @marks.Mark public class Lib { }"
+            );
+            Fs.write(
+                    lib.resolve("project.jsonc"),
+                    "{ \"name\": \"" + name + "\", \"version\": \"1.0.0\","
+                            + " \"dev\": { \"org.example:marks\": \"1.0.0\" } }"
+            );
+            git(lib, "init", "-q", "-b", "main");
+            git(lib, "add", "-A");
+            git(lib, "commit", "-qm", "1.0.0");
+            git(lib, "tag", "1.0.0");
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\","
+                        + " \"runtime\": { \"github:me/one\": \"1.0.0\", \"github:me/two\": \"1.0.0\" } }"
+        );
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { one.Lib a; two.Lib b; }");
+        s.jpm("install");
+        for (String cached : List.of("git", "git-src", "repository", "builds")) Fs.deleteTree(s.home.resolve(cached));
+        String out = s.jpm("-vv", "build", "--frozen");
+        for (String name : List.of("one", "two")) {
+            assertTrue(out.contains("Building github:me/" + name), out);
+            assertEquals(2, out.split("clone --mirror [^\n]*/me/" + name + "\\b", -1).length, out);
+            try (Stream<Path> kept = Files.list(s.home.resolve("builds/github_me_" + name))) {
+                assertEquals(1, kept.filter(f -> f.getFileName().toString().startsWith("dev-")).count(), out);
+            } catch (IOException e) {
+                throw new UncheckedIOException(e);
+            }
+        }
+        assertFalse(out.contains("ahead failed") || out.contains("error:"), out);
+    }
+
+    /**
      * A caller that runs an extension's command several times has what it requires run only once.
      */
     @Test

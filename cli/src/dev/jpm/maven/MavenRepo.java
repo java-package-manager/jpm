@@ -114,12 +114,11 @@ public final class MavenRepo {
 
     /**
      * Searches {@code repository} first for the files of {@code group:artifact} (the one {@code project.lock} says
-     * served it), then the other repositories on the same host, then the rest. A repository this one does not search
-     * is ignored.
+     * served it), then the other repositories on the same host, then the rest. It is ignored for as long as this one
+     * does not search {@code repository}, which {@link #addRepositories} can change.
      */
     public void prefer(String group, String artifact, String repository) {
-        String r = slash(repository);
-        if (repos.contains(r)) preferred.put(group + ":" + artifact, r);
+        preferred.put(group + ":" + artifact, slash(repository));
     }
 
     /**
@@ -127,7 +126,7 @@ public final class MavenRepo {
      */
     public List<String> order(String group, String artifact) {
         String first = preferred.get(group + ":" + artifact);
-        if (first == null) return repos;
+        if (first == null || !repos.contains(first)) return repos;
         List<String> out = new ArrayList<>();
         out.add(first);
         String origin = origin(first);

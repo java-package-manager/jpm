@@ -191,6 +191,13 @@ public final class GitRepo {
         }
     }
 
+    /**
+     * Whether any run of jpm has cloned the repository.
+     */
+    public boolean isCloned() {
+        return Files.isDirectory(mirror);
+    }
+
     private boolean hasCommit(String commit) {
         if (present.contains(commit)) return true;
         boolean has = Exec.capture(mirror, Exec.cmd("git", "cat-file", "-e", commit + "^{commit}")).ok();
@@ -294,7 +301,7 @@ public final class GitRepo {
     /**
      * Checks out a commit into the shared source cache and returns the directory.
      */
-    public Path checkout(String commit) {
+    public synchronized Path checkout(String commit) {
         ensureCommit(commit);
         Path dir = Fs.home().resolve("git-src").resolve(key.gitFolder()).resolve(commit);
         if (Files.isDirectory(dir.resolve(".jpm-complete"))) return dir;

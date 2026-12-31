@@ -15,7 +15,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A package that project.lock says came from one repository is looked for there first, then on the same host, and
@@ -71,6 +70,19 @@ class PreferredRepositoryTest {
         assertEquals(host + "/beta/", repo.servedBy("g", "a", "2.0-beta", null, "jar"));
 
         repo.prefer("g", "a", "https://not.searched/");
-        assertTrue(repo.order("g", "a").getFirst().startsWith(host));
+        assertEquals(repo.repositories(), repo.order("g", "a"));
+    }
+
+    @Test
+    void theLockedRepositoryOfAGitDependencyIsAskedFirstOnceItIsKnown() throws IOException {
+        String project = serve("project", Map.of());
+        String git = serve("git", Map.of("/maven/g/a/1.0/a-1.0.jar", "jar"));
+        MavenRepo repo = new MavenRepo(List.of(project + "/maven"), true);
+        repo.prefer("g", "a", git + "/maven");
+        assertEquals(List.of(project + "/maven/"), repo.order("g", "a"));
+
+        repo.addRepositories(List.of(git + "/maven"));
+        assertNotNull(repo.fetch("g", "a", "1.0", null, "jar"));
+        assertEquals(List.of("git/maven/g/a/1.0/a-1.0.jar"), asked);
     }
 }

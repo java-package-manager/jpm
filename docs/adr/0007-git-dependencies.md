@@ -16,7 +16,7 @@ Status: accepted
 - A mirror is fetched again when the last fetch, by any run, is over 10 minutes old (`jpm-fetched` in the mirror says when
   and from which URL), or when what is looked for is not in it. `jpm update` always fetches. Cloning and fetching print
   no line of their own, as downloads from Maven repositories print none: the progress line names the repository
-  (`GitRepo`).
+  (`GitRepo`). The repositories a lock names that are not cloned yet are cloned at the same time (`Install`).
 - A spec is an exact tag name, else a branch name: `main` is `#main` when there is no tag `main`.
 - A commit that carries a version tag for the module is that version. Other commits are
   `<version>+<commit>`.
@@ -32,3 +32,12 @@ Status: accepted
   an imported Gradle or Maven build) would ask every repository for its versions and could rebuild the dependency when
   a new one is published. They are resolved again when a kept version cannot be downloaded any more;
   `jpm cache clean builds` forgets them.
+- The `dev` dependencies of all Git dependencies that are built for the first time are resolved and downloaded at the
+  same time, while the project's modules compile (`ToolsAhead`). What fails there is tried again, and reported, when the
+  dependency is built. One with a Git dependency among its `dev` dependencies waits for its turn: that can add
+  repositories, and their order decides which one serves a file.
+- They are searched for in the project's order of repositories, not first in those the Git dependency itself names,
+  although that would save many requests: repositories can serve different files for the same version (`VaultAPI` 1.7
+  does), and two Git dependencies with different orders would leave it to chance which of them the shared cache gets.
+- `project.lock` can name a repository that only a Git dependency's manifest adds. It is asked first for its package as
+  soon as that manifest is read (`MavenRepo.prefer`).

@@ -4,14 +4,17 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
+import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.signing.Signatures;
 import dev.jpm.util.Checksums;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
+import dev.jpm.util.Parallel;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -171,6 +174,7 @@ public final class Install {
         Map<String, Graph> sections = graph.sections();
         Map<String, Graph> locked = lock == null ? Map.of() : lock.graph.sections();
         boolean remembered = fresh && o.quiet() && !o.frozen();
+        cloneAll(graph.withSections());
         for (Graph g : graph.withSections()) fetch(g, repo, remembered);
         Checksums.open().save();
         origins(graph, lock == null ? null : lock.graph, repo);
@@ -327,6 +331,24 @@ public final class Install {
             p.originKnown = from != null;
             p.repository = from == null || from.equals(first) ? null : from;
         }
+    }
+
+    /**
+     * Clones the repositories of the Git packages that are not cloned yet, several at a time.
+     */
+    private static void cloneAll(List<Graph> graphs) {
+        Map<GitRepo, String> commits = new LinkedHashMap<>();
+        for (Graph graph : graphs)
+            for (Graph.Pkg p : graph.pkgs.values()) {
+                if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
+                GitRepo git = GitRepo.of(DepKey.parse(p.id));
+                if (!git.isCloned()) commits.putIfAbsent(git, p.commit);
+            }
+        if (commits.size() < 2) return;
+        Parallel.ask("Cloning", "repositories", commits.entrySet(), e -> e.getKey().key().toString(), e -> {
+            e.getKey().ensureCommit(e.getValue());
+            return true;
+        });
     }
 
     /**

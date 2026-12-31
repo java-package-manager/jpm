@@ -21,7 +21,7 @@ public final class ImportedRepo {
     private ImportedRepo() {
     }
 
-    public static Map<String, String> manifests(DepKey key, String commit) {
+    public static synchronized Map<String, String> manifests(DepKey key, String commit) {
         DepKey rk = key.repoKey();
         Path cache = Fs.home()
                 .resolve("imported")
