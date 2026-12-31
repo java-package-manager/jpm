@@ -1,0 +1,36 @@
+$ jpm install
+   Resolving dependencies
+  + github:me/alone 1.0.0
+  + github:me/base 1.0.0
+  + github:me/left 1.0.0
+  + github:me/right 1.0.0
+      Locked 4 packages (4 added, 0 changed, 0 removed)
+
+$ jpm build
+    Building github:me/base 1.0.0 (<commit>)
+    Building github:me/left 1.0.0 (<commit>)
+    Building github:me/right 1.0.0 (<commit>)
+    Building github:me/alone 1.0.0 (<commit>)
+    Compiled app 1.0.0 (<jdk>, release 21)
+    Packaged dist/app-1.0.0.jar
+
+$ jpm start
+base-leftbase-rightalone
+
+$ jpm build
+   Unchanged dist/app-1.0.0.jar
+
+$ jpm install
+   Resolving changed dependencies
+  ~ github:me/alone 1.0.0 -> 1.1.0
+      Locked 4 packages (0 added, 1 changed, 0 removed)
+
+$ jpm build
+    Building github:me/alone 1.1.0 (<commit>)
+<home>/git-src/github/me/alone/<commit>/src/alone/Lib.java:1: error: package missing does not exist
+package alone; public class Lib { missing.Type t; }
+                                         ^
+1 error
+error: github:me/alone: compilation failed
+[exit 1]
+

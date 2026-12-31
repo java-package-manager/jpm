@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.Fragments;
+import dev.jpm.build.impl.GitAhead;
 import dev.jpm.build.impl.JavaVersions;
 import dev.jpm.build.impl.Javacs;
 import dev.jpm.build.impl.JvmLanguages;
@@ -59,6 +60,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
@@ -99,6 +102,18 @@ public final class Builder {
      * The dev dependencies of Git dependencies that are being resolved, for as long as {@link #visible}.
      */
     private ToolsAhead toolsAhead;
+    /**
+     * The Git dependencies that are being built, for as long as {@link #visible}.
+     */
+    private GitAhead gitAhead;
+    /**
+     * Runs javac for a builder that builds one Git dependency ahead, null for others.
+     */
+    private Function<List<String>, Exec.Result> javac;
+    /**
+     * Takes what such a builder says, null for others, which say it at once.
+     */
+    private Consumer<Runnable> said;
     private final Builder parent;
     private KotlinTargets kotlinTargets;
 
@@ -107,6 +122,23 @@ public final class Builder {
      */
     public Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode) {
         this(project, graph, repo, mode, null);
+    }
+
+    private Builder(
+            Builder other,
+            ToolsAhead tools,
+            Function<List<String>, Exec.Result> javac,
+            Consumer<Runnable> said
+    ) {
+        this.parent = null;
+        this.project = other.project;
+        this.graph = other.graph;
+        this.repo = other.repo;
+        this.mode = other.mode;
+        this.env = other.env;
+        this.toolsAhead = tools;
+        this.javac = javac;
+        this.said = said;
     }
 
     private Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode, Builder parent) {
@@ -506,14 +538,17 @@ public final class Builder {
             visible = new ConcurrentHashMap<>();
             stamps = new HashMap<>();
             List<List<Project.Module>> layers = layers(modules);
-            try (Javacs javacs = new Javacs(); ToolsAhead ahead = new ToolsAhead()) {
+            try (Javacs javacs = new Javacs(); ToolsAhead ahead = new ToolsAhead(); GitAhead builds = new GitAhead()) {
                 toolsAhead = ahead;
+                gitAhead = builds;
                 for (List<Project.Module> layer : layers) layer.forEach(this::loadTools);
+                for (List<Project.Module> layer : layers) layer.forEach(m -> buildGitAhead(m, javacs));
                 for (List<Project.Module> layer : layers) compileLayer(layer, javacs);
             } finally {
                 visible = null;
                 stamps = null;
                 toolsAhead = null;
+                gitAhead = null;
             }
             return null;
         });
@@ -540,6 +575,41 @@ public final class Builder {
             if (Files.exists(keptTools(p, key))) continue;
             toolsAhead.start(key, () -> owner.resolveTools(p, roots, key));
         }
+    }
+
+    /**
+     * Has the Git dependencies a module is compiled with built while others are compiled.
+     */
+    private void buildGitAhead(Project.Module m, Javacs javacs) {
+        Builder owner = forModule(m);
+        if (owner.compiledModules.containsKey(m.name())) return;
+        for (String id : owner.classpathIds(m, Cp.COMPILE)) owner.buildAhead(id, gitAhead, toolsAhead, javacs);
+    }
+
+    /**
+     * Has a Git dependency built by a builder and thread of its own, after those it needs, or returns null for one that
+     * is built in its turn: one with a patch, with Kotlin or with a JDK of its own, or one that needs such a one.
+     */
+    private GitAhead.Build buildAhead(String id, GitAhead ahead, ToolsAhead tools, Javacs javacs) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null || p.kind != Graph.Kind.GIT || p.commit == null || artifacts.containsKey(id)) return null;
+        if (ahead.started(id)) return ahead.of(this, id);
+        Manifest manifest = GitModule.locate(DepKey.parse(id), p.commit).manifest();
+        if (patchOwner(id) != null || manifest.kotlin != null || manifest.isExtension) return null;
+        List<GitAhead.Build> needs = new ArrayList<>();
+        for (String need : graph.closure(new ArrayList<>(p.deps.values()), Graph.Walk.COMPILE)) {
+            Graph.Pkg n = graph.get(need);
+            if (n == null || n.kind != Graph.Kind.GIT || need.equals(id)) continue;
+            GitAhead.Build b = buildAhead(need, ahead, tools, javacs);
+            if (b == null) return null;
+            needs.add(b);
+        }
+        jdk(project.modules.getFirst().manifest);
+        return ahead.start(this, id, needs, say -> {
+            Builder own = new Builder(this, tools, javacs::run, say);
+            for (GitAhead.Build b : needs) own.artifacts.put(b.id(), List.of(b.jar()));
+            return own.buildGit(p);
+        });
     }
 
     private List<List<Project.Module>> layers(Collection<Project.Module> modules) {
@@ -1791,6 +1861,12 @@ public final class Builder {
     }
 
     private Path buildGit(Graph.Pkg p) {
+        GitAhead ahead = parent == null ? gitAhead : parent.gitAhead;
+        if (ahead != null) {
+            GitAhead.Build started = ahead.of(this, p.id);
+            if (started != null) return ahead.await(started);
+            ahead.finish(p.id);
+        }
         if (!building.add(p.id)) throw new JpmException("Dependency cycle through " + p.id);
         try {
             GitModule mod = GitModule.locate(DepKey.parse(p.id), p.commit);
@@ -1888,7 +1964,12 @@ public final class Builder {
             List<Path> proc,
             String key
     ) {
-        Log.step("Building", p.id + " " + p.version + Log.dim(" (" + p.commit.substring(0, 7) + ")"));
+        Runnable step = () -> Log.step(
+                "Building",
+                p.id + " " + p.version + Log.dim(" (" + p.commit.substring(0, 7) + ")")
+        );
+        if (said == null) step.run();
+        else said.accept(step);
         List<Path> roots = new ArrayList<>();
         roots.addAll(mod.manifest().sourceDirs(src));
         if (!defs.isEmpty() || mod.manifest().defineClass != null) {
@@ -1929,7 +2010,7 @@ public final class Builder {
             javaCp = new ArrayList<>(cp);
             javaCp.addFirst(kotlinOut);
         }
-        Compiler.compile(new Compiler.Request(
+        Compiler.Request request = new Compiler.Request(
                 p.id,
                 jdk,
                 release,
@@ -1941,7 +2022,12 @@ public final class Builder {
                 mod.manifest().javacArgs,
                 key,
                 mod.manifest().resourceDirs(src)
-        ));
+        );
+        Compiler.compile(
+                javac == null
+                        ? request
+                        : request.with(new Compiler.Runner(javac, text -> said.accept(() -> Log.tool(text))))
+        );
         Resources.sync(
                 Files.isDirectory(kotlinOut) ? List.of(kotlinOut) : List.of(),
                 classes,

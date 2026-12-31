@@ -46,7 +46,11 @@ Status: accepted
   same time, while the project's modules compile (`ToolsAhead`). What fails there is tried again, and reported, when the
   dependency is built. One with a Git dependency among its `dev` dependencies waits for its turn: that can add
   repositories, and their order decides which one serves a file.
-- They are searched for in the project's order of repositories, not first in those the Git dependency itself names,
+- Git dependencies a module is compiled with are built up to four at a time, while the project's own modules compile, each
+  by a `Builder` and thread of its own, after the Git dependencies it needs (`GitAhead`). What they print is held back until
+  their turn, so the output does not depend on which is done first. One with a patch, with Kotlin or that is an extension,
+  and one that needs such a one, is still built in its turn: those print, or need a JDK, on the way.
+- The `dev` dependencies are searched for in the project's order of repositories, not first in those the Git dependency itself names,
   although that would save many requests: repositories can serve different files for the same version (`VaultAPI` 1.7
   does), and two Git dependencies with different orders would leave it to chance which of them the shared cache gets.
 - `project.lock` can name a repository that only a Git dependency's manifest adds. It is asked first for its package as
