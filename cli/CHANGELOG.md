@@ -1,5 +1,19 @@
 # jpm
 
+## 0.43.0
+
+### Minor Changes
+
+- `jpm build` and `jpm test` are several times faster in workspaces: modules that do not need each other are compiled at the same time and share JVMs, a change to a module recompiles only the sources of other modules that see it, and an annotation processor that a module never uses no longer makes each compile a full one. `jpm build` now prints the modules it compiled before those it packaged
+- `jpm test` and `jpm check` run tests in several JVMs at the same time: one for each workspace module, and more for a module whose tests take much longer than the others'. The output is still one module after another. Tests that share something outside their JVM, such as a port or a database, can now get in each other's way: `"splitTests": false` keeps a module's test classes in one JVM, and `"testJobs": 1` in the workspace root runs all tests one after another as before
+
+### Patch Changes
+
+- `jpm build` with nothing to do is about twice as fast: a jar is hashed and looked at once, and the build tools of a Git dependency are left alone when it is built already. Compilers start from an archive of their classes, recorded by the second build with a JDK
+- A flat bundle that was built anew once is up to date again afterwards, instead of being bundled by every build
+- Cached jars are hashed again only when they look changed, which makes a build with nothing to do about a third faster. `jpm install` and `--frozen` still read every jar
+- The Java version each dependency was compiled for is kept in `~/.jpm`, so a clean build no longer reads every class of every jar
+
 ## 0.42.0
 
 ### Minor Changes
