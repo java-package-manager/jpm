@@ -121,7 +121,7 @@ final class TestCommand extends Command {
                 ? null
                 : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
-            int jobs = selection.trace() ? 1 : TestRunner.jobs(c.project().root, System.getenv("JPM_TEST_JOBS"));
+            int jobs = selection.trace() ? 1 : TestRunner.jobs(c.project().root);
             Map<Project.Module, Integer> codes = new HashMap<>();
             int tested = 0;
             for (int i = 0; i < mods.size(); i++) {

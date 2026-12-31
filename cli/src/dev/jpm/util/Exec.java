@@ -26,6 +26,7 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
+import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 
 /**
@@ -189,10 +190,18 @@ public final class Exec {
          * Passes on the output of the next command until it has ended, and returns its exit code.
          */
         public int next() {
+            return next((bytes, stderr) -> Log.child(bytes, bytes.length, stderr));
+        }
+
+        /**
+         * Hands the output of the next command to {@code output}, with whether the command wrote it to stderr, until it
+         * has ended, and returns its exit code.
+         */
+        public int next(BiConsumer<byte[], Boolean> output) {
             Relayed r = all.get(next++);
             Log.debug("$ " + String.join(" ", r.command.cmd()));
             try {
-                return r.pass();
+                return r.pass(output);
             } catch (InterruptedException e) {
                 Thread.currentThread().interrupt();
                 throw new JpmException("Interrupted");
@@ -257,13 +266,13 @@ public final class Exec {
             }
         }
 
-        private int pass() throws InterruptedException {
+        private int pass(BiConsumer<byte[], Boolean> output) throws InterruptedException {
             long quiet = System.nanoTime();
             while (true) {
                 boolean ended = exit.isDone(), closed = open.get() == 0;
                 Chunk c = chunks.poll(10, TimeUnit.MILLISECONDS);
                 if (c != null) {
-                    Log.child(c.bytes(), c.bytes().length, c.stderr());
+                    output.accept(c.bytes(), c.stderr());
                     quiet = System.nanoTime();
                 } else if (ended
                         && (closed || exit.isCompletedExceptionally() || System.nanoTime() - quiet > LATE_NANOS)) {

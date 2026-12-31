@@ -251,9 +251,15 @@ Type: a list of strings. Workspace modules inherit it from the root.
 
 ### `testJobs`
 
-How many modules' tests run at the same time, each in a JVM of its own, only in a workspace root. 1 runs one module after another, for tests that share something, such as a port or a database. Without it, half the processors, up to 8. The environment variable JPM_TEST_JOBS comes before it.
+How many JVMs run tests at the same time, only in a workspace root or a project without modules. 1 runs all tests one after another, for tests of several modules that share something, such as a port or a database. Without it, half the processors, up to 8.
 
 Type: a whole number.
+
+### `splitTests`
+
+Whether the module's test classes may run in several JVMs at the same time, which jpm does when that saves time. false runs them one after another in one JVM, for test classes that share something outside it, such as a port, a file or a database.
+
+Type: `true` or `false`. Workspace modules inherit it from the root.
 
 ### `groovy`
 

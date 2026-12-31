@@ -6,6 +6,9 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.KotlinTests;
 import dev.jpm.build.impl.TestProgress;
+import dev.jpm.build.impl.TestReports;
+import dev.jpm.build.impl.TestSplit;
+import dev.jpm.build.impl.TestSummary;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.resolve.Resolver;
@@ -15,12 +18,13 @@ import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.Version;
 
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
+import java.util.stream.IntStream;
 
 /**
  * Runs tests on the JUnit Platform. JUnit 5 is added automatically when no test framework is declared;
@@ -69,76 +73,129 @@ public final class TestRunner {
     }
 
     /**
-     * A module's tests, compiled.
-     *
-     * @param tests   whether it has any
-     * @param command what runs them, or null when there is nothing to run
-     * @param code    the result when there is nothing to run
+     * A module's tests, compiled, for {@link #run(List, int)}.
      */
-    public record Prepared(
-            Project.Module module,
-            boolean tests,
-            List<String> command,
-            Map<String, String> env,
-            boolean progress,
-            int code
-    ) {
-        private static Prepared none(Project.Module m, boolean tests, int code) {
-            return new Prepared(m, tests, null, Map.of(), false, code);
+    public static final class Prepared {
+        private final Project.Module module;
+        private final boolean tests;
+        private final int code;
+        private List<String> command;
+        private List<String> selectors = List.of();
+        private Map<String, String> env = Map.of();
+        private Path testClasses;
+        private Path reports;
+        private Path times;
+        private boolean progress;
+        private boolean split;
+        private boolean debugged;
+
+        private Prepared(Project.Module module, boolean tests, int code) {
+            this.module = module;
+            this.tests = tests;
+            this.code = code;
         }
 
-        private Path events() {
-            return progress ? module.cacheDir().resolve("test-progress.events") : null;
+        private Path events(int part) {
+            return progress ? module.cacheDir().resolve("test-progress-" + part + ".events") : null;
+        }
+
+        private Path results(int part) {
+            return module.cacheDir().resolve("test-results").resolve(ProcessHandle.current().pid() + "-" + part);
+        }
+
+        private Map<String, Long> known() {
+            return command != null && split && !debugged ? TestSplit.times(times, testClasses) : Map.of();
+        }
+
+        private List<String> command(int part, List<List<String>> moved) {
+            List<String> cmd = new ArrayList<>(command);
+            Fs.deleteTree(results(part));
+            Fs.mkdirs(results(part));
+            cmd.add("--reports-dir=" + results(part));
+            if (part > 0) {
+                for (String c : moved.get(part - 1)) cmd.add("--select-class=" + c);
+                return cmd;
+            }
+            cmd.addAll(selectors);
+            for (List<String> other : moved)
+                for (String c : other) cmd.add("--exclude-classname=" + c.replace(".", "\\.").replace("$", "\\$"));
+            return cmd;
+        }
+
+        private void finish(int parts) {
+            List<Path> results = IntStream.range(0, parts).mapToObj(this::results).toList();
+            if (reports != null) TestReports.collect(results, reports);
+            if (times != null) {
+                Map<String, Long> took = TestReports.times(results);
+                if (took != null) TestSplit.save(times, took);
+            }
+            results.forEach(Fs::deleteTree);
         }
     }
 
     private static final int MOST_JOBS = 8;
 
     /**
-     * How many modules' tests run at the same time: {@code JPM_TEST_JOBS}, else {@code "testJobs"}, else half the
-     * processors, up to 8.
-     *
-     * @param env the value of {@code JPM_TEST_JOBS}, or null
+     * How many JVMs run tests at the same time: {@code "testJobs"}, else half the processors, up to 8.
      */
-    public static int jobs(Manifest root, String env) {
-        if (env != null && !env.isBlank()) {
-            if (env.strip().matches("[1-9]\\d{0,3}")) return Integer.parseInt(env.strip());
-            throw new JpmException("JPM_TEST_JOBS must be a number of modules, 1 or more, not \"" + env + "\"", 2);
-        }
+    public static int jobs(Manifest root) {
         if (root.testJobs != null) return root.testJobs;
         return Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, MOST_JOBS);
     }
 
     /**
-     * Runs the tests of modules, {@code jobs} at a time, and returns the exit code of each, {@link #NO_MATCH} for one that has none
-     * of the test classes the filters name. The output comes one module after another, in their order.
+     * Runs the tests of modules in up to {@code jobs} JVMs at a time, and returns the exit code of each module,
+     * {@link #NO_MATCH} for one that has none of the test classes the filters name. A module whose tests took much longer
+     * than the others' the last time gets several JVMs. The output comes one module after another, in their order.
      */
     public static List<Integer> run(List<Prepared> modules, int jobs) {
-        List<Prepared> some = modules.stream().filter(p -> p.command != null).toList();
         List<Integer> codes = new ArrayList<>();
-        if (jobs == 1 || some.size() < 2) {
+        List<Prepared> some = modules.stream().filter(p -> p.command != null).toList();
+        boolean alone = jobs == 1 || some.stream().anyMatch(p -> p.debugged);
+        List<List<List<String>>> moved = alone
+                ? some.stream().map(p -> List.<List<String>>of()).toList()
+                : TestSplit.plan(some.stream().map(Prepared::known).toList(), jobs);
+        if (alone || some.size() + moved.stream().mapToInt(List::size).sum() < 2) {
             for (Prepared p : modules) codes.add(p.command == null ? none(p) : run(p));
             return codes;
         }
-        List<Path> events = some.stream()
-                .map(Prepared::events)
-                .filter(Objects::nonNull)
-                .toList();
-        List<Exec.Command> commands = some.stream()
-                .map(p -> new Exec.Command(p.module.dir, TestProgress.relayed(p.command, p.events()), p.env))
-                .toList();
-        try (TestProgress ignored = events.isEmpty() ? null : TestProgress.of(events);
-                Exec.Relay relay = Exec.relay(commands, jobs)) {
-            for (Prepared p : modules) {
-                if (p.command == null) {
-                    codes.add(none(p));
-                    continue;
-                }
-                Log.step("Testing", p.module.name());
-                codes.add(relay.next());
+        List<Path> events = new ArrayList<>();
+        List<Exec.Command> commands = new ArrayList<>();
+        for (int i = 0; i < some.size(); i++) {
+            Prepared p = some.get(i);
+            for (int part = 0; part <= moved.get(i).size(); part++) {
+                Path file = p.events(part);
+                if (file != null) events.add(file);
+                commands.add(
+                        new Exec.Command(p.module.dir, TestProgress.relayed(p.command(part, moved.get(i)), file), p.env)
+                );
             }
         }
+        try (TestProgress ignored = events.isEmpty() ? null : TestProgress.of(events);
+                Exec.Relay relay = Exec.relay(commands, jobs)) {
+            int next = 0;
+            for (Prepared p : modules)
+                codes.add(p.command == null ? none(p) : relay(p, relay, moved.get(next++).size() + 1));
+        }
         return codes;
+    }
+
+    private static int relay(Prepared p, Exec.Relay relay, int parts) {
+        Log.step("Testing", p.module.name() + (parts == 1 ? "" : Log.dim(" (in " + parts + " JVMs)")));
+        int code = 0;
+        if (parts == 1) code = relay.next();
+        else {
+            TestSummary summary = new TestSummary();
+            for (int part = 0; part < parts; part++) {
+                int now = relay.next(summary::accept);
+                summary.endPart();
+                if (code == 0) code = now;
+            }
+            byte[] text = summary.text().getBytes(StandardCharsets.UTF_8);
+            Log.child(text, text.length, false);
+        }
+        p.finish(parts);
+        return code;
     }
 
     private static int none(Prepared p) {
@@ -148,8 +205,12 @@ public final class TestRunner {
 
     private static int run(Prepared p) {
         Log.step("Testing", p.module.name());
-        if (!p.progress) return Exec.inherit(p.module.dir, p.command, p.env);
-        return TestProgress.run(p.module.dir, p.command, p.env, p.events());
+        List<String> cmd = p.command(0, List.of());
+        int code = p.progress
+                ? TestProgress.run(p.module.dir, cmd, p.env, p.events(0))
+                : Exec.inherit(p.module.dir, cmd, p.env);
+        p.finish(1);
+        return code;
     }
 
     /**
@@ -162,10 +223,10 @@ public final class TestRunner {
             tests = b.compileTests(m);
         }
         if (!tests) {
-            return Prepared.none(m, false, selection.filters().isEmpty() ? 0 : NO_MATCH);
+            return new Prepared(m, false, selection.filters().isEmpty() ? 0 : NO_MATCH);
         }
         List<String> filters = selection.filters().stream().filter(f -> selects(m, f)).toList();
-        if (!selection.filters().isEmpty() && filters.isEmpty()) return Prepared.none(m, true, NO_MATCH);
+        if (!selection.filters().isEmpty() && filters.isEmpty()) return new Prepared(m, true, NO_MATCH);
         List<Path> cp = b.testRuntimeClasspath(m);
         String platform = platformVersion(b.graph, m);
         if (platform == null) {
@@ -210,16 +271,22 @@ public final class TestRunner {
         if (reports != null) {
             Fs.deleteTree(reports);
             Fs.mkdirs(reports);
-            cmd.add("--reports-dir=" + reports);
-        }
-        if (filters.isEmpty()) {
-            cmd.add("--scan-class-path=" + Builder.testClassesDir(m));
-        } else {
-            cmd.addAll(selectors(filters, Builder.testClassesDir(m)));
         }
         for (String t : selection.tags()) cmd.add("--include-tag=" + t);
         for (String t : selection.excludedTags()) cmd.add("--exclude-tag=" + t);
-        return new Prepared(m, true, cmd, Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT), listener != null, 0);
+        Prepared p = new Prepared(m, true, 0);
+        p.command = cmd;
+        p.testClasses = Builder.testClassesDir(m);
+        p.selectors =
+                filters.isEmpty() ? List.of("--scan-class-path=" + p.testClasses) : selectors(filters, p.testClasses);
+        p.env = Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT);
+        p.reports = reports;
+        TestReports.deleteLeftovers(m.cacheDir().resolve("test-results"));
+        p.progress = listener != null;
+        p.debugged = cmd.stream().anyMatch(a -> a.contains("jdwp"));
+        p.split = m.manifest.splitTests && filters.isEmpty() && !selection.trace();
+        if (p.split) p.times = b.project.dir.resolve(".cache").resolve("test-times").resolve(m.name() + ".txt");
+        return p;
     }
 
     /**

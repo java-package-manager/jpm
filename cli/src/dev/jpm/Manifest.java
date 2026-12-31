@@ -78,6 +78,7 @@ public final class Manifest {
             "nativeArgs",
             "testJvmArgs",
             "testJobs",
+            "splitTests",
             "kotlin",
             "groovy",
             "scala",
@@ -445,9 +446,13 @@ public final class Manifest {
      */
     public final List<String> testJvmArgs;
     /**
-     * How many modules' tests run at the same time ({@code "testJobs"}, only in the workspace root), or null.
+     * How many JVMs run tests at the same time ({@code "testJobs"}, only in the workspace root), or null.
      */
     public final Integer testJobs;
+    /**
+     * Whether jpm may run the module's test classes in several JVMs at the same time, true unless the manifest says no.
+     */
+    public final boolean splitTests;
     /**
      * Packages left out of what this module's {@code runtime} and {@code dev} dependencies bring in, like an exclusion on
      * each of them (Gradle's {@code configurations.all { exclude(...) }} for what the platform provides). {@code test}
@@ -783,6 +788,7 @@ public final class Manifest {
             "javacArgs",
             "nativeArgs",
             "testJvmArgs",
+            "splitTests",
             "kotlin",
             "groovy",
             "scala",
@@ -983,6 +989,9 @@ public final class Manifest {
                 ? reader.stringList("testJvmArgs")
                 : concat(parent.testJvmArgs, reader.stringList("testJvmArgs"));
         this.testJobs = testJobs(parent);
+        Jsonc.Node split = root.get("splitTests");
+        if (split != null && !(split.value instanceof Boolean)) throw err(split, "splitTests must be true or false");
+        this.splitTests = split == null ? parent == null || parent.splitTests : Boolean.TRUE.equals(split.value);
         Kotlin ownKotlin = reader.parseKotlin(parent == null ? null : parent.kotlin);
         this.kotlin = ownKotlin != null || parent == null ? ownKotlin : parent.kotlin;
         String ownGroovy = reader.languageVersion("groovy"), ownScala = reader.languageVersion("scala");
@@ -1832,7 +1841,7 @@ public final class Manifest {
                 || jobs.stripTrailingZeros().scale() > 0
                 || jobs.signum() <= 0
                 || jobs.compareTo(BigDecimal.valueOf(1000)) > 0)
-            throw err(n, "testJobs must be a number of modules, 1 or more");
+            throw err(n, "testJobs must be a number of JVMs, 1 or more");
         return jobs.intValue();
     }
 

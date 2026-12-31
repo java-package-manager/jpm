@@ -9,11 +9,12 @@ import org.junit.jupiter.api.io.TempDir;
 import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * How many modules' tests run at the same time.
+ * How many JVMs run tests at the same time, and whether one module may have several.
  */
 class TestJobsTest {
     private static Project project(Path dir, String root, String module) {
@@ -23,21 +24,19 @@ class TestJobsTest {
     }
 
     @Test
-    void theEnvironmentComesBeforeTheManifest(@TempDir Path dir) {
-        Project p = project(dir, ", \"testJobs\": 3", "");
-        assertEquals(3, TestRunner.jobs(p.root, null));
-        assertEquals(3, TestRunner.jobs(p.root, " "));
-        assertEquals(1, TestRunner.jobs(p.root, "1"));
-        for (String wrong : new String[]{"0", "-1", "many", "1.5"}) {
-            JpmException e = assertThrows(JpmException.class, () -> TestRunner.jobs(p.root, wrong));
-            assertTrue(e.getMessage().contains("JPM_TEST_JOBS"), e.getMessage());
-        }
+    void withoutASettingItDependsOnTheProcessors(@TempDir Path dir) {
+        int jobs = TestRunner.jobs(project(dir, "", "").root);
+        assertTrue(jobs >= 1 && jobs <= 8, "" + jobs);
+        assertEquals(3, TestRunner.jobs(project(dir, ", \"testJobs\": 3", "").root));
     }
 
     @Test
-    void withoutASettingItDependsOnTheProcessors(@TempDir Path dir) {
-        int jobs = TestRunner.jobs(project(dir, "", "").root, null);
-        assertTrue(jobs >= 1 && jobs <= 8, "" + jobs);
+    void aModuleTakesWhetherToSplitFromTheRoot(@TempDir Path dir) {
+        assertTrue(project(dir, "", "").module("a").manifest.splitTests);
+        assertFalse(project(dir, "", ", \"splitTests\": false").module("a").manifest.splitTests);
+        assertFalse(project(dir, ", \"splitTests\": false", "").module("a").manifest.splitTests);
+        assertTrue(project(dir, ", \"splitTests\": false", ", \"splitTests\": true").module("a").manifest.splitTests);
+        assertThrows(JpmException.class, () -> project(dir, ", \"splitTests\": 2", ""));
     }
 
     @Test

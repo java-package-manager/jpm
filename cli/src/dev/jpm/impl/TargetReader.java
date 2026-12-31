@@ -26,6 +26,7 @@ public final class TargetReader {
             "javacArgs",
             "nativeArgs",
             "testJvmArgs",
+            "splitTests",
             "groovy",
             "scala",
             "relocate",

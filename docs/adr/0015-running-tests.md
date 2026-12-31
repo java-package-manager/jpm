@@ -28,6 +28,17 @@ Status: accepted
     module that has printed 16 MB before its turn waits for it.
   - The tests get an empty input when several modules run. With one job, one module or `--trace`, whose runs write into one
     configuration, they run as before, with jpm's own input and output.
-  - Tests of different modules may share something outside their JVM. `"testJobs"` in the workspace root is for that,
-    since it holds for everyone who has the project; `JPM_TEST_JOBS` is for one machine or run.
-  - Test classes of one module still run in one JVM, one after another: they may share static state.
+  - Tests of different modules may share something outside their JVM. `"testJobs"` in the workspace root is for that. There is
+    no environment variable: such a clash is the same for everyone who has the project.
+- A module whose tests take longest gets several JVMs, each with some of its test classes (`TestSplit`), as long as all
+  others wait for it and another JVM saves more than the 0.5 seconds it costs to start. It is on by default, since most tests
+  share nothing outside their JVM; `"splitTests": false` turns it off for a module or, in the root, for all.
+  - The times of the last run decide, from the JUnit XML reports, which jpm now always has written. Without them the module
+    runs in one JVM, so a first run, such as one in CI without a cache, is not split.
+  - The other JVMs get their classes by name; the first one still scans for tests and leaves out only these names. A class
+    that is new, renamed or nested runs there, so none is left out.
+  - What each JVM prints comes one after another, with one summary at the end; the number of containers in it counts the test
+    engine once for each JVM. The reports become one file for each engine.
+  - Tests that already run at the same time in their JVM (JUnit's parallel execution), selected classes, `--trace` and a
+    debugger, which needs its port to itself, are not split.
+  - Threads in one JVM would be cheaper, but test classes may share static state, which is safe in JVMs of their own.

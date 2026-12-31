@@ -245,7 +245,7 @@ final class Checker {
                 jvm.stream()
                         .map(m -> TestRunner.prepare(b.forModule(m), m, all, results.resolve(m.name())))
                         .toList(),
-                TestRunner.jobs(p.root, System.getenv("JPM_TEST_JOBS"))
+                TestRunner.jobs(p.root)
         );
         for (Project.Module m : p.modules) {
             Path reports = results.resolve(m.name());

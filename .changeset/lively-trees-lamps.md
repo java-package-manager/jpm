@@ -2,4 +2,4 @@
 "jpm": minor
 ---
 
-`jpm test` and `jpm check` run the tests of several workspace modules at the same time, with the output still one module after another. `"testJobs": 1` in the workspace root, or `JPM_TEST_JOBS=1`, runs one module after another as before
+`jpm test` and `jpm check` run tests in several JVMs at the same time: one for each workspace module, and more for a module whose tests take much longer than the others'. The output is still one module after another. Tests that share something outside their JVM, such as a port or a database, can now get in each other's way: `"splitTests": false` keeps a module's test classes in one JVM, and `"testJobs": 1` in the workspace root runs all tests one after another as before

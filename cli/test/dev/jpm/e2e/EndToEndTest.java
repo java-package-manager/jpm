@@ -2904,6 +2904,52 @@ class EndToEndTest {
     }
 
     @Test
+    void aModulesSlowTestsRunInSeveralJvms(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        String manifest = "{\n  \"name\": \"app\",\n  \"testJobs\": 2%s\n}\n";
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(""));
+        for (String name : List.of("A", "B", "New"))
+            Fs.write(
+                    s.project.resolve("test/app/" + name + "Test.java"),
+                    """
+                            package app;
+                            import java.nio.file.*;
+                            import org.junit.jupiter.api.*;
+                            class %sTest {
+                                @Test void works() throws Exception {
+                                    Files.writeString(Path.of("%s.pid"), "" + ProcessHandle.current().pid());
+                                    Assertions.assertNotEquals("B", "%s");
+                                }
+                            }
+                            """.formatted(
+                            name,
+                            name,
+                            name
+                    )
+            );
+        Path times = s.project.resolve(".cache/test-times/app.txt");
+        Fs.write(times, "5000\tapp.ATest\n5000\tapp.BTest\n5000\tapp.GoneTest\n");
+        String out = s.jpmUnrecorded("test", "--reports", "reports");
+        Assertions.assertTrue(out.contains("Testing app (in 2 JVMs)"), out);
+        Assertions.assertTrue(out.contains("[         3 tests found           ]"), out);
+        Assertions.assertTrue(out.contains("[         1 tests failed          ]"), out);
+        Assertions.assertEquals(2, out.split("Test run finished after", -1).length, out);
+        String a = Fs.read(s.project.resolve("A.pid")), b = Fs.read(s.project.resolve("B.pid"));
+        Assertions.assertNotEquals(a, b);
+        Assertions.assertEquals(a, Fs.read(s.project.resolve("New.pid")));
+        String report = Fs.read(s.project.resolve("reports/TEST-junit-jupiter.xml"));
+        Assertions.assertTrue(report.contains("tests=\"3\"") && report.contains("failures=\"1\""), report);
+        Assertions.assertEquals(4, report.split("<testcase ", -1).length, report);
+        String learned = Fs.read(times);
+        Assertions.assertTrue(learned.contains("app.NewTest") && !learned.contains("GoneTest"), learned);
+
+        Fs.write(times, "5000\tapp.ATest\n5000\tapp.BTest\n");
+        Fs.write(s.project.resolve("project.jsonc"), manifest.formatted(",\n  \"splitTests\": false"));
+        s.jpmUnrecorded("test");
+        Assertions.assertEquals(Fs.read(s.project.resolve("A.pid")), Fs.read(s.project.resolve("B.pid")));
+    }
+
+    @Test
     void errorsSayWhereAndWhatToDoNext(@TempDir Path tmp) {
         Session s = new Session(tmp);
         s.jpm("build");

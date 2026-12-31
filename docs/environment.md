@@ -20,7 +20,6 @@
 | `JPM_NO_UPDATE_CHECK` | `jpm version` does not look for a newer jpm |
 | `JPM_JAVA` | JDK for the `java` shims in this shell, e.g. `21` |
 | `JPM_JVM_ARGS` | JVM options for `jpm start` and `jpm dev` |
-| `JPM_TEST_JOBS` | How many modules' tests run at the same time (`jpm test`, `jpm check`), before `testJobs` in the manifest; 1 runs one module after another |
 | `JPM_TEST_JVM_ARGS` | JVM options for the JVM running the tests (`jpm test`), after `testJvmArgs` |
 | `JPM_BUNDLE_CACHE` | Where bundles unpack their nested jars (default: the temp directory) |
 | `JPM_MAVEN_CENTRAL`, `JPM_FOOJAY_URL` | Mirrors for Maven Central and the JDK index |
