@@ -5,7 +5,6 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
@@ -76,11 +75,7 @@ public final class Hash {
      */
     public static String cached(Path file) {
         try {
-            BasicFileAttributes a = Files.readAttributes(file, BasicFileAttributes.class);
-            return FILES.computeIfAbsent(
-                    file + " " + a.size() + " " + a.lastModifiedTime() + " " + a.fileKey(),
-                    k -> sha256(file)
-            );
+            return FILES.computeIfAbsent(file + " " + Checksums.Look.at(file).text(), k -> sha256(file));
         } catch (IOException e) {
             throw JpmException.io("Could not read " + file, e);
         }

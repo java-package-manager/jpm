@@ -1,8 +1,8 @@
 package dev.jpm.build.impl;
 
 import dev.jpm.api.log.Log;
+import dev.jpm.util.Checksums;
 import dev.jpm.util.Fs;
-import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 
 import java.io.IOException;
@@ -27,6 +27,7 @@ public final class JavaVersions {
         Map<String, Integer> known = known(file);
         int before = known.size();
         jars.parallelStream().forEach(JavaVersions::of);
+        Checksums.open().save();
         if (known.size() == before) return;
         Map<String, Integer> all = new TreeMap<>(read(file));
         all.putAll(known);
@@ -41,7 +42,7 @@ public final class JavaVersions {
 
     public static int of(Path jar) {
         Map<String, Integer> known = known(file());
-        String sha = Hash.cached(jar);
+        String sha = Checksums.open().of(jar);
         Integer version = known.get(sha);
         if (version != null) return version;
         try {

@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.signing.Signatures;
+import dev.jpm.util.Checksums;
 import dev.jpm.util.Hash;
 import dev.jpm.util.JpmException;
 
@@ -169,7 +170,9 @@ public final class Install {
         }
         Map<String, Graph> sections = graph.sections();
         Map<String, Graph> locked = lock == null ? Map.of() : lock.graph.sections();
-        for (Graph g : graph.withSections()) fetch(g, repo);
+        boolean remembered = fresh && o.quiet() && !o.frozen();
+        for (Graph g : graph.withSections()) fetch(g, repo, remembered);
+        Checksums.open().save();
         origins(graph, lock == null ? null : lock.graph, repo);
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
         for (Graph g : graph.withSections()) Signatures.check(project.root.trustedKeys, g, repo);
@@ -342,6 +345,11 @@ public final class Install {
      * Downloads Maven jars in parallel, recording or verifying their checksums.
      */
     public static void fetch(Graph graph, MavenRepo repo) {
+        fetch(graph, repo, false);
+    }
+
+    private static void fetch(Graph graph, MavenRepo repo, boolean remembered) {
+        Checksums checksums = Checksums.open();
         List<Graph.Pkg> todo = new ArrayList<>();
         addRepositories(graph, repo);
         for (Graph.Pkg p : graph.pkgs.values()) {
@@ -372,7 +380,7 @@ public final class Install {
                     boolean had = jar.toFile().exists();
                     jar = repo.require(p.group(), p.name(), p.version, p.classifier(), p.type);
                     if (!had) Log.debug("downloaded " + p);
-                    String sha = Hash.cached(jar);
+                    String sha = remembered ? checksums.of(jar) : Hash.cached(jar);
                     if (p.sha256 != null && !p.sha256.equals(sha)) {
                         throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
                                 + ":\n  locked:   " + p.sha256 + "\n  download: " + sha)

@@ -18,7 +18,7 @@ Status: accepted
 - A download whose SHA-256 is the one `project.lock` pins needs no published checksum, so none is asked for: that was
   almost half of the requests of a build with a lockfile, and Maven Central limits requests per address. One that does
   not match is checked against the published checksum first, to tell a broken download from a file that changed.
-- `project.lock` pins each Maven package's jar (`"sha256"`, checked on every install) and its own POM
+- `project.lock` pins each Maven package's jar (`"sha256"`, checked on every install; see below for the other commands) and its own POM
   (`"pom"`, checked whenever resolution reads it): a locked version whose POM changed fails, `--frozen` or
   not, because the POM decides what else is resolved. Parent POMs and BOMs are checked against the
   repository's checksums when downloaded, but not pinned.
@@ -28,3 +28,10 @@ Status: accepted
 - Every command compares each locked jar with its checksum once, however many graphs of the project have it. The build
   tools of a Git dependency are compared before they run, and not when the dependency is built already: hashing them
   took a quarter of a build that had nothing to do.
+- Between runs, the checksum of a cached jar is remembered in `~/.jpm/cache/checksums.txt` (`Checksums`) and the jar is
+  read again only when it looks changed: its size, modification time, inode or change time (`ctime`) differ. Hashing 199 MB
+  took 420 ms of CPU time and a third of a build with nothing to do. Programs cannot set `ctime`, so a jar that was
+  changed and given its old date is found. Windows does not tell it, so there such a jar is not found.
+  Whoever can write to `~/.jpm` can also change what is remembered, but they can replace jpm as well.
+  `jpm install`, `--frozen` and a build that changes the lockfile read every jar.
+- A jar that changed less than three seconds ago is not remembered, since another change could leave the same times.

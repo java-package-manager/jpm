@@ -15,8 +15,10 @@ import java.io.IOException;
 import java.net.InetSocketAddress;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CyclicBarrier;
 import java.util.concurrent.ExecutorService;
@@ -31,6 +33,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Downloads are checked against the checksums repositories publish, and project.lock pins POMs too.
@@ -72,6 +75,54 @@ class ChecksumsTest {
         Fs.write(jar(repo).resolveSibling("lib-1.0.jar.sha1"), Hash.of("sha1", jar(repo)) + "\n");
         Graph g = Install.run(p, new MavenRepo(p.root.repositories), Install.Options.normal());
         assertEquals(Hash.sha256(jar(repo)), g.get("g:lib").sha256);
+    }
+
+    /**
+     * A cached jar is read again only when it looks changed, except with {@code --frozen} and by {@code jpm install}.
+     */
+    @Test
+    void theChecksumOfACachedJarIsRemembered(@TempDir Path dir) throws Exception {
+        Path repo = dir.resolve("repo");
+        new TestRepo(repo).artifact("g:lib:1.0").publish();
+        Project p = Project.load(project(dir, repo, "\"g:lib\": \"1.0\""));
+        Install.Options build = Install.Options.normal();
+        Install.Options frozen = new Install.Options(true, false, Set.of(), true);
+        Install.Options install = new Install.Options(false, false, Set.of(), false);
+        Install.run(p, new MavenRepo(p.root.repositories), build);
+        Path kept = dir.resolve("home/cache/checksums.txt");
+        Install.run(p, new MavenRepo(p.root.repositories), build);
+        assertFalse(Files.exists(kept), "a file that was just written may change again and look the same");
+
+        Path jar = dir.resolve("home/repository/g/lib/1.0/lib-1.0.jar");
+        byte[] original = Files.readAllBytes(jar);
+        Thread.sleep(3500);
+        Install.run(p, new MavenRepo(p.root.repositories), build);
+        String line = Fs.read(kept);
+        assertTrue(line.startsWith(Hash.sha256(jar) + " "), line);
+        assertTrue(line.endsWith("\trepository/g/lib/1.0/lib-1.0.jar\n"), line);
+
+        FileTime modified = Files.getLastModifiedTime(jar);
+        byte[] changed = original.clone();
+        changed[changed.length - 1] ^= 1;
+        Files.write(jar, changed);
+        Files.setLastModifiedTime(jar, modified);
+        assumeTrue(jar.getFileSystem().supportedFileAttributeViews().contains("unix"), "no change time to see it by");
+        for (Install.Options o : List.of(frozen, install, build)) mismatch(p, o);
+        Thread.sleep(3500);
+        mismatch(p, build);
+        Files.write(jar, original);
+        Files.setLastModifiedTime(jar, modified);
+        Install.run(p, new MavenRepo(p.root.repositories), build);
+
+        Thread.sleep(3500);
+        Install.run(p, new MavenRepo(p.root.repositories), build);
+        String now = Fs.read(kept);
+        assertTrue(now.startsWith(Hash.sha256(jar)), now);
+    }
+
+    private static void mismatch(Project p, Install.Options o) {
+        JpmException e = assertThrows(JpmException.class, () -> Install.run(p, new MavenRepo(p.root.repositories), o));
+        assertTrue(e.getMessage().contains("Checksum mismatch"), e.getMessage());
     }
 
     @Test
