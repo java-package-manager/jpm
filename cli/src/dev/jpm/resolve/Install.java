@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
@@ -24,6 +25,7 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Predicate;
 
 /**
  * Brings {@code project.lock} and the package cache up to date.
@@ -179,9 +181,17 @@ public final class Install {
         Checksums.open().save();
         origins(graph, lock == null ? null : lock.graph, repo);
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
+        if (!fresh) {
+            Predicate<String> again = id -> o.updateAll() || o.update().contains(id);
+            BuildTools.lock(graph, lock == null ? null : lock.graph, repo, again);
+            sections.forEach((name, g) -> {
+                if (!graph.extensions.containsValue(g)) BuildTools.lock(g, locked.get(name), repo, again);
+            });
+            Checksums.open().save();
+        }
         for (Graph g : graph.withSections()) Signatures.check(project.root.trustedKeys, g, repo);
         Lockfile out = new Lockfile(inputs, graph, jpm);
-        if (!fresh || !out.render().equals(lock.render())) {
+        if (!fresh || !Objects.equals(jpm, jpmBefore)) {
             out.write(lockPath);
             if (jpm != null && !jpm.equals(jpmBefore)) {
                 if (changes != null) changes.add(new Change(JpmVersion.ID, jpmBefore, jpm, null));
@@ -300,11 +310,14 @@ public final class Install {
     }
 
     private static void useLock(Graph lock, MavenRepo repo) {
-        List<Graph> all = lock.withSections();
-        for (Graph g : all) {
-            for (Graph.Pkg p : g.pkgs.values()) {
+        List<Graph> all = new ArrayList<>(lock.withSections());
+        int own = all.size();
+        for (int i = 0; i < all.size(); i++) all.addAll(all.get(i).tools.values());
+        for (int i = 0; i < all.size(); i++) {
+            for (Graph.Pkg p : all.get(i).pkgs.values()) {
                 if (p.kind != Graph.Kind.MAVEN) continue;
-                if (p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                if (i < own && p.repository != null) repo.prefer(p.group(), p.name(), p.repository);
+                repo.prefer(p.group(), p.name(), p.version, p.repository);
                 if (p.hasJar) repo.pin(p.group(), p.name(), p.version, p.classifier(), p.type, p.sha256);
                 repo.pin(p.group(), p.name(), p.version, null, "pom", p.pomSha256);
             }

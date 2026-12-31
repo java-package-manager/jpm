@@ -101,29 +101,25 @@ public final class Lockfile {
     }
 
     private static Lockfile read(Map<?, ?> root) {
-        Graph g = readPackages(root.get("packages"));
+        Graph g = readGraph(root);
         if (root.get("isolated") instanceof Map<?, ?> iso) {
             for (Map.Entry<?, ?> e : iso.entrySet()) {
-                Object pk = e.getValue() instanceof Map<?, ?> im ? im.get("packages") : null;
-                g.isolated.put((String) e.getKey(), readPackages(pk));
+                g.isolated.put((String) e.getKey(), readGraph(e.getValue()));
             }
         }
         if (root.get("dev") instanceof Map<?, ?> dev) {
             for (Map.Entry<?, ?> e : dev.entrySet()) {
-                Object pk = e.getValue() instanceof Map<?, ?> dm ? dm.get("packages") : null;
-                g.ownDev.put((String) e.getKey(), readPackages(pk));
+                g.ownDev.put((String) e.getKey(), readGraph(e.getValue()));
             }
         }
         if (root.get("targets") instanceof Map<?, ?> targets) {
             for (Map.Entry<?, ?> e : targets.entrySet()) {
-                Object pk = e.getValue() instanceof Map<?, ?> tm ? tm.get("packages") : null;
-                g.targets.put((String) e.getKey(), readPackages(pk));
+                g.targets.put((String) e.getKey(), readGraph(e.getValue()));
             }
         }
         if (root.get("extensions") instanceof Map<?, ?> ext) {
             for (Map.Entry<?, ?> e : ext.entrySet()) {
-                Object pk = e.getValue() instanceof Map<?, ?> em ? em.get("packages") : null;
-                g.extensions.put((String) e.getKey(), readPackages(pk));
+                g.extensions.put((String) e.getKey(), readGraph(e.getValue()));
             }
         }
         return new Lockfile((String) root.get("inputs"), g, (String) root.get("jpm"));
@@ -252,6 +248,10 @@ public final class Lockfile {
             Graph.Pkg other = g.get(p.id);
             if (other == null || newer(p, other)) g.put(p);
         }
+        for (String id : union(a.tools.keySet(), b.tools.keySet())) {
+            Graph tools = (g.get(id) == a.get(id) ? a : b).tools.get(id);
+            if (tools != null) g.tools.put(id, tools);
+        }
         return g;
     }
 
@@ -262,6 +262,14 @@ public final class Lockfile {
         } catch (RuntimeException e) {
             return false;
         }
+    }
+
+    private static Graph readGraph(Object section) {
+        if (!(section instanceof Map<?, ?> m)) return new Graph();
+        Graph g = readPackages(m.get("packages"));
+        if (m.get("build") instanceof Map<?, ?> build)
+            build.forEach((id, tools) -> g.tools.put((String) id, readGraph(tools)));
+        return g;
     }
 
     private static Graph readPackages(Object pkgs) {
@@ -309,26 +317,28 @@ public final class Lockfile {
         if (jpm != null) sb.append("  \"jpm\": ").append(Jsonc.quote(jpm)).append(",\n");
         sb.append("  \"packages\": ");
         packages(sb, graph, "  ");
-        section(sb, "isolated", graph.isolated);
-        section(sb, "dev", graph.ownDev);
-        section(sb, "targets", graph.targets);
-        section(sb, "extensions", graph.extensions);
+        section(sb, "build", graph.tools, "  ");
+        section(sb, "isolated", graph.isolated, "  ");
+        section(sb, "dev", graph.ownDev, "  ");
+        section(sb, "targets", graph.targets, "  ");
+        section(sb, "extensions", graph.extensions, "  ");
         sb.append("\n");
         sb.append("}\n");
         return sb.toString();
     }
 
-    private static void section(StringBuilder sb, String name, Map<String, Graph> graphs) {
+    private static void section(StringBuilder sb, String name, Map<String, Graph> graphs, String indent) {
         if (graphs.isEmpty()) return;
-        sb.append(",\n  ").append(Jsonc.quote(name)).append(": {");
+        sb.append(",\n").append(indent).append(Jsonc.quote(name)).append(": {");
         int n = 0;
         for (Map.Entry<String, Graph> e : graphs.entrySet()) {
             sb.append(n++ == 0 ? "\n" : ",\n");
-            sb.append("    ").append(Jsonc.quote(e.getKey())).append(": { \"packages\": ");
-            packages(sb, e.getValue(), "    ");
+            sb.append(indent).append("  ").append(Jsonc.quote(e.getKey())).append(": { \"packages\": ");
+            packages(sb, e.getValue(), indent + "  ");
+            section(sb, "build", e.getValue().tools, indent + "  ");
             sb.append(" }");
         }
-        sb.append("\n  }");
+        sb.append("\n").append(indent).append("}");
     }
 
     private static void packages(StringBuilder sb, Graph graph, String indent) {

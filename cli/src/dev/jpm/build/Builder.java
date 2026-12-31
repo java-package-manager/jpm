@@ -16,9 +16,9 @@ import dev.jpm.build.impl.Minifier;
 import dev.jpm.build.impl.Relocator;
 import dev.jpm.build.impl.Resources;
 import dev.jpm.build.impl.ToolsAhead;
-import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.maven.Profiles;
+import dev.jpm.resolve.BuildTools;
 import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.GradleDist;
@@ -570,8 +570,13 @@ public final class Builder {
             List<Manifest.Dependency> devDeps =
                     GitModule.locate(DepKey.parse(p.id), p.commit).manifest().deps(Manifest.Scope.DEV);
             if (devDeps.isEmpty() || devDeps.stream().anyMatch(d -> d.key().isGit())) continue;
-            List<Resolver.Root> roots = toolRoots(p, devDeps);
+            List<Resolver.Root> roots = BuildTools.roots(p);
             String key = devKey(p, roots);
+            Graph locked = BuildTools.locked(owner.graph, p, roots);
+            if (locked != null) {
+                if (!cached(locked)) toolsAhead.start(key, () -> Install.fetch(locked, repo));
+                continue;
+            }
             if (Files.exists(keptTools(p, key))) continue;
             toolsAhead.start(key, () -> owner.resolveTools(p, roots, key));
         }
@@ -2048,13 +2053,15 @@ public final class Builder {
     /**
      * Build-only dependencies of a Git dependency (its {@code dev} scope). They never reach this project's
      * classpath, so they are resolved on their own, preferring the versions in that repository's lockfile. The result
-     * is kept for the commit (ADR 0007), since {@code project.lock} does not have it.
+     * is kept for the commit (ADR 0007), when {@code project.lock} does not have it.
      */
     private List<Path> buildToolClasspath(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
-        List<Resolver.Root> roots = toolRoots(p, devDeps);
+        List<Resolver.Root> roots = BuildTools.roots(p);
         String key = devKey(p, roots);
         ToolsAhead ahead = parent == null ? toolsAhead : parent.toolsAhead;
         if (ahead != null) ahead.await(key);
+        Graph locked = BuildTools.locked(graph, p, roots);
+        if (locked != null) return toolJars(locked, roots, Graph.Walk.ALL);
         try {
             Lockfile before = Lockfile.read(keptTools(p, key));
             if (before != null && key.equals(before.inputs)) return toolJars(before.graph, roots, Graph.Walk.ALL);
@@ -2065,7 +2072,7 @@ public final class Builder {
     }
 
     private Graph resolveTools(Graph.Pkg p, List<Resolver.Root> roots, String key) {
-        Graph g = new Resolver(roots, repo, lockedIn(p)).resolve();
+        Graph g = BuildTools.resolve(p, roots, repo);
         String text = new Lockfile(key, g).render();
         Install.fetch(g, repo);
         Fs.write(keptTools(p, key), text);
@@ -2077,28 +2084,31 @@ public final class Builder {
      * checksums, or null. Only good to find out whether the dependency is built already: nothing may run or read these.
      */
     private List<Path> cachedTools(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
-        List<Resolver.Root> roots = toolRoots(p, devDeps);
+        List<Resolver.Root> roots = BuildTools.roots(p);
+        Graph locked = BuildTools.locked(graph, p, roots);
+        if (locked != null) return cached(locked) ? jarsOf(locked, roots, Graph.Walk.ALL) : null;
         String key = devKey(p, roots);
         try {
             Lockfile before = Lockfile.read(keptTools(p, key));
             if (before == null || !key.equals(before.inputs)) return null;
-            for (Graph.Pkg t : before.graph.pkgs.values()) {
-                if (t.kind != Graph.Kind.MAVEN) return null;
-                if (!t.hasJar) continue;
-                t.artifact = repo.local(t.group(), t.name(), t.version, t.classifier(), t.type);
-                if (!Files.isRegularFile(t.artifact)) return null;
-            }
-            return jarsOf(before.graph, roots, Graph.Walk.ALL);
+            return cached(before.graph) ? jarsOf(before.graph, roots, Graph.Walk.ALL) : null;
         } catch (JpmException e) {
             Log.debug("cannot tell the dev dependencies of " + p.id + " from the cache: " + e.getMessage());
             return null;
         }
     }
 
-    private static List<Resolver.Root> toolRoots(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
-        return devDeps.stream()
-                .map(d -> new Resolver.Root(p.id, d.key(), d.spec(), d.exclusions()))
-                .toList();
+    /**
+     * Whether all jars of a graph are downloaded; says of each package where its jar is.
+     */
+    private boolean cached(Graph tools) {
+        for (Graph.Pkg t : tools.pkgs.values()) {
+            if (t.kind != Graph.Kind.MAVEN) return false;
+            if (!t.hasJar) continue;
+            t.artifact = repo.local(t.group(), t.name(), t.version, t.classifier(), t.type);
+            if (!Files.isRegularFile(t.artifact)) return false;
+        }
+        return true;
     }
 
     private static Path keptTools(Graph.Pkg p, String key) {
@@ -2126,23 +2136,6 @@ public final class Builder {
         for (Resolver.Root r : roots)
             h.add(r.key().toString()).add(String.valueOf(r.spec())).add(new TreeSet<>(r.exclusions()).toString());
         return h.hex();
-    }
-
-    private static Graph lockedIn(Graph.Pkg p) {
-        Graph prev = null;
-        String lockText = GitRepo.of(DepKey.parse(p.id)).show(p.commit, Manifest.LOCK);
-        if (lockText != null) {
-            try {
-                Path tmp = Files.createTempFile("jpm-lock", ".lock");
-                Files.writeString(tmp, lockText);
-                Lockfile lf = Lockfile.read(tmp);
-                Files.deleteIfExists(tmp);
-                if (lf != null) prev = lf.graph;
-            } catch (IOException | JpmException e) {
-                Log.debug("ignoring lockfile of " + p.id + ": " + e.getMessage());
-            }
-        }
-        return prev;
     }
 
     /**

@@ -3098,9 +3098,17 @@ class EndToEndTest {
 
         Fs.deleteTree(s.home.resolve("repository/org/example/marks"));
         Fs.deleteTree(s.repo.root().resolve("org/example/marks/1.0.0"));
+        Path lock = s.project.resolve("project.lock");
+        String locked = Fs.read(lock);
         String gone = s.jpm("build");
-        assertTrue(gone.contains("Building github:me/lib") && !gone.contains("error:"), gone);
-        assertTrue(Files.exists(s.home.resolve("repository/org/example/marks/1.1.0")), gone);
+        assertTrue(gone.contains("Could not find org.example:marks:1.0.0"), gone);
+        assertEquals(locked, Fs.read(lock));
+
+        s.jpm("update");
+        assertTrue(Fs.read(lock).contains("\"org.example:marks\": { \"version\": \"1.1.0\""), Fs.read(lock));
+        assertFalse(Fs.read(lock).contains("\"version\": \"1.0.0\", \"sha256\""), Fs.read(lock));
+        String moved = s.jpm("build");
+        assertFalse(moved.contains("error:"), moved);
     }
 
     /**
@@ -3142,14 +3150,65 @@ class EndToEndTest {
         for (String name : List.of("one", "two")) {
             assertTrue(out.contains("Building github:me/" + name), out);
             assertEquals(2, out.split("fetch --quiet --depth=1 [^\n]*/me/" + name + "\\b", -1).length, out);
-            try (Stream<Path> kept = Files.list(s.home.resolve("builds/github_me_" + name))) {
-                assertEquals(1, kept.filter(f -> f.getFileName().toString().startsWith("dev-")).count(), out);
-            } catch (IOException e) {
-                throw new UncheckedIOException(e);
-            }
         }
         assertFalse(Files.exists(s.home.resolve("git")), out);
         assertFalse(out.contains("ahead failed") || out.contains("error:"), out);
+    }
+
+    /**
+     * What a Git dependency is built with is locked with the server it is on, install and build only read that, and a
+     * version nothing uses any more leaves the lock.
+     */
+    @Test
+    void buildToolsOfAGitDependencyAreLocked(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path other = tmp.resolve("other");
+        for (String v : List.of("1.0.0", "2.0.0"))
+            new TestRepo(other)
+                    .artifact("org.example:marks:" + v)
+                    .javaClass("marks.Mark", "package marks; public @interface Mark { }")
+                    .publish();
+        Path lib = tmp.resolve("git/me/lib");
+        Fs.write(lib.resolve("src/lib/Lib.java"), "package lib; @marks.Mark public class Lib { }");
+        git(tmp, "init", "-q", "-b", "main", lib.toString());
+        for (String v : List.of("1.0.0", "2.0.0")) {
+            Fs.write(
+                    lib.resolve("project.jsonc"),
+                    "{ \"name\": \"lib\", \"version\": \"" + v + "\", \"repositories\": [\"" + other.toUri() + "\"],"
+                            + " \"dev\": { \"org.example:marks\": \"" + v + "\" } }"
+            );
+            git(lib, "add", "-A");
+            git(lib, "commit", "-qm", v);
+            git(lib, "tag", v);
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(s.project.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+        Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { lib.Lib l; }");
+        Path lock = s.project.resolve("project.lock");
+
+        s.jpm("add", "github:me/lib@1.0.0");
+        String first = Fs.read(lock);
+        String marks = first.lines()
+                .filter(l -> l.contains("\"org.example:marks\": { \"version\""))
+                .findFirst()
+                .orElse("");
+        assertTrue(marks.contains("\"1.0.0\"") && marks.contains("\"repository\": \"" + other.toUri()), first);
+
+        for (String cached : List.of("git-commits", "git-src", "repository", "builds"))
+            Fs.deleteTree(s.home.resolve(cached));
+        s.jpm("install");
+        assertEquals(first, Fs.read(lock));
+        String built = s.jpm("-vv", "build");
+        assertFalse(built.contains("error:"), built);
+        assertEquals(first, Fs.read(lock));
+
+        s.jpm("add", "github:me/lib@2.0.0");
+        String second = Fs.read(lock);
+        assertTrue(second.contains("\"org.example:marks\": { \"version\": \"2.0.0\""), second);
+        assertFalse(second.contains("1.0.0\", \"sha256"), second);
+
+        s.jpm("remove", "github:me/lib");
+        assertFalse(Fs.read(lock).contains("marks"), Fs.read(lock));
     }
 
     /**

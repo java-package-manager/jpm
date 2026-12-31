@@ -122,10 +122,27 @@ public final class MavenRepo {
     }
 
     /**
+     * Searches {@code repository} first for the files of one version, whatever other versions prefer; null is the first
+     * repository, which {@code project.lock} does not name.
+     */
+    public void prefer(String group, String artifact, String version, String repository) {
+        String r = repository == null ? repos.getFirst() : slash(repository);
+        preferred.put(group + ":" + artifact + ":" + version, r);
+    }
+
+    /**
      * The repositories in the order they are searched for the files of {@code group:artifact} (see {@link #prefer}).
      */
     public List<String> order(String group, String artifact) {
-        String first = preferred.get(group + ":" + artifact);
+        return startingWith(preferred.get(group + ":" + artifact));
+    }
+
+    private List<String> preferredOrder(String group, String artifact, String version) {
+        String first = preferred.get(group + ":" + artifact + ":" + version);
+        return first != null && repos.contains(first) ? startingWith(first) : order(group, artifact);
+    }
+
+    private List<String> startingWith(String first) {
         if (first == null || !repos.contains(first)) return repos;
         List<String> out = new ArrayList<>();
         out.add(first);
@@ -142,7 +159,7 @@ public final class MavenRepo {
      * its other files either, so asking them first would be a request for nothing.
      */
     private List<String> order(String group, String artifact, String version) {
-        List<String> all = order(group, artifact);
+        List<String> all = preferredOrder(group, artifact, version);
         if (all.size() == 1) return all;
         Set<String> absent = Origins.read(local(group, artifact, version, null, "pom")).absent();
         if (absent.isEmpty()) return all;
@@ -169,7 +186,7 @@ public final class MavenRepo {
      */
     public String servedBy(String group, String artifact, String version, String classifier, String ext) {
         Origins o = Origins.read(local(group, artifact, version, classifier, ext));
-        for (String r : order(group, artifact))
+        for (String r : preferredOrder(group, artifact, version))
             if (o.served().contains(r)) return r;
         return null;
     }

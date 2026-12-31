@@ -36,12 +36,17 @@ Status: accepted
 - A Git package's manifests come from the repository, or from importing its Maven or Gradle build. Its
   compile classpath comes from this project's graph, so its versions agree with ours (`GitModule`,
   `Builder`).
-- Its `dev` dependencies are only for building it, so `project.lock` does not have them. Their versions are
-  resolved once per commit, repositories and JDK, and kept in `~/.jpm/builds/<package>/dev-<key>.jsonc`. Without
-  that, every jpm process would resolve them again, and an open range in a repository without a `project.lock` (as in
-  an imported Gradle or Maven build) would ask every repository for its versions and could rebuild the dependency when
-  a new one is published. They are resolved again when a kept version cannot be downloaded any more;
-  `jpm cache clean builds` forgets them.
+- Its `dev` dependencies are only for building it. They are resolved with the project, each Git package's in a graph of its
+  own that never moves the project's versions, and locked under `"build"` in `project.lock` with version, checksum and
+  repository (`BuildTools`). `jpm install` and a build with an up-to-date lock only read that: no repository is searched
+  for them, and which one has a file does not depend on the order of the repositories any more. What an unchanged
+  commit is built with stays as locked until `jpm update`; what nothing needs any more leaves the lock. The price is a longer
+  lock: with six Git dependencies built from Gradle and Maven projects, 685 lines instead of 303.
+- Repositories are preferred per version for what the lock names, as the project and a Git dependency's build can use two
+  versions of a library from two repositories (`MavenRepo.prefer`).
+- A lock an older jpm wrote has no `"build"`. It stays valid, and is not written just for that: the versions are resolved by
+  the build, once per commit, repositories and JDK, and kept in `~/.jpm/builds/<package>/dev-<key>.jsonc`, until the next
+  `jpm add`, `jpm remove` or `jpm update`. The same goes for what cannot be resolved while locking, which is only a warning.
 - The `dev` dependencies of all Git dependencies that are built for the first time are resolved and downloaded at the
   same time, while the project's modules compile (`ToolsAhead`). What fails there is tried again, and reported, when the
   dependency is built. One with a Git dependency among its `dev` dependencies waits for its turn: that can add

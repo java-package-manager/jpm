@@ -184,7 +184,8 @@ from the folder of their `-SNAPSHOT` version.
 `project.lock` is sorted JSONC with one line per package: exact version, tag and commit
 for Git (and `"ref"`, the branch or commit it was asked for by, so asking for another one is noticed), a SHA-256 for Maven jars (verified on every install) and for their POMs (`"pom"`, verified when
 resolving), the repository a Maven package came from when it is not Maven Central (`"repository"`), and its
-edges. It is reused as long as the declared dependencies are unchanged.
+edges. It is reused as long as the declared dependencies are unchanged; `jpm install` then only reads it. `"build"` has
+what each Git dependency needs only to be built, in a graph of its own. A version that nothing uses any more is not kept.
 
 **What `jpm update` changed.** When it is done, `jpm update` lists every change once, at the end: each range
 `--latest` rewrote in a manifest (`Changed`), then each package of `project.lock` that moved to another version

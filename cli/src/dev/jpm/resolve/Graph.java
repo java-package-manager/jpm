@@ -184,6 +184,8 @@ public final class Graph {
         for (Pkg p : own.pkgs.values())
             if (p.kind != Kind.LOCAL) view.put(p);
         view.extensions.putAll(extensions);
+        view.tools.putAll(tools);
+        view.tools.putAll(own.tools);
         return view;
     }
 
@@ -226,6 +228,12 @@ public final class Graph {
      * The graphs of the extensions declared in the root manifest, by extension name; each is resolved on its own.
      */
     public final Map<String, Graph> extensions = new TreeMap<>();
+
+    /**
+     * What the Git packages of this graph need only to be built (their {@code dev} dependencies), by the package's id;
+     * each is resolved on its own. It is not part of {@link #sections()}, as nothing the project ships has it.
+     */
+    public final Map<String, Graph> tools = new TreeMap<>();
 
     /**
      * The package with this id, or null.
