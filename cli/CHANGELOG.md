@@ -1,5 +1,11 @@
 # jpm
 
+## 0.45.0
+
+### Minor Changes
+
+- Extensions get a folder to cache in, `JPM_EXTENSION_CACHE` (`~/.jpm/extension-cache/<id>`), which `jpm cache` shows and CI can keep for all of them with one path.
+
 ## 0.44.0
 
 ### Minor Changes
