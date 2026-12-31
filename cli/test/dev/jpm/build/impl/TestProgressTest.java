@@ -39,6 +39,18 @@ class TestProgressTest {
     }
 
     @Test
+    void theEncodingOfTheTerminalIsNotForOutputThatGoesElsewhere() {
+        String before = System.getProperty("stdout.encoding");
+        System.setProperty("stdout.encoding", "Cp1252");
+        try {
+            assertEquals(List.of("java", "Main"), TestProgress.relayed(List.of("java", "Main"), null));
+        } finally {
+            if (before == null) System.clearProperty("stdout.encoding");
+            else System.setProperty("stdout.encoding", before);
+        }
+    }
+
+    @Test
     void theListenerReportsEachTest(@TempDir Path dir) {
         List<Path> cp = Stream.of(System.getProperty("java.class.path").split(File.pathSeparator))
                 .map(Path::of)

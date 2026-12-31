@@ -99,7 +99,7 @@ public final class TestProgress implements AutoCloseable {
         List<String> cmd = new ArrayList<>(command);
         if (events != null) cmd.add(1, "-D" + PROPERTY + "=" + events);
         String encoding = System.getProperty("stdout.encoding");
-        if (encoding != null)
+        if (encoding != null && Log.interactive())
             cmd.addAll(1, List.of("-Dstdout.encoding=" + encoding, "-Dsun.stdout.encoding=" + encoding));
         return cmd;
     }
