@@ -11,7 +11,10 @@ import dev.jpm.util.JpmException;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
 
 final class TestCommand extends Command {
     TestCommand(Path cwd) {
@@ -114,22 +117,25 @@ final class TestCommand extends Command {
         int worst = 0;
         List<String> failed = new ArrayList<>();
         boolean matched = false;
+        Function<Project.Module, Path> dirs = m -> reports == null
+                ? null
+                : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
-            int compiled = 0;
+            int jobs = selection.trace() ? 1 : TestRunner.jobs(c.project().root, System.getenv("JPM_TEST_JOBS"));
+            Map<Project.Module, Integer> codes = new HashMap<>();
+            int tested = 0;
             for (int i = 0; i < mods.size(); i++) {
                 Project.Module m = mods.get(i);
                 progress.item(m.name());
                 Builder mb = b.forModule(m);
                 Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
-                if (i >= compiled) {
-                    compiled = Scripts.untilHook(mods, i, "test", null);
-                    b.compileMain(mods.subList(i, compiled).stream().filter(Builder::hasTests).toList());
+                if (i >= tested) {
+                    tested = Scripts.untilHook(mods, i, "test", null);
+                    codes.putAll(jvmTests(b, mods.subList(i, tested), selection, dirs, jobs));
                 }
-                Path dir = reports == null
-                        ? null
-                        : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
+                Path dir = dirs.apply(m);
                 List<String> notRun = new ArrayList<>();
-                int code = m.manifest.jvm() ? TestRunner.run(mb, m, selection, dir) : TestRunner.NO_MATCH;
+                int code = codes.getOrDefault(m, TestRunner.NO_MATCH);
                 code = TargetSupport.combine(code, TargetSupport.test(mb, m, selection, dir, notRun));
                 if (mods.size() == 1 && code == TestRunner.NO_MATCH && !notRun.isEmpty())
                     throw new JpmException(String.join("\n", notRun));
@@ -171,5 +177,25 @@ final class TestCommand extends Command {
         }
         if (worst == 0) AfterRuns.run(cwd, c.project(), c.graph(), "test", null);
         return worst;
+    }
+
+    private static Map<Project.Module, Integer> jvmTests(
+            Builder b,
+            List<Project.Module> modules,
+            TestRunner.Selection selection,
+            Function<Project.Module, Path> reports,
+            int jobs
+    ) {
+        b.compileMain(modules.stream().filter(Builder::hasTests).toList());
+        List<Project.Module> jvm = modules.stream().filter(m -> m.manifest.jvm()).toList();
+        List<Integer> codes = TestRunner.run(
+                jvm.stream()
+                        .map(m -> TestRunner.prepare(b.forModule(m), m, selection, reports.apply(m)))
+                        .toList(),
+                jobs
+        );
+        Map<Project.Module, Integer> out = new HashMap<>();
+        for (int i = 0; i < jvm.size(); i++) out.put(jvm.get(i), codes.get(i));
+        return out;
     }
 }

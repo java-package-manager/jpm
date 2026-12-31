@@ -57,8 +57,8 @@ error: web's tests were not run for js: there is no Node.js on PATH
 [exit 1]
 
 $ jpm test
-warning: web's tests were not run for js: there is no Node.js on PATH
 tool: no tests
+warning: web's tests were not run for js: there is no Node.js on PATH
 
 $ jpm check
     Checking project.jsonc loads (manifest)

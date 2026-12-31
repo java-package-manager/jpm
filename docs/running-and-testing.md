@@ -17,6 +17,12 @@ tests, for example a coverage agent (`-javaagent:jacocoagent.jar=destfile=jacoco
 workspace. `jpm test --watch` runs the tests again whenever a source, test, resource or manifest
 changes, until Ctrl+C.
 
+In a workspace, the tests of several modules run at the same time, each module's in a JVM of its own: half as many as
+there are processors, up to 8. The output still comes one module after another. Tests that share something outside
+their JVM, such as a port or a database, may need `"testJobs": 1` in the workspace root's manifest, which runs one
+module after another; `JPM_TEST_JOBS=1` does the same for one run. Modules with a `pretest` or `posttest` hook keep
+their order: what comes before the hook is finished when it runs.
+
 ### Kotlin Multiplatform
 
 `jpm test` runs the Kotlin tests of a module (see [Building](building.md#kotlin-multiplatform)) on every target that

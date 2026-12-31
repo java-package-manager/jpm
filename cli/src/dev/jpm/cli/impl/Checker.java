@@ -238,12 +238,20 @@ final class Checker {
 
     private List<Problem> tests(Project p, Builder b) {
         List<Problem> out = new ArrayList<>();
+        Path results = p.dir.resolve(".cache").resolve("check").resolve("tests");
+        TestRunner.Selection all = new TestRunner.Selection(List.of(), List.of(), o.excludedTags());
+        List<Project.Module> jvm = p.modules.stream().filter(m -> m.manifest.jvm()).toList();
+        List<Integer> codes = TestRunner.run(
+                jvm.stream()
+                        .map(m -> TestRunner.prepare(b.forModule(m), m, all, results.resolve(m.name())))
+                        .toList(),
+                TestRunner.jobs(p.root, System.getenv("JPM_TEST_JOBS"))
+        );
         for (Project.Module m : p.modules) {
-            Path reports = p.dir.resolve(".cache").resolve("check").resolve("tests").resolve(m.name());
+            Path reports = results.resolve(m.name());
             Builder mb = b.forModule(m);
-            TestRunner.Selection all = new TestRunner.Selection(List.of(), List.of(), o.excludedTags());
             List<String> notRun = new ArrayList<>();
-            int code = m.manifest.jvm() ? TestRunner.run(mb, m, all, reports) : TestRunner.NO_MATCH;
+            int code = m.manifest.jvm() ? codes.get(jvm.indexOf(m)) : TestRunner.NO_MATCH;
             try {
                 code = TargetSupport.combine(code, TargetSupport.test(mb, m, all, reports, notRun));
             } catch (JpmException e) {

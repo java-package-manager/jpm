@@ -249,6 +249,12 @@ Options for the JVM running the tests, e.g. ["-Xmx2g", "--add-opens=java.base/ja
 
 Type: a list of strings. Workspace modules inherit it from the root.
 
+### `testJobs`
+
+How many modules' tests run at the same time, each in a JVM of its own, only in a workspace root. 1 runs one module after another, for tests that share something, such as a port or a database. Without it, half the processors, up to 8. The environment variable JPM_TEST_JOBS comes before it.
+
+Type: a whole number.
+
 ### `groovy`
 
 The module has Groovy sources (.groovy, in the source folders; src/main/groovy and src/test/groovy in the maven layout): groovyc of this version compiles them before javac, jointly with the Java sources. The runtime library (org.apache.groovy:groovy for Groovy 4 and later, org.codehaus.groovy:groovy before) is an ordinary dependency. Workspace modules inherit it from the root.

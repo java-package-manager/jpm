@@ -25,6 +25,7 @@ $ jpm build a
 
 $ jpm test --filter a --filter b
     Compiled a tests
+    Compiled b tests
      Testing a
 ╷
 └─ JUnit Jupiter ✔
@@ -45,7 +46,6 @@ Test run finished after <n> ms
 [         1 tests successful      ]
 [         0 tests failed          ]
 
-    Compiled b tests
      Testing b
 ╷
 └─ JUnit Jupiter ✔
@@ -77,6 +77,7 @@ Tests failed in b. Run them again with `jpm test --module b`.
 [exit 1]
 
 $ jpm test
+    Compiled c tests
      Testing a
 ╷
 └─ JUnit Jupiter ✔
@@ -124,7 +125,6 @@ Test run finished after <n> ms
 [         0 tests successful      ]
 [         1 tests failed          ]
 
-    Compiled c tests
      Testing c
 ╷
 └─ JUnit Jupiter ✔

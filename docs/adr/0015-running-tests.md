@@ -21,3 +21,13 @@ Status: accepted
   processes in a folder and a home of their own, so they share nothing, and the suite takes a third of the time.
   Every other test class runs one test at a time, because the jpm home (`jpm.home`) and `Log.sink` are the
   whole JVM's; `JpmHome` leaves concurrent classes alone for the same reason.
+- The tests of a workspace's modules run at the same time, in a JVM for each module (`TestRunner.run`, `Exec.relay`):
+  they were most of the time of `jpm test`, on one processor. Main and test classes of all modules up to the next hook are
+  compiled first, so a module whose tests do not compile fails the command before any of those run.
+  - The output is kept in memory and printed one module after another, that of the module whose turn it is as it comes. A
+    module that has printed 16 MB before its turn waits for it.
+  - The tests get an empty input when several modules run. With one job, one module or `--trace`, whose runs write into one
+    configuration, they run as before, with jpm's own input and output.
+  - Tests of different modules may share something outside their JVM. `"testJobs"` in the workspace root is for that,
+    since it holds for everyone who has the project; `JPM_TEST_JOBS` is for one machine or run.
+  - Test classes of one module still run in one JVM, one after another: they may share static state.

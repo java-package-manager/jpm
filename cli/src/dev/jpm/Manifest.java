@@ -77,6 +77,7 @@ public final class Manifest {
             "javacArgs",
             "nativeArgs",
             "testJvmArgs",
+            "testJobs",
             "kotlin",
             "groovy",
             "scala",
@@ -443,6 +444,10 @@ public final class Manifest {
      * Options for the JVM that runs the tests, e.g. {@code --add-opens} or {@code -Xmx2g}.
      */
     public final List<String> testJvmArgs;
+    /**
+     * How many modules' tests run at the same time ({@code "testJobs"}, only in the workspace root), or null.
+     */
+    public final Integer testJobs;
     /**
      * Packages left out of what this module's {@code runtime} and {@code dev} dependencies bring in, like an exclusion on
      * each of them (Gradle's {@code configurations.all { exclude(...) }} for what the platform provides). {@code test}
@@ -977,6 +982,7 @@ public final class Manifest {
         this.testJvmArgs = parent == null
                 ? reader.stringList("testJvmArgs")
                 : concat(parent.testJvmArgs, reader.stringList("testJvmArgs"));
+        this.testJobs = testJobs(parent);
         Kotlin ownKotlin = reader.parseKotlin(parent == null ? null : parent.kotlin);
         this.kotlin = ownKotlin != null || parent == null ? ownKotlin : parent.kotlin;
         String ownGroovy = reader.languageVersion("groovy"), ownScala = reader.languageVersion("scala");
@@ -1816,6 +1822,18 @@ public final class Manifest {
             );
         }
         return (String) n.value;
+    }
+
+    private Integer testJobs(Manifest parent) {
+        Jsonc.Node n = root.get("testJobs");
+        if (n == null) return null;
+        if (parent != null) throw err(n, "set testJobs in the workspace root's " + FILE + ", not in a module's");
+        if (!(n.value instanceof BigDecimal jobs)
+                || jobs.stripTrailingZeros().scale() > 0
+                || jobs.signum() <= 0
+                || jobs.compareTo(BigDecimal.valueOf(1000)) > 0)
+            throw err(n, "testJobs must be a number of modules, 1 or more");
+        return jobs.intValue();
     }
 
     private Duration releaseAge(Manifest parent) {

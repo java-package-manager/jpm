@@ -23,17 +23,30 @@ public final class TestProgress implements AutoCloseable {
     private static final String PROPERTY = "jpm.test.progress";
     private static final String SERVICE = "META-INF/services/org.junit.platform.launcher.TestExecutionListener";
 
-    private final Path events;
+    private final List<Events> events;
     private final Log.Progress progress;
     private final Thread reader;
     private volatile boolean closed;
-    private long offset;
-    private String rest = "";
     private long total, done, failed;
     private String item = "starting the test JVM";
 
-    private TestProgress(Path events) {
-        this.events = events;
+    private static final class Events {
+        private final Path file;
+        private long offset;
+        private String rest = "";
+
+        private Events(Path file) {
+            this.file = file;
+        }
+    }
+
+    public static TestProgress of(List<Path> events) {
+        events.forEach(e -> Fs.write(e, ""));
+        return new TestProgress(events);
+    }
+
+    private TestProgress(List<Path> events) {
+        this.events = events.stream().map(Events::new).toList();
         this.progress = Log.progress("Testing", "tests", 0);
         this.progress.item(item);
         this.reader = Thread.ofPlatform().daemon().name("jpm-test-progress").start(this::follow);
@@ -82,29 +95,34 @@ public final class TestProgress implements AutoCloseable {
         }
     }
 
-    public static int run(Path dir, List<String> command, Map<String, String> env, Path events) {
-        Fs.write(events, "");
+    public static List<String> relayed(List<String> command, Path events) {
         List<String> cmd = new ArrayList<>(command);
-        cmd.add(1, "-D" + PROPERTY + "=" + events);
+        if (events != null) cmd.add(1, "-D" + PROPERTY + "=" + events);
         String encoding = System.getProperty("stdout.encoding");
         if (encoding != null)
             cmd.addAll(1, List.of("-Dstdout.encoding=" + encoding, "-Dsun.stdout.encoding=" + encoding));
-        try (TestProgress ignored = new TestProgress(events)) {
-            return Exec.relay(dir, cmd, env);
+        return cmd;
+    }
+
+    public static int run(Path dir, List<String> command, Map<String, String> env, Path events) {
+        try (TestProgress ignored = of(List.of(events))) {
+            return Exec.relay(dir, relayed(command, events), env);
         }
     }
 
     private void follow() {
         while (!closed) {
-            try (InputStream in = Files.newInputStream(events)) {
-                in.skipNBytes(offset);
-                byte[] more = in.readAllBytes();
-                offset += more.length;
-                if (more.length > 0) {
-                    read(new String(more, StandardCharsets.ISO_8859_1));
-                    progress.update(done, total);
-                    progress.item(text());
+            try {
+                for (Events e : events) {
+                    try (InputStream in = Files.newInputStream(e.file)) {
+                        in.skipNBytes(e.offset);
+                        byte[] more = in.readAllBytes();
+                        e.offset += more.length;
+                        if (more.length > 0) read(e, new String(more, StandardCharsets.ISO_8859_1));
+                    }
                 }
+                progress.update(done, total);
+                progress.item(text());
                 Thread.sleep(100);
             } catch (IOException e) {
                 Log.trace("no progress for each test: " + e.getMessage());
@@ -116,14 +134,18 @@ public final class TestProgress implements AutoCloseable {
     }
 
     TestProgress() {
-        events = null;
+        events = List.of(new Events(null));
         progress = null;
         reader = null;
     }
 
     void read(String more) {
-        String[] lines = (rest + more).split("\n", -1);
-        rest = lines[lines.length - 1];
+        read(events.getFirst(), more);
+    }
+
+    private void read(Events from, String more) {
+        String[] lines = (from.rest + more).split("\n", -1);
+        from.rest = lines[lines.length - 1];
         for (int i = 0; i < lines.length - 1; i++) {
             String line = lines[i];
             String value = line.substring(Math.min(line.length(), 2));
@@ -157,9 +179,9 @@ public final class TestProgress implements AutoCloseable {
         progress.close();
         try {
             reader.join(1000);
-            Files.deleteIfExists(events);
+            for (Events e : events) Files.deleteIfExists(e.file);
         } catch (IOException e) {
-            Log.trace("could not delete " + events);
+            Log.trace("could not delete " + e.getMessage());
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
         }

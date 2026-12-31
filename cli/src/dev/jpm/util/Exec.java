@@ -11,10 +11,20 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.ArrayBlockingQueue;
+import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CompletableFuture;
+import java.util.concurrent.CompletionException;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.locks.ReentrantReadWriteLock;
 import java.util.function.Predicate;
 
@@ -144,6 +154,138 @@ public final class Exec {
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             return 130;
+        }
+    }
+
+    /**
+     * A command line, where it runs and what it finds in its environment besides what this process has.
+     */
+    public record Command(Path dir, List<String> cmd, Map<String, String> env) {
+    }
+
+    /**
+     * Runs commands, {@code jobs} at a time, each with an empty input. Their output is passed on through the log as if
+     * they ran one after another: {@link Relay#next()} passes on that of the next one while it runs.
+     */
+    public static Relay relay(List<Command> commands, int jobs) {
+        return new Relay(commands, jobs);
+    }
+
+    /**
+     * See {@link #relay(List, int)}. Closing it ends the commands that still run.
+     */
+    public static final class Relay implements AutoCloseable {
+        private final List<Relayed> all;
+        private final ExecutorService pool;
+        private int next;
+
+        private Relay(List<Command> commands, int jobs) {
+            all = commands.stream().map(Relayed::new).toList();
+            pool = Executors.newFixedThreadPool(jobs, Thread.ofPlatform().daemon().factory());
+            all.forEach(pool::execute);
+        }
+
+        /**
+         * Passes on the output of the next command until it has ended, and returns its exit code.
+         */
+        public int next() {
+            Relayed r = all.get(next++);
+            Log.debug("$ " + String.join(" ", r.command.cmd()));
+            try {
+                return r.pass();
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+                throw new JpmException("Interrupted");
+            }
+        }
+
+        @Override
+        public void close() {
+            pool.shutdownNow();
+            all.forEach(Relayed::end);
+        }
+    }
+
+    private static final class Relayed implements Runnable {
+        private static final int WAITING_CHUNKS = 2048;
+        private static final long LATE_NANOS = 1_000_000_000L;
+        private final Command command;
+        private final BlockingQueue<Chunk> chunks = new ArrayBlockingQueue<>(WAITING_CHUNKS);
+        private final CompletableFuture<Integer> exit = new CompletableFuture<>();
+        private final AtomicInteger open = new AtomicInteger(2);
+        private final List<Thread> readers = new CopyOnWriteArrayList<>();
+        private volatile Process process;
+
+        private record Chunk(byte[] bytes, boolean stderr) {
+        }
+
+        private Relayed(Command command) {
+            this.command = command;
+        }
+
+        @Override
+        public void run() {
+            ProcessBuilder pb = new ProcessBuilder(command.cmd());
+            if (command.dir() != null) pb.directory(command.dir().toFile());
+            pb.environment().remove("JPM_AS");
+            pb.environment().putAll(command.env());
+            try {
+                Process p = startOwned(pb);
+                process = p;
+                p.getOutputStream().close();
+                readers.add(Thread.ofPlatform().daemon().start(() -> read(p.getInputStream(), false)));
+                readers.add(Thread.ofPlatform().daemon().start(() -> read(p.getErrorStream(), true)));
+                exit.complete(p.waitFor());
+            } catch (IOException e) {
+                exit.completeExceptionally(JpmException.io("Could not run " + command.cmd().getFirst(), e));
+            } catch (InterruptedException e) {
+                exit.complete(130);
+                end();
+            }
+        }
+
+        private void read(InputStream in, boolean stderr) {
+            byte[] buffer = new byte[8192];
+            try {
+                for (int n; (n = in.read(buffer)) >= 0; ) chunks.put(new Chunk(Arrays.copyOf(buffer, n), stderr));
+            } catch (IOException e) {
+                Log.trace("output ended: " + e.getMessage());
+            } catch (InterruptedException e) {
+                Thread.currentThread().interrupt();
+            } finally {
+                open.decrementAndGet();
+            }
+        }
+
+        private int pass() throws InterruptedException {
+            long quiet = System.nanoTime();
+            while (true) {
+                boolean ended = exit.isDone(), closed = open.get() == 0;
+                Chunk c = chunks.poll(10, TimeUnit.MILLISECONDS);
+                if (c != null) {
+                    Log.child(c.bytes(), c.bytes().length, c.stderr());
+                    quiet = System.nanoTime();
+                } else if (ended
+                        && (closed || exit.isCompletedExceptionally() || System.nanoTime() - quiet > LATE_NANOS)) {
+                    readers.forEach(Thread::interrupt);
+                    return code();
+                }
+            }
+        }
+
+        private int code() {
+            try {
+                return exit.join();
+            } catch (CompletionException e) {
+                if (e.getCause() instanceof JpmException j) throw j;
+                throw e;
+            }
+        }
+
+        private void end() {
+            Process p = process;
+            if (p != null) p.destroy();
+            readers.forEach(Thread::interrupt);
         }
     }
 

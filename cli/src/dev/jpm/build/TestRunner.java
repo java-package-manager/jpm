@@ -20,6 +20,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * Runs tests on the JUnit Platform. JUnit 5 is added automatically when no test framework is declared;
@@ -68,26 +69,103 @@ public final class TestRunner {
     }
 
     /**
-     * Runs a module's tests. Returns the exit code (0 when no tests exist).
+     * A module's tests, compiled.
+     *
+     * @param tests   whether it has any
+     * @param command what runs them, or null when there is nothing to run
+     * @param code    the result when there is nothing to run
      */
-    public static int run(Builder b, Project.Module m, Selection selection) {
-        return run(b, m, selection, null);
+    public record Prepared(
+            Project.Module module,
+            boolean tests,
+            List<String> command,
+            Map<String, String> env,
+            boolean progress,
+            int code
+    ) {
+        private static Prepared none(Project.Module m, boolean tests, int code) {
+            return new Prepared(m, tests, null, Map.of(), false, code);
+        }
+
+        private Path events() {
+            return progress ? module.cacheDir().resolve("test-progress.events") : null;
+        }
+    }
+
+    private static final int MOST_JOBS = 8;
+
+    /**
+     * How many modules' tests run at the same time: {@code JPM_TEST_JOBS}, else {@code "testJobs"}, else half the
+     * processors, up to 8.
+     *
+     * @param env the value of {@code JPM_TEST_JOBS}, or null
+     */
+    public static int jobs(Manifest root, String env) {
+        if (env != null && !env.isBlank()) {
+            if (env.strip().matches("[1-9]\\d{0,3}")) return Integer.parseInt(env.strip());
+            throw new JpmException("JPM_TEST_JOBS must be a number of modules, 1 or more, not \"" + env + "\"", 2);
+        }
+        if (root.testJobs != null) return root.testJobs;
+        return Math.clamp(Runtime.getRuntime().availableProcessors() / 2, 1, MOST_JOBS);
     }
 
     /**
-     * Runs a module's tests, writing JUnit XML reports into {@code reports} when it is not null.
+     * Runs the tests of modules, {@code jobs} at a time, and returns the exit code of each, {@link #NO_MATCH} for one that has none
+     * of the test classes the filters name. The output comes one module after another, in their order.
      */
-    public static int run(Builder b, Project.Module m, Selection selection, Path reports) {
+    public static List<Integer> run(List<Prepared> modules, int jobs) {
+        List<Prepared> some = modules.stream().filter(p -> p.command != null).toList();
+        List<Integer> codes = new ArrayList<>();
+        if (jobs == 1 || some.size() < 2) {
+            for (Prepared p : modules) codes.add(p.command == null ? none(p) : run(p));
+            return codes;
+        }
+        List<Path> events = some.stream()
+                .map(Prepared::events)
+                .filter(Objects::nonNull)
+                .toList();
+        List<Exec.Command> commands = some.stream()
+                .map(p -> new Exec.Command(p.module.dir, TestProgress.relayed(p.command, p.events()), p.env))
+                .toList();
+        try (TestProgress ignored = events.isEmpty() ? null : TestProgress.of(events);
+                Exec.Relay relay = Exec.relay(commands, jobs)) {
+            for (Prepared p : modules) {
+                if (p.command == null) {
+                    codes.add(none(p));
+                    continue;
+                }
+                Log.step("Testing", p.module.name());
+                codes.add(relay.next());
+            }
+        }
+        return codes;
+    }
+
+    private static int none(Prepared p) {
+        if (!p.tests) Log.info(p.module.name() + ": no tests");
+        return p.code;
+    }
+
+    private static int run(Prepared p) {
+        Log.step("Testing", p.module.name());
+        if (!p.progress) return Exec.inherit(p.module.dir, p.command, p.env);
+        return TestProgress.run(p.module.dir, p.command, p.env, p.events());
+    }
+
+    /**
+     * Compiles a module's tests, for {@link #run(List, int)}, which writes JUnit XML reports into {@code reports} when
+     * it is not null.
+     */
+    public static Prepared prepare(Builder b, Project.Module m, Selection selection, Path reports) {
         boolean tests;
         try (Log.Progress ignored = Log.working("Compiling", m.name() + " and its tests")) {
             tests = b.compileTests(m);
         }
         if (!tests) {
-            Log.info(m.name() + ": no tests");
-            return selection.filters().isEmpty() ? 0 : NO_MATCH;
+            return Prepared.none(m, false, selection.filters().isEmpty() ? 0 : NO_MATCH);
         }
         List<String> filters = selection.filters().stream().filter(f -> selects(m, f)).toList();
-        if (!selection.filters().isEmpty() && filters.isEmpty()) return NO_MATCH;
+        if (!selection.filters().isEmpty() && filters.isEmpty()) return Prepared.none(m, true, NO_MATCH);
         List<Path> cp = b.testRuntimeClasspath(m);
         String platform = platformVersion(b.graph, m);
         if (platform == null) {
@@ -141,10 +219,7 @@ public final class TestRunner {
         }
         for (String t : selection.tags()) cmd.add("--include-tag=" + t);
         for (String t : selection.excludedTags()) cmd.add("--exclude-tag=" + t);
-        Log.step("Testing", m.name());
-        Map<String, String> env = Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT);
-        if (listener == null) return Exec.inherit(m.dir, cmd, env);
-        return TestProgress.run(m.dir, cmd, env, m.cacheDir().resolve("test-progress.events"));
+        return new Prepared(m, true, cmd, Env.forChild(b.project.dir, Env.Mode.DEVELOPMENT), listener != null, 0);
     }
 
     /**
