@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.Fragments;
+import dev.jpm.build.impl.JavaVersions;
 import dev.jpm.build.impl.Javacs;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
@@ -85,10 +86,6 @@ public final class Builder {
      * The most javacs that run at a time: each is a JVM of its own.
      */
     private static final int COMPILERS = 8;
-    /**
-     * {@link #highestRelease} by jar, size and time: the modules of a project mostly have the same dependencies.
-     */
-    private static final Map<String, Integer> RELEASES = new ConcurrentHashMap<>();
     /**
      * What is seen of class directories, while modules that share dependencies are compiled together. Null at other times.
      */
@@ -1609,7 +1606,7 @@ public final class Builder {
         }
         List<Path> jars = new ArrayList<>();
         for (String id : all) jars.addAll(jars(id, m));
-        jars.parallelStream().forEach(Builder::release);
+        JavaVersions.find(jars);
         Map<String, Integer> needs = new LinkedHashMap<>();
         for (String id : all) needs.put(id, packageRelease(id, m));
         for (String id : compiled) {
@@ -1691,17 +1688,13 @@ public final class Builder {
             Integer t = project.module(id.substring("workspace:".length())).manifest.targetMajor();
             return t == null ? 0 : t;
         }
-        return jars(id, m).stream().mapToInt(Builder::release).max().orElse(0);
+        return jars(id, m).stream().mapToInt(JavaVersions::of).max().orElse(0);
     }
 
     private List<Path> jars(String id, Project.Module m) {
         Graph.Pkg p = graph.get(id);
         if (p == null || p.kind == Graph.Kind.LOCAL) return List.of();
         return paths(id, m).stream().filter(Files::isRegularFile).toList();
-    }
-
-    private static int release(Path jar) {
-        return RELEASES.computeIfAbsent(jar + " " + stamp(jar), k -> highestRelease(jar));
     }
 
     private record Newer(String msg, String hint, int line, Path file) {
@@ -1737,25 +1730,6 @@ public final class Builder {
                 0,
                 m.manifest.file
         );
-    }
-
-    static int highestRelease(Path jar) {
-        int highest = 0;
-        try (ZipFile zf = new ZipFile(jar.toFile())) {
-            var en = zf.entries();
-            while (en.hasMoreElements()) {
-                ZipEntry e = en.nextElement();
-                String n = e.getName();
-                if (!n.endsWith(".class") || n.startsWith("META-INF/") || n.endsWith("module-info.class")) continue;
-                try (InputStream in = zf.getInputStream(e)) {
-                    byte[] h = in.readNBytes(8);
-                    if (h.length == 8 && (h[0] & 0xff) == 0xCA && (h[1] & 0xff) == 0xFE)
-                        highest = Math.max(highest, ((h[6] & 0xff) << 8 | (h[7] & 0xff)) - 44);
-                }
-            }
-        } catch (IOException ignored) {
-        }
-        return highest;
     }
 
     /**

@@ -29,7 +29,7 @@ JDK compiles: a runtime dependency (`runtimeOnly` included) is then a warning, s
 and it fails to load on the older Javas the target allows; a dev dependency, which the platform provides
 at run time (such as a server API), and test dependencies are not reported. The check reads the class
 files of each jar (not `META-INF/versions/` or `module-info.class`), and runs again only when a jar, the
-target or the JDK changes.
+target or the JDK changes. What a jar needs is kept in `~/.jpm/cache`, by its checksum, so each jar is read once.
 
 Several jpm processes can work in one project at the same time, such as `jpm test` in one terminal and `jpm check` in
 another: one builds, and the others print `Waiting for another jpm` until it is done, then use what it built. Only

@@ -1,6 +1,9 @@
 package dev.jpm.build;
 
 import dev.jpm.Manifest;
+import dev.jpm.build.impl.JavaVersions;
+import dev.jpm.util.Fs;
+import dev.jpm.util.Hash;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
@@ -8,6 +11,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
@@ -35,7 +39,7 @@ class DependencyTargetTest {
             put(z, "META-INF/versions/21/a/A.class", header(21));
             put(z, "a/readme.txt", "text".getBytes());
         }
-        assertEquals(11, Builder.highestRelease(jar));
+        assertEquals(11, JavaVersions.scan(jar));
     }
 
     @Test
@@ -44,7 +48,31 @@ class DependencyTargetTest {
         try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream z = new ZipOutputStream(out)) {
             put(z, "a/readme.txt", "text".getBytes());
         }
-        assertEquals(0, Builder.highestRelease(jar));
+        assertEquals(0, JavaVersions.scan(jar));
+    }
+
+    /**
+     * What a jar needs is kept by its checksum, so it is found without reading the classes again; a jar that cannot be
+     * read is not remembered.
+     */
+    @Test
+    void theVersionIsKeptByChecksum(@TempDir Path dir) throws IOException {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        Path kept = dir.resolve("home/cache/java-versions.txt");
+        Path jar = dir.resolve("lib.jar");
+        try (OutputStream out = Files.newOutputStream(jar); ZipOutputStream z = new ZipOutputStream(out)) {
+            put(z, "a/A.class", header(17));
+        }
+        Path broken = dir.resolve("broken.jar");
+        Fs.write(broken, "no jar");
+        JavaVersions.find(List.of(jar, broken));
+        assertEquals(17, JavaVersions.of(jar));
+        assertEquals(0, JavaVersions.of(broken));
+        assertEquals(Hash.sha256(jar) + " 17\n", Fs.read(kept));
+
+        System.setProperty("jpm.home", dir.resolve("other").toString());
+        Fs.write(dir.resolve("other/cache/java-versions.txt"), "damaged\n" + Hash.sha256(jar) + " 21\n");
+        assertEquals(21, JavaVersions.of(jar), "taken from the file");
     }
 
     @Test
