@@ -372,7 +372,7 @@ public final class Install {
                     boolean had = jar.toFile().exists();
                     jar = repo.require(p.group(), p.name(), p.version, p.classifier(), p.type);
                     if (!had) Log.debug("downloaded " + p);
-                    String sha = Hash.sha256(jar);
+                    String sha = Hash.cached(jar);
                     if (p.sha256 != null && !p.sha256.equals(sha)) {
                         throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
                                 + ":\n  locked:   " + p.sha256 + "\n  download: " + sha)

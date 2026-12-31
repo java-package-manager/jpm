@@ -13,8 +13,10 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -22,6 +24,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * {@link Builder#compileMain(java.util.Collection)}: several modules at a time, each after those it needs.
@@ -148,6 +151,56 @@ class ParallelCompileTest {
             }
             assertEquals(1, javacs.started());
         }
+    }
+
+    /**
+     * The first build only notes that the compiler was used, the second records its classes, and later ones start from
+     * them. One that cannot be read changes nothing.
+     */
+    @Test
+    void compilersStartFromAnArchiveOfTheirClasses() throws IOException {
+        System.setProperty("jpm.home", tmp.resolve("home").toString());
+        Jdk jdk = Toolchain.require(JavaSpec.any());
+        assumeTrue(jdk.major() >= 13 && Files.exists(jdk.home().resolve("lib/server/classes.jsa")));
+        compileOnce(jdk, "class A { }");
+        assertEquals(List.of(), archives());
+        compileOnce(jdk, "class A { int a; }");
+        Path archive = archives().getFirst();
+        assertTrue(Files.size(archive) > 0);
+        FileTime made = Files.getLastModifiedTime(archive);
+        compileOnce(jdk, "class A { int b; }");
+        assertEquals(made, Files.getLastModifiedTime(archive), "it is recorded once");
+        Fs.write(archive, "not an archive");
+        compileOnce(jdk, "class A { int c; }");
+        assertEquals(List.of(archive), archives());
+    }
+
+    private List<Path> archives() {
+        return Fs.files(tmp.resolve("home"), ".jsa");
+    }
+
+    private void compileOnce(Jdk jdk, String source) {
+        Fs.write(tmp.resolve("s/A.java"), source);
+        List<String> printed = new ArrayList<>();
+        try (Javacs javacs = new Javacs()) {
+            assertTrue(Compiler.compile(
+                    new Compiler.Request(
+                            "t",
+                            jdk,
+                            jdk.major(),
+                            List.of(tmp.resolve("s")),
+                            List.of(),
+                            List.of(),
+                            tmp.resolve("o/classes"),
+                            tmp.resolve("o/state.json"),
+                            List.of(),
+                            "k"
+                    )
+                            .with(new Compiler.Runner(javacs::run, printed::add))
+            ));
+            assertEquals(1, javacs.started());
+        }
+        assertEquals(List.of(""), printed);
     }
 
     /**

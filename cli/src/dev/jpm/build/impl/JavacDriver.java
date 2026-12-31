@@ -69,7 +69,7 @@ public final class JavacDriver {
                     }
                     if (args[0].equals("--serve")) {
                         serve();
-                        return;
+                        System.exit(0);
                     }
                     boolean ok = compile(args[0]);
                     System.err.flush();

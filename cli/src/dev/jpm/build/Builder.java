@@ -77,6 +77,7 @@ public final class Builder {
     private final Map<String, String> env;
     private final Map<String, List<Path>> artifacts = new HashMap<>();
     private final Set<String> building = new LinkedHashSet<>();
+    private final Map<String, Boolean> processors = new HashMap<>();
     private final Map<String, Boolean> compiledModules = new HashMap<>();
     private final Env.Mode mode;
     private final Map<String, Builder> isolatedBuilders = new HashMap<>();
@@ -92,6 +93,10 @@ public final class Builder {
      * What is seen of class directories, while modules that share dependencies are compiled together. Null at other times.
      */
     private Map<Path, Compiler.Visible> visible;
+    /**
+     * {@link #stamp} of the jars on the classpaths, for as long as {@link #visible}: they do not change meanwhile.
+     */
+    private Map<Path, String> stamps;
     private final Builder parent;
     private KotlinTargets kotlinTargets;
 
@@ -496,11 +501,13 @@ public final class Builder {
      */
     public void compileMain(Collection<Project.Module> modules) {
         locked(() -> {
-            visible = new HashMap<>();
+            visible = new ConcurrentHashMap<>();
+            stamps = new HashMap<>();
             try (Javacs javacs = new Javacs()) {
                 for (List<Project.Module> layer : layers(modules)) compileLayer(layer, javacs);
             } finally {
                 visible = null;
+                stamps = null;
             }
             return null;
         });
@@ -1055,12 +1062,13 @@ public final class Builder {
      * is not a class, since the compiler follows its classes one by one ({@link #upstream}).
      */
     private String inputsKey(List<Path> cp, List<Path> proc, List<String> javacArgs) {
+        cp.stream().filter(Files::isDirectory).toList().parallelStream().forEach(this::visible);
         Hash h = new Hash();
-        for (Path p : cp) h.add("cp " + p + " " + (Files.isDirectory(p) ? visible(p).rest() : stamp(p)));
+        for (Path p : cp) h.add("cp " + p + " " + (Files.isDirectory(p) ? visible(p).rest() : jarStamp(p)));
         List<Path> dirs = proc.stream().filter(Files::isDirectory).toList();
         boolean run = javacArgs.stream().anyMatch(a -> a.startsWith("-processor") || a.startsWith("--processor"))
                 || dirs.stream().anyMatch(d -> Files.isDirectory(d.resolve("META-INF").resolve("services")));
-        for (Path p : proc) h.add("proc " + p + " " + (Files.isDirectory(p) ? processorKey(p, run) : stamp(p)));
+        for (Path p : proc) h.add("proc " + p + " " + (Files.isDirectory(p) ? processorKey(p, run) : jarStamp(p)));
         return h.hex();
     }
 
@@ -1081,6 +1089,11 @@ public final class Builder {
 
     private Compiler.Visible upstream(List<Path> cp) {
         return Compiler.Visible.all(cp.stream().filter(Files::isDirectory).map(this::visible).toList());
+    }
+
+    private String jarStamp(Path jar) {
+        Map<Path, String> known = parent != null ? parent.stamps : stamps;
+        return known == null ? stamp(jar) : known.computeIfAbsent(jar, Builder::stamp);
     }
 
     private static String stamp(Path p) {
@@ -1167,16 +1180,17 @@ public final class Builder {
         Manifest.Minify minify = m.manifest.minify;
         if (minify != null && minify.includeIgnored())
             Log.warn(m.manifest.file.getFileName() + ": minify.include is ignored because minify.exclude is set");
-        Hash key = new Hash()
+        Hash h = new Hash()
                 .add("flat-v1")
                 .add(Jars.FORMAT)
                 .add(attrs.toString())
                 .add(new TreeMap<>(m.manifest.relocate).toString())
                 .add("minify " + minify + (minify == null ? "" : " " + m.manifest.mains.values()));
         for (Path in : inputs)
-            key.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
+            h.add(in.getFileName().toString()).add(Files.isDirectory(in) ? treeKey(List.of(in)) : Hash.sha256(in));
+        String key = h.hex();
         Path stamp = m.cacheDir().resolve("bundle.key");
-        if (Files.exists(out) && Files.exists(stamp) && Fs.read(stamp).equals(key.hex())) {
+        if (Files.exists(out) && Files.exists(stamp) && Fs.read(stamp).equals(key)) {
             Log.step(
                     "Up to date",
                     m.dir.relativize(out) + Log.dim(" (" + (inputs.size() - 1) + " dependencies merged)")
@@ -1193,7 +1207,7 @@ public final class Builder {
             );
         }
         int entries = Jars.merge(out, inputs, attrs, new Relocator(m.manifest.relocate), minifier);
-        Fs.write(stamp, key.hex());
+        Fs.write(stamp, key);
         String minified = minifier == null ? "" : ", " + minifier.removed() + " unused classes removed";
         Log.step(
                 "Bundled",
@@ -1644,6 +1658,10 @@ public final class Builder {
     }
 
     private boolean isProcessor(String id, Project.Module m) {
+        return processors.computeIfAbsent(id, k -> hasProcessor(k, m));
+    }
+
+    private boolean hasProcessor(String id, Project.Module m) {
         Graph.Pkg p = graph.get(id);
         if (p == null || p.kind == Graph.Kind.LOCAL) return false;
         for (Path jar : paths(id, m)) {
@@ -1662,7 +1680,7 @@ public final class Builder {
         if (p.kind == Graph.Kind.LOCAL)
             return "target " + project.module(id.substring("workspace:".length())).manifest.targetMajor();
         StringBuilder b = new StringBuilder();
-        for (Path jar : paths(id, m)) b.append(jar).append(' ').append(stamp(jar)).append(' ');
+        for (Path jar : paths(id, m)) b.append(jar).append(' ').append(jarStamp(jar)).append(' ');
         return b.toString();
     }
 
@@ -1792,13 +1810,7 @@ public final class Builder {
             List<Graph.Edge> edges = new ArrayList<>(p.deps.values());
             List<Path> cp = new ArrayList<>();
             for (String id : graph.closure(edges, Graph.Walk.COMPILE)) cp.addAll(paths(id, null));
-            List<Path> proc = List.of();
             List<Manifest.Dependency> devDeps = mod.manifest().deps(Manifest.Scope.DEV);
-            if (!devDeps.isEmpty()) {
-                proc = buildToolClasspath(p, devDeps);
-                cp.addAll(proc);
-            }
-            cp = Compiler.distinct(cp);
 
             Manifest topConsumer = project.root.isWorkspaceRoot() ? null : project.root;
             Map<String, Object> provided = null;
@@ -1830,19 +1842,28 @@ public final class Builder {
                     .add(jdk.id())
                     .add(Integer.toString(release));
             for (Defines.Value v : defs) kh.add(v.name() + "=" + v.value());
-            for (Path c : cp) kh.add(c.toString()).add(Files.isDirectory(c) ? visible(c).hash() : stamp(c));
-            String key = kh.hex().substring(0, 24);
-            Path buildDir = Fs.home().resolve("builds").resolve(Patches.safeName(p.id)).resolve(key);
+            String base = kh.hex();
             String artifact = DepKey.parse(p.id).mavenArtifact();
+            Path builds = Fs.home().resolve("builds").resolve(Patches.safeName(p.id));
+            List<Path> tools = devDeps.isEmpty() ? List.of() : cachedTools(p, devDeps);
+            if (tools != null) {
+                Path built = builds.resolve(gitKey(base, cp, tools)).resolve(artifact + "-" + p.version + ".jar");
+                if (Files.exists(built)) return built;
+            }
+            List<Path> proc = devDeps.isEmpty() ? List.of() : buildToolClasspath(p, devDeps);
+            String key = gitKey(base, cp, proc);
+            cp.addAll(proc);
+            cp = Compiler.distinct(cp);
+            Path buildDir = builds.resolve(key);
             Path jar = buildDir.resolve(artifact + "-" + p.version + ".jar");
             if (Files.exists(jar)) return jar;
             Path sources = src;
-            List<Path> classpath = cp, processors = proc;
+            List<Path> classpath = cp, tooling = proc;
             return BuildLock.hold(buildDir.resolveSibling(key + ".lock"), p.id + " " + p.version, () -> Files.exists(
                     jar
             )
                     ? jar
-                    : compileGit(p, mod, sources, buildDir, jar, jdk, release, defs, classpath, processors, key));
+                    : compileGit(p, mod, sources, buildDir, jar, jdk, release, defs, classpath, tooling, key));
         } finally {
             building.remove(p.id);
         }
@@ -1938,13 +1959,9 @@ public final class Builder {
      * is kept for the commit (ADR 0007), since {@code project.lock} does not have it.
      */
     private List<Path> buildToolClasspath(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
-        List<Resolver.Root> roots = new ArrayList<>();
-        for (Manifest.Dependency d : devDeps) roots.add(new Resolver.Root(p.id, d.key(), d.spec(), d.exclusions()));
+        List<Resolver.Root> roots = toolRoots(p, devDeps);
         String key = devKey(p, roots);
-        Path kept = Fs.home()
-                .resolve("builds")
-                .resolve(Patches.safeName(p.id))
-                .resolve("dev-" + key.substring(0, 24) + ".jsonc");
+        Path kept = keptTools(p, key);
         try {
             Lockfile before = Lockfile.read(kept);
             if (before != null && key.equals(before.inputs)) return toolJars(before.graph, roots, Graph.Walk.ALL);
@@ -1956,6 +1973,51 @@ public final class Builder {
         List<Path> jars = toolJars(g, roots, Graph.Walk.ALL);
         Fs.write(kept, text);
         return jars;
+    }
+
+    /**
+     * What {@link #buildToolClasspath} gives when all of it is in the cache, without comparing the jars with their locked
+     * checksums, or null. Only good to find out whether the dependency is built already: nothing may run or read these.
+     */
+    private List<Path> cachedTools(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
+        List<Resolver.Root> roots = toolRoots(p, devDeps);
+        String key = devKey(p, roots);
+        try {
+            Lockfile before = Lockfile.read(keptTools(p, key));
+            if (before == null || !key.equals(before.inputs)) return null;
+            for (Graph.Pkg t : before.graph.pkgs.values()) {
+                if (t.kind != Graph.Kind.MAVEN) return null;
+                if (!t.hasJar) continue;
+                t.artifact = repo.local(t.group(), t.name(), t.version, t.classifier(), t.type);
+                if (!Files.isRegularFile(t.artifact)) return null;
+            }
+            return jarsOf(before.graph, roots, Graph.Walk.ALL);
+        } catch (JpmException e) {
+            Log.debug("cannot tell the dev dependencies of " + p.id + " from the cache: " + e.getMessage());
+            return null;
+        }
+    }
+
+    private static List<Resolver.Root> toolRoots(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
+        return devDeps.stream()
+                .map(d -> new Resolver.Root(p.id, d.key(), d.spec(), d.exclusions()))
+                .toList();
+    }
+
+    private static Path keptTools(Graph.Pkg p, String key) {
+        return Fs.home()
+                .resolve("builds")
+                .resolve(Patches.safeName(p.id))
+                .resolve("dev-" + key.substring(0, 24) + ".jsonc");
+    }
+
+    private String gitKey(String base, List<Path> cp, List<Path> tools) {
+        List<Path> all = new ArrayList<>(cp);
+        all.addAll(tools);
+        Hash h = new Hash().add(base);
+        for (Path c : Compiler.distinct(all))
+            h.add(c.toString()).add(Files.isDirectory(c) ? visible(c).hash() : jarStamp(c));
+        return h.hex().substring(0, 24);
     }
 
     /**
@@ -1995,6 +2057,10 @@ public final class Builder {
 
     private List<Path> toolJars(Graph g, List<Resolver.Root> roots, Graph.Walk walk) {
         Install.fetch(g, repo);
+        return jarsOf(g, roots, walk);
+    }
+
+    private List<Path> jarsOf(Graph g, List<Resolver.Root> roots, Graph.Walk walk) {
         List<Graph.Edge> edges = new ArrayList<>();
         for (Resolver.Root r : roots) edges.add(new Graph.Edge(ResolveInputs.idOf(r.key()), false, Set.of()));
         Builder sub = new Builder(project, g, repo, Env.Mode.PRODUCTION);

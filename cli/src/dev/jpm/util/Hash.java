@@ -5,14 +5,18 @@ import java.io.InputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.BasicFileAttributes;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
+import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * SHA-256 helpers.
  */
 public final class Hash {
+    private static final Map<String, String> FILES = new ConcurrentHashMap<>();
     private final MessageDigest md;
 
     /**
@@ -64,6 +68,22 @@ public final class Hash {
      */
     public String hex() {
         return HexFormat.of().formatHex(md.digest());
+    }
+
+    /**
+     * {@link #sha256(Path)} of a file in jpm's cache, read once per process unless its size or time changes: a project's
+     * graphs and the build tools of its Git dependencies mostly share jars.
+     */
+    public static String cached(Path file) {
+        try {
+            BasicFileAttributes a = Files.readAttributes(file, BasicFileAttributes.class);
+            return FILES.computeIfAbsent(
+                    file + " " + a.size() + " " + a.lastModifiedTime() + " " + a.fileKey(),
+                    k -> sha256(file)
+            );
+        } catch (IOException e) {
+            throw JpmException.io("Could not read " + file, e);
+        }
     }
 
     /**

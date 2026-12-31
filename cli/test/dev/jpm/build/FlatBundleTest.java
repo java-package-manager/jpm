@@ -15,6 +15,7 @@ import java.io.OutputStream;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.attribute.FileTime;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -148,5 +149,13 @@ class FlatBundleTest {
         long before = Files.getLastModifiedTime(jar).toMillis();
         b.flatBundle(p.modules.getFirst());
         assertEquals(before, Files.getLastModifiedTime(jar).toMillis());
+
+        Fs.write(project.resolve("src/assets/plugin.yml"), "name: BedWars2\nmain: bw.BedWars\n");
+        Builder changed = new Builder(p, g, mr, Env.Mode.PRODUCTION);
+        changed.flatBundle(p.modules.getFirst());
+        assertEquals("name: BedWars2\nmain: bw.BedWars\n", read(jar).get("plugin.yml"));
+        Files.setLastModifiedTime(jar, FileTime.fromMillis(1000));
+        changed.flatBundle(p.modules.getFirst());
+        assertEquals(1000, Files.getLastModifiedTime(jar).toMillis(), "up to date again after it was bundled anew");
     }
 }

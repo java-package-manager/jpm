@@ -15,6 +15,8 @@ import java.time.format.DateTimeParseException;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * A cached bare mirror of a Git repository, driven through the system {@code git} command so SSH keys
@@ -22,6 +24,7 @@ import java.util.Map;
  */
 public final class GitRepo {
     private static final Map<String, GitRepo> OPEN = new LinkedHashMap<>();
+    private final Set<String> present = ConcurrentHashMap.newKeySet();
 
     private final DepKey key;
     private final String url;
@@ -189,7 +192,10 @@ public final class GitRepo {
     }
 
     private boolean hasCommit(String commit) {
-        return Exec.capture(mirror, Exec.cmd("git", "cat-file", "-e", commit + "^{commit}")).ok();
+        if (present.contains(commit)) return true;
+        boolean has = Exec.capture(mirror, Exec.cmd("git", "cat-file", "-e", commit + "^{commit}")).ok();
+        if (has) present.add(commit);
+        return has;
     }
 
     /**
@@ -274,7 +280,15 @@ public final class GitRepo {
      */
     public String show(String commit, String path) {
         Exec.Result r = Exec.capture(mirror, Exec.cmd("git", "show", commit + ":" + path));
+        if (r.ok()) present.add(commit);
         return r.ok() ? r.out() : null;
+    }
+
+    /**
+     * {@link #show} without fetching: also null when the mirror does not have the commit yet.
+     */
+    public String showCached(String commit, String path) {
+        return Files.isDirectory(mirror) ? show(commit, path) : null;
     }
 
     /**

@@ -25,3 +25,6 @@ Status: accepted
 - A `-SNAPSHOT` version's files change with every build, so a lock that pins one fails once it moves on;
   `jpm update` re-pins it.
 - Signatures (`.asc`) are checked only against a trusted key list: [ADR 0019](0019-signatures.md).
+- Every command compares each locked jar with its checksum once, however many graphs of the project have it. The build
+  tools of a Git dependency are compared before they run, and not when the dependency is built already: hashing them
+  took a quarter of a build that had nothing to do.

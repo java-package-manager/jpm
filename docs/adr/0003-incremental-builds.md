@@ -17,6 +17,10 @@ Status: accepted
   modules. They end with the build. A daemon that outlives it would be faster still, but holds memory and
   can be stale, and jpm has nothing else that keeps running. If a shared JVM ends early, because a
   processor calls `System.exit` for example, the module is compiled again in one of its own.
+- Those JVMs start from an archive of the classes javac loads (`ClassArchive`, class data sharing), which saves about
+  a third of a short compile. It is recorded while a build runs, from the second build with a JDK on, so a machine that
+  builds once, as in CI, does not pay for it. A JVM that cannot record or read one works without. The JDK 25 AOT cache
+  was another 60 ms faster, but needs that JDK and twice the space.
 - A processor in a jar cannot use the classes of a workspace module, so class folders on the processor path
   count by their classes only when one declares a service or `javacArgs` name a processor.
 - After a compile, jpm maps each class file to the source that produced it. Sources that used a deleted

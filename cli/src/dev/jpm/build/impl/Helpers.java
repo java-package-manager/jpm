@@ -2,6 +2,7 @@ package dev.jpm.build.impl;
 
 import dev.jpm.api.log.Log;
 import dev.jpm.build.Compiler;
+import dev.jpm.build.Jars;
 import dev.jpm.toolchain.Jdk;
 import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
@@ -13,28 +14,27 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Map;
 
 public final class Helpers {
+    static final String JAR = "helper.jar";
+
     private Helpers() {
     }
 
     public static List<Path> classpath(Jdk jdk, String name, String source, List<Path> libraries) {
-        Hash h = new Hash().add("helper-v1").add(jdk.id()).add(name).add(source);
+        Hash h = new Hash().add("helper-v2").add(jdk.id()).add(name).add(source);
         for (Path p : libraries) h.add(p.getFileName().toString());
         Path out = Fs.home().resolve("cache").resolve("helpers").resolve(h.hex().substring(0, 24));
-        if (!Files.isRegularFile(out.resolve(mainClass(name)))) build(jdk, name, source, libraries, out);
-        List<Path> all = new ArrayList<>(List.of(out));
+        Path jar = out.resolve(JAR);
+        if (!Files.isRegularFile(jar)) build(jdk, name, source, libraries, out);
+        List<Path> all = new ArrayList<>(List.of(jar));
         all.addAll(libraries);
         return all;
     }
 
-    private static String mainClass(String name) {
-        return name.replace('.', '/') + ".class";
-    }
-
     private static void build(Jdk jdk, String name, String source, List<Path> cp, Path out) {
         Log.debug("compiling " + name + " for " + jdk.id());
-        String main = mainClass(name);
         Fs.mkdirs(out.getParent());
         Path tmp;
         try {
@@ -57,12 +57,14 @@ public final class Helpers {
                 throw new JpmException(
                         "Could not compile jpm's " + name + " with " + jdk.id() + ":\n" + (r.out() + r.err()).strip()
                 );
+            Path made = tmp.resolve("made");
+            Jars.write(made.resolve(JAR), List.of(classes), Map.of());
             try {
-                if (Files.isDirectory(out) && !Files.isRegularFile(out.resolve(main))) Fs.deleteTree(out);
-                Fs.replace(classes, out);
+                if (Files.isDirectory(out) && !Files.isRegularFile(out.resolve(JAR))) Fs.deleteTree(out);
+                Fs.replace(made, out);
             } catch (IOException e) {
-                if (!Files.isRegularFile(out.resolve(main)))
-                    throw JpmException.io("Could not move " + classes + " to " + out, e);
+                if (!Files.isRegularFile(out.resolve(JAR)))
+                    throw JpmException.io("Could not move " + made + " to " + out, e);
             }
         } finally {
             try {

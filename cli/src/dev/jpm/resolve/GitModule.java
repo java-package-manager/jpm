@@ -55,12 +55,13 @@ public record GitModule(
 
     private static GitModule locateUncached(DepKey key, String commit) {
         GitRepo repo = GitRepo.of(key);
-        repo.ensureCommit(commit);
+        String rootText = repo.showCached(commit, Manifest.FILE);
+        if (rootText == null) repo.ensureCommit(commit);
         Function<String, String> read = rel -> repo.show(
                 commit,
                 rel.isEmpty() ? Manifest.FILE : rel + "/" + Manifest.FILE
         );
-        String rootText = read.apply("");
+        if (rootText == null) rootText = read.apply("");
         if (rootText == null) {
             Map<String, String> imported = ImportedRepo.manifests(key, commit);
             read = imported::get;
