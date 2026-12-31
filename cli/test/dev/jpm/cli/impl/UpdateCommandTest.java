@@ -1,5 +1,6 @@
 package dev.jpm.cli.impl;
 
+import com.sun.net.httpserver.HttpServer;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.testing.TestRepo;
@@ -8,6 +9,10 @@ import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
+import java.net.InetAddress;
+import java.net.InetSocketAddress;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
@@ -72,6 +77,58 @@ class UpdateCommandTest {
             assertEquals(manifest, Fs.read(p.resolve("project.jsonc")));
         } finally {
             Log.sink(null);
+        }
+    }
+
+    /**
+     * Without a name, only the server a package is locked from is asked, with every repository on it; with one, all are.
+     */
+    @Test
+    void updateAsksTheServerInTheLock(@TempDir Path dir) throws IOException {
+        System.setProperty("jpm.home", dir.resolve("home").toString());
+        HttpServer server = HttpServer.create(new InetSocketAddress(InetAddress.getLoopbackAddress(), 0), 0);
+        server.createContext("/", ex -> {
+            Path file = dir.resolve(ex.getRequestURI().getPath().substring(1));
+            byte[] body = Files.isRegularFile(file) ? Files.readAllBytes(file) : new byte[0];
+            boolean send = body.length > 0 && !ex.getRequestMethod().equals("HEAD");
+            ex.sendResponseHeaders(body.length > 0 ? 200 : 404, send ? body.length : -1);
+            if (send) ex.getResponseBody().write(body);
+            ex.close();
+        });
+        server.start();
+        try {
+            int port = server.getAddress().getPort();
+            String near = "http://localhost:" + port + "/", far = "http://127.0.0.1:" + port + "/far/";
+            new TestRepo(dir.resolve("releases")).publish("g:lib:1.0.0");
+            Path p = dir.resolve("p"), lock = p.resolve("project.lock");
+            Fs.write(
+                    p.resolve("project.jsonc"),
+                    "{ \"name\": \"app\", \"version\": \"1.0.0\", \"repositories\": [\"" + far + "\", \"" + near
+                            + "releases/\", \"" + near + "snapshots/\"], \"runtime\": { \"g:lib\": \"^1.0.0\" } }"
+            );
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>()));
+            assertTrue(Fs.read(lock).contains(near + "releases/"), Fs.read(lock));
+
+            new TestRepo(dir.resolve("snapshots")).publish("g:lib:1.1.0");
+            new TestRepo(dir.resolve("far")).publish("g:lib:1.2.0");
+            List<String> out = new ArrayList<>();
+            Log.sink((level, message) -> out.add(message));
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("--check"))));
+            assertTrue(out.stream().anyMatch(l -> l.contains("g:lib 1.0.0 -> 1.1.0")), out.toString());
+            out.clear();
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("--check", "g:lib"))));
+            assertTrue(out.stream().anyMatch(l -> l.contains("g:lib 1.0.0 -> 1.2.0")), out.toString());
+
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>()));
+            assertTrue(
+                    Fs.read(lock).contains("\"1.1.0\"") && Fs.read(lock).contains(near + "snapshots/"),
+                    Fs.read(lock)
+            );
+            assertEquals(0, new UpdateCommand(p).run(new ArrayList<>(List.of("g:lib"))));
+            assertTrue(Fs.read(lock).contains("\"1.2.0\"") && Fs.read(lock).contains(far), Fs.read(lock));
+        } finally {
+            Log.sink(null);
+            server.stop(0);
         }
     }
 

@@ -103,6 +103,26 @@ class VersionListingTest {
     }
 
     @Test
+    void onlyTheServersTheLockNamesAreAsked() {
+        String far = "http://localhost:" + server.getAddress().getPort() + "/";
+        assertTrue(!far.equals(base), base);
+        MavenRepo r = new MavenRepo(List.of(far + "far", base + "releases", base + "snapshots"), true);
+        r.setRefreshMetadata(true);
+        r.prefer("g", "lib", "3.0", base + "releases");
+        r.prefer("g", "moved", "3.0", base + "releases");
+        r.askOnlyLockedServers();
+        answers.putAll(Map.of("releases", "3.0", "snapshots", "4.0-alpha", "far", "5.0"));
+        assertEquals("[3.0, 4.0-alpha]", r.versions("g", "lib").toString());
+        assertEquals(2, requests.getAndSet(0));
+        assertEquals("[3.0, 4.0-alpha, 5.0]", r.versionsEverywhere("g", "lib").toString());
+        assertEquals("[3.0, 4.0-alpha, 5.0]", r.versions("g", "unlocked").toString());
+
+        answers.remove("releases");
+        answers.remove("snapshots");
+        assertEquals("[5.0]", r.versions("g", "moved").toString(), "the locked server does not have it any more");
+    }
+
+    @Test
     void aModuleNobodyHadIsLookedForAgain() {
         JpmException e = assertThrows(JpmException.class, () -> versions("new", false));
         assertTrue(e.getMessage().contains("Could not find g:new"), e.getMessage());

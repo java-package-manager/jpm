@@ -46,7 +46,9 @@ Status: accepted
   versions of a library from two repositories (`MavenRepo.prefer`).
 - A lock an older jpm wrote has no `"build"`. It stays valid, and is not written just for that: the versions are resolved by
   the build, once per commit, repositories and JDK, and kept in `~/.jpm/builds/<package>/dev-<key>.jsonc`, until the next
-  `jpm add`, `jpm remove` or `jpm update`. The same goes for what cannot be resolved while locking, which is only a warning.
+  `jpm add`, `jpm remove` or `jpm update`.
+- When one of them cannot be resolved, nothing is locked and the command fails, as a server that did not answer once would
+  otherwise leave a lock that makes every later build search again.
 - The `dev` dependencies of all Git dependencies that are built for the first time are resolved and downloaded at the
   same time, while the project's modules compile (`ToolsAhead`). What fails there is tried again, and reported, when the
   dependency is built. One with a Git dependency among its `dev` dependencies waits for its turn: that can add

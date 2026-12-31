@@ -26,6 +26,7 @@ import java.time.format.DateTimeParseException;
 import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -33,6 +34,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.ExecutionException;
@@ -59,6 +61,8 @@ public final class MavenRepo {
     private final Set<Path> asked = ConcurrentHashMap.newKeySet();
     private final ConcurrentHashMap<String, FutureTask<List<Version>>> versionsMemo = new ConcurrentHashMap<>();
     private final ConcurrentHashMap<String, String> preferred = new ConcurrentHashMap<>();
+    private final ConcurrentHashMap<String, Set<String>> locked = new ConcurrentHashMap<>();
+    private volatile boolean onlyLockedServers;
     private final ConcurrentHashMap<Path, String> pinned = new ConcurrentHashMap<>();
 
     /**
@@ -128,6 +132,25 @@ public final class MavenRepo {
     public void prefer(String group, String artifact, String version, String repository) {
         String r = repository == null ? repos.getFirst() : slash(repository);
         preferred.put(group + ":" + artifact + ":" + version, r);
+        locked.computeIfAbsent(group + ":" + artifact, k -> ConcurrentHashMap.newKeySet()).add(r);
+    }
+
+    /**
+     * From now on {@link #versions} asks only the servers {@code project.lock} has a module from: every repository on
+     * them, as releases and snapshots are often two repositories of one server. It still asks all repositories for a
+     * module the lock does not have, and when those servers list no version of it.
+     */
+    public void askOnlyLockedServers() {
+        onlyLockedServers = true;
+        versionsMemo.clear();
+    }
+
+    private List<String> lockedServers(String group, String artifact) {
+        Set<String> from = locked.get(group + ":" + artifact);
+        if (!onlyLockedServers || from == null || !repos.containsAll(from)) return repositories();
+        Set<String> servers = new HashSet<>();
+        for (String r : from) servers.add(origin(r));
+        return repos.stream().filter(r -> servers.contains(origin(r))).toList();
     }
 
     /**
@@ -766,11 +789,30 @@ public final class MavenRepo {
     }
 
     /**
-     * All published versions of a module, from maven-metadata.xml.
+     * All published versions of a module, from maven-metadata.xml; see {@link #askOnlyLockedServers}.
      */
     public List<Version> versions(String group, String artifact) {
-        String id = group + ":" + artifact;
-        FutureTask<List<Version>> mine = new FutureTask<>(() -> loadVersions(group, artifact));
+        List<String> servers = lockedServers(group, artifact);
+        if (servers.size() < repos.size()) {
+            List<Version> found = versions(group + ":" + artifact + " locked", () -> {
+                List<Version> out = list(servers, group, artifact, true).versions();
+                out.sort(null);
+                return out;
+            });
+            if (!found.isEmpty()) return found;
+        }
+        return versionsEverywhere(group, artifact);
+    }
+
+    /**
+     * All published versions of a module in every repository, whatever {@link #askOnlyLockedServers} says.
+     */
+    public List<Version> versionsEverywhere(String group, String artifact) {
+        return versions(group + ":" + artifact, () -> loadVersions(group, artifact));
+    }
+
+    private List<Version> versions(String id, Callable<List<Version>> load) {
+        FutureTask<List<Version>> mine = new FutureTask<>(load);
         FutureTask<List<Version>> loading = versionsMemo.putIfAbsent(id, mine);
         if (loading == null) {
             loading = mine;
@@ -813,8 +855,8 @@ public final class MavenRepo {
     }
 
     private List<Version> loadVersions(String group, String artifact) {
-        Listing l = list(group, artifact, false);
-        if (l.versions().isEmpty() && l.skipped()) l = list(group, artifact, true);
+        Listing l = list(repositories(), group, artifact, false);
+        if (l.versions().isEmpty() && l.skipped()) l = list(repositories(), group, artifact, true);
         List<Version> out = l.versions();
         if (out.isEmpty()) {
             if (!l.problems().isEmpty()) {
@@ -838,11 +880,10 @@ public final class MavenRepo {
     }
 
     /**
-     * Asks every repository whose answer is too old, or, with {@code absentToo}, was that it does not have the module,
+     * Asks each of these repositories whose answer is too old, or, with {@code absentToo}, was that it does not have the module,
      * several at a time.
      */
-    private Listing list(String group, String artifact, boolean absentToo) {
-        List<String> searched = List.copyOf(repos);
+    private Listing list(List<String> searched, String group, String artifact, boolean absentToo) {
         boolean skipped = false;
         List<String> ask = new ArrayList<>();
         for (String repo : searched) {

@@ -123,6 +123,10 @@ final class UpdateCommand extends Command {
         List<String> ranges = new ArrayList<>();
         List<Wanted> wanted = wanted(p, only, extensionsOnly, jpm);
         if (!latest) {
+            if (only.isEmpty()) {
+                Install.useLock(p, repo);
+                repo.askOnlyLockedServers();
+            }
             lookAhead(wanted, repo);
         } else {
             ReleaseAge age = ReleaseAge.of(p.root, repo);
@@ -272,6 +276,7 @@ final class UpdateCommand extends Command {
         }
         MavenRepo from = repo == null ? new MavenRepo(List.of()) : repo;
         from.setRefreshMetadata(true);
+        if (only.isEmpty()) from.askOnlyLockedServers();
         GitRepo.refresh();
         Map<Checked, GlobalExtensions.Available> newest = Parallel.ask(
                 "Checking",

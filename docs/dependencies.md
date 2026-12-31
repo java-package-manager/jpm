@@ -104,7 +104,9 @@ per file, also when one command resolves the project and its extensions. The nex
 What a repository answered is reused, by later runs too, so that resolving again and again costs no requests: the versions
 that a range in a manifest can take for a day, those that `jpm add` and `jpm x` pick the newest from for 10 minutes, and a
 Git repository's tags and branches for 10 minutes. What is not in a Git repository as it was fetched is looked for again
-at once. `jpm update`, with `--check` too, always asks.
+at once. `jpm update`, with `--check` too, always asks, but only the server that `project.lock` has a package from (every
+repository you list on it, such as `/releases` and `/snapshots`), unless it has no version that fits. When a library
+moved to another server, `jpm update <dep>` finds it: with a name, or with `--latest`, every repository is asked.
 
 The download cache (`~/.jpm/repository`) is shared by every project, but a project uses a cached file only
 if one of its own repositories serves it, so a project that resolves on your machine resolves on a fresh one

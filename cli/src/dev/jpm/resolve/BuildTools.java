@@ -61,7 +61,7 @@ public final class BuildTools {
 
     /**
      * Fills {@link Graph#tools} of a graph just resolved. What {@code before} has for the same commit is kept, unless
-     * {@code again} says otherwise. One that cannot be resolved is left out with a warning: only building it needs it.
+     * {@code again} says otherwise. Fails when one cannot be resolved, as the lock would not have all that a build needs.
      */
     static void lock(Graph graph, Graph before, MavenRepo repo, Predicate<String> again) {
         lock(graph, before, repo, again, new HashSet<>());
@@ -82,12 +82,9 @@ public final class BuildTools {
         }
         Map<Todo, Graph> found =
                 Parallel.ask("Resolving", "build tools", together, t -> t.pkg().id, t -> found(t, repo));
-        found.forEach((t, tools) -> {
-            if (tools != null) graph.tools.put(t.pkg().id, tools);
-        });
+        found.forEach((t, tools) -> graph.tools.put(t.pkg().id, tools));
         for (Todo t : alone) {
             Graph tools = found(t, repo);
-            if (tools == null) continue;
             lock(tools, null, repo, again, seen);
             graph.tools.put(t.pkg().id, tools);
         }
@@ -100,8 +97,7 @@ public final class BuildTools {
             Install.origins(tools, null, repo);
             return used(tools, t.roots());
         } catch (JpmException e) {
-            Log.warn("what " + t.pkg().id + " needs to be built is not locked: " + e.getMessage());
-            return null;
+            throw e.withMessage("Cannot lock what " + t.pkg().id + " needs to be built: " + e.getMessage());
         }
     }
 

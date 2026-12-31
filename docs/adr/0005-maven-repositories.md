@@ -23,6 +23,12 @@ Status: accepted
 - Commands that pick the newest version (`jpm add`, `jpm x`) take listed versions that are up to 10 minutes old, and
   snapshot metadata is reused for as long: resolving over and over otherwise runs into rate limits. `jpm update` and
   `jpm update --check` always ask, but each repository once per run (`MavenRepo.setRefreshMetadata`).
+- `jpm update` and `jpm update --check` without a name ask only the server `project.lock` has a module from, with every listed
+  repository on that host, as releases and snapshots are often two repositories of one server
+  (`MavenRepo.askOnlyLockedServers`). Asking all of them took 861 requests for 23 modules in a project with 38
+  repositories, 25 of which can answer with something new. The price: a version published only on another server is not
+  noticed. `jpm update <dep>`, `--latest` and `jpm add` still ask everywhere, and so does an update when that server has no
+  version that fits.
 - Only a 404 means "not found". 401/403, 429 and 5xx are not proof that a file does not exist (some
   repositories answer 401/403 for files they do not have, proxies for hosts they block), so they are
   reported, never retried and never cached as missing. The next run asks that repository again, and only that one:

@@ -551,6 +551,10 @@ public final class Resolver {
             List<Version> all = repo.versions(ga[0], ga[1]);
             VersionSpec spec = hard.size() == 1 ? hard.getFirst() : new AllOf(hard);
             Optional<Version> best = age.pick(id, all, spec::best);
+            if (best.isEmpty()) {
+                List<Version> everywhere = repo.versionsEverywhere(ga[0], ga[1]);
+                if (everywhere.size() > all.size()) best = age.pick(id, everywhere, spec::best);
+            }
             if (best.isPresent()) return new Selected(best.get().toString(), null, null);
         }
         throw conflict(id, reqs);

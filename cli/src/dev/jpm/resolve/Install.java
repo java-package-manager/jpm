@@ -309,6 +309,14 @@ public final class Install {
         return out;
     }
 
+    /**
+     * Tells {@code repo} where the packages of the project's lockfile come from, before anything is resolved.
+     */
+    public static void useLock(Project project, MavenRepo repo) {
+        Lockfile lock = Lockfile.read(project.lockFile());
+        if (lock != null) useLock(lock.graph, repo);
+    }
+
     private static void useLock(Graph lock, MavenRepo repo) {
         List<Graph> all = new ArrayList<>(lock.withSections());
         int own = all.size();

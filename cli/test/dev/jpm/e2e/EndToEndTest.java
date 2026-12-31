@@ -3212,6 +3212,44 @@ class EndToEndTest {
     }
 
     /**
+     * The lock has everything a build needs or is not written.
+     */
+    @Test
+    void addAndUpdateFailWhenBuildToolsCannotBeLocked(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path lib = tmp.resolve("git/me/lib");
+        Fs.write(lib.resolve("src/lib/Lib.java"), "package lib; public class Lib { }");
+        git(tmp, "init", "-q", "-b", "main", lib.toString());
+        for (String v : List.of("1.0.0", "1.1.0")) {
+            Fs.write(
+                    lib.resolve("project.jsonc"),
+                    "{ \"name\": \"lib\", \"version\": \"" + v
+                            + "\"" + (v.equals("1.1.0") ? ", \"dev\": { \"org.example:nowhere\": \"1.0.0\" }" : "")
+                            + " }"
+            );
+            git(lib, "add", "-A");
+            git(lib, "commit", "-qm", v);
+            if (v.equals("1.0.0")) git(lib, "tag", v);
+        }
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Path manifest = s.project.resolve("project.jsonc"), lock = s.project.resolve("project.lock");
+        Fs.write(manifest, "{ \"name\": \"app\", \"version\": \"1.0.0\", \"java\": \"21\" }");
+        s.jpm("add", "github:me/lib@^1.0.0");
+        String locked = Fs.read(lock), before = Fs.read(manifest);
+
+        git(lib, "tag", "1.1.0");
+        String updated = s.jpm("update");
+        assertTrue(updated.contains("Cannot lock what github:me/lib needs to be built"), updated);
+        assertTrue(updated.contains("org.example:nowhere"), updated);
+        assertEquals(locked, Fs.read(lock));
+
+        String added = s.jpm("add", "github:me/lib@1.1.0");
+        assertTrue(added.contains("Cannot lock what github:me/lib needs to be built"), added);
+        assertEquals(locked, Fs.read(lock));
+        assertEquals(before, Fs.read(manifest));
+    }
+
+    /**
      * Git dependencies are built at the same time, but those that need another wait for it, and what is said about them
      * comes in the order in which they are needed, up to the one that fails.
      */
