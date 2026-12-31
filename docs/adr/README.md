@@ -42,5 +42,6 @@ API types.
 | [0034](0034-eclipse-files.md) | How editors with Eclipse's Java language server know a project |
 | [0035](0035-programs-from-releases.md) | Extensions in any language run programs from their releases |
 | [0036](0036-bindings-to-c.md) | Bindings to C from the module's own `.def` files |
+| [0037](0037-one-folder-for-extension-caches.md) | One folder for the caches of all extensions |
 
 New ADRs take the next number. An ADR that is replaced stays, with its status set to "replaced by NNNN".

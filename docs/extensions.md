@@ -187,6 +187,12 @@ class with on the JVM, `JPM_EXTENSION_JAVA`, the `java` of the JDK jpm starts it
 of the extension's own JDK (the one its `"java"` names, when it is installed; else the JDK of `JPM_EXTENSION_JAVA`).
 A script, a binary of the extension or a `release:` program that a `"run"` names gets none of them.
 
+Every run gets `JPM_EXTENSION_CACHE`, the extension's own folder for what is worth keeping between runs, also in CI:
+`~/.jpm/extension-cache/<id>`, the same for all its versions. The extension creates it, and must work when it is empty.
+CI caches `~/.jpm/extension-cache` as a whole, as [setup-jpm](https://github.com/java-package-manager/setup-jpm) does,
+so files that are only needed to make others belong somewhere else. `jpm cache size` shows it, and
+`jpm cache clean extension-cache` deletes it ([ADR 0037](adr/0037-one-folder-for-extension-caches.md)).
+
 IDEs get the manifests through the protocol (`extensions/list`, see [protocol.md](protocol.md#extension)), so they
 show an extension's commands without running it. To write one, start from
 [jpm-extension-template](https://github.com/java-package-manager/jpm-extension-template).

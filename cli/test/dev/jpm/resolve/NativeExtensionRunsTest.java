@@ -78,6 +78,10 @@ class NativeExtensionRunsTest {
             "resolve": ["java:fmt.Resolve"]
             """;
 
+    private static String cache(String id) {
+        return Fs.home().resolve("extension-cache").resolve(id).toString();
+    }
+
     private static InstalledExtension ext(Path dir, boolean nativeImage) {
         return ext(dir, nativeImage, "", "fmt", COMMIT);
     }
@@ -211,6 +215,8 @@ class NativeExtensionRunsTest {
         assertEquals(List.of(binary.toString(), "--check", "A.java"), launch.command());
         assertEquals(
                 Map.of(
+                        InstalledExtension.CACHE_VARIABLE,
+                        cache("me/fmt"),
                         InstalledExtension.CLASSPATH_VARIABLE,
                         JOINED,
                         InstalledExtension.JAVA_VARIABLE,
@@ -241,7 +247,7 @@ class NativeExtensionRunsTest {
                 natives.find("me/fmt", COMMIT, "fmt.Main", List.of()).orElseThrow().toString(),
                 launch.command().getFirst()
         );
-        assertEquals(Map.of(), launch.env());
+        assertEquals(Map.of(InstalledExtension.CACHE_VARIABLE, cache("me/fmt")), launch.env());
     }
 
     @Test
@@ -253,6 +259,8 @@ class NativeExtensionRunsTest {
         assertEquals(List.of(JAVA, "-cp", JOINED, "fmt.Main", "A.java"), jvm.command());
         assertEquals(
                 Map.of(
+                        InstalledExtension.CACHE_VARIABLE,
+                        cache("me/fmt"),
                         InstalledExtension.CLASSPATH_VARIABLE,
                         JOINED,
                         InstalledExtension.JAVA_VARIABLE,
@@ -301,7 +309,7 @@ class NativeExtensionRunsTest {
         AtomicInteger classpaths = new AtomicInteger();
         InstalledExtension.Launch launch = ext(dir, true, "", "fmt-doctor", head)
                 .launch(List.of("bin/doctor"), List.of(), natives, counting(classpaths), () -> JDK);
-        assertEquals(Map.of(), launch.env());
+        assertEquals(Map.of(InstalledExtension.CACHE_VARIABLE, cache("me/fmt")), launch.env());
         assertEquals(0, classpaths.get());
         Exec.Result r = Exec.capture(dir, launch.command(), launch.env());
         assertEquals(0, r.exit(), r.err());
@@ -566,7 +574,7 @@ class NativeExtensionRunsTest {
         assertEquals(InstalledExtension.programAsset("tool-{os}-{arch}"), program.getFileName().toString());
         assertEquals("the program", Fs.read(program));
         assertEquals(List.of("run", "a"), launch.command().subList(1, 3));
-        assertEquals(Map.of(), launch.env());
+        assertEquals(Map.of(InstalledExtension.CACHE_VARIABLE, cache("me/tool")), launch.env());
 
         NativeExtensions off = NativeExtensions.of(dir.resolve("native"), true, false, new FakeImage());
         String refused = assertThrows(JpmException.class, () -> launch(e, off)).getMessage();

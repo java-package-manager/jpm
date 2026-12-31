@@ -312,8 +312,8 @@ prepares what it provides, logs to stderr, and prints one JSON object:
 ```jsonc
 {
   "version": "26.3.build.257-stable",                // the exact version; jpm asks for it again later
-  "jars": ["/home/me/.jpm/paperweight/26.3.build.257-stable/paper-server.jar"],
-  "sources": "/home/me/.jpm/paperweight/.../paper-server-sources.jar",   // optional, for IDEs
+  "jars": ["/home/me/.jpm/extension-cache/me/paperweight/26.3.build.257-stable/paper-server.jar"],
+  "sources": "/home/me/.jpm/extension-cache/me/paperweight/.../paper-server-sources.jar",   // optional, for IDEs
   "dependencies": { "io.papermc.paper:paper-api": "26.3.build.257-stable", "g:a:classifier": "1.0" }
 }
 ```
@@ -321,6 +321,6 @@ prepares what it provides, logs to stderr, and prints one JSON object:
 The jars go on the classpaths of the scope the dependency is in. The dependencies are Maven packages, resolved
 with the rest of the graph from the project's repositories. `project.lock` keeps the version and the SHA-256
 of the jars, so an extension that makes different bytes for a locked version fails the install. jpm passes
-`JPM_HOME` (where the extension can cache), `JPM_EXE` and `JPM_OFFLINE`, and a `java:<class>` `resolve` also gets
+`JPM_HOME`, `JPM_EXTENSION_CACHE` (where the extension caches), `JPM_EXE` and `JPM_OFFLINE`, and a `java:<class>` `resolve` also gets
 `JPM_EXTENSION_CLASSPATH` and `JPM_EXTENSION_JAVA` ([Running](extensions.md#running)). Versions such as `latest` mean what the
 extension says; once locked, the locked version is used until `jpm update`.

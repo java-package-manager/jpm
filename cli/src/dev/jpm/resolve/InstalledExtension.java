@@ -229,12 +229,22 @@ public record InstalledExtension(
     public static final String JAVA_HOME_VARIABLE = "JPM_JAVA_HOME";
 
     /**
+     * The environment variable with the folder an extension caches in, for every run ({@link #cache}).
+     */
+    public static final String CACHE_VARIABLE = "JPM_EXTENSION_CACHE";
+
+    /**
+     * The folder in jpm's home with the caches of all extensions, which CI keeps as a whole (ADR 0037).
+     */
+    public static final String CACHES = "extension-cache";
+
+    /**
      * How a {@code "run"} of the extension is started.
      *
      * @param command the command line
-     * @param env     the environment it adds to the one of the call: {@link #CLASSPATH_VARIABLE},
-     *                {@link #JAVA_VARIABLE} and {@link #JAVA_HOME_VARIABLE} for a {@code java:<class>} run, nothing
-     *                for a program
+     * @param env     the environment it adds to the one of the call: {@link #CACHE_VARIABLE}, and for a
+     *                {@code java:<class>} run {@link #CLASSPATH_VARIABLE}, {@link #JAVA_VARIABLE} and
+     *                {@link #JAVA_HOME_VARIABLE}
      */
     public record Launch(List<String> command, Map<String, String> env) {
     }
@@ -277,6 +287,7 @@ public record InstalledExtension(
     ) {
         List<String> out = new ArrayList<>();
         Map<String, String> env = new LinkedHashMap<>();
+        env.put(CACHE_VARIABLE, cache().toString());
         String first = run.getFirst();
         if (first.startsWith("java:")) {
             String main = first.substring(5);
@@ -311,6 +322,13 @@ public record InstalledExtension(
         out.addAll(run.subList(1, run.size()));
         out.addAll(args);
         return new Launch(out, env);
+    }
+
+    /**
+     * The folder the extension caches in, the same for each of its versions; the extension creates it.
+     */
+    public Path cache() {
+        return Fs.home().resolve(CACHES).resolve(id());
     }
 
     private static Map<String, String> variables(Jdk jdk, String classpath) {

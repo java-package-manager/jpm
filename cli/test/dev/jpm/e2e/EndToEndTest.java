@@ -1763,7 +1763,7 @@ class EndToEndTest {
                 package fake;
                 public class Resolve {
                     public static void main(String[] a) throws Exception {
-                        java.nio.file.Path jar = java.nio.file.Path.of(System.getenv("JPM_HOME"), "fake", a[0] + ".jar");
+                        java.nio.file.Path jar = java.nio.file.Path.of(System.getenv("JPM_EXTENSION_CACHE"), a[0] + ".jar");
                         java.nio.file.Files.createDirectories(jar.getParent());
                         try (var out = new java.util.jar.JarOutputStream(java.nio.file.Files.newOutputStream(jar))) {
                             out.putNextEntry(new java.util.jar.JarEntry("fake/server.txt"));
@@ -1777,7 +1777,7 @@ class EndToEndTest {
                 """);
         String os = InstalledExtension.os(), arch = InstalledExtension.arch();
         Path tool = ext.resolve("bin/tool-" + os + "-" + arch);
-        Fs.write(tool, "#!/bin/sh\necho \"tool on " + os + " got $*\"\n");
+        Fs.write(tool, "#!/bin/sh\necho \"tool on " + os + " got $*\"\necho \"caches in $JPM_EXTENSION_CACHE\"\n");
         assertTrue(tool.toFile().setExecutable(true));
         Fs.write(ext.resolve("project.jsonc"), """
                 { "name": "fakeserver", "version": "1.0.0", "extension": { "id": "me/fakeserver",
@@ -1810,6 +1810,11 @@ class EndToEndTest {
         );
         String lock = Fs.read(s.project.resolve("project.lock"));
         assertTrue(lock.contains("\"ext:fakeserver/server\": { \"version\": \"2.0\""), lock);
+        Path cached = s.home.resolve("extension-cache/me/fakeserver/server.jar");
+        assertTrue(Files.isRegularFile(cached), "the extension caches in a folder of its own");
+        assertTrue(out.contains("caches in " + cached.getParent()), "commands get the same folder: " + out);
+        s.jpmUnrecorded("cache", "clean", "extension-cache");
+        assertTrue(Files.notExists(cached));
     }
 
     @Test
