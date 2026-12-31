@@ -6,6 +6,7 @@ import dev.jpm.Project;
 import dev.jpm.api.log.Log;
 import dev.jpm.build.impl.BundleLauncher;
 import dev.jpm.build.impl.Fragments;
+import dev.jpm.build.impl.Javacs;
 import dev.jpm.build.impl.JvmLanguages;
 import dev.jpm.build.impl.KotlinCompiler;
 import dev.jpm.build.impl.KotlinTargets;
@@ -51,10 +52,12 @@ import java.util.Properties;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -81,6 +84,14 @@ public final class Builder {
      * The most javacs that run at a time: each is a JVM of its own.
      */
     private static final int COMPILERS = 8;
+    /**
+     * {@link #highestRelease} by jar, size and time: the modules of a project mostly have the same dependencies.
+     */
+    private static final Map<String, Integer> RELEASES = new ConcurrentHashMap<>();
+    /**
+     * What is seen of class directories, while modules that share dependencies are compiled together. Null at other times.
+     */
+    private Map<Path, Compiler.Visible> visible;
     private final Builder parent;
     private KotlinTargets kotlinTargets;
 
@@ -485,7 +496,12 @@ public final class Builder {
      */
     public void compileMain(Collection<Project.Module> modules) {
         locked(() -> {
-            for (List<Project.Module> layer : layers(modules)) compileLayer(layer);
+            visible = new HashMap<>();
+            try (Javacs javacs = new Javacs()) {
+                for (List<Project.Module> layer : layers(modules)) compileLayer(layer, javacs);
+            } finally {
+                visible = null;
+            }
             return null;
         });
     }
@@ -522,7 +538,7 @@ public final class Builder {
         return out;
     }
 
-    private void compileLayer(List<Project.Module> layer) {
+    private void compileLayer(List<Project.Module> layer, Javacs javacs) {
         List<Prepared> prepared = new ArrayList<>();
         for (Project.Module m : layer) {
             Builder owner = forModule(m);
@@ -531,12 +547,19 @@ public final class Builder {
         if (prepared.isEmpty()) return;
         int threads = Math.min(prepared.size(), Math.min(COMPILERS, Runtime.getRuntime().availableProcessors()));
         List<Future<Boolean>> ran = new ArrayList<>();
+        List<List<String>> printed = new ArrayList<>();
         try (ExecutorService pool = Executors.newFixedThreadPool(threads)) {
-            for (Prepared p : prepared) ran.add(pool.submit(() -> Compiler.compile(p.javac())));
+            for (Prepared p : prepared) {
+                List<String> output = new ArrayList<>();
+                Compiler.Runner runner = new Compiler.Runner(javacs::run, output::add);
+                printed.add(output);
+                ran.add(pool.submit(() -> Compiler.compile(p.javac().with(runner))));
+            }
         }
         JpmException failure = null;
         for (int i = 0; i < prepared.size(); i++) {
             Prepared p = prepared.get(i);
+            printed.get(i).forEach(Log::tool);
             try {
                 forModule(p.module()).finish(p, result(ran.get(i)));
             } catch (JpmException e) {
@@ -615,7 +638,7 @@ public final class Builder {
                 )
         );
         List<Path> javaCp = cp;
-        String key = inputsKey(cp, proc) + (proc.isEmpty() ? "" : " processor-files");
+        String key = inputsKey(cp, proc, m.manifest.javacArgs) + (proc.isEmpty() ? "" : " processor-files");
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
             javaCp.addFirst(kotlinOut);
@@ -648,21 +671,23 @@ public final class Builder {
         if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
         outs.addAll(otherOut);
         Resources.sync(outs, classesDir(m), m.cacheDir().resolve("kotlin-classes.list"));
-        Compiler.Request javac = new Compiler.Request(
-                m.name(),
-                jdk,
-                release,
-                roots,
-                javaCp,
-                proc,
-                classesDir(m),
-                m.cacheDir().resolve("classes.state.json"),
-                m.manifest.javacArgs,
-                key,
-                m.assetsDirs(),
-                processorFiles,
-                outs
-        );
+        Compiler.Request javac =
+                new Compiler.Request(
+                        m.name(),
+                        jdk,
+                        release,
+                        roots,
+                        javaCp,
+                        proc,
+                        classesDir(m),
+                        m.cacheDir().resolve("classes.state.json"),
+                        m.manifest.javacArgs,
+                        key,
+                        m.assetsDirs(),
+                        processorFiles,
+                        outs
+                )
+                        .seeing(upstream(cp));
         return new Prepared(m, javac, resourceDirs, outs, kotlinRan);
     }
 
@@ -802,16 +827,23 @@ public final class Builder {
     }
 
     /**
+     * Whether a module has test sources for the JVM.
+     */
+    public static boolean hasTests(Project.Module m) {
+        List<Path> testDirs = m.testDirs(), excludes = m.testResourcesDirs();
+        return testDirs.stream()
+                .flatMap(d -> Fs.files(d, ".java").stream())
+                .anyMatch(f -> excludes.stream().noneMatch(f::startsWith))
+                || !KotlinCompiler.sources(testDirs, excludes).isEmpty()
+                || hasOtherLanguage(testDirs);
+    }
+
+    /**
      * Compiles test sources. Returns false if the module has no tests.
      */
     public boolean compileTests(Project.Module m) {
-        List<Path> testDirs = m.testDirs();
-        List<Path> excludes = m.testResourcesDirs();
-        boolean anyJava = false;
-        for (Path d : testDirs)
-            anyJava |= Fs.files(d, ".java").stream().anyMatch(f -> excludes.stream().noneMatch(f::startsWith));
-        if (!anyJava && KotlinCompiler.sources(testDirs, excludes).isEmpty() && !hasOtherLanguage(testDirs))
-            return false;
+        if (!hasTests(m)) return false;
+        List<Path> testDirs = m.testDirs(), excludes = m.testResourcesDirs();
         return locked(() -> compileTestsNow(m, testDirs, excludes));
     }
 
@@ -845,7 +877,7 @@ public final class Builder {
                 )
         );
         List<Path> javaCp = cp;
-        String key = inputsKey(cp, proc);
+        String key = inputsKey(cp, proc, m.manifest.javacArgs);
         if (Files.isDirectory(kotlinOut)) {
             javaCp = new ArrayList<>(cp);
             javaCp.addFirst(kotlinOut);
@@ -878,21 +910,24 @@ public final class Builder {
         if (Files.isDirectory(kotlinOut)) outs.add(kotlinOut);
         outs.addAll(otherOut);
         Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
-        boolean ran = Compiler.compile(new Compiler.Request(
-                m.name() + " tests",
-                jdk,
-                release,
-                testDirs,
-                javaCp,
-                proc,
-                testClassesDir(m),
-                m.cacheDir().resolve("test-classes.state.json"),
-                m.manifest.javacArgs,
-                key,
-                excludes,
-                null,
-                outs
-        ));
+        boolean ran = Compiler.compile(
+                new Compiler.Request(
+                        m.name() + " tests",
+                        jdk,
+                        release,
+                        testDirs,
+                        javaCp,
+                        proc,
+                        testClassesDir(m),
+                        m.cacheDir().resolve("test-classes.state.json"),
+                        m.manifest.javacArgs,
+                        key,
+                        excludes,
+                        null,
+                        outs
+                )
+                        .seeing(upstream(cp))
+        );
         ran |= kotlinRan;
         Resources.sync(outs, testClassesDir(m), m.cacheDir().resolve("test-kotlin-classes.list"));
         Resources.sync(excludes, testClassesDir(m), m.cacheDir().resolve("test-resources.list"));
@@ -1016,20 +1051,40 @@ public final class Builder {
     }
 
     /**
-     * Cache key part for a classpath: jars by size and time; a class directory (a workspace module's classes) by what
-     * code compiled against it sees, its classes' signatures and constants, so a change to a method body there does
-     * not recompile its dependents; a directory on the processor path by its content, since its code runs in javac.
+     * Cache key part for a classpath: jars by size and time; of a class directory (a workspace module's classes) only what
+     * is not a class, since the compiler follows its classes one by one ({@link #upstream}).
      */
-    private String inputsKey(List<Path> cp, List<Path> proc) {
+    private String inputsKey(List<Path> cp, List<Path> proc, List<String> javacArgs) {
         Hash h = new Hash();
-        for (Path p : cp) h.add("cp " + p + " " + (Files.isDirectory(p) ? Compiler.abiKey(p) : stamp(p)));
-        for (Path p : proc) h.add("proc " + p + " " + (Files.isDirectory(p) ? treeKey(List.of(p)) : stamp(p)));
+        for (Path p : cp) h.add("cp " + p + " " + (Files.isDirectory(p) ? visible(p).rest() : stamp(p)));
+        List<Path> dirs = proc.stream().filter(Files::isDirectory).toList();
+        boolean run = javacArgs.stream().anyMatch(a -> a.startsWith("-processor") || a.startsWith("--processor"))
+                || dirs.stream().anyMatch(d -> Files.isDirectory(d.resolve("META-INF").resolve("services")));
+        for (Path p : proc) h.add("proc " + p + " " + (Files.isDirectory(p) ? processorKey(p, run) : stamp(p)));
         return h.hex();
+    }
+
+    /**
+     * Cache key part for a class directory on the processor path. When {@code run} is not set, javac loads no code from it:
+     * a processor in a jar cannot use a workspace module, and no directory declares a service. It may still read other
+     * files there.
+     */
+    private static String processorKey(Path dir, boolean run) {
+        if (run) return treeKey(List.of(dir));
+        return treeKey(List.of(dir), f -> !f.toString().endsWith(".class"));
+    }
+
+    private Compiler.Visible visible(Path classes) {
+        Map<Path, Compiler.Visible> known = parent != null ? parent.visible : visible;
+        return known == null ? Compiler.Visible.in(classes) : known.computeIfAbsent(classes, Compiler.Visible::in);
+    }
+
+    private Compiler.Visible upstream(List<Path> cp) {
+        return Compiler.Visible.all(cp.stream().filter(Files::isDirectory).map(this::visible).toList());
     }
 
     private static String stamp(Path p) {
         try {
-            if (Files.isDirectory(p)) return Compiler.abiKey(p);
             return Files.size(p) + ":" + Files.getLastModifiedTime(p).toMillis();
         } catch (IOException e) {
             return "missing";
@@ -1040,9 +1095,14 @@ public final class Builder {
      * Content key of directory trees: relative names, sizes and modification times.
      */
     public static String treeKey(List<Path> dirs) {
+        return treeKey(dirs, f -> true);
+    }
+
+    private static String treeKey(List<Path> dirs, Predicate<Path> counts) {
         Hash h = new Hash();
         for (Path d : dirs) {
             for (Path f : Fs.files(d, null)) {
+                if (!counts.test(f)) continue;
                 try {
                     h.add(Fs.slash(d.relativize(f)) + " " + Files.size(f)
                             + " " + Files.getLastModifiedTime(f).toMillis());
@@ -1533,6 +1593,9 @@ public final class Builder {
                 return;
             }
         }
+        List<Path> jars = new ArrayList<>();
+        for (String id : all) jars.addAll(jars(id, m));
+        jars.parallelStream().forEach(Builder::release);
         Map<String, Integer> needs = new LinkedHashMap<>();
         for (String id : all) needs.put(id, packageRelease(id, m));
         for (String id : compiled) {
@@ -1610,10 +1673,17 @@ public final class Builder {
             Integer t = project.module(id.substring("workspace:".length())).manifest.targetMajor();
             return t == null ? 0 : t;
         }
-        int needs = 0;
-        for (Path jar : paths(id, m))
-            if (Files.isRegularFile(jar)) needs = Math.max(needs, highestRelease(jar));
-        return needs;
+        return jars(id, m).stream().mapToInt(Builder::release).max().orElse(0);
+    }
+
+    private List<Path> jars(String id, Project.Module m) {
+        Graph.Pkg p = graph.get(id);
+        if (p == null || p.kind == Graph.Kind.LOCAL) return List.of();
+        return paths(id, m).stream().filter(Files::isRegularFile).toList();
+    }
+
+    private static int release(Path jar) {
+        return RELEASES.computeIfAbsent(jar + " " + stamp(jar), k -> highestRelease(jar));
     }
 
     private record Newer(String msg, String hint, int line, Path file) {
@@ -1760,7 +1830,7 @@ public final class Builder {
                     .add(jdk.id())
                     .add(Integer.toString(release));
             for (Defines.Value v : defs) kh.add(v.name() + "=" + v.value());
-            for (Path c : cp) kh.add(c.toString()).add(stamp(c));
+            for (Path c : cp) kh.add(c.toString()).add(Files.isDirectory(c) ? visible(c).hash() : stamp(c));
             String key = kh.hex().substring(0, 24);
             Path buildDir = Fs.home().resolve("builds").resolve(Patches.safeName(p.id)).resolve(key);
             String artifact = DepKey.parse(p.id).mavenArtifact();

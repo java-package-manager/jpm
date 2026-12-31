@@ -8,9 +8,14 @@ with `--release`. Per module, a hash of the classpath, define values, JDK and
 flags decides whether to reuse output. Per file, changed sources are recompiled; when a class's public
 signature changes, every source that refers to it is recompiled too, and a change to a compile-time
 constant rebuilds the module (javac inlines constants without leaving a reference). A workspace module
-that depends on another is compiled against that module's classes, which count by what it can see:
-a changed public signature or constant there recompiles the dependent, a changed method body, private
-member or resource does not. Dev dependencies are the annotation processor path; the sources processors
+that depends on another is compiled against that module's classes, and follows them one by one: a changed
+public signature or constant there recompiles the sources that see it, a changed method body, private
+member or resource recompiles nothing. Modules that do not need each other are compiled at the same time,
+up to eight at once, so `jpm build` compiles all modules up to the next
+[hook](manifest.md#hooks) before it packages them. An annotation processor that does not declare itself
+[incremental](https://docs.gradle.org/current/userguide/java_plugin.html#sec:incremental_annotation_processing)
+makes every change a full compile of the module, but only once the module uses an annotation it handles.
+Dev dependencies are the annotation processor path; the sources processors
 generate are compiled with the rest, and the files they write next to the classes (such as
 `velocity-plugin.json` or `META-INF/services` entries) go into the jar, through [`filter`](manifest.md#filter)
 like resources, so `@Plugin(version = "${version}")` gets the module's version. Jars are [reproducible](#reproducible-builds).

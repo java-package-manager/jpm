@@ -5,8 +5,8 @@ $ jpm install
 
 $ jpm build
     Compiled api 1.0.0 (<jdk>, release 21)
-    Packaged dist/api-1.0.0.jar
     Compiled plugin 1.0.0 (<jdk>, release 21)
+    Packaged dist/api-1.0.0.jar
     Packaged dist/plugin-1.0.0.jar
 
 $ jpm check --no-test

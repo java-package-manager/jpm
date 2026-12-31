@@ -2,9 +2,9 @@ $ jpm build --bundle
    Resolving dependencies
       Locked 0 packages
     Compiled core 1.0.0 (<jdk>, release 21)
+    Compiled app 1.0.0 (<jdk>, release 21)
     Packaged dist/ShopCore-1.0.0.jar
      Bundled dist/ShopCore-1.0.0-bundle.jar (flat: 0 dependencies merged, 1 files)
-    Compiled app 1.0.0 (<jdk>, release 21)
     Packaged dist/Shop-1.0.0.jar
      Bundled dist/Shop-1.0.0-bundle.jar (2 shared jars)
 

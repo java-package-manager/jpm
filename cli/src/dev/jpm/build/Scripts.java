@@ -320,6 +320,30 @@ public final class Scripts {
     }
 
     /**
+     * Whether a hook runs in {@code phase} of {@code step} for a module.
+     */
+    private static boolean hasHook(Project.Module m, String phase, String step, String profile) {
+        return m.manifest.hooks.containsKey(phase + step)
+                || profile != null && m.manifest.hooks.containsKey(phase + step + ":" + profile);
+    }
+
+    /**
+     * How many of {@code modules}, from {@code from} on, can be compiled together before the first of them is packaged or
+     * tested: up to the next hook, which may read what is built before it and write what is built after it. The
+     * {@code pre} hooks of the first one have run.
+     *
+     * @return the index behind the last of them
+     */
+    public static int untilHook(List<Project.Module> modules, int from, String step, String profile) {
+        int end = from + 1;
+        while (end < modules.size()
+                && !hasHook(modules.get(end - 1), "post", step, profile)
+                && !hasHook(modules.get(end), "pre", step, profile))
+            end++;
+        return end;
+    }
+
+    /**
      * Runs the hooks for a step: {@code pre<step>} / {@code post<step>} and their {@code :<profile>} variants.
      */
     public static void hooks(

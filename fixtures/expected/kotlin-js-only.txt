@@ -5,9 +5,9 @@ $ jpm build --bundle
   + org.jetbrains.kotlin:kotlin-stdlib 2.5.0
   + org.jetbrains.kotlin:kotlin-stdlib-js 2.5.0
       Locked 2 packages (2 added, 0 changed, 0 removed)
+    Compiled tool 1.0.0 (<jdk>, release 21)
     Compiled web 1.0.0 for js (Kotlin 2.5.0)
       Linked dist/web-js/web.mjs
-    Compiled tool 1.0.0 (<jdk>, release 21)
     Packaged dist/tool-1.0.0.jar
      Bundled dist/tool-1.0.0-bundle.jar (flat: 0 dependencies merged, 1 files)
 

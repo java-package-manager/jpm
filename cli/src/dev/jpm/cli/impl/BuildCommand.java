@@ -82,13 +82,19 @@ final class BuildCommand extends Command {
                 && !flat
                 && mods.stream().noneMatch(m -> m.manifest.packaging.equals("bundle"));
         try (Log.Progress progress = Log.progress("Building", "modules", mods.size())) {
-            for (Project.Module m : mods) {
+            int compiled = 0;
+            for (int i = 0; i < mods.size(); i++) {
+                Project.Module m = mods.get(i);
                 progress.item(m.name());
                 Builder mb = b.forModule(m);
                 boolean jvm = m.manifest.jvm();
                 if (mods.size() == 1 && (bundleFlag || flat || nativeImage))
                     TargetSupport.requireJvmOutput(m, nativeImage ? "--native" : flat ? "--flat" : "--bundle");
                 Scripts.hooks(mb, m, m.manifest, "pre", "build", profile, Env.Mode.PRODUCTION);
+                if (i >= compiled) {
+                    compiled = Scripts.untilHook(mods, i, "build", profile);
+                    b.compileMain(mods.subList(i, compiled));
+                }
                 if (jvm) mb.jar(m);
                 if (jvm && (bundleFlag || flat || m.manifest.packaging.equals("bundle"))) {
                     if (flat || m.manifest.mains.isEmpty()) mb.flatBundle(m);

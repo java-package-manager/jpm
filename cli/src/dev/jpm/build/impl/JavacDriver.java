@@ -8,6 +8,8 @@ public final class JavacDriver {
 
     public static final String DECLARATIONS = "--declarations";
 
+    public static final String SERVE = "--serve";
+
     public static final String AGGREGATING = "?aggregating";
 
     public static final String SOURCE = """
@@ -65,17 +67,47 @@ public final class JavacDriver {
                         printDeclarations(Files.readAllLines(Paths.get(args[1]), StandardCharsets.UTF_8));
                         return;
                     }
-                    List<String> lines = Files.readAllLines(Paths.get(args[0]), StandardCharsets.UTF_8);
-                    int n = Integer.parseInt(lines.get(2));
-                    boolean ok;
-                    try {
-                        ok = new Driver().run(Paths.get(lines.get(0)), lines.get(1), lines.subList(3, 3 + n), lines.subList(3 + n, lines.size()));
-                    } catch (IllegalArgumentException e) {
-                        System.err.println("error: " + e.getMessage());
-                        ok = false;
+                    if (args[0].equals("--serve")) {
+                        serve();
+                        return;
                     }
+                    boolean ok = compile(args[0]);
                     System.err.flush();
                     System.exit(ok ? 0 : 1);
+                }
+
+                /**
+                 * Compiles what each line of the input names, one after another, and answers with the exit code and what was
+                 * printed to stdout and stderr, until the input ends.
+                 */
+                private static void serve() throws Exception {
+                    BufferedReader requests = new BufferedReader(new InputStreamReader(System.in, StandardCharsets.UTF_8));
+                    DataOutputStream answers = new DataOutputStream(new BufferedOutputStream(System.out));
+                    for (String request = requests.readLine(); request != null; request = requests.readLine()) {
+                        ByteArrayOutputStream out = new ByteArrayOutputStream(), err = new ByteArrayOutputStream();
+                        System.setOut(new PrintStream(out, true, "UTF-8"));
+                        System.setErr(new PrintStream(err, true, "UTF-8"));
+                        boolean ok = compile(request);
+                        System.out.flush();
+                        System.err.flush();
+                        answers.writeInt(ok ? 0 : 1);
+                        for (ByteArrayOutputStream text : Arrays.asList(out, err)) {
+                            answers.writeInt(text.size());
+                            text.writeTo(answers);
+                        }
+                        answers.flush();
+                    }
+                }
+
+                private static boolean compile(String argFile) throws Exception {
+                    List<String> lines = Files.readAllLines(Paths.get(argFile), StandardCharsets.UTF_8);
+                    int n = Integer.parseInt(lines.get(2));
+                    try {
+                        return new Driver().run(Paths.get(lines.get(0)), lines.get(1), lines.subList(3, 3 + n), lines.subList(3 + n, lines.size()));
+                    } catch (IllegalArgumentException e) {
+                        System.err.println("error: " + e.getMessage());
+                        return false;
+                    }
                 }
 
                 private static void printDeclarations(List<String> files) throws Exception {
@@ -92,20 +124,20 @@ public final class JavacDriver {
 
                 private boolean run(Path report, String processorPath, List<String> options, List<String> files) throws Exception {
                     JavaCompiler javac = ToolProvider.getSystemJavaCompiler();
-                    StandardJavaFileManager fm = javac.getStandardFileManager(null, null, StandardCharsets.UTF_8);
-                    for (String f : files) sources.put(absolute(f), new Source());
-                    List<Processor> processors = processorPath.isEmpty() ? null : processors(fm, processorPath, options);
-                    task = (JavacTask) javac.getTask(null, fm, null, options, null, fm.getJavaFileObjectsFromStrings(files));
-                    if (processors != null) task.setProcessors(processors);
-                    task.setTaskListener(this);
-                    boolean ok = task.call();
-                    if (ok) write(report);
-                    return ok;
+                    try (StandardJavaFileManager fm = javac.getStandardFileManager(null, null, StandardCharsets.UTF_8)) {
+                        for (String f : files) sources.put(absolute(f), new Source());
+                        List<Processor> processors = processorPath.isEmpty() ? null : processors(fm, processorPath, options);
+                        task = (JavacTask) javac.getTask(null, fm, null, options, null, fm.getJavaFileObjectsFromStrings(files));
+                        if (processors != null) task.setProcessors(processors);
+                        task.setTaskListener(this);
+                        boolean ok = task.call();
+                        if (ok) write(report);
+                        return ok;
+                    }
                 }
 
                 /**
-                 * The processors, wrapped to record what they do, or null when javac has to run them on its own because one
-                 * of them does not say that it supports incremental builds.
+                 * The processors, wrapped to record what they do, or null when javac has to run them on its own.
                  */
                 private List<Processor> processors(StandardJavaFileManager fm, String processorPath, List<String> options) {
                     for (String o : options) {
@@ -145,11 +177,8 @@ public final class JavacDriver {
                         List<Processor> out = new ArrayList<Processor>();
                         for (Processor p : found) {
                             String kind = kinds.get(p.getClass().getName());
-                            if (kind == null || !Arrays.asList("isolating", "aggregating", "dynamic").contains(kind)) {
-                                full("the annotation processor " + p.getClass().getName() + " does not declare that it is incremental");
-                                return null;
-                            }
-                            out.add(new Recorded(p, kind));
+                            if (kind == null || !Arrays.asList("isolating", "aggregating", "dynamic").contains(kind)) out.add(new Undeclared(p));
+                            else out.add(new Recorded(p, kind));
                         }
                         return out;
                     } catch (Exception | LinkageError | ServiceConfigurationError e) {
@@ -419,27 +448,16 @@ public final class JavacDriver {
                     return p == null ? null : owner(p.getCompilationUnit().getSourceFile());
                 }
 
-                /** A processor that declares it is incremental, with what it reads and writes recorded. */
-                private final class Recorded implements Processor {
-                    private final Processor delegate;
-                    private String kind;
+                /** A processor that jpm loaded in javac's place. */
+                private abstract class Wrapped implements Processor {
+                    final Processor delegate;
                     private SourceVersion supported;
 
-                    Recorded(Processor delegate, String kind) {
+                    Wrapped(Processor delegate) {
                         this.delegate = delegate;
-                        this.kind = kind;
                     }
 
-                    @Override
-                    public void init(ProcessingEnvironment env) {
-                        delegate.init(new Environment(env, this));
-                        if (kind.equals("dynamic")) {
-                            Set<String> o = delegate.getSupportedOptions();
-                            if (o.contains("org.gradle.annotation.processing.aggregating")) kind = "aggregating";
-                            else if (o.contains("org.gradle.annotation.processing.isolating")) kind = "isolating";
-                            else full("the annotation processor " + name() + " is not incremental with these options");
-                        }
-                        if (kind.equals("aggregating")) aggregating = true;
+                    void checkVersion(ProcessingEnvironment env) {
                         supported = delegate.getSupportedSourceVersion();
                         SourceVersion source = env.getSourceVersion();
                         if (supported.compareTo(source) < 0) {
@@ -472,6 +490,51 @@ public final class JavacDriver {
                     @Override
                     public Iterable<? extends Completion> getCompletions(Element e, AnnotationMirror a, ExecutableElement m, String text) {
                         return delegate.getCompletions(e, a, m, text);
+                    }
+                }
+
+                /**
+                 * A processor that does not declare it is incremental. javac only calls it for annotations it supports: until it
+                 * does, the processor has no part in what the sources become.
+                 */
+                private final class Undeclared extends Wrapped {
+                    Undeclared(Processor delegate) {
+                        super(delegate);
+                    }
+
+                    @Override
+                    public void init(ProcessingEnvironment env) {
+                        delegate.init(env);
+                        checkVersion(env);
+                    }
+
+                    @Override
+                    public boolean process(Set<? extends TypeElement> annotations, RoundEnvironment round) {
+                        full("the annotation processor " + name() + " does not declare that it is incremental");
+                        return delegate.process(annotations, round);
+                    }
+                }
+
+                /** A processor that declares it is incremental, with what it reads and writes recorded. */
+                private final class Recorded extends Wrapped {
+                    private String kind;
+
+                    Recorded(Processor delegate, String kind) {
+                        super(delegate);
+                        this.kind = kind;
+                    }
+
+                    @Override
+                    public void init(ProcessingEnvironment env) {
+                        delegate.init(new Environment(env, this));
+                        if (kind.equals("dynamic")) {
+                            Set<String> o = delegate.getSupportedOptions();
+                            if (o.contains("org.gradle.annotation.processing.aggregating")) kind = "aggregating";
+                            else if (o.contains("org.gradle.annotation.processing.isolating")) kind = "isolating";
+                            else full("the annotation processor " + name() + " is not incremental with these options");
+                        }
+                        if (kind.equals("aggregating")) aggregating = true;
+                        checkVersion(env);
                     }
 
                     @Override

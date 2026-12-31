@@ -54,10 +54,10 @@ plugin 1.0.0  <project>/plugin
 
 $ jpm build
     Compiled holo-one 1.0.0 (<jdk>, release 21)
-    Packaged dist/holo-one-1.0.0.jar
     Compiled holo-two 1.0.0 (<jdk>, release 21)
-    Packaged dist/holo-two-1.0.0.jar
     Compiled plugin 1.0.0 (<jdk>, release 21)
+    Packaged dist/holo-one-1.0.0.jar
+    Packaged dist/holo-two-1.0.0.jar
     Packaged dist/plugin-1.0.0.jar
 
 $ jpm install --frozen

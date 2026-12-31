@@ -35,12 +35,13 @@ public final class CompileState {
     public record Other(ClassInfo info, String bytes) {
     }
 
-    private static final String VERSION = "4";
+    private static final String VERSION = "5";
 
     public String key = "";
     public String alwaysFull;
     public boolean aggregating;
     public String otherStamp = "";
+    public final Map<String, String> upstream = new TreeMap<>();
     public final Map<String, Source> sources = new TreeMap<>();
     public final Map<String, ClassInfo> classes = new TreeMap<>();
     public final Map<String, Other> others = new TreeMap<>();
@@ -55,6 +56,7 @@ public final class CompileState {
             s.alwaysFull = (String) root.get("alwaysFull");
             s.aggregating = Boolean.TRUE.equals(root.get("aggregating"));
             s.otherStamp = (String) root.get("otherStamp");
+            ((Map<?, ?>) root.get("upstream")).forEach((k, v) -> s.upstream.put((String) k, (String) v));
             for (Map.Entry<?, ?> e : ((Map<?, ?>) root.get("sources")).entrySet()) {
                 Map<?, ?> v = (Map<?, ?>) e.getValue();
                 Source src = new Source();
@@ -90,6 +92,7 @@ public final class CompileState {
         if (alwaysFull != null) root.put("alwaysFull", alwaysFull);
         if (aggregating) root.put("aggregating", true);
         root.put("otherStamp", otherStamp);
+        root.put("upstream", new LinkedHashMap<>(upstream));
         Map<String, Object> srcs = new LinkedHashMap<>();
         sources.forEach((k, src) -> {
             Map<String, Object> v = new LinkedHashMap<>();

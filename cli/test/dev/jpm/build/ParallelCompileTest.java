@@ -1,8 +1,13 @@
 package dev.jpm.build;
 
 import dev.jpm.Project;
+import dev.jpm.build.impl.Javacs;
 import dev.jpm.maven.MavenRepo;
 import dev.jpm.resolve.Install;
+import dev.jpm.toolchain.JavaSpec;
+import dev.jpm.toolchain.Jdk;
+import dev.jpm.toolchain.Toolchain;
+import dev.jpm.util.Exec;
 import dev.jpm.util.Fs;
 import dev.jpm.util.JpmException;
 import org.junit.jupiter.api.Test;
@@ -10,6 +15,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -84,5 +90,89 @@ class ParallelCompileTest {
         assertEquals("a: compilation failed", e.getMessage());
         assertTrue(compiled(b, "b"));
         assertFalse(compiled(b, "c"));
+    }
+
+    private void hook(String name, String hooks) {
+        Fs.write(tmp.resolve("p/" + name + "/project.jsonc"), "{ \"name\": \"" + name + "\"" + hooks + " }");
+    }
+
+    @Test
+    void modulesAreCompiledTogetherUpToTheNextHook() {
+        Fs.write(
+                tmp.resolve("p/project.jsonc"),
+                "{ \"name\": \"w\", \"workspace\": [\"a\", \"b\", \"c\", \"d\", \"e\"] }"
+        );
+        for (String m : List.of("a", "b", "e")) hook(m, "");
+        hook("c", ", \"hooks\": { \"prebuild:release\": \"true\" }");
+        hook("d", ", \"hooks\": { \"postbuild\": \"true\" }");
+        Project p = Project.load(tmp.resolve("p"));
+        List<Project.Module> modules = List.of("a", "b", "c", "d", "e")
+                .stream()
+                .map(p::module)
+                .toList();
+        assertEquals(4, Scripts.untilHook(modules, 0, "build", null), "the hook after d");
+        assertEquals(2, Scripts.untilHook(modules, 0, "build", "release"), "the hook before c");
+        assertEquals(4, Scripts.untilHook(modules, 2, "build", "release"), "that one has run");
+        assertEquals(5, Scripts.untilHook(modules, 4, "build", null));
+        assertEquals(5, Scripts.untilHook(modules, 0, "test", null), "hooks of another command");
+    }
+
+    @Test
+    void oneModuleAfterAnotherInTheSameCompiler() {
+        Jdk jdk = Toolchain.require(JavaSpec.any());
+        try (Javacs javacs = new Javacs()) {
+            for (String source : List.of("class A { }", "class A { int x = \"\"; }", "class A { int y; }")) {
+                Fs.write(tmp.resolve("s/A.java"), source);
+                List<String> printed = new ArrayList<>();
+                Compiler.Request r =
+                        new Compiler.Request(
+                                "t",
+                                jdk,
+                                jdk.major(),
+                                List.of(tmp.resolve("s")),
+                                List.of(),
+                                List.of(),
+                                tmp.resolve("o/classes"),
+                                tmp.resolve("o/state.json"),
+                                List.of(),
+                                "k"
+                        )
+                                .with(new Compiler.Runner(javacs::run, printed::add));
+                if (source.contains("\"")) {
+                    assertThrows(JpmException.class, () -> Compiler.compile(r));
+                    assertTrue(printed.getFirst().contains("incompatible types"), printed.toString());
+                } else {
+                    assertTrue(Compiler.compile(r));
+                    assertEquals(List.of(""), printed, "nothing of the module before");
+                }
+            }
+            assertEquals(1, javacs.started());
+        }
+    }
+
+    /**
+     * A processor that ends the JVM ends the shared one, and then the module's own, whose exit code counts.
+     */
+    @Test
+    void aCompilerThatEndsEarlyIsReplacedByOneForTheModule() {
+        Jdk jdk = Toolchain.require(JavaSpec.any());
+        Path driver = tmp.resolve("driver/dev/jpm/javac/Driver.java");
+        Fs.write(driver, """
+                package dev.jpm.javac;
+                public class Driver {
+                    public static void main(String[] args) {
+                        if (args[0].equals("--serve")) System.exit(3);
+                        System.out.print("own " + args[0]);
+                    }
+                }
+                """);
+        Exec.checked(tmp, List.of(jdk.javac(), driver.toString()));
+        try (Javacs javacs = new Javacs()) {
+            Exec.Result r = javacs.run(
+                    List.of(jdk.java(), "-cp", tmp.resolve("driver").toString(), "dev.jpm.javac.Driver", "file")
+            );
+            assertTrue(r.ok());
+            assertEquals("own file", r.out());
+        }
     }
 }

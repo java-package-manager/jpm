@@ -26,6 +26,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.TreeMap;
 import java.util.TreeSet;
+import java.util.function.Consumer;
+import java.util.function.Function;
 
 /**
  * Incremental javac driver. It runs javac through a small program on the project's JDK ({@link JavacDriver}), which
@@ -34,11 +36,11 @@ import java.util.TreeSet;
  *
  * <ul>
  *   <li>Per module: if the inputs key (classpath, defines, JDK, flags, {@code module-info.java}) changes, everything is
- *       rebuilt. A class directory on the classpath, another workspace module's classes, counts by {@link #abiKey}, so a
- *       change to a constant or signature there rebuilds the module and a change to a method body does not.</li>
+ *       rebuilt.</li>
  *   <li>Per file: changed sources are recompiled, and with them every source that uses a class whose signature or
  *       constants changed, directly or through the signatures of other classes, and every source that uses the name of
- *       a class that is new. The sources recompiled so far are always compiled together, so the result does not depend
+ *       a class that is new. That class may be from another workspace module, a class directory on the classpath
+ *       ({@link Visible}). The sources recompiled so far are always compiled together, so the result does not depend
  *       on the order.</li>
  *   <li>Annotation processors that declare themselves incremental (as Gradle defines it) keep a module incremental:
  *       what they generated belongs to its source, and the sources an aggregating processor reads are part of every
@@ -50,9 +52,77 @@ public final class Compiler {
     }
 
     /**
+     * What code compiled against class directories sees of them: {@code classes} with their signatures and constants, by
+     * name, and {@code rest}, a hash of what is not a class or cannot be read as one, {@code module-info.class} most of
+     * all. Resources, private members and method bodies are in neither.
+     */
+    public record Visible(String rest, Map<String, ClassInfo> classes) {
+        static final Visible NOTHING = new Visible("", Map.of());
+
+        /**
+         * What is seen of one directory: taken from the {@code <dir>.state.json} this compiler wrote for it, or read from
+         * the class files (Kotlin, Groovy and Scala classes copied in, or a directory without a state).
+         */
+        static Visible in(Path dir) {
+            CompileState st = CompileState.read(dir.resolveSibling(dir.getFileName() + ".state.json"));
+            Map<String, ClassInfo> classes = new TreeMap<>();
+            Hash rest = new Hash();
+            for (Path f : Fs.files(dir, ".class")) {
+                String c = Fs.slash(dir.relativize(f));
+                c = c.substring(0, c.length() - ".class".length());
+                ClassInfo ci = st == null || c.endsWith("module-info") ? null : st.classes.get(c);
+                if (ci == null && !c.endsWith("module-info")) {
+                    try {
+                        ci = ClassInfo.read(Files.readAllBytes(f));
+                    } catch (IOException | RuntimeException e) {
+                        ci = null;
+                    }
+                }
+                if (ci == null) rest.add(c).add(Hash.sha256(f));
+                else classes.put(c, ci);
+            }
+            return new Visible(rest.hex(), classes);
+        }
+
+        /**
+         * What is seen of several directories, where the first one that has a class wins.
+         */
+        static Visible all(List<Visible> dirs) {
+            Map<String, ClassInfo> classes = new TreeMap<>();
+            for (Visible v : dirs) v.classes.forEach(classes::putIfAbsent);
+            return new Visible("", classes);
+        }
+
+        /**
+         * A hash of all that is seen.
+         */
+        String hash() {
+            Hash h = new Hash().add(rest);
+            hashes().forEach((name, hash) -> h.add(name).add(hash));
+            return h.hex();
+        }
+
+        private Map<String, String> hashes() {
+            Map<String, String> out = new TreeMap<>();
+            classes.forEach(
+                    (name, c) -> out.put(name, new Hash().add(c.abi()).add(c.constants()).hex().substring(0, 16))
+            );
+            return out;
+        }
+    }
+
+    /**
+     * How a request runs javac: {@code run} runs the command of a process, {@code output} gets what javac printed. Both are
+     * called on the thread that compiles.
+     */
+    public record Runner(Function<List<String>, Exec.Result> run, Consumer<String> output) {
+    }
+
+    /**
      * One javac run. The files annotation processors write next to the classes go to {@code filesDir}, or with the
      * classes into {@code outDir} when it is null. The module's classes from other languages are in {@code otherClasses},
-     * folders on the classpath whose changes recompile the sources that use them.
+     * folders on the classpath whose changes recompile the sources that use them. {@code upstream} is
+     * what the module sees of the class directories on its classpath, and {@code runner} runs javac.
      */
     public record Request(
             String label,
@@ -67,8 +137,94 @@ public final class Compiler {
             String inputsKey,
             List<Path> excludes,
             Path filesDir,
-            List<Path> otherClasses
+            List<Path> otherClasses,
+            Visible upstream,
+            Runner runner
     ) {
+        /**
+         * A request whose javac gets a process of its own, and which logs what it prints when it ends.
+         */
+        public Request(
+                String label,
+                Jdk jdk,
+                int release,
+                List<Path> sourceRoots,
+                List<Path> classpath,
+                List<Path> processorPath,
+                Path outDir,
+                Path stateFile,
+                List<String> extraArgs,
+                String inputsKey,
+                List<Path> excludes,
+                Path filesDir,
+                List<Path> otherClasses
+        ) {
+            this(
+                    label,
+                    jdk,
+                    release,
+                    sourceRoots,
+                    classpath,
+                    processorPath,
+                    outDir,
+                    stateFile,
+                    extraArgs,
+                    inputsKey,
+                    excludes,
+                    filesDir,
+                    otherClasses,
+                    Visible.NOTHING,
+                    new Runner(command -> Exec.capture(null, command), Log::tool)
+            );
+        }
+
+        /**
+         * This request with javac run by {@code runner}.
+         */
+        Request with(Runner runner) {
+            return new Request(
+                    label,
+                    jdk,
+                    release,
+                    sourceRoots,
+                    classpath,
+                    processorPath,
+                    outDir,
+                    stateFile,
+                    extraArgs,
+                    inputsKey,
+                    excludes,
+                    filesDir,
+                    otherClasses,
+                    upstream,
+                    runner
+            );
+        }
+
+        /**
+         * This request with the classes of other modules on its classpath, whose changes recompile the sources that use
+         * them. They are not in {@code inputsKey}.
+         */
+        Request seeing(Visible upstream) {
+            return new Request(
+                    label,
+                    jdk,
+                    release,
+                    sourceRoots,
+                    classpath,
+                    processorPath,
+                    outDir,
+                    stateFile,
+                    extraArgs,
+                    inputsKey,
+                    excludes,
+                    filesDir,
+                    otherClasses,
+                    upstream,
+                    runner
+            );
+        }
+
         /**
          * A request that puts the files processors write with the classes.
          */
@@ -172,7 +328,9 @@ public final class Compiler {
         removed.removeAll(hashes.keySet());
         removed.remove(JavacDriver.AGGREGATING);
         boolean othersChanged = !stamp.equals(old.otherStamp);
-        if (changed.isEmpty() && removed.isEmpty() && !othersChanged) return false;
+        Map<String, String> upstream = r.upstream.hashes();
+        boolean upstreamChanged = !upstream.equals(old.upstream);
+        if (changed.isEmpty() && removed.isEmpty() && !othersChanged && !upstreamChanged) return false;
         if (old.alwaysFull != null && !(changed.isEmpty() && removed.isEmpty())) {
             full(r, sources, hashes, key, stamp, old.alwaysFull);
             return true;
@@ -185,6 +343,7 @@ public final class Compiler {
             start.compare(c, was == null ? null : was.info(), now == null ? null : now.info());
             if (was == null || now == null || !was.bytes().equals(now.bytes())) start.declarations.add(c);
         }
+        if (upstreamChanged) start.compareUpstream(old.upstream, upstream);
         if (old.alwaysFull != null && !start.isEmpty()) {
             full(r, sources, hashes, key, stamp, old.alwaysFull);
             return true;
@@ -192,9 +351,8 @@ public final class Compiler {
         for (String s : removed)
             for (String c : old.sources.get(s).classes) start.compare(c, old.classes.get(c), null);
         for (String s : removed) start.declarations.addAll(old.sources.get(s).classes);
-        List<ClassInfo> otherInfos = others.values().stream()
-                .map(CompileState.Other::info)
-                .toList();
+        List<ClassInfo> otherInfos =
+                concat(others.values().stream().map(CompileState.Other::info).toList(), r.upstream.classes().values());
         Set<String> batch = new TreeSet<>(changed);
         batch.addAll(dependents(old, start, otherInfos));
         batch.removeAll(removed);
@@ -202,6 +360,8 @@ public final class Compiler {
             old.others.clear();
             old.others.putAll(others);
             old.otherStamp = stamp;
+            old.upstream.clear();
+            old.upstream.putAll(r.upstream.hashes());
             old.write(r.stateFile);
             return false;
         }
@@ -229,8 +389,28 @@ public final class Compiler {
 
         void compare(String name, ClassInfo before, ClassInfo now) {
             if (before == null && now == null) return;
-            if (before == null) names.add(name.substring(Math.max(name.lastIndexOf('/'), name.lastIndexOf('$')) + 1));
+            if (before == null) names.add(simpleName(name));
             else if (!before.seenAs(now)) classes.add(name);
+        }
+
+        /**
+         * Compares the classes of other modules by their hashes.
+         */
+        void compareUpstream(Map<String, String> before, Map<String, String> now) {
+            Set<String> packages = new TreeSet<>();
+            for (String c : now.keySet()) packages.add(packageOf(c));
+            for (String c : union(before.keySet(), now.keySet())) {
+                String was = before.get(c), is = now.get(c);
+                if (was != null && was.equals(is)) continue;
+                declarations.add(c);
+                if (was == null) names.add(simpleName(c));
+                else classes.add(c);
+                if (is == null && !packages.contains(packageOf(c))) classes.add(packageOf(c) + "/*");
+            }
+        }
+
+        private static String simpleName(String cls) {
+            return cls.substring(Math.max(cls.lastIndexOf('/'), cls.lastIndexOf('$')) + 1);
         }
 
         boolean isEmpty() {
@@ -325,6 +505,8 @@ public final class Compiler {
             old.others.clear();
             old.others.putAll(others);
             old.otherStamp = stamp;
+            old.upstream.clear();
+            old.upstream.putAll(r.upstream.hashes());
             old.write(r.stateFile);
             return null;
         } catch (IOException e) {
@@ -460,6 +642,7 @@ public final class Compiler {
             CompileState st = c.state;
             st.key = key;
             st.otherStamp = stamp;
+            st.upstream.putAll(r.upstream.hashes());
             st.others.putAll(CompileState.readOthers(r.otherClasses));
             for (Map.Entry<String, String> e : hashes.entrySet()) st.sources.get(e.getKey()).hash = e.getValue();
             Files.deleteIfExists(r.stateFile);
@@ -599,32 +782,6 @@ public final class Compiler {
 
     private static List<Path> driver(Jdk jdk) {
         return Helpers.classpath(jdk, JavacDriver.CLASS, JavacDriver.SOURCE, List.of());
-    }
-
-    /**
-     * What code compiled against a class directory sees: per class its signature and constants, taken from the
-     * {@code <dir>.state.json} this compiler wrote for it, or read from the class file (Kotlin, Groovy and Scala
-     * classes copied in, or a directory without a state), and {@code module-info.class} whole. Resources, private
-     * members and method bodies leave it unchanged.
-     */
-    public static String abiKey(Path dir) {
-        CompileState st = CompileState.read(dir.resolveSibling(dir.getFileName() + ".state.json"));
-        Hash h = new Hash();
-        for (Path f : Fs.files(dir, ".class")) {
-            String c = Fs.slash(dir.relativize(f));
-            c = c.substring(0, c.length() - ".class".length());
-            ClassInfo ci = st == null || c.endsWith("module-info") ? null : st.classes.get(c);
-            if (ci == null && !c.endsWith("module-info")) {
-                try {
-                    ci = ClassInfo.read(Files.readAllBytes(f));
-                } catch (IOException | RuntimeException e) {
-                    ci = null;
-                }
-            }
-            if (ci == null) h.add(c).add(Hash.sha256(f));
-            else h.add(c).add(ci.abi()).add(ci.constants());
-        }
-        return h.hex();
     }
 
     /**
@@ -806,9 +963,9 @@ public final class Compiler {
     private static void run(Request r, List<String> command) {
         Exec.Result res;
         try (Log.Progress ignored = Log.working("Compiling", r.label)) {
-            res = Exec.capture(null, command);
+            res = r.runner.run().apply(command);
         }
-        Log.tool((res.out() + res.err()).strip());
+        r.runner.output().accept((res.out() + res.err()).strip());
         if (!res.ok()) throw new JpmException(r.label + ": compilation failed");
     }
 

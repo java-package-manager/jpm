@@ -47,6 +47,7 @@ class IncrementalTest {
         private Jdk jdk = Toolchain.require(JavaSpec.any());
         private List<Path> processors = List.of();
         private List<Path> others = List.of();
+        private List<Path> upstream = List.of();
         private List<String> args = List.of();
         private String key = "k";
         private int clean;
@@ -68,6 +69,7 @@ class IncrementalTest {
         private Compiler.Request request(Path out) {
             List<Path> cp = new ArrayList<>(others);
             cp.addAll(processors);
+            cp.addAll(upstream);
             return new Compiler.Request(
                     "t",
                     jdk,
@@ -82,7 +84,8 @@ class IncrementalTest {
                     List.of(),
                     out.resolve("files"),
                     others
-            );
+            )
+                    .seeing(Compiler.Visible.all(upstream.stream().map(Compiler.Visible::in).toList()));
         }
 
         /**
@@ -451,6 +454,75 @@ class IncrementalTest {
                 m.build().contains("p/C"),
                 "a processor that generates from two sources is not isolating, whatever it says"
         );
+    }
+
+    @Test
+    void aProcessorThatIsNeverCalledLeavesTheModuleIncremental(@TempDir Path dir) {
+        Module m =
+                new Module(dir).write("p/A.java", "package p; class A { }").write("p/B.java", "package p; class B { }");
+        m.processors = List.of(processors(dir, m.jdk, ""));
+        m.build();
+        m.write("p/B.java", "package p; class B { int i; }");
+        assertEquals(Set.of("p/B"), m.build(), "nothing has an annotation of the processors");
+        m.write("p/B.java", "package p; @ann.Make class B { int i; }");
+        assertEquals(Set.of("p/A", "p/B", "p/BMaker"), m.build(), "now one has");
+        m.write("p/A.java", "package p; class A { int i; }");
+        assertEquals(Set.of("p/A", "p/B", "p/BMaker"), m.build(), "and still has");
+    }
+
+    /**
+     * Changes in another module recompile the sources that see them, whether the module is one compiled by jpm or a
+     * folder of classes.
+     */
+    @Test
+    void changesInAnotherModule(@TempDir Path dir) {
+        Module api = new Module(dir.resolve("api"))
+                .write("api/Base.java", "package api; public class Base { public int f() { return 1; } }")
+                .write("api/Sub.java", "package api; public class Sub extends Base { }")
+                .write("api/K.java", "package api; public class K { public static final int N = 1; }");
+        Module m = new Module(dir.resolve("m"))
+                .write("p/UsesSub.java", "package p; class UsesSub { long x = new api.Sub().f(); }")
+                .write("p/UsesK.java", "package p; class UsesK { int x = api.K.N; }")
+                .write("p/Star.java", "package p; import api.*; class Star { Other o; }")
+                .write("p/Other.java", "package p; class Other { }");
+        m.upstream = List.of(dir.resolve("api/out/classes"));
+        api.build();
+        m.build();
+        assertEquals(Set.of(), m.build());
+
+        api.write("api/Base.java", "package api; public class Base { public int f() { return 2; } }").build();
+        assertEquals(Set.of(), m.build(), "a method body");
+        api.write("api/Base.java", "package api; public class Base { public long f() { return 2; } }").build();
+        assertEquals(Set.of("p/UsesSub"), m.build(), "a signature, seen through a class that did not change");
+        api.write("api/K.java", "package api; public class K { public static final int N = 2; }").build();
+        assertEquals(Set.of("p/UsesK"), m.build(), "a constant");
+        api.write("api/Extra.java", "package api; public class Extra { }").build();
+        assertEquals(Set.of(), m.build(), "a class whose name nothing uses");
+
+        m.delete("p/Other.java");
+        m.fails();
+        api.write("api/Other.java", "package api; public class Other { }").build();
+        assertEquals(Set.of("p/Star"), m.build(), "a new class that a name now means");
+        api.delete("api/Other.java").build();
+        m.fails();
+        m.fails();
+        m.write("p/Other.java", "package p; class Other { }");
+        assertTrue(m.build().contains("p/Other"));
+    }
+
+    @Test
+    void aPackageOfAnotherModuleThatIsGone(@TempDir Path dir) {
+        Module api = new Module(dir.resolve("api"))
+                .write("a/A.java", "package a; public class A { }")
+                .write("b/B.java", "package b; public class B { }");
+        Module m = new Module(dir.resolve("m"))
+                .write("p/P.java", "package p; import b.*; class P { }")
+                .write("p/Q.java", "package p; class Q { }");
+        m.upstream = List.of(dir.resolve("api/out/classes"));
+        api.build();
+        m.build();
+        api.delete("b/B.java").build();
+        m.fails();
     }
 
     /**

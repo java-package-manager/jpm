@@ -11,10 +11,10 @@ $ jpm build
   + org.opentest4j:opentest4j <test-framework>
       Locked 9 packages (9 added, 0 changed, 0 removed)
     Compiled a 1.0.0 (<jdk>, release 21)
-    Packaged dist/a-1.0.0.jar
     Compiled b 1.0.0 (<jdk>, release 21)
-    Packaged dist/b-1.0.0.jar
     Compiled c 1.0.0 (<jdk>, release 21)
+    Packaged dist/a-1.0.0.jar
+    Packaged dist/b-1.0.0.jar
     Packaged dist/c-1.0.0.jar
 
 $ jpm build

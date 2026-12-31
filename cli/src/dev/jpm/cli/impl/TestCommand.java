@@ -115,10 +115,16 @@ final class TestCommand extends Command {
         List<String> failed = new ArrayList<>();
         boolean matched = false;
         try (Log.Progress progress = Log.progress("Testing", "modules", mods.size())) {
-            for (Project.Module m : mods) {
+            int compiled = 0;
+            for (int i = 0; i < mods.size(); i++) {
+                Project.Module m = mods.get(i);
                 progress.item(m.name());
                 Builder mb = b.forModule(m);
                 Scripts.hooks(mb, m, m.manifest, "pre", "test", null, Env.Mode.DEVELOPMENT);
+                if (i >= compiled) {
+                    compiled = Scripts.untilHook(mods, i, "test", null);
+                    b.compileMain(mods.subList(i, compiled).stream().filter(Builder::hasTests).toList());
+                }
                 Path dir = reports == null
                         ? null
                         : mods.size() == 1 ? cwd.resolve(reports) : cwd.resolve(reports).resolve(m.name());
