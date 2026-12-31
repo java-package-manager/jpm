@@ -1,5 +1,19 @@
 # jpm
 
+## 0.44.0
+
+### Minor Changes
+
+- Git dependencies are fetched without the history of their repositories, into `~/.jpm/git-commits`: only the commits that are needed, as long as a branch or tag leads to them. Everything is cloned only when that does not work.
+- `jpm update` and `jpm update --check` ask only the server a package is locked from, with every listed repository on it, which is much faster in projects with many repositories. `jpm update <dep>` and `--latest` still ask all of them.
+- `project.lock` locks what Git dependencies are built with, and the repository each of those packages is in, so a first build searches no repository for them. `jpm install` does not write an up-to-date lock. `jpm add` and `jpm update` fail when they cannot lock all of it.
+
+### Patch Changes
+
+- Git dependencies are built up to four at a time, while the project itself compiles.
+- On Windows, `jpm test` with redirected output no longer writes `?` instead of the test tree's lines when several modules are tested at the same time.
+- The first build of a project with Git dependencies is faster: their commits are fetched at the same time and without the history of their repositories, what they need to be built is downloaded while the project compiles, and a package that `project.lock` says comes from a repository of a Git dependency is asked for there first.
+
 ## 0.43.0
 
 ### Minor Changes
