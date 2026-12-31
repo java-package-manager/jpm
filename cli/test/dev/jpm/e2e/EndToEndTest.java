@@ -3136,17 +3136,19 @@ class EndToEndTest {
         );
         Fs.write(s.project.resolve("src/app/App.java"), "package app; public class App { one.Lib a; two.Lib b; }");
         s.jpm("install");
-        for (String cached : List.of("git", "git-src", "repository", "builds")) Fs.deleteTree(s.home.resolve(cached));
+        for (String cached : List.of("git-commits", "git-src", "repository", "builds"))
+            Fs.deleteTree(s.home.resolve(cached));
         String out = s.jpm("-vv", "build", "--frozen");
         for (String name : List.of("one", "two")) {
             assertTrue(out.contains("Building github:me/" + name), out);
-            assertEquals(2, out.split("clone --mirror [^\n]*/me/" + name + "\\b", -1).length, out);
+            assertEquals(2, out.split("fetch --quiet --depth=1 [^\n]*/me/" + name + "\\b", -1).length, out);
             try (Stream<Path> kept = Files.list(s.home.resolve("builds/github_me_" + name))) {
                 assertEquals(1, kept.filter(f -> f.getFileName().toString().startsWith("dev-")).count(), out);
             } catch (IOException e) {
                 throw new UncheckedIOException(e);
             }
         }
+        assertFalse(Files.exists(s.home.resolve("git")), out);
         assertFalse(out.contains("ahead failed") || out.contains("error:"), out);
     }
 

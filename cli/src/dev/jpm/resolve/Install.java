@@ -174,7 +174,7 @@ public final class Install {
         Map<String, Graph> sections = graph.sections();
         Map<String, Graph> locked = lock == null ? Map.of() : lock.graph.sections();
         boolean remembered = fresh && o.quiet() && !o.frozen();
-        cloneAll(graph.withSections());
+        fetchCommits(graph.withSections());
         for (Graph g : graph.withSections()) fetch(g, repo, remembered);
         Checksums.open().save();
         origins(graph, lock == null ? null : lock.graph, repo);
@@ -334,18 +334,18 @@ public final class Install {
     }
 
     /**
-     * Clones the repositories of the Git packages that are not cloned yet, several at a time.
+     * Fetches the commits of the Git packages that are not cached yet, several at a time.
      */
-    private static void cloneAll(List<Graph> graphs) {
+    private static void fetchCommits(List<Graph> graphs) {
         Map<GitRepo, String> commits = new LinkedHashMap<>();
         for (Graph graph : graphs)
             for (Graph.Pkg p : graph.pkgs.values()) {
                 if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
                 GitRepo git = GitRepo.of(DepKey.parse(p.id));
-                if (!git.isCloned()) commits.putIfAbsent(git, p.commit);
+                if (!git.seemsCached(p.commit)) commits.putIfAbsent(git, p.commit);
             }
         if (commits.size() < 2) return;
-        Parallel.ask("Cloning", "repositories", commits.entrySet(), e -> e.getKey().key().toString(), e -> {
+        Parallel.ask("Fetching", "repositories", commits.entrySet(), e -> e.getKey().key().toString(), e -> {
             e.getKey().ensureCommit(e.getValue());
             return true;
         });

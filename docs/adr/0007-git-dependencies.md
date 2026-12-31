@@ -13,10 +13,20 @@ Status: accepted
 - A repository has one key: a URL of a host with a shorthand becomes the shorthand (`jpm add`), and a manifest that spells
   it another way is an error. Two keys of one repository would be two packages in the graph. A login in an HTTPS URL is
   refused, since manifests are shared.
-- A mirror is fetched again when the last fetch, by any run, is over 10 minutes old (`jpm-fetched` in the mirror says when
-  and from which URL), or when what is looked for is not in it. `jpm update` always fetches. Cloning and fetching print
+- jpm lists the branches and tags (`git ls-remote`) and fetches only the commits it needs, without their history, into
+  `~/.jpm/git-commits/<repository>.git`. The tags' dates (`minimumReleaseAge`), and a commit or short hash that no branch
+  or tag names directly, need the history: it is fetched without files into `<repository>.history`.
+- A commit is fetched on its own only when a branch or tag leads to it. GitHub sends the commits of forks too when asked
+  for them by hash, so a changed `project.lock` could else have a stranger's code built under the name of a repository one
+  trusts. That is looked up in the list of commits the branches lead to: asking Git for the one commit would make it
+  fetch it.
+- What is not found that way (the commit of a pull request), and servers that do not send single commits, still get a full
+  mirror in `~/.jpm/git`. It is a folder of its own because older versions of jpm, which a project can pin, expect the
+  whole history there. Mirrors they made are used, not updated.
+- The list is asked for again when it is over 10 minutes old, whichever run asked (`jpm-refs` says when and which URL),
+  or when what is looked for is not in it. `jpm update` always asks. Cloning and fetching print
   no line of their own, as downloads from Maven repositories print none: the progress line names the repository
-  (`GitRepo`). The repositories a lock names that are not cloned yet are cloned at the same time (`Install`).
+  (`GitRepo`). The commits a lock names are fetched at the same time (`Install`).
 - A spec is an exact tag name, else a branch name: `main` is `#main` when there is no tag `main`.
 - A commit that carries a version tag for the module is that version. Other commits are
   `<version>+<commit>`.

@@ -55,7 +55,7 @@ public record GitModule(
 
     private static GitModule locateUncached(DepKey key, String commit) {
         GitRepo repo = GitRepo.of(key);
-        String rootText = repo.showCached(commit, Manifest.FILE);
+        String rootText = repo.show(commit, Manifest.FILE);
         if (rootText == null) repo.ensureCommit(commit);
         Function<String, String> read = rel -> repo.show(
                 commit,

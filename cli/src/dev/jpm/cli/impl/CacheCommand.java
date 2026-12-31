@@ -24,6 +24,7 @@ final class CacheCommand extends Command {
         Map<String, String> m = new LinkedHashMap<>();
         m.put("repository", "Maven packages");
         m.put("git", "Git repositories");
+        m.put("git-commits", "Git commits");
         m.put("git-src", "Git checkouts");
         m.put("builds", "built Git dependencies");
         m.put("imported", "Git dependencies built with Maven or Gradle");

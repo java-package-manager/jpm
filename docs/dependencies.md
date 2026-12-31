@@ -164,8 +164,8 @@ Each can be followed by `/module`. `jpm add` takes a repository's address too, s
 `jpm add https://gitlab.com/user/repo` or `jpm add git@git.example.com:user/repo.git`, with `@<version>` or `#<branch>` after
 it, and writes the key.
 
-Git dependencies go through the system `git` (so SSH keys and credential helpers work), into bare
-mirrors under `~/.jpm/git`. Versions are ranges in any of the syntaxes above matched against tags,
+Git dependencies go through the system `git` (so SSH keys and credential helpers work). Only
+the commits that are needed are fetched, without their history, into `~/.jpm/git-commits`. Versions are ranges in any of the syntaxes above matched against tags,
 exact tags, branches (`main`, or `#main` to say it is a branch; a tag of the same name wins over `main`) or
 commits. A tag must match the version in that commit's manifest (when following a branch, a tag that does
 not is ignored); untagged commits are versioned like `1.3.0+a1b2c3d`. The `"repositories"` a Git

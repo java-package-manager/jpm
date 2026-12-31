@@ -4,7 +4,6 @@ import dev.jpm.DepKey;
 import dev.jpm.Manifest;
 import dev.jpm.Project;
 import dev.jpm.api.log.Log;
-import dev.jpm.git.GitRepo;
 import dev.jpm.maven.GradleMetadata;
 import dev.jpm.maven.KotlinVariant;
 import dev.jpm.maven.MavenRepo;
@@ -622,7 +621,7 @@ public final class Resolver {
             if (kinds.get(id) == Graph.Kind.GIT) {
                 if (sel != null || ahead.containsKey(id)) continue;
                 if (reqs.stream().allMatch(r -> r.spec().trim().startsWith("@"))) continue;
-                ahead.put(id, loader().submit(() -> GitRepo.of(DepKey.parse(id)).fetch()));
+                ahead.put(id, loader().submit(() -> gitVersions.loadAhead(id, reqs)));
                 continue;
             }
             if (sel == null && age.active() && reqs.stream().anyMatch(r -> !VersionSpecs.isBareVersion(r.spec)))

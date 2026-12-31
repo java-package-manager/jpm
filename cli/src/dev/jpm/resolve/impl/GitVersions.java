@@ -17,10 +17,10 @@ import dev.jpm.version.VersionSpec;
 import dev.jpm.version.VersionSpecs;
 
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 import java.util.function.Predicate;
 import java.util.regex.Pattern;
 
@@ -29,7 +29,7 @@ public final class GitVersions {
 
     private final Graph previous;
     private final Predicate<String> locked;
-    private final Map<String, Map<String, String>> tagMemo = new HashMap<>();
+    private final Map<String, Map<String, String>> tagMemo = new ConcurrentHashMap<>();
 
     private final ReleaseAge age;
 
@@ -124,26 +124,9 @@ public final class GitVersions {
             return chosen;
         }
         Map<String, String> tags = tags(key);
-        Map<Version, String> byVersion = new LinkedHashMap<>();
-        for (String tag : tags.keySet()) {
-            String v = Tags.version(key.module(), tag, tags.keySet());
-            if (v != null) byVersion.putIfAbsent(Version.of(v), tag);
-        }
-        Version best = null, oldEnough = null;
-        for (Version v : byVersion.keySet()) {
-            boolean ok = true;
-            for (VersionSpec r : ranges) {
-                if (!r.matches(v) || (v.isPreRelease() && !r.text().contains("-"))) {
-                    ok = false;
-                    break;
-                }
-            }
-            if (ok && (best == null || v.compareTo(best) > 0)) best = v;
-            if (ok
-                    && (oldEnough == null || v.compareTo(oldEnough) > 0)
-                    && age.allowsTag(key, byVersion.get(v), v.toString()))
-                oldEnough = v;
-        }
+        Map<Version, String> byVersion = byVersion(key, tags);
+        Version best = newest(byVersion, ranges, v -> true);
+        Version oldEnough = newest(byVersion, ranges, v -> age.allowsTag(key, byVersion.get(v), v.toString()));
         if (best != null && age.active() && !best.equals(oldEnough)) {
             if (oldEnough != null) {
                 Log.debug("minimumReleaseAge: " + id + " " + best + " is too young, taking " + oldEnough);
@@ -167,6 +150,54 @@ public final class GitVersions {
         }
         String tag = byVersion.get(best);
         return tagSelection(key, tag, tags.get(tag));
+    }
+
+    private static Map<Version, String> byVersion(DepKey key, Map<String, String> tags) {
+        Map<Version, String> out = new LinkedHashMap<>();
+        for (String tag : tags.keySet()) {
+            String v = Tags.version(key.module(), tag, tags.keySet());
+            if (v != null) out.putIfAbsent(Version.of(v), tag);
+        }
+        return out;
+    }
+
+    private static Version newest(
+            Map<Version, String> byVersion,
+            List<VersionSpec> ranges,
+            Predicate<Version> allowed
+    ) {
+        Version best = null;
+        for (Version v : byVersion.keySet()) {
+            if (best != null && v.compareTo(best) <= 0) continue;
+            if (ranges.stream().allMatch(r -> r.matches(v) && (!v.isPreRelease() || r.text().contains("-")))
+                    && allowed.test(v))
+                best = v;
+        }
+        return best;
+    }
+
+    public void loadAhead(String id, List<Request> reqs) {
+        DepKey key = DepKey.parse(id);
+        GitRepo git = GitRepo.of(key);
+        Map<String, String> tags = tags(key);
+        List<VersionSpec> ranges = new ArrayList<>();
+        for (Request r : reqs) {
+            String s = r.spec().trim();
+            if (s.startsWith("@")) continue;
+            if (VersionSpecs.looksLikeSpec(s)) {
+                ranges.add(VersionSpecs.parse(s, true));
+                continue;
+            }
+            String commit = tags.get(s);
+            if (s.startsWith("#")) commit = git.branchHead(s.substring(1));
+            else if (commit == null && HEX.matcher(s).matches()) commit = git.resolveCommit(s);
+            else if (commit == null && git.hasBranch(s)) commit = git.branchHead(s);
+            if (commit != null) git.ensureCommit(commit);
+            return;
+        }
+        Map<Version, String> byVersion = byVersion(key, tags);
+        Version best = newest(byVersion, ranges, v -> age.allowsTag(key, byVersion.get(v), v.toString()));
+        if (best != null) git.ensureCommit(tags.get(byVersion.get(best)));
     }
 
     private static boolean accepted(Graph.Pkg p, List<Request> reqs) {
