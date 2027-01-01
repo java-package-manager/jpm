@@ -9,7 +9,6 @@ import dev.jpm.util.Http;
 import dev.jpm.util.JpmException;
 import dev.jpm.version.VersionSpecs;
 
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -61,13 +60,13 @@ public final class ResolveInputs {
     }
 
     /**
-     * Effective dependencies of a module on the JVM, including implicit ones (JUnit for tests); none for a module that is
-     * not built for it.
+     * Effective dependencies of a module on the JVM, including implicit ones (JUnit for tests, not for an empty folder:
+     * Git does not keep it, and the lockfile has to fit a clone); none for a module that is not built for it.
      */
     public static List<Manifest.Dependency> effectiveDeps(Project.Module m) {
         if (!m.manifest.jvm()) return List.of();
         List<Manifest.Dependency> deps = new ArrayList<>(m.manifest.dependencies);
-        boolean hasTests = m.testDirs().stream().anyMatch(Files::isDirectory);
+        boolean hasTests = m.testDirs().stream().anyMatch(d -> !Fs.files(d, null).isEmpty());
         boolean hasFramework = deps.stream().anyMatch(d -> d.scope() == Manifest.Scope.TEST
                 && d.key().isMaven()
                 && (d.key().group().startsWith("org.junit")

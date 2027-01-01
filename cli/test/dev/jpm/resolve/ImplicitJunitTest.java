@@ -41,4 +41,12 @@ class ImplicitJunitTest {
     void junit5ForOlderTargets(@TempDir Path dir) {
         assertEquals(ResolveInputs.JUNIT_5_VERSION, junit(dir, ", \"java\": \"21\", \"target\": \"11\""));
     }
+
+    @Test
+    void anEmptyTestFolderChangesNothing(@TempDir Path dir) {
+        Fs.write(dir.resolve("project.jsonc"), "{ \"name\": \"app\", \"version\": \"1.0.0\" }");
+        String clone = ResolveInputs.inputs(Project.load(dir));
+        Fs.mkdirs(dir.resolve("test/app"));
+        assertEquals(clone, ResolveInputs.inputs(Project.load(dir)), "Git keeps no empty folder");
+    }
 }
