@@ -8,6 +8,11 @@ their own (*Other projects*).
 
 - [ ] A docs site built from `docs/` (optional, once `docs/` has been stable for a release).
 
+## Extensions
+
+- [ ] `ext:` dependencies come from the extensions the project declares in `"extensions"`, at the version in
+      `project.lock`, instead of only from global ones: a clone and CI build without `jpm add -g`.
+
 ## Other projects
 
 - jpm-format: [ROADMAP.md](https://github.com/java-package-manager/jpm-format/blob/main/ROADMAP.md)
