@@ -12,6 +12,8 @@ their own (*Other projects*).
 
 - [ ] `ext:` dependencies come from the extensions the project declares in `"extensions"`, at the version in
       `project.lock`, instead of only from global ones: a clone and CI build without `jpm add -g`.
+- [ ] Resolve `ext:` dependencies in parallel: `ExtensionDeps` runs one extension process at a time, under one lock for
+      all of them, so a workspace with many Minecraft versions from mc-build makes them one by one.
 
 ## Other projects
 
