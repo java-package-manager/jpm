@@ -10,6 +10,7 @@ import dev.jpm.cli.Main;
 import dev.jpm.git.GitRepo;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
 import dev.jpm.resolve.JpmVersion;
@@ -130,11 +131,12 @@ final class UpdateCommand extends Command {
             lookAhead(wanted, repo);
         } else {
             ReleaseAge age = ReleaseAge.of(p.root, repo);
+            ExtensionDeps provided = Install.provided(p, repo);
             String jpmSpec = p.root.jpmVersion;
             Map<Wanted, String> moved = Parallel.ask("Checking", "dependencies", wanted, Wanted::name, w -> w.key()
                     == null
                     ? JpmVersion.moved(jpmSpec, age)
-                    : DepArgs.latestSpec(repo, w.key(), age, w.spec()));
+                    : DepArgs.latestSpec(repo, w.key(), age, provided, w.spec()));
             for (Project.Module m : extensionsOnly ? List.<Project.Module>of() : p.modules) {
                 String src = Fs.read(m.manifest.file);
                 for (Manifest.Dependency d : m.manifest.declaredDependencies()) {
@@ -278,6 +280,7 @@ final class UpdateCommand extends Command {
         from.setRefreshMetadata(true);
         if (only.isEmpty()) from.askOnlyLockedServers();
         GitRepo.refresh();
+        ExtensionDeps provided = Install.provided(p, from);
         Map<Checked, GlobalExtensions.Available> newest = Parallel.ask(
                 "Checking",
                 "dependencies",
@@ -285,7 +288,7 @@ final class UpdateCommand extends Command {
                 k -> k.key() == null ? k.name() : k.key().toString(),
                 k -> k.key() == null
                         ? newerJpm(p, k.spec())
-                        : GlobalExtensions.available(from, k.key(), k.spec(), k.locked())
+                        : GlobalExtensions.available(from, k.key(), k.spec(), k.locked(), provided)
         );
         int outdated = 0, newer = 0;
         for (Checked k : found.values()) {

@@ -11,7 +11,6 @@ import dev.jpm.build.Env;
 import dev.jpm.build.KotlinLibrary;
 import dev.jpm.build.Modules;
 import dev.jpm.maven.MavenRepo;
-import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.ResolveInputs;
 import dev.jpm.toolchain.Jdk;
@@ -324,7 +323,7 @@ final class ProjectModel {
             Path local = repo.local(k.group(), k.artifact(), p.version, "sources", "jar");
             return Files.exists(local) ? local : null;
         }
-        if (p.kind == Graph.Kind.EXTENSION) return ExtensionDeps.resolve(DepKey.parse(p.id), p.version).sources();
+        if (p.kind == Graph.Kind.EXTENSION) return p.provided.sources();
         if (p.dir != null) {
             for (String rel : List.of("src/main/java", "src"))
                 if (Files.isDirectory(p.dir.resolve(rel))) return p.dir.resolve(rel);

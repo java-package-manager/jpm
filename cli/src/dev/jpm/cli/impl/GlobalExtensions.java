@@ -8,6 +8,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
 import dev.jpm.git.GitRepo;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.Extensions;
 import dev.jpm.resolve.Graph;
 import dev.jpm.resolve.Install;
@@ -212,7 +213,8 @@ final class GlobalExtensions {
             Graph.Pkg before = lock == null ? null : lock.graph.get(d.key().toString());
             String spec = d.spec();
             boolean pinned = d.key().isGit() && spec.matches("[0-9a-f]{7,40}");
-            String newest = pinned ? spec : DepArgs.latestSpec(repo, d.key(), ReleaseAge.none(), spec);
+            String newest =
+                    pinned ? spec : DepArgs.latestSpec(repo, d.key(), ReleaseAge.none(), ExtensionDeps.global(), spec);
             if (latest && !pinned) spec = newest;
             Graph.Pkg after = install(cwd, d.key(), spec, repo).pkg();
             boolean changed = before == null
@@ -315,6 +317,10 @@ final class GlobalExtensions {
     }
 
     static Available available(MavenRepo repo, DepKey key, String spec, Graph.Pkg before) {
+        return available(repo, key, spec, before, ExtensionDeps.global());
+    }
+
+    static Available available(MavenRepo repo, DepKey key, String spec, Graph.Pkg before, ExtensionDeps provided) {
         if (key.isGit() && spec.matches("[0-9a-f]{7,40}")) return new Available(null, null);
         if (key.isGit() && spec.startsWith("#")) {
             String head = GitRepo.of(key).branchHead(spec.substring(1));
@@ -331,7 +337,7 @@ final class GlobalExtensions {
         } else if (key.isMaven()) {
             releases.addAll(repo.versions(key.group(), key.artifact()));
         } else {
-            String newest = DepArgs.latestSpec(repo, key).replaceFirst("^\\^", "");
+            String newest = DepArgs.latestSpec(repo, key, ReleaseAge.none(), provided).replaceFirst("^\\^", "");
             if (!newest.startsWith("#") && !newest.equals("*")) releases.add(Version.of(newest));
         }
         releases.removeIf(v -> v.isPreRelease() || v.isSnapshot());

@@ -84,6 +84,23 @@ public final class MavenRepo {
     }
 
     /**
+     * A repository for what is resolved apart from the rest: it searches {@code repositories}, with the checksums and
+     * servers of {@code project.lock} that this one knows, and what either adds later stays out of the other.
+     */
+    public MavenRepo apart(List<String> repositories) {
+        MavenRepo out = new MavenRepo(repositories);
+        out.metadataAge = metadataAge;
+        out.asked.addAll(asked);
+        out.preferred.putAll(preferred);
+        locked.forEach(
+                (module, from) -> out.locked.computeIfAbsent(module, k -> ConcurrentHashMap.newKeySet()).addAll(from)
+        );
+        out.onlyLockedServers = onlyLockedServers;
+        out.pinned.putAll(pinned);
+        return out;
+    }
+
+    /**
      * Adds repositories that a Git dependency's manifest lists, after those already searched, so that the
      * dependencies it brings resolve from where it says they are.
      */

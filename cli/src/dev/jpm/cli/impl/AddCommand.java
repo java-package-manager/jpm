@@ -8,6 +8,7 @@ import dev.jpm.api.log.Log;
 import dev.jpm.build.NativeExtensions;
 import dev.jpm.json.JsoncEdit;
 import dev.jpm.maven.MavenRepo;
+import dev.jpm.resolve.ExtensionDeps;
 import dev.jpm.resolve.Extensions;
 import dev.jpm.resolve.GitModule;
 import dev.jpm.resolve.Graph;
@@ -109,6 +110,7 @@ final class AddCommand extends Command {
             String src = Fs.read(moduleFile);
             String rootSrc = rootFile.equals(moduleFile) ? null : Fs.read(rootFile);
             List<Manifest.Dependency> declared = m.manifest.dependencies;
+            ExtensionDeps provided = Install.provided(p, repo);
             for (String a : args) {
                 DepArgs.DepArg d = DepArgs.parse(a);
                 if (d.key().isWorkspace() && p.module(d.key().artifact()) == null) {
@@ -116,7 +118,9 @@ final class AddCommand extends Command {
                 }
                 String spec = d.spec() != null
                         ? d.spec()
-                        : d.key().isWorkspace() ? "*" : DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo));
+                        : d.key().isWorkspace()
+                        ? "*"
+                        : DepArgs.latestSpec(repo, d.key(), ReleaseAge.of(p.root, repo), provided);
                 if (d.key().isMaven()) {
                     try {
                         VersionSpecs.parse(spec);

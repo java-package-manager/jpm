@@ -301,11 +301,14 @@ An extension can provide dependencies that no repository has, because they are m
 server jar patched from Mojang's, code generated from a schema. `ext:<extension>/<name>` names one:
 
 ```jsonc
-"dev": { "ext:paperweight/server": "26.3.build.257-stable" }   // from the extension whose id is <owner>/paperweight
+"dev": { "ext:paperweight/server": "26.3.build.257-stable" },   // from the extension whose id is <owner>/paperweight
+"extensions": { "github:me/paperweight": "^1.0.0" }
 ```
 
-`<extension>` is the last part of the id of an extension installed with `jpm add -g`. To resolve the dependency,
-jpm runs the extension's `"resolve"` (in the form of a command's `"run"`, see [Extensions](extensions.md#the-manifest))
+`<extension>` is the last part of the id of an extension the project declares in `"extensions"` (`jpm add
+<extension>`). jpm runs it in the version in `project.lock`, so a clone and CI build without installing anything else.
+When the project declares none with that name, jpm takes one installed with `jpm add -g`, which every machine then
+needs. To resolve the dependency, jpm runs the extension's `"resolve"` (in the form of a command's `"run"`, see [Extensions](extensions.md#the-manifest))
 with `<name> <version>` appended, such as `"resolve": ["java:dev.example.paperweight.Resolve"]`. The extension
 prepares what it provides, logs to stderr, and prints one JSON object:
 
@@ -324,3 +327,6 @@ of the jars, so an extension that makes different bytes for a locked version fai
 `JPM_HOME`, `JPM_EXTENSION_CACHE` (where the extension caches), `JPM_EXE` and `JPM_OFFLINE`, and a `java:<class>` `resolve` also gets
 `JPM_EXTENSION_CLASSPATH` and `JPM_EXTENSION_JAVA` ([Running](extensions.md#running)). Versions such as `latest` mean what the
 extension says; once locked, the locked version is used until `jpm update`.
+
+jpm makes up to four dependencies at the same time, each in a process of its own, so a `resolve` must allow others to
+run beside it: write a file that several need under a lock, or next to its final place and then move it there.

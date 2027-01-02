@@ -39,13 +39,13 @@ class ExtensionDepsTest {
         System.setProperty("jpm.home", tmp.resolve("home").toString());
         JpmException e = assertThrows(
                 JpmException.class,
-                () -> ExtensionDeps.resolve(DepKey.parse("ext:nosuchextension/x"), "1.0")
+                () -> ExtensionDeps.global().resolve(DepKey.parse("ext:nosuchextension/x"), "1.0")
         );
         assertTrue(
                 e.getMessage().contains("provided by the extension nosuchextension, which is not installed"),
                 e.getMessage()
         );
-        assertTrue(e.hint().contains("jpm add -g"), e.hint());
+        assertTrue(e.hint().contains("jpm add <"), e.hint());
     }
 
     @Test

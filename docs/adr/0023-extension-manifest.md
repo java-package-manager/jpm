@@ -39,7 +39,8 @@ Minecraft plugin goes to Modrinth needed two commands, and every workflow had to
   `{ "test": ["java:dev.example.Verify"] }` or `"build:release"`; the value has the form of `"run"`. It runs
   only when the command succeeded, and its failure fails the command, as a hook's does.
 - `"resolve"`: what makes its `ext:` dependencies, in the form of `"run"`; jpm adds `<name> <version>` and reads
-  the JSON it prints, as before.
+  the JSON it prints, as before. It runs up to four at a time, each in a process of its own: an extension has to allow
+  that anyway, as two projects may build at once, and more would be too much for one that needs gigabytes of memory.
 - `"checks"` stay as they were; their `"run"` takes the same form as a command's.
 - A command's name is unique among every installed extension, global or project, and is never a built-in command
   or anyone's alias: two extensions that want `jpm lint` cannot be installed together, and `jpm add`, `jpm install`
