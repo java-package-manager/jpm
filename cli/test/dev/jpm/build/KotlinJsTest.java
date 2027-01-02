@@ -14,8 +14,10 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 
+import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Set;
 
@@ -245,6 +247,21 @@ class KotlinJsTest {
         assertFalse(Files.exists(dir.resolve("p/dist")), "tests leave no program behind");
         Fs.deleteTree(dir.resolve("p/test"));
         assertNull(builder().targetTests(m, "js"));
+    }
+
+    /**
+     * The program has a try_table instruction, which Kotlin 2.5 compiles try to and Node.js 24 has behind a flag.
+     */
+    @Test
+    void webAssemblyTestsMayUseTheNewExceptionHandling() throws IOException {
+        assumeTrue(Exec.which("node") != null, "there is no Node.js");
+        manifest("{ \"wasmWasi\": {} }", "");
+        Project.Module m = Project.load(dir.resolve("p")).modules.getFirst();
+        String types = "010401600000030201000503010001";
+        String exports = "071b02066d656d6f727902000e7374617274556e697454657374730000";
+        String code = "0a080106001f40000b0b";
+        Files.write(dir.resolve("tests.wasm"), HexFormat.of().parseHex("0061736d01000000" + types + exports + code));
+        assertEquals(0, TestRunner.run(m, "wasmWasi", dir.resolve("tests.mjs"), select(), null));
     }
 
     private static TestRunner.Selection select(String... filters) {

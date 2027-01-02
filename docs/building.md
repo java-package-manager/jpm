@@ -143,6 +143,9 @@ before it `src-native` for the Kotlin/Native targets and `src-wasm` for the two 
 `src/nativeMain/kotlin`, `src/linuxX64Main/kotlin` in the `maven` layout). Resources are in `assets` in each. Tests
 are in the same folders of `test`; see [Running and testing](running-and-testing.md#kotlin-multiplatform).
 
+Kotlin 2.5 compiles `wasmWasi` to WebAssembly's new exception handling, which Node.js 24 only has behind a flag:
+run the program with `node --experimental-wasm-exnref` there. `jpm test` sets it itself.
+
 - **Kotlin/Native** has a compiler of its own for every Kotlin version, about 220 MB, which jpm downloads from the
   project's repositories into `~/.jpm/kotlin-native` when a native target is first built. That compiler downloads
   LLVM and system libraries (about 1 GB on Linux) from JetBrains into `~/.jpm/konan`, or into the folder that

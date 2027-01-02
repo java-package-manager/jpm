@@ -370,7 +370,10 @@ class KotlinTest {
         assertEquals("hello from JavaScript", js.out().strip(), js.err());
         for (String t : List.of("wasmJs", "wasmWasi")) {
             Path wasm = p.resolve("dist/both-" + t + "/both.mjs");
-            Exec.Result web = Exec.capture(p, List.of(node.toString(), "--no-warnings", wasm.toString()));
+            Exec.Result web = Exec.capture(
+                    p,
+                    List.of(node.toString(), "--no-warnings", "--experimental-wasm-exnref", wasm.toString())
+            );
             assertEquals("hello from WebAssembly", web.out().strip(), web.err());
         }
         for (String t : List.of("js", "wasmJs", "wasmWasi")) assertTestsRun(b, m, t);

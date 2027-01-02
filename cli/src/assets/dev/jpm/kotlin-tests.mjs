@@ -4,6 +4,7 @@
  */
 import { readFile } from 'node:fs/promises';
 import { pathToFileURL } from 'node:url';
+import { setFlagsFromString } from 'node:v8';
 
 const [target, program, ...filters] = process.argv.slice(2);
 const escaped = { '|': '||', "'": "|'", '\n': '|n', '\r': '|r', '[': '|[', ']': '|]' };
@@ -57,6 +58,7 @@ const run = async (node, path) => {
   for (const s of node.suites) await run(s, path && s.name ? `${path}.${s.name}` : path || s.name);
 };
 
+if (target !== 'js') setFlagsFromString('--experimental-wasm-exnref');
 if (target === 'wasmWasi') {
   const { WASI } = await import('node:wasi');
   const args = filters.flatMap((f) => ['--include', f.replace('#', '.')]);
