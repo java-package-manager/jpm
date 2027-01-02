@@ -34,4 +34,7 @@ Status: accepted
   changed and given its old date is found. Windows does not tell it, so there such a jar is not found.
   Whoever can write to `~/.jpm` can also change what is remembered, but they can replace jpm as well.
   `jpm install`, `--frozen` and a build that changes the lockfile read every jar.
+- The jars of an `ext:` dependency are treated the same, each on its own: several dependencies of one extension mostly
+  share jars. Reading them for every dependency took 15 of the 20 seconds that a project with 78 Minecraft versions
+  from mc-build needed to load.
 - A jar that changed less than three seconds ago is not remembered, since another change could leave the same times.

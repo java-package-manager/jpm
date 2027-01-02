@@ -48,7 +48,8 @@ jpm x github:owner/repo --help        # runs any extension once
   global extension with the newer release `jpm update -g` would install, and a newer one outside its range, which
   `jpm update -g --latest <name>` moves to. `jpm x <command>` runs their commands and aliases, and nothing else uses
   them: plain `jpm` does not run their commands, `after` runs, checks or language servers. The one exception is
-  [dependencies from extensions](dependencies.md#dependencies-from-extensions), which still come from global ones.
+  [dependencies from extensions](dependencies.md#dependencies-from-extensions), which a global one provides when the
+  project declares no extension that does.
 - **Once**: `jpm x <extension>[@version]` runs an extension that is not installed. Without a version it is the newest
   release. The words after it are one of the extension's commands, or else the arguments of its main command: the one
   named like the extension (`lint` for `me/lint` or `me/jpm-lint`), or its only one. A [known

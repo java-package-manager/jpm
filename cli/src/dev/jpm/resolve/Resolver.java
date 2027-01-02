@@ -154,6 +154,7 @@ public final class Resolver {
     private final GitVersions gitVersions;
     private final ReleaseAge age;
     private final String target;
+    private ExtensionDeps provided = ExtensionDeps.global();
 
     /**
      * A resolver for a project. Packages of {@code previous} keep their versions unless they are in {@code unlocked} or {@code unlockAll} is true.
@@ -290,6 +291,14 @@ public final class Resolver {
         this.gitVersions = new GitVersions(previous, this::locked, age);
         this.unlocked = Set.of();
         this.unlockAll = false;
+    }
+
+    /**
+     * This resolver, with {@code ext:} dependencies from {@code provided} instead of only from global extensions.
+     */
+    public Resolver with(ExtensionDeps provided) {
+        this.provided = provided;
+        return this;
     }
 
     /**
@@ -491,7 +500,7 @@ public final class Resolver {
             spec = s;
         }
         if (locked(id)) return new Selected(previous.get(id).version, null, null);
-        return new Selected(ExtensionDeps.resolve(DepKey.parse(id), spec).version(), null, null);
+        return new Selected(provided.resolve(DepKey.parse(id), spec).version(), null, null);
     }
 
     /**
@@ -687,7 +696,7 @@ public final class Resolver {
             case GRADLE -> new Expanded(List.of(), true, null);
             case EXTENSION -> {
                 List<EdgeReq> edges = new ArrayList<>();
-                for (Map.Entry<String, String> d : ExtensionDeps.resolve(DepKey.parse(id), sel.version)
+                for (Map.Entry<String, String> d : provided.resolve(DepKey.parse(id), sel.version)
                         .dependencies()
                         .entrySet()) {
                     edges.add(new EdgeReq(d.getKey(), Graph.Kind.MAVEN, d.getValue(), false, Set.of()));

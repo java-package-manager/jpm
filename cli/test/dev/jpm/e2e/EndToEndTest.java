@@ -1817,6 +1817,108 @@ class EndToEndTest {
         assertTrue(Files.notExists(cached));
     }
 
+    /**
+     * ext: dependencies come from the extension the project declares, in its locked version, whatever is installed
+     * globally, so a clone builds without one. Each of the two waits for the other to be asked for.
+     */
+    @Test
+    void projectExtensionsProvideDependenciesAtTheSameTime(@TempDir Path tmp) {
+        Session s = new Session(tmp);
+        Path ext = tmp.resolve("git/me/fakegame");
+        Path running = tmp.resolve("running");
+        providesGames(ext, running, "1.0.0");
+        git(ext, "init", "-q", "-b", "main");
+        git(ext, "add", "-A");
+        git(ext, "commit", "-qm", "1.0.0");
+        git(ext, "tag", "1.0.0");
+        s.env("JPM_GIT_BASE_GITHUB", tmp.resolve("git").toUri().toString());
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"a\", \"b\"] }"
+        );
+        for (String m : List.of("a", "b")) {
+            Fs.write(
+                    s.project.resolve(m + "/project.jsonc"),
+                    "{ \"name\": \"" + m + "\", \"dev\": { \"ext:fakegame/" + m + "\": \"latest\" } }"
+            );
+            Fs.write(s.project.resolve(m + "/src/" + m + "/M.java"), "package " + m + "; public class M {}");
+        }
+        String missing = s.jpm("install");
+        assertTrue(missing.contains("which is not installed") && missing.contains("`jpm add <"), missing);
+        Fs.write(
+                s.project.resolve("project.jsonc"),
+                "{ \"name\": \"ws\", \"version\": \"1.0.0\", \"java\": \"21\", \"workspace\": [\"a\", \"b\"],"
+                        + " \"extensions\": { \"github:me/fakegame\": \"1.0.0\" } }"
+        );
+        s.jpm("install");
+        Path lockFile = s.project.resolve("project.lock");
+        String lock = Fs.read(lockFile);
+        assertTrue(lock.contains("\"ext:fakegame/a\": { \"version\": \"1.0.0\""), lock);
+        assertTrue(lock.contains("\"ext:fakegame/b\": { \"version\": \"1.0.0\""), lock);
+
+        providesGames(ext, running, "2.0.0");
+        git(ext, "commit", "-qam", "2.0.0");
+        git(ext, "tag", "2.0.0");
+        Fs.deleteTree(s.home);
+        Fs.deleteTree(s.project.resolve(".cache"));
+        Fs.deleteTree(running);
+        s.jpm("add", "-g", "github:me/fakegame");
+        String build = s.jpm("build", "--frozen");
+        assertTrue(build.contains("fakegame 1.0.0 makes a 1.0.0"), build);
+        assertFalse(build.contains("fakegame 2.0.0"), build);
+        assertEquals(lock, Fs.read(lockFile));
+
+        Fs.deleteTree(running);
+        s.jpm("update", "--latest");
+        String updated = Fs.read(lockFile);
+        assertTrue(updated.contains("\"ext:fakegame/a\": { \"version\": \"2.0.0\""), updated);
+    }
+
+    private static void providesGames(Path ext, Path running, String version) {
+        Fs.write(
+                ext.resolve("src/fake/Resolve.java"),
+                """
+                        package fake;
+                        import java.nio.file.*;
+                        public class Resolve {
+                            public static void main(String[] a) throws Exception {
+                                Path running = Files.createDirectories(Path.of("%s"));
+                                Files.writeString(running.resolve(a[0]), "");
+                                Path other = running.resolve(a[0].equals("a") ? "b" : "a");
+                                for (int i = 0; !Files.exists(other); i++) {
+                                    if (i == 600) throw new IllegalStateException(other + " is not made at the same time");
+                                    Thread.sleep(50);
+                                }
+                                System.err.println("fakegame %s makes " + a[0] + " " + a[1]);
+                                Path jar = Path.of(System.getenv("JPM_EXTENSION_CACHE"), a[0] + ".jar");
+                                Files.createDirectories(jar.getParent());
+                                try (var out = new java.util.jar.JarOutputStream(Files.newOutputStream(jar))) {
+                                    var entry = new java.util.jar.JarEntry(a[0] + ".txt");
+                                    entry.setTime(0);
+                                    out.putNextEntry(entry);
+                                }
+                                String v = a[1].equals("latest") ? "%s" : a[1];
+                                System.out.println("{\\"version\\": \\"" + v + "\\", \\"jars\\": [\\""
+                                        + jar.toString().replace("\\\\", "/") + "\\"]}");
+                            }
+                        }
+                        """.formatted(
+                        running.toString().replace('\\', '/'),
+                        version,
+                        version
+                )
+        );
+        Fs.write(
+                ext.resolve("project.jsonc"),
+                """
+                        { "name": "fakegame", "version": "%s", "extension": { "id": "me/fakegame",
+                          "resolve": ["java:fake.Resolve"] } }
+                        """.formatted(
+                        version
+                )
+        );
+    }
+
     @Test
     void addsAnExtensionInAWorkspaceRoot(@TempDir Path tmp) {
         Session s = new Session(tmp);

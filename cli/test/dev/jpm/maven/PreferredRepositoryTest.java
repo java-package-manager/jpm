@@ -74,6 +74,18 @@ class PreferredRepositoryTest {
     }
 
     @Test
+    void whatIsResolvedApartKeepsItsRepositoriesToItself() {
+        MavenRepo repo = new MavenRepo(List.of("https://one/", "https://two/"), true);
+        repo.prefer("g", "a", "https://two/");
+        MavenRepo apart = repo.apart(List.of("https://one", "https://two"));
+        assertEquals("https://two/", apart.order("g", "a").getFirst(), "it knows the lock");
+        List<String> before = repo.repositories();
+        apart.addRepositories(List.of("https://extension"));
+        assertEquals("https://extension/", apart.repositories().getLast());
+        assertEquals(before, repo.repositories());
+    }
+
+    @Test
     void theLockedRepositoryOfAGitDependencyIsAskedFirstOnceItIsKnown() throws IOException {
         String project = serve("project", Map.of());
         String git = serve("git", Map.of("/maven/g/a/1.0/a-1.0.jar", "jar"));

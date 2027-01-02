@@ -50,10 +50,11 @@ public final class BuildTools {
     }
 
     /**
-     * Resolves it, preferring the versions in that repository's own lockfile.
+     * Resolves it, preferring the versions in that repository's own lockfile; {@code ext:} dependencies come from
+     * {@code provided}.
      */
-    public static Graph resolve(Graph.Pkg p, List<Resolver.Root> roots, MavenRepo repo) {
-        return new Resolver(roots, repo, lockedIn(p)).resolve();
+    public static Graph resolve(Graph.Pkg p, List<Resolver.Root> roots, MavenRepo repo, ExtensionDeps provided) {
+        return new Resolver(roots, repo, lockedIn(p)).with(provided).resolve();
     }
 
     private record Todo(Graph graph, Graph.Pkg pkg, List<Resolver.Root> roots) {
@@ -63,11 +64,18 @@ public final class BuildTools {
      * Fills {@link Graph#tools} of a graph just resolved. What {@code before} has for the same commit is kept, unless
      * {@code again} says otherwise. Fails when one cannot be resolved, as the lock would not have all that a build needs.
      */
-    static void lock(Graph graph, Graph before, MavenRepo repo, Predicate<String> again) {
-        lock(graph, before, repo, again, new HashSet<>());
+    static void lock(Graph graph, Graph before, MavenRepo repo, ExtensionDeps provided, Predicate<String> again) {
+        lock(graph, before, repo, provided, again, new HashSet<>());
     }
 
-    private static void lock(Graph graph, Graph before, MavenRepo repo, Predicate<String> again, Set<String> seen) {
+    private static void lock(
+            Graph graph,
+            Graph before,
+            MavenRepo repo,
+            ExtensionDeps provided,
+            Predicate<String> again,
+            Set<String> seen
+    ) {
         List<Todo> alone = new ArrayList<>(), together = new ArrayList<>();
         for (Graph.Pkg p : graph.pkgs.values()) {
             if (p.kind != Graph.Kind.GIT || p.commit == null) continue;
@@ -81,19 +89,19 @@ public final class BuildTools {
                 (roots.stream().anyMatch(r -> r.key().isGit()) ? alone : together).add(new Todo(graph, p, roots));
         }
         Map<Todo, Graph> found =
-                Parallel.ask("Resolving", "build tools", together, t -> t.pkg().id, t -> found(t, repo));
+                Parallel.ask("Resolving", "build tools", together, t -> t.pkg().id, t -> found(t, repo, provided));
         found.forEach((t, tools) -> graph.tools.put(t.pkg().id, tools));
         for (Todo t : alone) {
-            Graph tools = found(t, repo);
-            lock(tools, null, repo, again, seen);
+            Graph tools = found(t, repo, provided);
+            lock(tools, null, repo, provided, again, seen);
             graph.tools.put(t.pkg().id, tools);
         }
     }
 
-    private static Graph found(Todo t, MavenRepo repo) {
+    private static Graph found(Todo t, MavenRepo repo, ExtensionDeps provided) {
         try {
-            Graph tools = resolve(t.pkg(), t.roots(), repo);
-            Install.fetch(tools, repo);
+            Graph tools = resolve(t.pkg(), t.roots(), repo, provided);
+            Install.fetch(tools, repo, provided);
             Install.origins(tools, null, repo);
             return used(tools, t.roots());
         } catch (JpmException e) {

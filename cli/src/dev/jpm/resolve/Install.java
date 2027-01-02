@@ -14,6 +14,7 @@ import dev.jpm.util.Parallel;
 
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.function.BiFunction;
+import java.util.function.Function;
 import java.util.function.Predicate;
 
 /**
@@ -84,6 +87,76 @@ public final class Install {
         return changes;
     }
 
+    /**
+     * What a project's extensions provide: those it declares, as locked in {@code graph}, downloaded and checked before
+     * they run, and the global ones for the rest.
+     */
+    public static ExtensionDeps provided(Project project, Graph graph, MavenRepo repo) {
+        return provided(project, (d, own) -> graph.extensions.get(d.name()), repo, false);
+    }
+
+    /**
+     * Like {@link #provided(Project, Graph, MavenRepo)}, for a project that is not installed yet: an extension is
+     * resolved when it is asked for, in its locked version where the manifest still allows that.
+     */
+    public static ExtensionDeps provided(Project project, MavenRepo repo) {
+        Lockfile lock = Lockfile.read(project.lockFile());
+        if (lock != null && !project.root.declaredExtensions.isEmpty()) useLock(lock.graph, repo);
+        Graph prev = lock == null ? null : lock.graph;
+        return provided(project, (d, own) -> extension(project, d, own, prev, Options.normal()), repo, false);
+    }
+
+    /**
+     * An extension is fetched, and resolved by {@code graphs}, with a {@link MavenRepo} of its own, so that the
+     * repositories its manifest names are not searched for the project's packages.
+     */
+    private static ExtensionDeps provided(
+            Project project,
+            BiFunction<Manifest.ExtensionDecl, MavenRepo, Graph> graphs,
+            MavenRepo repo,
+            boolean remembered
+    ) {
+        Map<String, MavenRepo> repos = new HashMap<>();
+        Function<Manifest.ExtensionDecl, MavenRepo> own = d -> repos.computeIfAbsent(
+                d.name(),
+                n -> repo.apart(project.root.repositories)
+        );
+        return ExtensionDeps.of(project, d -> graphs.apply(d, own.apply(d)), (d, g) -> {
+            fetchCommits(List.of(g));
+            fetch(g, own.apply(d), ExtensionDeps.global(), remembered);
+            Signatures.check(project.root.trustedKeys, g, own.apply(d));
+        });
+    }
+
+    private static Graph extension(Project project, Manifest.ExtensionDecl d, MavenRepo repo, Graph prev, Options o) {
+        Graph before = prev == null ? null : prev.extensions.get(d.name());
+        return new Resolver(
+                Extensions.project(project, d),
+                repo,
+                before,
+                o.update(),
+                o.updateAll() || o.updateExtensions()
+        )
+                .resolve();
+    }
+
+    /**
+     * Has the {@code ext:} dependencies that the modules declare made several at a time, in the versions the resolver
+     * asks for.
+     */
+    private static void provideAhead(Project project, Graph prev, Options o, ExtensionDeps provided) {
+        for (Project.Module m : project.modules) {
+            Graph before =
+                    prev == null ? null : project.isolatedModules().contains(m) ? prev.isolated.get(m.name()) : prev;
+            for (Manifest.Dependency d : ResolveInputs.effectiveDeps(m)) {
+                if (!d.key().isExtension()) continue;
+                String id = ResolveInputs.idOf(d.key());
+                Graph.Pkg locked = before == null || o.updateAll() || o.update().contains(id) ? null : before.get(id);
+                provided.start(d.key(), locked == null ? d.spec() : locked.version);
+            }
+        }
+    }
+
     private static Graph install(Project project, MavenRepo repo, Options o, List<Change> changes) {
         Path lockPath = project.lockFile();
         Lockfile lock = Lockfile.read(lockPath);
@@ -98,7 +171,9 @@ public final class Install {
                 && update.isEmpty()
                 && !o.updateExtensions();
         if (lock != null) useLock(lock.graph, repo);
+        boolean remembered = fresh && o.quiet() && !o.frozen();
         Graph graph;
+        ExtensionDeps provided;
         if (fresh) {
             graph = lock.graph;
             ResolveInputs.addLocal(graph, project);
@@ -129,6 +204,7 @@ public final class Install {
                             .withHint("delete it and run `jpm install`");
                 ResolveInputs.addLocal(ext, Extensions.project(project, d));
             }
+            provided = provided(project, (d, own) -> lock.graph.extensions.get(d.name()), repo, remembered);
         } else {
             if (o.frozen() && lock != null && lock.conflicted) {
                 throw new JpmException(Manifest.LOCK + " has merge conflicts and --frozen was given")
@@ -146,46 +222,35 @@ public final class Install {
                 Log.step("Merging", Manifest.LOCK + ": it has merge conflicts, so both sides are resolved again");
             else if (!o.quiet() || lock == null || !inputs.equals(lock.inputs)) announce(lock, o);
             Graph prev = lock == null ? null : lock.graph;
-            graph = resolveShared(project, repo, prev, o);
-            for (Project.Module m : project.isolatedModules()) {
-                Graph before = prev == null ? null : prev.isolated.get(m.name());
-                graph.isolated.put(
-                        m.name(),
-                        new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll()).resolve()
-                );
-            }
-            for (String t : ResolveInputs.targets(project)) {
-                Graph before = prev == null ? null : prev.targets.get(t);
-                graph.targets.put(t, Resolver.forTarget(project, t, repo, before, o.update(), o.updateAll()).resolve());
-            }
+            Graph early = new Graph();
+            provided = provided(
+                    project,
+                    (d, own) -> early.extensions.computeIfAbsent(d.name(), n -> extension(project, d, own, prev, o)),
+                    repo,
+                    false
+            );
+            graph = resolve(project, repo, prev, o, provided);
             for (Manifest.ExtensionDecl d : project.root.declaredExtensions) {
-                Graph before = prev == null ? null : prev.extensions.get(d.name());
                 graph.extensions.put(
                         d.name(),
-                        new Resolver(
-                                Extensions.project(project, d),
-                                repo,
-                                before,
-                                o.update(),
-                                o.updateAll() || o.updateExtensions()
-                        )
-                                .resolve()
+                        early.extensions.containsKey(d.name())
+                                ? extension(project, d, repo, early, Options.normal())
+                                : extension(project, d, repo, prev, o)
                 );
             }
         }
         Map<String, Graph> sections = graph.sections();
         Map<String, Graph> locked = lock == null ? Map.of() : lock.graph.sections();
-        boolean remembered = fresh && o.quiet() && !o.frozen();
         fetchCommits(graph.withSections());
-        for (Graph g : graph.withSections()) fetch(g, repo, remembered);
+        fetchAll(graph, repo, provided, remembered);
         Checksums.open().save();
         origins(graph, lock == null ? null : lock.graph, repo);
         sections.forEach((name, g) -> origins(g, locked.get(name), repo));
         if (!fresh) {
             Predicate<String> again = id -> o.updateAll() || o.update().contains(id);
-            BuildTools.lock(graph, lock == null ? null : lock.graph, repo, again);
+            BuildTools.lock(graph, lock == null ? null : lock.graph, repo, provided, again);
             sections.forEach((name, g) -> {
-                if (!graph.extensions.containsValue(g)) BuildTools.lock(g, locked.get(name), repo, again);
+                if (!graph.extensions.containsValue(g)) BuildTools.lock(g, locked.get(name), repo, provided, again);
             });
             Checksums.open().save();
         }
@@ -211,6 +276,50 @@ public final class Install {
         return graph;
     }
 
+    private static Graph resolve(Project project, MavenRepo repo, Graph prev, Options o, ExtensionDeps provided) {
+        try {
+            provideAhead(project, prev, o, provided);
+            Graph graph = resolveShared(project, repo, prev, o, provided);
+            for (Project.Module m : project.isolatedModules()) {
+                Graph before = prev == null ? null : prev.isolated.get(m.name());
+                graph.isolated.put(
+                        m.name(),
+                        new Resolver(project.isolatedView(m), repo, before, o.update(), o.updateAll())
+                                .with(provided)
+                                .resolve()
+                );
+            }
+            for (String t : ResolveInputs.targets(project)) {
+                Graph before = prev == null ? null : prev.targets.get(t);
+                graph.targets.put(
+                        t,
+                        Resolver.forTarget(project, t, repo, before, o.update(), o.updateAll())
+                                .with(provided)
+                                .resolve()
+                );
+            }
+            return graph;
+        } catch (RuntimeException e) {
+            provided.stop();
+            throw e;
+        }
+    }
+
+    private static void fetchAll(Graph graph, MavenRepo repo, ExtensionDeps provided, boolean remembered) {
+        try {
+            for (Graph g : graph.withSections()) {
+                if (graph.extensions.containsValue(g)) continue;
+                for (Graph.Pkg p : g.pkgs.values())
+                    if (p.kind == Graph.Kind.EXTENSION) provided.start(DepKey.parse(p.id), p.version);
+            }
+            for (Graph g : graph.withSections())
+                fetch(g, repo, graph.extensions.containsValue(g) ? ExtensionDeps.global() : provided, remembered);
+        } catch (RuntimeException e) {
+            provided.stop();
+            throw e;
+        }
+    }
+
     private static String jpm(Project project, MavenRepo repo, String locked, Options o, boolean update) {
         String spec = project.root.jpmVersion;
         if (spec == null || JpmVersion.exact(spec) != null) return null;
@@ -234,13 +343,15 @@ public final class Install {
      * whose dev dependencies (not {@code "api"}) ask for it resolve those on their own, in {@link Graph#ownDev}, and the
      * rest is resolved again without them; a conflict no such module is part of fails.
      */
-    private static Graph resolveShared(Project project, MavenRepo repo, Graph prev, Options o) {
+    private static Graph resolveShared(Project project, MavenRepo repo, Graph prev, Options o, ExtensionDeps provided) {
         Map<String, Set<String>> own = new TreeMap<>();
         Map<String, Resolver.Conflict> conflicts = new TreeMap<>();
         Graph graph;
         while (true) {
             try {
-                graph = new Resolver(project, repo, prev, o.update(), o.updateAll(), own).resolve();
+                graph = new Resolver(project, repo, prev, o.update(), o.updateAll(), own)
+                        .with(provided)
+                        .resolve();
                 break;
             } catch (Resolver.Conflict c) {
                 boolean more = false;
@@ -281,6 +392,7 @@ public final class Install {
                             o.update(),
                             o.updateAll()
                     )
+                            .with(provided)
                             .resolve()
             );
         }
@@ -385,13 +497,21 @@ public final class Install {
     }
 
     /**
-     * Downloads Maven jars in parallel, recording or verifying their checksums.
+     * Downloads Maven jars in parallel, recording or verifying their checksums; {@code ext:} dependencies come from
+     * global extensions.
      */
     public static void fetch(Graph graph, MavenRepo repo) {
-        fetch(graph, repo, false);
+        fetch(graph, repo, ExtensionDeps.global());
     }
 
-    private static void fetch(Graph graph, MavenRepo repo, boolean remembered) {
+    /**
+     * Like {@link #fetch(Graph, MavenRepo)}, with {@code ext:} dependencies from {@code provided}.
+     */
+    public static void fetch(Graph graph, MavenRepo repo, ExtensionDeps provided) {
+        fetch(graph, repo, provided, false);
+    }
+
+    private static void fetch(Graph graph, MavenRepo repo, ExtensionDeps provided, boolean remembered) {
         Checksums checksums = Checksums.open();
         List<Graph.Pkg> todo = new ArrayList<>();
         addRepositories(graph, repo);
@@ -403,14 +523,17 @@ public final class Install {
                 p.artifact = g.home();
             }
             if (p.kind == Graph.Kind.EXTENSION) {
-                ExtensionDeps.Result r = ExtensionDeps.resolve(DepKey.parse(p.id), p.version);
-                String sha = r.sha256();
+                ExtensionDeps.Result r = provided.resolve(DepKey.parse(p.id), p.version);
+                String sha = r.sha256(remembered ? checksums::of : Hash::cached);
                 if (p.sha256 != null && !p.sha256.equals(sha)) {
                     throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
                             + " (from the extension " + DepKey.parse(p.id).group() + "):\n  locked:   " + p.sha256
-                            + "\n  provided: " + sha);
+                            + "\n  provided: " + sha)
+                            .withHint("if another version of the extension made it when it was locked, `jpm update "
+                                    + p.id + "` locks what this one makes");
                 }
                 p.sha256 = sha;
+                p.provided = r;
             }
         }
         if (todo.isEmpty()) return;

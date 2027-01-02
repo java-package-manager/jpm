@@ -115,13 +115,17 @@ public final class Builder {
      */
     private Consumer<Runnable> said;
     private final Builder parent;
+    /**
+     * Where the {@code ext:} dependencies of Git dependencies' builds come from.
+     */
+    private final ExtensionDeps provided;
     private KotlinTargets kotlinTargets;
 
     /**
      * A builder for a resolved project, with the environment of {@code mode} for defines and hooks.
      */
     public Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode) {
-        this(project, graph, repo, mode, null);
+        this(project, graph, repo, mode, null, Install.provided(project, graph, repo));
     }
 
     private Builder(
@@ -131,6 +135,7 @@ public final class Builder {
             Consumer<Runnable> said
     ) {
         this.parent = null;
+        this.provided = other.provided;
         this.project = other.project;
         this.graph = other.graph;
         this.repo = other.repo;
@@ -141,8 +146,16 @@ public final class Builder {
         this.said = said;
     }
 
-    private Builder(Project project, Graph graph, MavenRepo repo, Env.Mode mode, Builder parent) {
+    private Builder(
+            Project project,
+            Graph graph,
+            MavenRepo repo,
+            Env.Mode mode,
+            Builder parent,
+            ExtensionDeps provided
+    ) {
         this.parent = parent;
+        this.provided = provided;
         this.project = project;
         this.graph = graph;
         this.repo = repo;
@@ -162,13 +175,13 @@ public final class Builder {
             if (iso == null) return this;
             return isolatedBuilders.computeIfAbsent(
                     m.name(),
-                    n -> new Builder(project.isolatedView(m), iso, repo, mode, this)
+                    n -> new Builder(project.isolatedView(m), iso, repo, mode, this, provided)
             );
         }
         if (!graph.ownDev.containsKey(m.name())) return this;
         return isolatedBuilders.computeIfAbsent(
                 m.name(),
-                n -> new Builder(project, graph.forModule(n), repo, mode, this)
+                n -> new Builder(project, graph.forModule(n), repo, mode, this, provided)
         );
     }
 
@@ -376,7 +389,8 @@ public final class Builder {
             }
             case MAVEN -> p.hasJar ? List.of(mavenJar(p, consumer)) : List.of();
             case GIT -> List.of(buildGit(p));
-            case EXTENSION -> ExtensionDeps.resolve(DepKey.parse(p.id), p.version).jars();
+            case EXTENSION ->
+                    (p.provided != null ? p.provided : provided.resolve(DepKey.parse(p.id), p.version)).jars();
             case GRADLE -> GradleDist.jars(
                     p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home()
             );
@@ -574,7 +588,7 @@ public final class Builder {
             String key = devKey(p, roots);
             Graph locked = BuildTools.locked(owner.graph, p, roots);
             if (locked != null) {
-                if (!cached(locked)) toolsAhead.start(key, () -> Install.fetch(locked, repo));
+                if (!cached(locked)) toolsAhead.start(key, () -> Install.fetch(locked, repo, provided));
                 continue;
             }
             if (Files.exists(keptTools(p, key))) continue;
@@ -2072,9 +2086,9 @@ public final class Builder {
     }
 
     private Graph resolveTools(Graph.Pkg p, List<Resolver.Root> roots, String key) {
-        Graph g = BuildTools.resolve(p, roots, repo);
+        Graph g = BuildTools.resolve(p, roots, repo, provided);
         String text = new Lockfile(key, g).render();
-        Install.fetch(g, repo);
+        Install.fetch(g, repo, provided);
         Fs.write(keptTools(p, key), text);
         return g;
     }
@@ -2142,11 +2156,11 @@ public final class Builder {
      * Resolves and fetches a standalone set of dependencies, returning their jars as {@code walk} reaches them.
      */
     public List<Path> resolveTool(List<Resolver.Root> roots, Graph prev, Graph.Walk walk) {
-        return toolJars(new Resolver(roots, repo, prev).resolve(), roots, walk);
+        return toolJars(new Resolver(roots, repo, prev).with(provided).resolve(), roots, walk);
     }
 
     private List<Path> toolJars(Graph g, List<Resolver.Root> roots, Graph.Walk walk) {
-        Install.fetch(g, repo);
+        Install.fetch(g, repo, provided);
         return jarsOf(g, roots, walk);
     }
 

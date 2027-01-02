@@ -116,6 +116,11 @@ public final class Graph {
         public Path artifact;
 
         /**
+         * What the extension made for an {@code ext:} dependency, once fetched (transient).
+         */
+        public ExtensionDeps.Result provided;
+
+        /**
          * A package with nothing chosen yet.
          */
         public Pkg(String id, Kind kind) {

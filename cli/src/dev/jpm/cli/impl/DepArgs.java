@@ -53,12 +53,12 @@ final class DepArgs {
     }
 
     static String latestSpec(MavenRepo repo, DepKey key) {
-        return latestSpec(repo, key, ReleaseAge.none());
+        return latestSpec(repo, key, ReleaseAge.none(), ExtensionDeps.global());
     }
 
-    static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age) {
+    static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age, ExtensionDeps provided) {
         if (key.isGradle()) return GradleDist.latest();
-        if (key.isExtension()) return ExtensionDeps.resolve(key, "latest").version();
+        if (key.isExtension()) return provided.resolve(key, "latest").version();
         if (key.isMaven()) {
             List<Version> all = repo.versions(key.group(), key.artifact());
             Optional<Version> best = age.pick(
@@ -87,12 +87,12 @@ final class DepArgs {
         return "*";
     }
 
-    static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age, String current) {
-        String latest = latestSpec(repo, key, age);
+    static String latestSpec(MavenRepo repo, DepKey key, ReleaseAge age, ExtensionDeps provided, String current) {
+        String latest = latestSpec(repo, key, age, provided);
         if (latest.equals(current) || latest.startsWith("#") || latest.equals("*")) return latest;
         if (key.isExtension()) {
             try {
-                if (ExtensionDeps.resolve(key, current).version().equals(latest)) return current;
+                if (provided.resolve(key, current).version().equals(latest)) return current;
             } catch (JpmException e) {
                 Log.debug(e.getMessage());
             }

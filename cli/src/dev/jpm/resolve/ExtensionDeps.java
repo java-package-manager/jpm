@@ -2,6 +2,8 @@ package dev.jpm.resolve;
 
 import dev.jpm.BuildConfig;
 import dev.jpm.DepKey;
+import dev.jpm.Manifest;
+import dev.jpm.Project;
 import dev.jpm.api.json.Jsonc;
 import dev.jpm.api.log.Log;
 import dev.jpm.util.BuildLock;
@@ -17,15 +19,23 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Future;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.Semaphore;
+import java.util.function.BiConsumer;
+import java.util.function.Function;
 
 /**
  * Dependencies an extension provides: {@code ext:<extension>/<name>}, such as {@code ext:paperweight/server}, where
- * {@code <extension>} is the last part of the id of an extension installed with {@code jpm add -g}. jpm runs its
- * {@code "resolve"} with {@code <name> <version>} appended, which prepares whatever it provides and prints one JSON
+ * {@code <extension>} is the last part of the id of an extension the project declares in {@code "extensions"}, at the
+ * version in {@code project.lock}, or else of one installed with {@code jpm add -g}. jpm runs its {@code "resolve"} with {@code <name> <version>} appended, which prepares whatever it provides and prints one JSON
  * object on stdout (its log goes to stderr):
  *
  * <pre>{@code
@@ -40,9 +50,57 @@ import java.util.concurrent.ConcurrentHashMap;
  * The jars go on the classpaths of the scope the dependency is declared in; the dependencies are Maven packages,
  * resolved and locked with the rest of the graph. The lockfile records the version and a SHA-256 of the jars, so
  * an extension that produced different bytes for the same version fails the install.
+ * <p>
+ * An instance knows the extensions of one project. {@link #start} runs several at the same time, each in a process of
+ * its own; {@link #resolve} waits for what was started.
  */
 public final class ExtensionDeps {
-    private ExtensionDeps() {
+    /**
+     * The most extension processes at a time: making a dependency can take gigabytes of memory.
+     */
+    private static final int PROCESSES = 4;
+
+    private static final Semaphore FREE = new Semaphore(PROCESSES);
+
+    private static final Map<String, Result> MEMO = new ConcurrentHashMap<>();
+
+    private final Project project;
+    private final Function<Manifest.ExtensionDecl, Graph> graphs;
+    private final BiConsumer<Manifest.ExtensionDecl, Graph> prepare;
+    private final Map<String, Provider> providers = new HashMap<>();
+    private final Map<String, Future<Result>> started = new HashMap<>();
+    private volatile boolean stopped;
+
+    private ExtensionDeps(
+            Project project,
+            Function<Manifest.ExtensionDecl, Graph> graphs,
+            BiConsumer<Manifest.ExtensionDecl, Graph> prepare
+    ) {
+        this.project = project;
+        this.graphs = graphs;
+        this.prepare = prepare;
+    }
+
+    /**
+     * What only the extensions installed with {@code jpm add -g} provide.
+     */
+    public static ExtensionDeps global() {
+        return new ExtensionDeps(null, d -> null, (d, g) -> {
+        });
+    }
+
+    /**
+     * What the extensions {@code project} declares provide, and the global ones for the rest.
+     *
+     * @param graphs  the resolved graph of a declared extension, or null to leave it out
+     * @param prepare downloads and checks the packages of such a graph; called before anything of the extension runs
+     */
+    static ExtensionDeps of(
+            Project project,
+            Function<Manifest.ExtensionDecl, Graph> graphs,
+            BiConsumer<Manifest.ExtensionDecl, Graph> prepare
+    ) {
+        return new ExtensionDeps(project, graphs, prepare);
     }
 
     /**
@@ -50,74 +108,144 @@ public final class ExtensionDeps {
      */
     public record Result(String version, List<Path> jars, Path sources, Map<String, String> dependencies) {
         /**
-         * One checksum for all the jars.
+         * One checksum for all the jars, with that of each from {@code checksum}.
          */
-        public String sha256() {
+        public String sha256(Function<Path, String> checksum) {
+            List<String> each = jars.parallelStream().map(checksum).toList();
+            if (each.size() == 1) return each.getFirst();
             Hash h = new Hash();
-            for (Path j : jars) h.add(Hash.sha256(j));
-            return jars.size() == 1 ? Hash.sha256(jars.getFirst()) : h.hex();
+            each.forEach(h::add);
+            return h.hex();
         }
     }
-
-    private static final Map<String, Result> MEMO = new ConcurrentHashMap<>();
 
     /**
-     * What {@code key} is at {@code spec}: runs the extension once per key and spec in this process.
+     * An extension that provides dependencies, and how its {@code "resolve"} is started; {@code version} tells its
+     * versions apart.
      */
-    public static Result resolve(DepKey key, String spec) {
-        String memoKey = key + "@" + spec;
-        synchronized (MEMO) {
-            Result cached = MEMO.get(memoKey);
-            if (cached != null) return cached;
-            Result r = run(key, spec);
-            MEMO.put(memoKey, r);
-            MEMO.putIfAbsent(key + "@" + r.version(), r);
-            return r;
+    private record Provider(String id, String version, InstalledExtension.Launch launch) {
+    }
+
+    /**
+     * What {@code key} is at {@code spec}: runs the extension once per key and spec in this process, or waits for the
+     * run that {@link #start} began.
+     */
+    public Result resolve(DepKey key, String spec) {
+        try {
+            return start(key, spec).get();
+        } catch (ExecutionException e) {
+            if (e.getCause() instanceof RuntimeException r) throw r;
+            if (e.getCause() instanceof Error r) throw r;
+            throw new JpmException(String.valueOf(e.getCause()), e.getCause());
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new JpmException("Interrupted");
         }
     }
 
-    private static Result run(DepKey key, String spec) {
-        String ext = key.group(), name = key.artifact();
-        InstalledExtension provider = null;
-        for (InstalledExtension e : InstalledExtension.global(true)) {
-            if (e.descriptor().shortName().equals(ext)) provider = e;
+    /**
+     * Has {@code key} made while the caller goes on. The extension itself is found, downloaded and built before this
+     * returns, in the caller's thread, which may hold build locks that this needs.
+     */
+    synchronized Future<Result> start(DepKey key, String spec) {
+        String wanted = spec == null ? "" : spec.strip();
+        Future<Result> before = started.get(key + "@" + wanted);
+        if (before != null) return before;
+        Provider provider = providers.computeIfAbsent(key.group(), ext -> provider(key));
+        String memo = provider.id() + "@" + provider.version() + " " + key + "@";
+        Result known = MEMO.get(memo + wanted);
+        Future<Result> out;
+        if (known != null) {
+            out = CompletableFuture.completedFuture(known);
+        } else {
+            Map<String, String> locks = BuildLock.childEnv();
+            FutureTask<Result> task = new FutureTask<>(() -> {
+                Result r = run(key, wanted, provider.launch(), locks);
+                MEMO.put(memo + wanted, r);
+                MEMO.putIfAbsent(memo + r.version(), r);
+                return r;
+            });
+            Thread.ofPlatform().daemon().name("jpm-ext").start(task);
+            out = task;
         }
-        if (provider == null) {
-            throw new JpmException(key + " is provided by the extension " + ext + ", which is not installed")
-                    .withHint("install it with `jpm add -g <its dependency>`; its id must end in /" + ext);
+        started.put(key + "@" + wanted, out);
+        return out;
+    }
+
+    /**
+     * Starts no more processes: what waits for its turn fails instead.
+     */
+    void stop() {
+        stopped = true;
+    }
+
+    private Provider provider(DepKey key) {
+        String ext = key.group();
+        InstalledExtension found = null;
+        for (Manifest.ExtensionDecl d : project == null
+                ? List.<Manifest.ExtensionDecl>of()
+                : project.root.declaredExtensions) {
+            Graph g = graphs.apply(d);
+            if (g == null) continue;
+            InstalledExtension e =
+                    InstalledExtension.load(Extensions.project(project, d), g, d.key(), d.spec(), "project", 0);
+            if (!e.descriptor().shortName().equals(ext)) continue;
+            prepare.accept(d, g);
+            found = e;
+            break;
         }
-        if (provider.descriptor().resolve().isEmpty()) {
-            throw new JpmException(key + ": the extension " + provider.id()
+        if (found == null) {
+            for (InstalledExtension e : InstalledExtension.global(true))
+                if (e.descriptor().shortName().equals(ext)) found = e;
+        }
+        if (found == null) {
+            throw new JpmException(key + " is provided by the extension " + ext + ", which is not installed").withHint(
+                    "declare it in \"extensions\" with `jpm add <its dependency>`; its id must end in /" + ext
+            );
+        }
+        if (found.descriptor().resolve().isEmpty()) {
+            throw new JpmException(key + ": the extension " + found.id()
                     + " provides no dependencies (its manifest has no \"resolve\")");
         }
-        InstalledExtension.Launch launch =
-                provider.launch(provider.descriptor().resolve(), List.of(name, spec == null ? "" : spec.strip()));
-        List<String> cmd = launch.command();
-        Log.debug("extension dependency: " + String.join(" ", cmd));
+        return new Provider(found.id(), found.nativeVersion(), found.launch(found.descriptor().resolve(), List.of()));
+    }
+
+    private Result run(DepKey key, String spec, InstalledExtension.Launch launch, Map<String, String> locks) {
+        List<String> cmd = new ArrayList<>(launch.command());
+        cmd.add(key.artifact());
+        cmd.add(spec);
         ProcessBuilder pb = new ProcessBuilder(cmd).redirectError(ProcessBuilder.Redirect.INHERIT);
         pb.environment().putAll(launch.env());
         pb.environment().put("JPM_EXE", Self.exe());
         pb.environment().put("JPM_VERSION_OF_JPM", BuildConfig.VERSION);
         pb.environment().putAll(Log.childEnv());
-        pb.environment().putAll(BuildLock.childEnv());
+        pb.environment().putAll(locks);
         pb.environment().put("JPM_HOME", Fs.home().toString());
         if (Fs.offline()) pb.environment().put("JPM_OFFLINE", "1");
         String out;
         int code;
         try {
-            Process p = Exec.startOwned(pb);
-            p.getOutputStream().close();
-            try (InputStream in = p.getInputStream()) {
-                out = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+            FREE.acquire();
+            try {
+                if (stopped) throw new JpmException(key + " was not made, as another dependency failed");
+                Log.debug("extension dependency: " + String.join(" ", cmd));
+                Process p = Exec.startOwned(pb);
+                p.getOutputStream().close();
+                try (InputStream in = p.getInputStream()) {
+                    out = new String(in.readAllBytes(), StandardCharsets.UTF_8);
+                }
+                code = p.waitFor();
+            } finally {
+                FREE.release();
             }
-            code = p.waitFor();
         } catch (IOException e) {
             throw JpmException.io("Could not run " + cmd.getFirst(), e);
         } catch (InterruptedException e) {
             Thread.currentThread().interrupt();
             throw new JpmException("Interrupted");
         }
-        if (code != 0) throw new JpmException(ext + " could not provide " + key + " " + spec + " (exit " + code + ")");
+        if (code != 0)
+            throw new JpmException(key.group() + " could not provide " + key + " " + spec + " (exit " + code + ")");
         return parse(key, out);
     }
 
