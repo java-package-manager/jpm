@@ -19,7 +19,7 @@ import java.util.stream.Stream;
 
 /**
  * Finds Maven coordinates by name, for editors that complete {@code group:artifact}: first what the download
- * cache has, then Maven Central's search service ({@code JPM_MAVEN_SEARCH_URL}, else https://search.maven.org).
+ * cache has, then Maven Central's search service ({@code JPM_MAVEN_SEARCH_URL}, else {@code https://search.maven.org}).
  */
 public final class MavenSearch {
     private MavenSearch() {

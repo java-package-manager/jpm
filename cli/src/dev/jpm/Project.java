@@ -85,14 +85,7 @@ public final class Project {
         }
 
         /**
-         * The layout's test source folder.
-         */
-        public Path testDir() {
-            return manifest.layout.tests(dir);
-        }
-
-        /**
-         * Test source folders: {@link #testDir()}, and {@code src/test/kotlin} for Kotlin in the Maven layout.
+         * Test source folders: the layout's, and {@code src/test/kotlin} for Kotlin in the Maven layout.
          */
         public List<Path> testDirs() {
             return manifest.testSourceDirs(dir);

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 class CompleterTest {
-    private static Path project(Path dir) {
+    private static void project(Path dir) {
         Fs.write(dir.resolve("project.jsonc"), """
                 {
                   "name": "app",
@@ -25,7 +25,6 @@ class CompleterTest {
                   "hooks": { "postbuild:staging": "deploy" }
                 }
                 """);
-        return dir;
     }
 
     private static List<String> complete(Path cwd, String... words) {

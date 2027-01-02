@@ -197,19 +197,11 @@ final class StartCommand extends Command {
                 .withHint("name one, such as `jpm start " + mains.keySet().iterator().next() + "`");
     }
 
-    Ctx openForDev() {
-        return open(false);
-    }
-
     Project findProject() {
         return Project.find(cwd);
     }
 
     Project.Module singleForRun(Project p) {
         return single(p, "run");
-    }
-
-    Path cwd() {
-        return cwd;
     }
 }

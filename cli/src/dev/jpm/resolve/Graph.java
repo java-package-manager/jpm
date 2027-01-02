@@ -375,26 +375,4 @@ public final class Graph {
         path.removeLast();
         onPath.remove(id);
     }
-
-    /**
-     * Packages in dependency order (dependencies before dependents) restricted to the given ids.
-     */
-    public List<Pkg> topo(Collection<String> ids) {
-        Set<String> want = new LinkedHashSet<>(ids);
-        List<Pkg> out = new ArrayList<>();
-        Set<String> done = new LinkedHashSet<>();
-        for (String id : want) visit(id, want, done, new LinkedHashSet<>(), out);
-        return out;
-    }
-
-    private void visit(String id, Set<String> want, Set<String> done, Set<String> stack, List<Pkg> out) {
-        if (done.contains(id) || !stack.add(id)) return;
-        Pkg p = pkgs.get(id);
-        if (p != null)
-            for (Edge e : p.deps.values())
-                if (want.contains(e.target)) visit(e.target, want, done, stack, out);
-        stack.remove(id);
-        done.add(id);
-        if (p != null) out.add(p);
-    }
 }

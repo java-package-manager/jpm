@@ -137,13 +137,6 @@ public record JavaSpec(String distribution, String version) {
     }
 
     /**
-     * True for a distribution whose JDKs include native-image.
-     */
-    public static boolean isGraal(String distribution) {
-        return GRAAL.contains(distribution);
-    }
-
-    /**
      * The same version with a GraalVM distribution, for native builds.
      */
     public JavaSpec asGraal() {

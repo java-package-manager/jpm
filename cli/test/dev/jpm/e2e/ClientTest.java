@@ -94,6 +94,7 @@ class ClientTest {
             assertTrue(jpm.supports("dependencies/resolve"));
             List<Path> jars = jpm.resolve(s.project, Map.of("org.example:money", "1.2.0"));
             assertEquals(List.of("money-1.2.0.jar"), jars.stream().map(j -> j.getFileName().toString()).toList());
+            assertFalse(logs.isEmpty(), "loading the project logs what it locks");
         }
     }
 

@@ -98,15 +98,6 @@ public final class LspClient {
         }
     }
 
-    /**
-     * What has been received and not awaited yet.
-     */
-    public List<Map<String, Object>> rest() {
-        synchronized (received) {
-            return List.copyOf(received);
-        }
-    }
-
     public void raw(String json) {
         try {
             Frames.write(to, json);

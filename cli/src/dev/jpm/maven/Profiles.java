@@ -162,10 +162,10 @@ public final class Profiles {
         String name = ctx.osName().toLowerCase(Locale.ROOT),
                 arch = ctx.osArch().toLowerCase(Locale.ROOT),
                 version = ctx.osVersion().toLowerCase(Locale.ROOT);
-        return test(Pom.text(os, "name"), v -> name.equals(v))
+        return test(Pom.text(os, "name"), name::equals)
                 && test(Pom.text(os, "family"), v -> family(v, name))
-                && test(Pom.text(os, "arch"), v -> arch.equals(v))
-                && test(Pom.text(os, "version"), v -> version.equals(v));
+                && test(Pom.text(os, "arch"), arch::equals)
+                && test(Pom.text(os, "version"), version::equals);
     }
 
     private static boolean test(String value, Predicate<String> holds) {

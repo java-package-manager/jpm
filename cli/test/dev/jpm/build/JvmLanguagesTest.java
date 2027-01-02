@@ -17,6 +17,7 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
@@ -134,7 +135,7 @@ class JvmLanguagesTest {
                 "package g; public class Run { public static String run() { return new Greeter().greet(); } }"
         );
         assertEquals("Hi 42", run(p, "g.Run"));
-        assertTrue(Fs.read(p.resolve(".cache/build/g/groovy-classes.key")).length() > 0);
+        assertFalse(Fs.read(p.resolve(".cache/build/g/groovy-classes.key")).isEmpty());
     }
 
     @Test

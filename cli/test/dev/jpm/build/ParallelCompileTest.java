@@ -58,7 +58,7 @@ class ParallelCompileTest {
 
     private boolean compiled(Builder b, String module) {
         return Files.exists(
-                b.classesDir(b.project.module(module)).resolve(module + "/" + module.toUpperCase() + ".class")
+                Builder.classesDir(b.project.module(module)).resolve(module + "/" + module.toUpperCase() + ".class")
         );
     }
 

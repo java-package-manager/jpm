@@ -51,7 +51,7 @@ class ShimsTest {
         Files.createLink(oldLink, old);
         assertEquals(Set.of(linked, old, oldLink), Shims.ours(List.of(linked, old, oldLink, foreign, missing), jpm));
         assertEquals("dev.jpm.cli.Main", Main.class.getName(), "older binaries are known by this name");
-        assertEquals(Main.class.getName(), Shims.MARKER);
+        assertEquals(Shims.MARKER, Main.class.getName());
     }
 
     @Test

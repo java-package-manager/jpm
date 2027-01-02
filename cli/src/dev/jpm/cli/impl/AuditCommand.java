@@ -93,8 +93,7 @@ final class AuditCommand extends Command {
                             + (ignore.isEmpty() ? "" : " (" + ignore.size() + " ignored)")
             );
         } else {
-            for (String line : Report.lines(findings, Math.max(60, Math.min(Log.width(), 100)), Log.color()))
-                Log.out(line);
+            for (String line : Report.lines(findings, Math.clamp(Log.width(), 60, 100), Log.color())) Log.out(line);
             Log.out("");
             Log.info(
                     Log.dim("Details: https://osv.dev/<id>. `jpm audit --ignore <id>` accepts one that does not apply.")

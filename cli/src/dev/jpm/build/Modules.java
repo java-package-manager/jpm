@@ -216,8 +216,7 @@ public final class Modules {
      * have kept their format since class file 53 (Java 9), and only these two are needed.
      */
     static Descriptor descriptorFromBytes(byte[] b) {
-        try {
-            DataInputStream in = new DataInputStream(new ByteArrayInputStream(b));
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(b))) {
             if (in.readInt() != 0xCAFEBABE) return null;
             in.readUnsignedShort();
             if (in.readUnsignedShort() < 53) return null;

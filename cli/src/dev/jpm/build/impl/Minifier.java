@@ -27,7 +27,6 @@ public final class Minifier {
     private final BiPredicate<Integer, String> removable;
     private final Collection<String> roots;
     private int removed;
-    private int classes;
 
     public Minifier(BiPredicate<Integer, String> removable, Collection<String> roots) {
         this.removable = removable;
@@ -38,17 +37,12 @@ public final class Minifier {
         return removed;
     }
 
-    public int classes() {
-        return classes;
-    }
-
     public void apply(Map<String, byte[]> entries, Map<String, Integer> origins, Map<String, String> originals) {
         Map<String, List<String>> entriesOf = new HashMap<>();
         for (String name : entries.keySet()) {
             String cls = className(name);
             if (cls != null) entriesOf.computeIfAbsent(cls, k -> new ArrayList<>()).add(name);
         }
-        classes = entriesOf.size();
         Set<String> candidates = new HashSet<>();
         for (Map.Entry<String, List<String>> e : entriesOf.entrySet()) {
             String cls = e.getKey();
@@ -128,8 +122,7 @@ public final class Minifier {
 
     static Set<String> references(byte[] b) {
         Set<String> out = new LinkedHashSet<>();
-        try {
-            DataInputStream in = new DataInputStream(new ByteArrayInputStream(b));
+        try (DataInputStream in = new DataInputStream(new ByteArrayInputStream(b))) {
             if (in.readInt() != 0xCAFEBABE) return out;
             in.readUnsignedShort();
             in.readUnsignedShort();

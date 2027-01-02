@@ -186,13 +186,6 @@ public final class Builder {
     }
 
     /**
-     * The environment variables for this build: the project's env files for the mode, where the process environment wins.
-     */
-    public Map<String, String> env() {
-        return env;
-    }
-
-    /**
      * The JDK a manifest asks for, installed first if it is missing.
      */
     public Jdk jdk(Manifest m) {
@@ -1946,12 +1939,12 @@ public final class Builder {
             String base = kh.hex();
             String artifact = DepKey.parse(p.id).mavenArtifact();
             Path builds = Fs.home().resolve("builds").resolve(Patches.safeName(p.id));
-            List<Path> tools = devDeps.isEmpty() ? List.of() : cachedTools(p, devDeps);
+            List<Path> tools = devDeps.isEmpty() ? List.of() : cachedTools(p);
             if (tools != null) {
                 Path built = builds.resolve(gitKey(base, cp, tools)).resolve(artifact + "-" + p.version + ".jar");
                 if (Files.exists(built)) return built;
             }
-            List<Path> proc = devDeps.isEmpty() ? List.of() : buildToolClasspath(p, devDeps);
+            List<Path> proc = devDeps.isEmpty() ? List.of() : buildToolClasspath(p);
             String key = gitKey(base, cp, proc);
             cp.addAll(proc);
             cp = Compiler.distinct(cp);
@@ -2069,7 +2062,7 @@ public final class Builder {
      * classpath, so they are resolved on their own, preferring the versions in that repository's lockfile. The result
      * is kept for the commit (ADR 0007), when {@code project.lock} does not have it.
      */
-    private List<Path> buildToolClasspath(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
+    private List<Path> buildToolClasspath(Graph.Pkg p) {
         List<Resolver.Root> roots = BuildTools.roots(p);
         String key = devKey(p, roots);
         ToolsAhead ahead = parent == null ? toolsAhead : parent.toolsAhead;
@@ -2097,7 +2090,7 @@ public final class Builder {
      * What {@link #buildToolClasspath} gives when all of it is in the cache, without comparing the jars with their locked
      * checksums, or null. Only good to find out whether the dependency is built already: nothing may run or read these.
      */
-    private List<Path> cachedTools(Graph.Pkg p, List<Manifest.Dependency> devDeps) {
+    private List<Path> cachedTools(Graph.Pkg p) {
         List<Resolver.Root> roots = BuildTools.roots(p);
         Graph locked = BuildTools.locked(graph, p, roots);
         if (locked != null) return cached(locked) ? jarsOf(locked, roots, Graph.Walk.ALL) : null;

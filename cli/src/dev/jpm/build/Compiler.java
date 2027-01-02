@@ -977,10 +977,6 @@ public final class Compiler {
     }
 
     /**
-     * Reads the driver's report, one fact per line.
-     */
-
-    /**
      * The path of {@code file} in {@code dir}, or null when it is elsewhere. javac resolves links in the path of an output
      * folder, and short names on Windows.
      */
@@ -995,6 +991,9 @@ public final class Compiler {
         }
     }
 
+    /**
+     * Reads the driver's report, one fact per line.
+     */
     private static CompileState report(String text, Map<String, String> keyOf, Path tmp, Path gen) {
         CompileState st = new CompileState();
         for (String k : keyOf.values()) st.sources.put(k, new CompileState.Source());

@@ -24,7 +24,6 @@ import java.util.TreeMap;
 import java.util.function.BiConsumer;
 import java.util.function.Predicate;
 import java.util.jar.Attributes;
-import java.util.jar.JarFile;
 import java.util.jar.Manifest;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
@@ -98,8 +97,8 @@ public final class Jars {
     /**
      * Like {@link #merge(Path, List, Map)}, with every entry (the app's own included) relocated.
      */
-    public static int merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator) {
-        return merge(jar, inputs, attrs, relocator, null);
+    public static void merge(Path jar, List<Path> inputs, Map<String, String> attrs, Relocator relocator) {
+        merge(jar, inputs, attrs, relocator, null);
     }
 
     /**
@@ -248,18 +247,6 @@ public final class Jars {
             }
         } catch (IOException e) {
             throw JpmException.archive("Could not extract", jar, e);
-        }
-    }
-
-    /**
-     * Main-Class from a jar's manifest, or null.
-     */
-    public static String mainClass(Path jar) {
-        try (JarFile jf = new JarFile(jar.toFile())) {
-            Manifest mf = jf.getManifest();
-            return mf == null ? null : mf.getMainAttributes().getValue(Attributes.Name.MAIN_CLASS);
-        } catch (IOException e) {
-            return null;
         }
     }
 }

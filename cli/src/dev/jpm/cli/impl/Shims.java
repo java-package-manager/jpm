@@ -349,8 +349,4 @@ public final class Shims {
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
         return Files.exists(bin().resolve(win ? "java.exe" : "java"), LinkOption.NOFOLLOW_LINKS);
     }
-
-    static Set<String> tools() {
-        return Set.copyOf(TOOLS);
-    }
 }

@@ -137,9 +137,6 @@ public final class Manifest {
      * A {@code define} entry. {@code value}/{@code env}/{@code defaultValue} may be null.
      */
     public record Define(String name, DefineType type, Object value, String env, Object defaultValue, int line) {
-        public boolean hasSource() {
-            return value != null || env != null;
-        }
     }
 
     /**
@@ -1228,8 +1225,8 @@ public final class Manifest {
     }
 
     /**
-     * Loads a manifest as {@link #load(Path, Manifest)} does ({@code root} may be null), taking the text of a file in
-     * {@code unsaved} from there instead of from disk: what an editor has not saved yet.
+     * Loads a manifest, with the settings it inherits from {@code root} when that is not null, taking the text of a file
+     * in {@code unsaved} from there instead of from disk: what an editor has not saved yet.
      */
     static Manifest load(Path dir, Manifest root, Map<Path, String> unsaved) {
         Path f = dir.resolve(FILE);
@@ -1271,13 +1268,6 @@ public final class Manifest {
      */
     public static Manifest parse(Path file, String source, Manifest root) {
         return new Manifest(file, source, root);
-    }
-
-    /**
-     * Loads a workspace module's manifest, with the settings it inherits from {@code root}.
-     */
-    public static Manifest load(Path dir, Manifest root) {
-        return load(dir, root, Map.of());
     }
 
     /**

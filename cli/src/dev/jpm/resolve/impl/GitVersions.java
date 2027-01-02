@@ -41,7 +41,7 @@ public final class GitVersions {
 
     String branchCommit(String id, GitRepo git, String branch, Request r) {
         Graph.Pkg prev = previous == null ? null : previous.get(id);
-        return locked.test(id) && prev.commit != null && r.direct() && from(prev, branch)
+        return locked.test(id) && prev != null && prev.commit != null && r.direct() && from(prev, branch)
                 ? prev.commit
                 : git.branchHead(branch);
     }

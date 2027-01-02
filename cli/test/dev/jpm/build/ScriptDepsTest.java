@@ -15,8 +15,8 @@ import java.nio.file.Path;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * A .java script's own dependencies, listed with the script in the manifest and resolved apart from the project.
@@ -63,10 +63,7 @@ class ScriptDepsTest {
         assertEquals(0, Scripts.run(b, p.modules.getFirst(), "hi", List.of(), Env.Mode.DEVELOPMENT));
         assertEquals("hi from lib", Fs.read(ws.resolve("out.txt")));
         assertEquals(0, Scripts.run(b, p.modules.getFirst(), "plain", List.of(), Env.Mode.DEVELOPMENT));
-        assertTrue(
-                Fs.read(ws.resolve("project.lock")).indexOf("g:lib") < 0,
-                "script dependencies are not the project's"
-        );
+        assertFalse(Fs.read(ws.resolve("project.lock")).contains("g:lib"), "script dependencies are not the project's");
     }
 
     @Test

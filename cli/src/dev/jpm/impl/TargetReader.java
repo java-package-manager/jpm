@@ -116,12 +116,12 @@ public final class TargetReader {
                 t.key,
                 reader.strings(t.value.get("args"), where + ".args"),
                 deps,
-                main(reader, t),
+                mainFunction(reader, t),
                 line
         );
     }
 
-    private static String main(ManifestReader reader, Jsonc.Member t) {
+    private static String mainFunction(ManifestReader reader, Jsonc.Member t) {
         Jsonc.Node main = t.value.get("main");
         if (main == null || !KotlinTarget.isNative(t.key)) return null;
         if (!(main.value instanceof String s) || !s.matches("[\\w$]+(\\.[\\w$]+)*"))

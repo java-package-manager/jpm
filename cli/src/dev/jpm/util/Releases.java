@@ -27,22 +27,13 @@ public final class Releases {
      * Thrown when a downloaded asset does not match its {@code SHA256SUMS}; the download is deleted before.
      */
     public static final class ChecksumMismatch extends JpmException {
-        private final String asset;
         private final String expected;
         private final String actual;
 
         ChecksumMismatch(String asset, String expected, String actual) {
             super("Checksum mismatch for " + asset + " (expected " + expected + ", got " + actual + ")");
-            this.asset = asset;
             this.expected = expected;
             this.actual = actual;
-        }
-
-        /**
-         * The asset's name.
-         */
-        public String asset() {
-            return asset;
         }
 
         /**

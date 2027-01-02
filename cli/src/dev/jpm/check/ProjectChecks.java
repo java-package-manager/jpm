@@ -477,9 +477,9 @@ public final class ProjectChecks {
                 if (provided.isEmpty() || processor) continue;
                 Set<String> refs = d.scope() == Manifest.Scope.TEST ? all : main;
                 if (provided.stream().noneMatch(refs::contains)) {
-                    Optional<Problem> through = onlyThrough(b, m, d, refs, references);
-                    if (through != null && through.isEmpty()) continue;
-                    Problem p = through == null ? null : through.get();
+                    OnlyThrough through = onlyThrough(b, m, d, refs, references);
+                    if (through != null && through.needed()) continue;
+                    Problem p = through == null ? null : through.problem();
                     String hint = removal(m, d, "remove it with ")
                             + (d.scope() == Manifest.Scope.TEST
                                     ? ", or keep it if the tests only load it at runtime (such as a logging backend)"
@@ -509,13 +509,16 @@ public final class ProjectChecks {
         return out;
     }
 
+    private record OnlyThrough(boolean needed, Problem problem) {
+    }
+
     /**
-     * For a dependency whose own classes the module does not use: empty when another dependency refers to its classes
+     * For a dependency whose own classes the module does not use: needed when another dependency refers to its classes
      * and nothing else brings it in (it fills in what that one leaves out, so compiling needs it); a warning naming the
      * packages only it brings in that the module or another dependency refers to, as what to depend on instead; null
      * when neither applies. {@code references} keeps what the classes of each package refer to, for the next dependency.
      */
-    private static Optional<Problem> onlyThrough(
+    private static OnlyThrough onlyThrough(
             Builder b,
             Project.Module m,
             Manifest.Dependency d,
@@ -562,7 +565,7 @@ public final class ProjectChecks {
                 }
             }
         }
-        if (needed.contains(id)) return Optional.empty();
+        if (needed.contains(id)) return new OnlyThrough(true, null);
         if (needed.isEmpty()) return null;
         String flag = switch (d.scope()) {
             case RUNTIME -> "";
@@ -570,7 +573,8 @@ public final class ProjectChecks {
             case TEST -> " --test";
         };
         String names = String.join(", ", needed);
-        return Optional.of(
+        return new OnlyThrough(
+                false,
                 Problem.warning(
                         "unused-dependencies",
                         m.name() + " does not use " + d.key() + " (" + d.scope().key + ") itself, only " + names

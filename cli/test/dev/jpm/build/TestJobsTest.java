@@ -26,7 +26,7 @@ class TestJobsTest {
     @Test
     void withoutASettingItDependsOnTheProcessors(@TempDir Path dir) {
         int jobs = TestRunner.jobs(project(dir, "", "").root);
-        assertTrue(jobs >= 1 && jobs <= 8, "" + jobs);
+        assertTrue(jobs >= 1 && jobs <= 8, String.valueOf(jobs));
         assertEquals(3, TestRunner.jobs(project(dir, ", \"testJobs\": 3", "").root));
     }
 

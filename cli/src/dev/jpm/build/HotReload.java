@@ -63,7 +63,7 @@ public final class HotReload {
         Compiler.compile(new Compiler.Request(
                 "reload agent",
                 jdk,
-                Math.min(Math.max(8, jdk.major()), 11),
+                Math.clamp(jdk.major(), 8, 11),
                 List.of(src),
                 List.of(),
                 List.of(),

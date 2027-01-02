@@ -19,6 +19,7 @@ import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -37,7 +38,10 @@ public class SignaturesTest {
 
     public static Path assets() {
         try {
-            return Path.of(SignaturesTest.class.getResource("/dev/jpm/signatures/data.txt").toURI()).getParent();
+            return Path.of(
+                    Objects.requireNonNull(SignaturesTest.class.getResource("/dev/jpm/signatures/data.txt")).toURI()
+            )
+                    .getParent();
         } catch (URISyntaxException e) {
             throw new IllegalStateException(e);
         }

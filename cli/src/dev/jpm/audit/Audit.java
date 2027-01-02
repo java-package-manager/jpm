@@ -18,15 +18,15 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * {@code jpm audit}: the locked packages with known vulnerabilities, from the OSV database (https://osv.dev): Maven
- * packages by name and version, Git packages by commit, and the npm packages of Kotlin targets.
+ * {@code jpm audit}: the locked packages with known vulnerabilities, from the OSV database
+ * (<a href="https://osv.dev">osv.dev</a>): Maven packages by name and version, Git packages by commit, and the npm packages of Kotlin targets.
  */
 public final class Audit {
     private Audit() {
     }
 
     /**
-     * Where OSV is: {@code JPM_OSV_URL}, else https://api.osv.dev.
+     * Where OSV is: {@code JPM_OSV_URL}, else {@code https://api.osv.dev}.
      */
     public static String osvUrl() {
         String v = System.getenv("JPM_OSV_URL");

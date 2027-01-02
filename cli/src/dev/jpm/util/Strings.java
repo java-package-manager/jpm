@@ -23,7 +23,7 @@ public final class Strings {
                 bestDistance = d;
             }
         }
-        return best != null && bestDistance < s.length() && bestDistance <= Math.min(3, Math.max(1, s.length() / 3))
+        return best != null && bestDistance < s.length() && bestDistance <= Math.clamp(s.length() / 3, 1, 3)
                 ? best
                 : null;
     }

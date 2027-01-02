@@ -240,19 +240,6 @@ public record DepKey(
     }
 
     /**
-     * The key of a Maven package with a classifier, {@code group:artifact:classifier}; a null classifier means none.
-     */
-    public static DepKey maven(String group, String artifact, String classifier) {
-        return new DepKey(
-                Kind.MAVEN,
-                null,
-                group,
-                artifact,
-                classifier == null || classifier.isEmpty() ? null : classifier
-        );
-    }
-
-    /**
      * Maven classifier, or null.
      */
     public String classifier() {
@@ -359,23 +346,6 @@ public record DepKey(
         if (base == null || base.isBlank()) base = "https://github.com/";
         else if (!base.endsWith("/")) base = base + "/";
         return base + group + "/" + artifact + "/releases/download/" + tag;
-    }
-
-    /**
-     * Maven-style coordinates under which a Git dependency is cached and resolved.
-     */
-    public String mavenGroup() {
-        return switch (kind) {
-            case MAVEN -> group;
-            case GIT ->
-                    ("git." + host.replaceAll("[^A-Za-z0-9.-]+", "-") + "." + (group.isEmpty() ? "" : group + ".")
-                            + withoutSuffix(artifact))
-                            .replace('/', '.')
-                            .toLowerCase(Locale.ROOT);
-            case WORKSPACE -> "workspace";
-            case GRADLE -> "gradle";
-            case EXTENSION -> "ext." + group;
-        };
     }
 
     /**

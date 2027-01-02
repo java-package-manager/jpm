@@ -64,13 +64,6 @@ public record InstalledExtension(
     }
 
     /**
-     * True for an extension installed with {@code jpm add -g}.
-     */
-    public boolean global() {
-        return source.equals("global");
-    }
-
-    /**
      * Where {@code jpm add -g} installs extensions: one folder per id, {@code <owner>/<name>}.
      */
     public static Path globalRoot() {

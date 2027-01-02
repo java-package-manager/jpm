@@ -39,15 +39,6 @@ public final class Hash {
     }
 
     /**
-     * Adds bytes, with a separator.
-     */
-    public Hash add(byte[] b) {
-        md.update(b);
-        md.update((byte) 0);
-        return this;
-    }
-
-    /**
      * Adds a file's content, with a separator.
      */
     public Hash addFile(Path p) {
