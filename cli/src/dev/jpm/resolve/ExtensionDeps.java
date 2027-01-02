@@ -21,6 +21,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.function.Function;
 
 /**
  * Dependencies an extension provides: {@code ext:<extension>/<name>}, such as {@code ext:paperweight/server}, where
@@ -50,12 +51,14 @@ public final class ExtensionDeps {
      */
     public record Result(String version, List<Path> jars, Path sources, Map<String, String> dependencies) {
         /**
-         * One checksum for all the jars.
+         * One checksum for all the jars, with that of each from {@code checksum}.
          */
-        public String sha256() {
+        public String sha256(Function<Path, String> checksum) {
+            List<String> each = jars.parallelStream().map(checksum).toList();
+            if (each.size() == 1) return each.getFirst();
             Hash h = new Hash();
-            for (Path j : jars) h.add(Hash.sha256(j));
-            return jars.size() == 1 ? Hash.sha256(jars.getFirst()) : h.hex();
+            each.forEach(h::add);
+            return h.hex();
         }
     }
 

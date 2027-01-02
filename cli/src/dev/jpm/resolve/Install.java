@@ -404,7 +404,7 @@ public final class Install {
             }
             if (p.kind == Graph.Kind.EXTENSION) {
                 ExtensionDeps.Result r = ExtensionDeps.resolve(DepKey.parse(p.id), p.version);
-                String sha = r.sha256();
+                String sha = r.sha256(remembered ? checksums::of : Hash::cached);
                 if (p.sha256 != null && !p.sha256.equals(sha)) {
                     throw new JpmException("Checksum mismatch for " + p.id + " " + p.version
                             + " (from the extension " + DepKey.parse(p.id).group() + "):\n  locked:   " + p.sha256
