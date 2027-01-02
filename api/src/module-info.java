@@ -1,5 +1,7 @@
 /**
  * The public API of jpm: what extensions, IDEs and other tools use to work with jpm projects.
+ *
+ * @since 0.10.0
  */
 module dev.jpm.api {
     exports dev.jpm.api.archive;

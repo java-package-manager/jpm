@@ -12,6 +12,7 @@ import java.util.List;
  * @param options    the javac options for both, as jpm compiles the module with them
  * @param automatic  the names of the jars on the module path that have no {@code module-info.class}; they read the
  *                   class path too (since protocol 1.9; empty from an older jpm)
+ * @since 0.12.0
  */
 public record ModuleSplit(
         String name,
@@ -27,6 +28,7 @@ public record ModuleSplit(
      * @param modulePath the module path
      * @param classPath  the class path
      * @param options    the javac options for both
+     * @since 0.12.0
      */
     public ModuleSplit(String name, List<Path> modulePath, List<Path> classPath, List<String> options) {
         this(name, modulePath, classPath, options, List.of());

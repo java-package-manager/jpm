@@ -22,6 +22,8 @@ import java.util.zip.CRC32;
  *
  * <p>Entries are compressed on several threads and written in the order they were added. An instance is used by one
  * thread.
+ *
+ * @since 0.37.0
  */
 public final class JarWriter implements Closeable {
     private static final int DATE = 2 << 5 | 1, VERSION = 20, VERSION_64 = 45;
@@ -49,6 +51,7 @@ public final class JarWriter implements Closeable {
      * Writes to a stream, which {@link #close()} closes.
      *
      * @param out where the file goes
+     * @since 0.37.0
      */
     public JarWriter(OutputStream out) {
         this.out = Objects.requireNonNull(out);
@@ -61,6 +64,7 @@ public final class JarWriter implements Closeable {
      * @param name    its path in the jar, with {@code /} between folders
      * @param content its content, which must not change afterwards
      * @throws IOException when it cannot be written, or an entry of that name is there already
+     * @since 0.37.0
      */
     public void file(String name, byte[] content) throws IOException {
         if (name.isEmpty() || name.endsWith("/")) throw new IOException("Not a file name: \"" + name + "\"");
@@ -75,6 +79,7 @@ public final class JarWriter implements Closeable {
      *
      * @param name its path in the jar, which ends with {@code /}
      * @throws IOException when it cannot be written
+     * @since 0.37.0
      */
     public void directory(String name) throws IOException {
         if (!name.endsWith("/")) throw new IOException("Not a folder name: \"" + name + "\"");

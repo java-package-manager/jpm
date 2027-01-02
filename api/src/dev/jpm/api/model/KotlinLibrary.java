@@ -9,6 +9,7 @@ import java.util.Map;
  *
  * @param targets   the library for each target
  * @param fragments the code that several targets share, those a fragment refines before it
+ * @since 0.37.0
  */
 public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
     /**
@@ -21,6 +22,7 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
      * @param dependencies what consumers need with it: the runtime dependencies of the module and of the target
      * @param bindings     for a target of Kotlin/Native, the module's bindings to C libraries, which consumers need with
      *                     {@code klib}, by the names of their {@code .def} files (since protocol 1.10; empty from an older jpm)
+     * @since 0.37.0
      */
     public record Target(
             String name,
@@ -38,6 +40,7 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
          * @param klib         the compiled library, or null
          * @param sources      the source sets it is compiled from
          * @param dependencies what consumers need with it
+         * @since 0.37.0
          */
         public Target(String name, String konan, Path klib, List<Sources> sources, List<Dependency> dependencies) {
             this(name, konan, klib, sources, dependencies, Map.of());
@@ -54,6 +57,7 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
      *                     when it has no sources
      * @param sources      its source folders
      * @param dependencies what it needs that the fragments it refines do not name
+     * @since 0.37.0
      */
     public record Fragment(
             String name,
@@ -70,6 +74,7 @@ public record KotlinLibrary(List<Target> targets, List<Fragment> fragments) {
      *
      * @param name    such as {@code commonMain}
      * @param folders its folders, some of which may not exist
+     * @since 0.37.0
      */
     public record Sources(String name, List<Path> folders) {
     }

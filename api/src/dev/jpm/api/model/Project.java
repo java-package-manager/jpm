@@ -14,6 +14,7 @@ import java.util.List;
  * @param scripts         the root's scripts
  * @param modules         the modules, in build order
  * @param lockfileChanged true when loading wrote {@code project.lock}
+ * @since 0.12.0
  */
 public record Project(
         Path dir,
@@ -30,6 +31,7 @@ public record Project(
      *
      * @param name a module's name
      * @return the module, or null when there is none
+     * @since 0.12.0
      */
     public Module module(String name) {
         for (Module m : modules)

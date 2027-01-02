@@ -20,6 +20,7 @@ import java.util.List;
  * @param classifier  the Maven classifier, or null
  * @param module      the workspace module or Git module, or null
  * @param host        the Git host ({@code github}, {@code gitlab}, {@code codeberg}), or null
+ * @since 0.12.0
  */
 public record Dependency(
         String key,

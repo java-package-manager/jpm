@@ -9,6 +9,7 @@ import java.util.Map;
  * @param run          the command, or the {@code .java} or {@code .sh} file
  * @param kind         {@code java}, {@code sh} or {@code command}
  * @param dependencies a {@code .java} script's own dependencies, key to version
+ * @since 0.12.0
  */
 public record Script(String name, String run, String kind, Map<String, String> dependencies) {
 }

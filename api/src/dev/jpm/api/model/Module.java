@@ -28,6 +28,7 @@ import java.util.Map;
  * @param scripts      its scripts
  * @param modulePath   for a named module, its module path and class path; otherwise null
  * @param javacArgs    its {@code "javacArgs"}: the workspace root's, then its own (since protocol 1.7; empty from an older jpm)
+ * @since 0.12.0
  */
 public record Module(
         String name,

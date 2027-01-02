@@ -49,7 +49,7 @@ final class Deflate {
     }
 
     private byte[] run() {
-        int[] head = new int[1 << HASH_BITS], previous = new int[Math.min(WINDOW, Math.max(1, in.length))];
+        int[] head = new int[1 << HASH_BITS], previous = new int[Math.clamp(in.length, 1, WINDOW)];
         Arrays.fill(head, -1);
         int at = 0, pendingLength = 0, pendingDistance = 0;
         boolean pending = false;

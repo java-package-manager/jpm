@@ -17,6 +17,7 @@ import java.util.List;
  * @param classes      a workspace module's classes folder, or null
  * @param sources      its sources jar or folder, or null
  * @param dependencies the ids of the packages it depends on
+ * @since 0.12.0
  */
 public record Package(
         String id,

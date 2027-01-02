@@ -12,6 +12,7 @@ import java.nio.file.Path;
  * @param column   the 1-based column, or null
  * @param hint     what to do next, or null
  * @param check    the check that found it, or null
+ * @since 0.12.0
  */
 public record Problem(
         String severity,

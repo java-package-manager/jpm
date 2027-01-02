@@ -9,6 +9,8 @@ import java.nio.charset.StandardCharsets;
 /**
  * Protocol messages on a byte stream, framed as in LSP: {@code Content-Length: <bytes>\r\n\r\n} and then that
  * many bytes of UTF-8 JSON.
+ *
+ * @since 0.12.0
  */
 public final class Frames {
     private Frames() {
@@ -20,6 +22,7 @@ public final class Frames {
      * @param in the stream, positioned at a header
      * @return the message's JSON text, or null when the stream ends before a header
      * @throws IOException when reading fails, or the header has no valid {@code Content-Length}
+     * @since 0.12.0
      */
     public static String read(InputStream in) throws IOException {
         int length = -1;
@@ -63,6 +66,7 @@ public final class Frames {
      * @param out  the stream
      * @param json the message's JSON text
      * @throws IOException when writing fails
+     * @since 0.12.0
      */
     public static void write(OutputStream out, String json) throws IOException {
         byte[] body = json.getBytes(StandardCharsets.UTF_8);

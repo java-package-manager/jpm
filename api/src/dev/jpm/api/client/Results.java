@@ -25,6 +25,8 @@ import java.util.function.Function;
 /**
  * Protocol results, as JSON values ({@link dev.jpm.api.json.Jsonc#parse(String)}), turned into the model records:
  * what {@link JpmClient} does with jpm's answers, for programs that have the JSON from elsewhere.
+ *
+ * @since 0.12.0
  */
 @SuppressWarnings("unchecked")
 public final class Results {
@@ -36,6 +38,7 @@ public final class Results {
      *
      * @param m the result object
      * @return the project
+     * @since 0.12.0
      */
     public static Project project(Map<String, Object> m) {
         return new Project(
@@ -136,6 +139,7 @@ public final class Results {
      *
      * @param m the extension object
      * @return the extension
+     * @since 0.12.0
      */
     public static Extension extension(Map<String, Object> m) {
         List<Extension.Command> commands = list(m, "commands", c -> new Extension.Command(
@@ -186,6 +190,7 @@ public final class Results {
      *
      * @param m the module's classpaths object
      * @return its classpaths
+     * @since 0.12.0
      */
     public static Classpaths classpaths(Map<String, Object> m) {
         return new Classpaths(
@@ -203,6 +208,7 @@ public final class Results {
      *
      * @param m the module's object
      * @return the library it is published as
+     * @since 0.37.0
      */
     public static KotlinLibrary kotlin(Map<String, Object> m) {
         return new KotlinLibrary(
@@ -242,6 +248,7 @@ public final class Results {
      *
      * @param o the problem object
      * @return the problem, or null when {@code o} is not an object
+     * @since 0.12.0
      */
     public static Problem problem(Object o) {
         if (!(o instanceof Map<?, ?> raw)) return null;

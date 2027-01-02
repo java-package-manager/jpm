@@ -14,30 +14,44 @@ import java.util.Map;
  * {@link BigDecimal}, {@link Boolean} and {@code null}. {@link #parseNode(String)} also keeps the source
  * position of every value and member, so a caller can report exact line numbers and edit a file in place
  * without losing its comments.
+ *
+ * @since 0.10.0
  */
 public final class Jsonc {
     /**
      * A parsed value with its source span.
+     *
+     * @since 0.10.0
      */
     public static final class Node {
         /**
          * The value, as {@link Jsonc#parse(String)} returns it.
+         *
+         * @since 0.10.0
          */
         public final Object value;
         /**
          * Offset of the value's first character in the source.
+         *
+         * @since 0.10.0
          */
         public final int start;
         /**
          * Offset just after the value's last character in the source.
+         *
+         * @since 0.10.0
          */
         public final int end;
         /**
          * For objects: member name to node, in order.
+         *
+         * @since 0.10.0
          */
         public final Map<String, Member> members;
         /**
          * For arrays.
+         *
+         * @since 0.10.0
          */
         public final List<Node> items;
 
@@ -54,6 +68,7 @@ public final class Jsonc {
          *
          * @param key the member's name
          * @return its value, or null when this is not an object or has no such member
+         * @since 0.10.0
          */
         public Node get(String key) {
             if (members == null) return null;
@@ -65,6 +80,7 @@ public final class Jsonc {
          * Whether this is an object.
          *
          * @return true for a JSON object
+         * @since 0.10.0
          */
         public boolean isObject() {
             return members != null;
@@ -74,6 +90,7 @@ public final class Jsonc {
          * Whether this is an array.
          *
          * @return true for a JSON array
+         * @since 0.10.0
          */
         public boolean isArray() {
             return items != null;
@@ -83,6 +100,7 @@ public final class Jsonc {
          * Whether this is a string.
          *
          * @return true for a JSON string
+         * @since 0.10.0
          */
         public boolean isString() {
             return value instanceof String;
@@ -91,18 +109,26 @@ public final class Jsonc {
 
     /**
      * An object member: key span plus value node.
+     *
+     * @since 0.10.0
      */
     public static final class Member {
         /**
          * The member's name.
+         *
+         * @since 0.10.0
          */
         public final String key;
         /**
          * Offset of the opening quote of the member's name in the source.
+         *
+         * @since 0.10.0
          */
         public final int keyStart;
         /**
          * The member's value.
+         *
+         * @since 0.10.0
          */
         public final Node value;
 
@@ -115,14 +141,20 @@ public final class Jsonc {
 
     /**
      * Text that is not valid JSONC, with the position where reading stopped.
+     *
+     * @since 0.10.0
      */
     public static final class ParseException extends RuntimeException {
         /**
          * The 1-based line of the problem.
+         *
+         * @since 0.10.0
          */
         public final int line;
         /**
          * The 1-based column of the problem.
+         *
+         * @since 0.10.0
          */
         public final int column;
 
@@ -132,6 +164,7 @@ public final class Jsonc {
          * @param message what is wrong; " at line L, column C" is appended
          * @param line    the 1-based line
          * @param column  the 1-based column
+         * @since 0.10.0
          */
         public ParseException(String message, int line, int column) {
             super(message + " at line " + line + ", column " + column);
@@ -153,6 +186,7 @@ public final class Jsonc {
      * @param src the text
      * @return the root value with its position and those of everything in it
      * @throws ParseException when {@code src} is not valid JSONC, or an object has a key twice
+     * @since 0.10.0
      */
     public static Node parseNode(String src) {
         Jsonc p = new Jsonc(src);
@@ -169,6 +203,7 @@ public final class Jsonc {
      * @param src the text
      * @return the value
      * @throws ParseException when {@code src} is not valid JSONC, or an object has a key twice
+     * @since 0.10.0
      */
     public static Object parse(String src) {
         return parseNode(src).value;
@@ -180,6 +215,7 @@ public final class Jsonc {
      * @param src    the text
      * @param offset an offset into it
      * @return the 1-based line number
+     * @since 0.10.0
      */
     public static int lineOf(String src, int offset) {
         int line = 1;
@@ -393,6 +429,7 @@ public final class Jsonc {
      *
      * @param s the string
      * @return {@code s} in double quotes, with quotes, backslashes and control characters escaped
+     * @since 0.10.0
      */
     public static String quote(String s) {
         StringBuilder sb = new StringBuilder("\"");
@@ -427,6 +464,7 @@ public final class Jsonc {
      *
      * @param value a {@link Map}, {@link List}, {@link String}, number, {@link Boolean} or null, nested in any way
      * @return the JSON text
+     * @since 0.10.0
      */
     public static String write(Object value) {
         StringBuilder sb = new StringBuilder();

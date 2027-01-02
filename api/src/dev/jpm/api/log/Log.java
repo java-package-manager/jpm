@@ -39,6 +39,8 @@ import java.util.function.UnaryOperator;
  * <p>In GitHub Actions ({@code GITHUB_ACTIONS=true}), errors and warnings are also workflow commands
  * ({@code ::error file=...,line=...::...}), so they show up as annotations on the run and on the pull request.
  * {@code JPM_ANNOTATIONS=0} turns that off.
+ *
+ * @since 0.21.0
  */
 public final class Log {
     private Log() {
@@ -46,26 +48,38 @@ public final class Log {
 
     /**
      * How much is printed, from least to most.
+     *
+     * @since 0.21.0
      */
     public enum Level {
         /**
          * Errors only: {@code --quiet} shows these and warnings.
+         *
+         * @since 0.21.0
          */
         ERROR,
         /**
          * Warnings.
+         *
+         * @since 0.21.0
          */
         WARN,
         /**
          * Status lines and plain messages, the default.
+         *
+         * @since 0.21.0
          */
         INFO,
         /**
          * Debug messages, with {@code --verbose}.
+         *
+         * @since 0.21.0
          */
         DEBUG,
         /**
          * Trace messages, with {@code -vv}.
+         *
+         * @since 0.21.0
          */
         TRACE;
 
@@ -75,6 +89,7 @@ public final class Log {
          * @param value the variable's value, or null when it is not set
          * @return {@code INFO} for null, empty, {@code 0} or {@code false}; {@code TRACE} for {@code 2} or
          * {@code trace}; {@code DEBUG} for anything else
+         * @since 0.21.0
          */
         public static Level fromVerboseEnv(String value) {
             if (value == null) return INFO;
@@ -87,18 +102,26 @@ public final class Log {
 
     /**
      * When to color output: {@code --color=auto|always|never}.
+     *
+     * @since 0.21.0
      */
     public enum Color {
         /**
          * Where colors are known to show.
+         *
+         * @since 0.21.0
          */
         AUTO,
         /**
          * Always.
+         *
+         * @since 0.21.0
          */
         ALWAYS,
         /**
          * Never.
+         *
+         * @since 0.21.0
          */
         NEVER;
 
@@ -120,6 +143,7 @@ public final class Log {
          * @param s {@code auto}, {@code always} (or {@code 1}, {@code true}, {@code yes}) or {@code never} (or
          *          {@code 0}, {@code false}, {@code no})
          * @return the mode, or null for anything else
+         * @since 0.21.0
          */
         public static Color parse(String s) {
             if (s == null) return null;
@@ -140,6 +164,7 @@ public final class Log {
          * @param env      the environment
          * @param terminal whether stderr is a terminal
          * @return true to color
+         * @since 0.21.0
          */
         public static boolean decide(Color flag, UnaryOperator<String> env, boolean terminal) {
             Color c = flag != null && flag != AUTO ? flag : null;
@@ -159,6 +184,7 @@ public final class Log {
          * @param env the environment
          * @return true for GitHub Actions, Gitea Actions, GitLab CI, Buildkite, CircleCI, Azure Pipelines, Drone,
          * Travis CI and TeamCity
+         * @since 0.21.0
          */
         public static boolean ci(UnaryOperator<String> env) {
             for (String v : CI_WITH_COLORS)
@@ -173,6 +199,7 @@ public final class Log {
          *
          * @param env the environment
          * @return true when 256 colors show
+         * @since 0.21.0
          */
         public static boolean has256(UnaryOperator<String> env) {
             String term = env.apply("TERM");
@@ -211,6 +238,7 @@ public final class Log {
      *
      * @param env the environment
      * @return true to annotate
+     * @since 0.21.0
      */
     public static boolean annotations(UnaryOperator<String> env) {
         String off = env.apply("JPM_ANNOTATIONS");
@@ -223,6 +251,7 @@ public final class Log {
      * themselves, so a message passed with a file should not repeat it.
      *
      * @return true in GitHub Actions, unless {@code JPM_ANNOTATIONS} is {@code 0} or a {@link #sink} takes the messages
+     * @since 0.21.0
      */
     public static boolean annotating() {
         return ANNOTATIONS && sink == null;
@@ -233,6 +262,7 @@ public final class Log {
      *
      * @param newLevel  the level, or null to keep the one the environment chose
      * @param colorFlag the {@code --color} flag, or null
+     * @since 0.21.0
      */
     public static void configure(Level newLevel, Color colorFlag) {
         if (newLevel != null) level = newLevel;
@@ -243,6 +273,7 @@ public final class Log {
      * The level messages are shown at.
      *
      * @return the level
+     * @since 0.21.0
      */
     public static Level level() {
         return level;
@@ -253,6 +284,7 @@ public final class Log {
      *
      * @param l a level
      * @return true when they are
+     * @since 0.21.0
      */
     public static boolean enabled(Level l) {
         return l.compareTo(level) <= 0;
@@ -262,6 +294,7 @@ public final class Log {
      * Whether debug messages and stack traces are shown: {@code --verbose} or {@code JPM_VERBOSE}.
      *
      * @return true when they are
+     * @since 0.21.0
      */
     public static boolean verbose() {
         return enabled(Level.DEBUG);
@@ -271,6 +304,7 @@ public final class Log {
      * Whether output is colored. Child processes get {@code JPM_COLOR} from it.
      *
      * @return true when it is
+     * @since 0.21.0
      */
     public static boolean color() {
         return color;
@@ -281,6 +315,7 @@ public final class Log {
      * print the way this one does.
      *
      * @return {@code JPM_COLOR}, and {@code JPM_VERBOSE} when verbose
+     * @since 0.21.0
      */
     public static Map<String, String> childEnv() {
         Map<String, String> env = new LinkedHashMap<>();
@@ -292,6 +327,8 @@ public final class Log {
 
     /**
      * Where messages go instead of the console, for example to a protocol client (see {@link #sink}).
+     *
+     * @since 0.21.0
      */
     public interface Sink {
         /**
@@ -299,6 +336,7 @@ public final class Log {
          *
          * @param level   its level
          * @param message its text, without colors
+         * @since 0.21.0
          */
         void log(Level level, String message);
     }
@@ -310,6 +348,7 @@ public final class Log {
      * because its stdout carries protocol messages only.
      *
      * @param s the sink, or null to print again
+     * @since 0.21.0
      */
     public static void sink(Sink s) {
         sink = s;
@@ -320,6 +359,7 @@ public final class Log {
      * stderr, so that nothing else can write to it.
      *
      * @return the process's stdout
+     * @since 0.21.0
      */
     @SuppressWarnings("IOStreamConstructor")
     public static OutputStream claimStdout() {
@@ -332,6 +372,7 @@ public final class Log {
      * stderr, where output that must not reach stdout goes, such as a child's output under {@code jpm api}.
      *
      * @return stderr
+     * @since 0.21.0
      */
     public static PrintStream stderr() {
         return err();
@@ -341,6 +382,7 @@ public final class Log {
      * Whether a {@link #sink(Sink)} receives the messages, so stdout is not the program's to print on.
      *
      * @return true while one does
+     * @since 0.21.0
      */
     public static boolean sunk() {
         return sink != null;
@@ -357,6 +399,7 @@ public final class Log {
      * An error, always shown, in red.
      *
      * @param msg what went wrong
+     * @since 0.21.0
      */
     public static void error(String msg) {
         error(msg, null, 0);
@@ -368,6 +411,7 @@ public final class Log {
      * @param msg  what went wrong
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
+     * @since 0.21.0
      */
     public static void error(String msg, Path file, int line) {
         if (toSink(Level.ERROR, msg)) return;
@@ -379,6 +423,7 @@ public final class Log {
      * A warning, shown unless only errors are, in orange.
      *
      * @param msg what is wrong
+     * @since 0.21.0
      */
     public static void warn(String msg) {
         warn(msg, null, 0);
@@ -391,6 +436,7 @@ public final class Log {
      * @param msg  what is wrong
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
+     * @since 0.21.0
      */
     public static void warn(String msg, Path file, int line) {
         if (toSink(Level.WARN, msg)) return;
@@ -411,6 +457,7 @@ public final class Log {
      * @param file the file, or null
      * @param line its 1-based line, or 0 for none
      * @return the command, such as {@code ::error file=project.jsonc,line=3,title=jpm::message}
+     * @since 0.21.0
      */
     public static String annotation(String kind, String msg, Path file, int line) {
         return annotation(kind, msg, file, line, WORKSPACE);
@@ -455,6 +502,7 @@ public final class Log {
      * A plain message, for example a next step.
      *
      * @param msg the message
+     * @since 0.21.0
      */
     public static void info(String msg) {
         if (toSink(Level.INFO, msg)) return;
@@ -466,6 +514,7 @@ public final class Log {
      *
      * @param verb what happened, such as {@code Compiled}
      * @param msg  to what
+     * @since 0.21.0
      */
     public static void step(String verb, String msg) {
         if (toSink(Level.INFO, verb + " " + msg)) return;
@@ -476,6 +525,7 @@ public final class Log {
      * A debug message, in yellow, with {@code --verbose}.
      *
      * @param msg the message
+     * @since 0.21.0
      */
     public static void debug(String msg) {
         if (toSink(Level.DEBUG, msg)) return;
@@ -486,6 +536,7 @@ public final class Log {
      * A trace message, dim, with {@code -vv}.
      *
      * @param msg the message
+     * @since 0.21.0
      */
     public static void trace(String msg) {
         if (toSink(Level.TRACE, msg)) return;
@@ -496,6 +547,7 @@ public final class Log {
      * What a command produces, on stdout, at every level: the help text, for example.
      *
      * @param line one line
+     * @since 0.21.0
      */
     public static void out(String line) {
         if (toSink(Level.INFO, line)) return;
@@ -506,6 +558,7 @@ public final class Log {
      * Like {@link #out(String)}, without a line break.
      *
      * @param text the text
+     * @since 0.21.0
      */
     public static void print(String text) {
         if (toSink(Level.INFO, text.stripTrailing())) return;
@@ -525,6 +578,7 @@ public final class Log {
      * @param bytes  what the child wrote
      * @param length how many of the bytes count
      * @param stderr whether the child wrote it to stderr
+     * @since 0.35.0
      */
     public static void child(byte[] bytes, int length, boolean stderr) {
         if (length <= 0) return;
@@ -542,6 +596,7 @@ public final class Log {
      * Output of a tool the program ran, such as javac's errors and warnings, on stderr at every level.
      *
      * @param text the tool's output
+     * @since 0.21.0
      */
     public static void tool(String text) {
         if (text.isEmpty() || toSink(Level.INFO, text)) return;
@@ -552,6 +607,7 @@ public final class Log {
      * The stack trace of an unexpected failure, shown with {@code --verbose} only.
      *
      * @param t the failure, or null
+     * @since 0.21.0
      */
     public static void stackTrace(Throwable t) {
         if (verbose() && t != null) line(err(), stackTraceText(t).stripTrailing());
@@ -562,6 +618,7 @@ public final class Log {
      *
      * @param t the failure
      * @return the text, one frame per line
+     * @since 0.21.0
      */
     public static String stackTraceText(Throwable t) {
         StringBuilder sb = new StringBuilder();
@@ -583,6 +640,8 @@ public final class Log {
 
     /**
      * Flushes stdout and stderr, before the program exits.
+     *
+     * @since 0.21.0
      */
     public static void flush() {
         out().flush();
@@ -642,6 +701,7 @@ public final class Log {
      * reports, else 80.
      *
      * @return the width
+     * @since 0.28.0
      */
     public static int width() {
         if (columns == 0) columns = terminalColumns(System::getenv);
@@ -696,6 +756,7 @@ public final class Log {
      * @param verb  what is happening, such as {@code Downloading}
      * @param label to what
      * @return the progress line, to update and close
+     * @since 0.21.0
      */
     public static Progress progress(String verb, String label) {
         return start(new Progress(verb, label, true, 0));
@@ -709,6 +770,7 @@ public final class Log {
      * @param label what is counted, such as {@code modules}, or null
      * @param total how many there are, or 0 when that is not known yet
      * @return the progress line, to {@link Progress#advance advance} and close
+     * @since 0.21.0
      */
     public static Progress progress(String verb, String label, long total) {
         return start(new Progress(verb, label, false, total));
@@ -721,6 +783,7 @@ public final class Log {
      * @param verb what is happening, such as {@code Cloning}
      * @param what to what
      * @return the progress line, to close
+     * @since 0.35.0
      */
     public static Progress working(String verb, String what) {
         Progress p = new Progress(verb, what, false, 0);
@@ -732,6 +795,7 @@ public final class Log {
      * Whether a progress line is open, so that work that is a part of what it shows needs none of its own.
      *
      * @return true when there is one, drawn or about to be
+     * @since 0.41.0
      */
     public static boolean progressing() {
         synchronized (LOCK) {
@@ -744,6 +808,7 @@ public final class Log {
      * {@link #sink} takes them.
      *
      * @return true when they are
+     * @since 0.35.0
      */
     public static boolean interactive() {
         return TERMINAL && !"dumb".equals(System.getenv("TERM")) && enabled(Level.INFO) && sink == null;
@@ -765,6 +830,7 @@ public final class Log {
      * Hides the progress line until the result is closed, for a child process that writes to the terminal itself.
      *
      * @return what shows the progress line again when closed
+     * @since 0.21.0
      */
     public static Paused pause() {
         synchronized (LOCK) {
@@ -776,6 +842,8 @@ public final class Log {
 
     /**
      * See {@link #pause()}.
+     *
+     * @since 0.21.0
      */
     public static final class Paused implements AutoCloseable {
         private boolean closed;
@@ -800,6 +868,8 @@ public final class Log {
     /**
      * See {@link #progress(String, String)} and {@link #progress(String, String, long)}. Safe to use from several
      * threads at once.
+     *
+     * @since 0.21.0
      */
     public static final class Progress implements AutoCloseable {
         private final String verb, label;
@@ -821,6 +891,7 @@ public final class Log {
          *
          * @param done  the bytes (or things) done
          * @param total the bytes (or things) in all, or 0 or less when unknown
+         * @since 0.21.0
          */
         public void update(long done, long total) {
             synchronized (LOCK) {
@@ -831,6 +902,8 @@ public final class Log {
 
         /**
          * Counts one more thing as done.
+         *
+         * @since 0.21.0
          */
         public void advance() {
             synchronized (LOCK) {
@@ -842,6 +915,7 @@ public final class Log {
          * Counts one more thing as done and shows it as the latest.
          *
          * @param item what was done, such as {@code com.google.guava:guava 33.4.0-jre}
+         * @since 0.21.0
          */
         public void advance(String item) {
             synchronized (LOCK) {
@@ -854,6 +928,7 @@ public final class Log {
          * Shows what is being worked on now, without counting it.
          *
          * @param item what, such as a module's name, or null for nothing
+         * @since 0.21.0
          */
         public void item(String item) {
             synchronized (LOCK) {
@@ -865,6 +940,7 @@ public final class Log {
          * How many things (or bytes) are done.
          *
          * @return the count
+         * @since 0.21.0
          */
         public long done() {
             synchronized (LOCK) {
@@ -928,6 +1004,7 @@ public final class Log {
      *
      * @param s the text
      * @return it, bold
+     * @since 0.21.0
      */
     public static String bold(String s) {
         return c("1", s);
@@ -938,6 +1015,7 @@ public final class Log {
      *
      * @param s the text
      * @return it, dimmed
+     * @since 0.21.0
      */
     public static String dim(String s) {
         return c("2", s);

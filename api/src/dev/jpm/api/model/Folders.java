@@ -16,6 +16,7 @@ import java.util.List;
  *                         its Java sources; empty for a module of Java alone (since protocol 1.10; empty from an older jpm).
  *                         They do not exist until the module is built
  * @param otherTestClasses the same for its tests
+ * @since 0.12.0
  */
 public record Folders(
         List<Path> sources,
@@ -36,6 +37,7 @@ public record Folders(
      * @param testResources    test resource folders
      * @param generatedSources folders of generated sources
      * @param exclude          folders an IDE should not index
+     * @since 0.12.0
      */
     public Folders(
             List<Path> sources,

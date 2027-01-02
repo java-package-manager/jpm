@@ -38,6 +38,8 @@ import java.util.function.BiConsumer;
  *     Project p = jpm.load(Path.of("."), LoadOptions.withSources());
  * }
  * }</pre>
+ *
+ * @since 0.12.0
  */
 public final class JpmClient implements AutoCloseable {
     private static final long CLOSE_SECONDS = 5;
@@ -64,6 +66,7 @@ public final class JpmClient implements AutoCloseable {
      * @return the connected client
      * @throws JpmNotInstalled  when no jpm is found
      * @throws ProtocolMismatch when the installed jpm speaks another major version of the protocol
+     * @since 0.12.0
      */
     public static JpmClient start() {
         return start(List.of(find().toString(), "api"), null, Map.of(), "client", "unknown");
@@ -79,6 +82,7 @@ public final class JpmClient implements AutoCloseable {
      * @param clientVersion this client's version
      * @return the connected client
      * @throws ProtocolMismatch when that jpm speaks another major version of the protocol
+     * @since 0.12.0
      */
     public static JpmClient start(
             List<String> command,
@@ -122,6 +126,7 @@ public final class JpmClient implements AutoCloseable {
      *
      * @return the jpm executable
      * @throws JpmNotInstalled when there is none
+     * @since 0.12.0
      */
     public static Path find() {
         boolean win = System.getProperty("os.name").toLowerCase().contains("win");
@@ -147,6 +152,7 @@ public final class JpmClient implements AutoCloseable {
      * The version of the jpm this client talks to.
      *
      * @return such as {@code 0.12.0}
+     * @since 0.12.0
      */
     public String jpmVersion() {
         return jpmVersion;
@@ -156,6 +162,7 @@ public final class JpmClient implements AutoCloseable {
      * The protocol version that jpm speaks; its major is this client's.
      *
      * @return such as {@code 1.0}
+     * @since 0.12.0
      */
     public String protocolVersion() {
         return protocolVersion;
@@ -166,6 +173,7 @@ public final class JpmClient implements AutoCloseable {
      *
      * @param method such as {@code check/run}
      * @return true when it does
+     * @since 0.12.0
      */
     public boolean supports(String method) {
         return methods.contains(method);
@@ -175,6 +183,7 @@ public final class JpmClient implements AutoCloseable {
      * Listens to jpm's log messages (level and message) while it works on requests.
      *
      * @param listener called on the reader thread
+     * @since 0.12.0
      */
     public void onLog(BiConsumer<String, String> listener) {
         logListeners.add(listener);
@@ -187,6 +196,7 @@ public final class JpmClient implements AutoCloseable {
      * @param options frozen, sources and compile
      * @return the project
      * @throws JpmError when jpm cannot load it; {@link JpmError#problem()} says where and why
+     * @since 0.12.0
      */
     public Project load(Path dir, LoadOptions options) {
         Map<String, Object> params = new LinkedHashMap<>();
@@ -204,6 +214,7 @@ public final class JpmClient implements AutoCloseable {
      * @param modules module names; empty for all
      * @return classpaths by module name
      * @throws JpmError when jpm cannot load the project
+     * @since 0.12.0
      */
     public Map<String, Classpaths> classpaths(Path dir, List<String> modules) {
         return classpaths(dir, modules, true);
@@ -217,6 +228,7 @@ public final class JpmClient implements AutoCloseable {
      * @param compile whether their classes are needed; a jpm with protocol 1.9 or older always compiles them
      * @return classpaths by module name
      * @throws JpmError when jpm cannot load the project
+     * @since 0.42.0
      */
     @SuppressWarnings("unchecked")
     public Map<String, Classpaths> classpaths(Path dir, List<String> modules, boolean compile) {
@@ -239,6 +251,7 @@ public final class JpmClient implements AutoCloseable {
      * @param modules module names; empty for all
      * @return the libraries by module name, without the modules that are built for the JVM alone
      * @throws JpmError when jpm cannot compile a module, or this machine cannot build one of its targets
+     * @since 0.37.0
      */
     @SuppressWarnings("unchecked")
     public Map<String, KotlinLibrary> kotlin(Path dir, List<String> modules) {
@@ -257,6 +270,7 @@ public final class JpmClient implements AutoCloseable {
      * @param dir the project's folder, or null for the global extensions
      * @return the extensions, the project's first
      * @throws JpmError when jpm cannot load the project
+     * @since 0.12.0
      */
     @SuppressWarnings("unchecked")
     public List<Extension> extensions(Path dir) {
@@ -279,6 +293,7 @@ public final class JpmClient implements AutoCloseable {
      * @param tests  whether to run the tests too
      * @return the problems and the checks that ran
      * @throws JpmError when jpm cannot run the checks at all
+     * @since 0.12.0
      */
     public CheckReport check(Path dir, List<String> checks, boolean tests) {
         Map<String, Object> params = new LinkedHashMap<>();
@@ -304,6 +319,7 @@ public final class JpmClient implements AutoCloseable {
      * @param refresh whether to ask the repositories again instead of reading the cached metadata
      * @return for each key, its versions and, under {@code latest}, the newest that is not a prerelease or snapshot
      * @throws JpmError when jpm cannot answer, for example for a key that is not a Maven key
+     * @since 0.14.0
      */
     @SuppressWarnings("unchecked")
     public Map<String, Map<String, Object>> versions(Path dir, List<String> keys, boolean refresh) {
@@ -328,6 +344,7 @@ public final class JpmClient implements AutoCloseable {
      * @param dependencies Maven dependency keys ({@code group:artifact}) and their versions, in any syntax jpm reads
      * @return the jars of the dependencies and of everything they need at run time
      * @throws JpmError when jpm cannot resolve them, for example a version that does not exist
+     * @since 0.15.0
      */
     public List<Path> resolve(Path dir, Map<String, String> dependencies) {
         Map<String, Object> params = new LinkedHashMap<>();
@@ -351,6 +368,7 @@ public final class JpmClient implements AutoCloseable {
      * @return each package's {@code key} ({@code group:artifact}) and, when the search service says, its {@code latest}
      * version
      * @throws JpmError when jpm cannot search and has nothing cached that matches
+     * @since 0.15.0
      */
     @SuppressWarnings("unchecked")
     public List<Map<String, Object>> search(String query, int limit) {
@@ -366,6 +384,7 @@ public final class JpmClient implements AutoCloseable {
      * {@code schema/manifest}: the JSON Schema of {@code project.jsonc} that this jpm reads.
      *
      * @return the schema, as {@link Jsonc#parse(String)} gives JSON
+     * @since 0.12.0
      */
     @SuppressWarnings("unchecked")
     public Map<String, Object> manifestSchema() {
@@ -379,6 +398,7 @@ public final class JpmClient implements AutoCloseable {
      * @param params its params
      * @return the result object (an empty map for a null result)
      * @throws JpmError when jpm answers with an error
+     * @since 0.12.0
      */
     public Map<String, Object> call(String method, Map<String, Object> params) {
         return call(method, params, 0);
