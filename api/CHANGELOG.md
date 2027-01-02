@@ -1,5 +1,11 @@
 # jpm-api
 
+## 0.46.1
+
+### Patch Changes
+
+- The Javadoc says since which release each part of the API is there (`@since`).
+
 ## 0.46.0
 
 ## 0.45.1
