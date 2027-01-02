@@ -1,5 +1,17 @@
 # jpm
 
+## 0.46.0
+
+### Minor Changes
+
+- `ext:` dependencies come from the extensions the project declares in `"extensions"`, in the version `project.lock` has, so a clone and CI build without `jpm add -g`. A global extension is used only when the project declares none with that name
+
+### Patch Changes
+
+- `ext:` dependencies are made up to four at a time, so projects with many of them, such as one for each Minecraft version, install and load faster
+- `jpm self-update`, an undocumented alias of `jpm upgrade`, is removed: use `jpm upgrade`.
+- Projects with many `ext:` dependencies load faster: the jars of an extension are read once, not for every dependency that has them, and like other jars only when they changed.
+
 ## 0.45.1
 
 ### Patch Changes
