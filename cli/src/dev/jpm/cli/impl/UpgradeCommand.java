@@ -14,11 +14,6 @@ final class UpgradeCommand extends Command {
     }
 
     @Override
-    List<String> aliases() {
-        return List.of("self-update");
-    }
-
-    @Override
     List<Usage> usages() {
         return List.of(new Usage(
                 Group.MAINTENANCE,
