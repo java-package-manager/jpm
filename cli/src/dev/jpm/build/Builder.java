@@ -389,8 +389,8 @@ public final class Builder {
             }
             case MAVEN -> p.hasJar ? List.of(mavenJar(p, consumer)) : List.of();
             case GIT -> List.of(buildGit(p));
-            case EXTENSION -> (p.provided != null ? p.provided : provided.resolve(DepKey.parse(p.id), p.version))
-                    .jars();
+            case EXTENSION ->
+                    (p.provided != null ? p.provided : provided.resolve(DepKey.parse(p.id), p.version)).jars();
             case GRADLE -> GradleDist.jars(
                     p.artifact != null ? p.artifact : GradleDist.require(p.version, p.sha256).home()
             );
